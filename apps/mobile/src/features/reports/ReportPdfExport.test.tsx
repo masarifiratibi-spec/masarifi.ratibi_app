@@ -538,3 +538,12 @@ test.each(['not_found', 'expired'])('retries recovery and clears unavailable fil
     expect(files.downloadReportPdf).not.toHaveBeenCalled();
   } finally { restore(); }
 });
+
+test('explains a rejected report request without offering to repeat it unchanged', async () => {
+  jest.mocked(reportsService.requestOutput).mockRejectedValueOnce(new Error('report_request_rejected'));
+  renderWithProviders(<ReportPdfExport input={input} />);
+  send();
+  expect(await screen.findByText(translate('reports.pdf.requestRejected'))).toBeTruthy();
+  expect(screen.queryByRole('button', { name: translate('reports.pdf.retry') })).toBeNull();
+  expect(reportsService.requestOutput).toHaveBeenCalledTimes(1);
+});

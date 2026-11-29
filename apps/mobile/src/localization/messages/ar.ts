@@ -105,6 +105,7 @@ const ar: MessageCatalog = {
   'reports.pdf.open': 'فتح PDF',
   'reports.pdf.share': 'مشاركة PDF',
   'reports.pdf.retry': 'إعادة المحاولة',
+  'reports.pdf.requestRejected': 'رفض الخادم طلب التقرير. فلاترك محفوظة.',
   'reports.pdf.failure':
     'تعذّر طلب التقرير بالبريد. تم الاحتفاظ بفلاترك. أعد المحاولة للمتابعة.',
   'reports.pdf.accountUnsupported':

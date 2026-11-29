@@ -45,6 +45,7 @@ export function pdfFailureMessage(error: unknown): MessageKey {
     return 'reports.pdf.periodUnsupported';
   if (code === 'REPORT_PDF_REQUIRES_INTERNET' || code === 'offline')
     return 'reports.pdf.internet';
+  if (code === 'report_request_rejected') return 'reports.pdf.requestRejected';
   if (code === 'report_pdf_policy_pending') return 'reports.pdf.policyPending';
   if (code === 'REPORT_SAVE_CANCELLED') return 'reports.pdf.cancelled';
   if (code === 'REPORT_FILE_NATIVE_UPDATE_REQUIRED')

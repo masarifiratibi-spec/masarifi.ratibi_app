@@ -669,3 +669,14 @@ it('recovers the newest unexpired owner PDF on a fresh service instance across p
   expect(new URL(request.mock.calls[1][0]).searchParams.get('cursor')).toBe('cursor/+a');
   await expect(service(request).findActivePdfFile!({}, () => true)).resolves.toBeNull();
 });
+
+it('keeps a rejected email request distinct from an outage without resending', async () => {
+  const request = jest.fn().mockResolvedValueOnce(json(summary()))
+    .mockResolvedValueOnce(json({ code: 'VALIDATION_FAILED' }, 400));
+  const live = service(request);
+  const preview = await live.previewOutput({ ...input, language: 'en', detailLevel: 'summary' });
+  await expect(live.requestOutput({
+    kind: 'send_now', previewId: preview.previewId, expectedAccountEmail: 'owner@example.test'
+  }, 'email-operation')).rejects.toMatchObject({ code: 'report_request_rejected' });
+  expect(request).toHaveBeenCalledTimes(2); // Preview and one POST.
+});

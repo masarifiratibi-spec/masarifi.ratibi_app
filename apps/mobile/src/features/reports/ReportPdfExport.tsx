@@ -349,7 +349,7 @@ function OwnedReportPdfExport({
                           : 'reports.pdf.emailPreparing')}
                     </StyledText>
                   )}
-                  {error ? (
+                  {error && error !== 'reports.pdf.requestRejected' ? (
                     <ActionButton
                       label="reports.pdf.retry"
                       disabled={busy}
