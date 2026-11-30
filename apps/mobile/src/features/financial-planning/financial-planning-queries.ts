@@ -5,9 +5,10 @@ import {
   type QueryClient
 } from '@tanstack/react-query';
 
-import type { LocalDate, SavingsLifecycle } from '@/domain/financial-planning';
+import type { LocalDate, SalaryCycle, SalaryProfile, SavingsLifecycle } from '@/domain/financial-planning';
 import { financialPlanningService } from '@/services/financial-planning-service';
-import { scopeToKey as coreFinanceScopeToKey } from '@/features/core-finance/core-finance-queries';
+import { readMonthlyPlan } from '@/features/salary/monthly-salary-plan';
+import { readForQueryOwner, scopeToKey as coreFinanceScopeToKey } from '@/features/core-finance/core-finance-queries';
 import { available } from '@/domain/financial-planning';
 import { getCurrencyMinorUnitScale } from '@/domain/currencies';
 import { useAppShellStore } from '@/state/app-shell';
@@ -107,6 +108,25 @@ export function usePlanningOverview(
   });
 }
 
+function monthlyPlanOptions(
+  owner: string | null, profile: SalaryProfile | null | undefined, today: LocalDate,
+  timeZone: string, receipt: string | null | undefined
+) {
+  return {
+    queryKey: ['planning', 'monthly-salary', owner, profile?.id, profile?.version, today, timeZone, receipt],
+    staleTime: 30_000,
+    queryFn: ({ signal }: { signal: AbortSignal }) => readForQueryOwner(owner, () => readMonthlyPlan(profile!, today, timeZone, signal, receipt))
+  };
+}
+
+export function useMonthlySalaryPlan(owner: string | null, profile: SalaryProfile | null | undefined,
+  today: LocalDate, timeZone: string, cycle: SalaryCycle | undefined) {
+  return useQuery({
+    ...monthlyPlanOptions(owner, profile, today, timeZone, cycle?.startReceiptId),
+    enabled: Boolean(cycle && profile?.frequency === 'monthly' && profile.status === 'active')
+  });
+}
+
 function salaryOverviewOptions(
   client: QueryClient,
   today: LocalDate,
@@ -136,12 +156,16 @@ export function useSalaryOverview(today: LocalDate, timeZone: string) {
   return useQuery(salaryOverviewOptions(useQueryClient(), today, timeZone));
 }
 
-export function useSalaryProfile() {
-  return useQuery({
+function salaryProfileOptions() {
+  return {
     queryKey: financialPlanningKeys.salaryProfile(),
-    queryFn: ({ signal }) =>
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
       financialPlanningService.getSalaryProfile({ signal })
-  });
+  };
+}
+
+export function useSalaryProfile(enabled = true) {
+  return useQuery({ ...salaryProfileOptions(), enabled });
 }
 
 export function useSalaryReceiptReview(id: string) {
@@ -216,7 +240,15 @@ export async function prefetchPlanningDestinations(
   timeZone: string
 ): Promise<void> {
   await Promise.all([
-    client.prefetchQuery(salaryOverviewOptions(client, today, timeZone)),
+    (async () => {
+      const owner = useAppShellStore.getState().session?.userId ?? null;
+      const cycle = await client.fetchQuery(salaryOverviewOptions(client, today, timeZone));
+      if (!cycle.profileId || owner !== (useAppShellStore.getState().session?.userId ?? null)) return;
+      const profile = await client.fetchQuery(salaryProfileOptions());
+      if (owner === (useAppShellStore.getState().session?.userId ?? null) && profile?.frequency === 'monthly' && profile.status === 'active') {
+        await client.prefetchQuery(monthlyPlanOptions(owner, profile, today, timeZone, cycle.startReceiptId));
+      }
+    })().catch(() => { /* The destination retries failed prefetches on mount. */ }),
     client.prefetchQuery(obligationsOverviewOptions())
   ]);
 }

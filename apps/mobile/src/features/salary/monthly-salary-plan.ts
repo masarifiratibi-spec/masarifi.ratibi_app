@@ -122,15 +122,17 @@ export async function readMonthlyPlan(
 ) {
   const { start, next } = monthlyPeriod(today, profile.salaryDay);
   const monthStart = addMonthsClamped(today, 0, 1);
-  const [rows, reserved] = await Promise.all([
+  const [rows, reserved, receiptData] = await Promise.all([
     ledgerRows(
       start < monthStart ? start : monthStart,
       today,
       timeZone,
       signal
     ),
-    reservedUntil(profile.currencyCode, next, signal)
+    reservedUntil(profile.currencyCode, next, signal),
+    financialPlanningService.readSalaryReceipts?.(profile.id, timeZone, { signal })
   ]);
+  const cycleStart = localDateTimeInstant(start, timeZone);
   let spent = 0;
   const marker = receiptMarker(profile, today);
   let posted: Transaction | undefined;
@@ -139,7 +141,7 @@ export async function readMonthlyPlan(
     if (row.type === 'income' && row.notes === marker) posted = row;
     if (
       row.currencyCode !== profile.currencyCode ||
-      localDateInTimeZone(row.occurredAt, timeZone) < start
+      row.occurredAt < cycleStart
     )
       continue;
     if (row.type === 'expense') spent += row.amountMinor;
@@ -167,15 +169,15 @@ export async function readMonthlyPlan(
       if (matches.length === 1) posted = matches[0];
     }
   }
-  const dates = await financialPlanningService.listSalaryExpectedDates();
+  const dates = receiptData?.expectedDates ?? await financialPlanningService.listSalaryExpectedDates();
   const configuredDate = addMonthsClamped(today, 0, profile.salaryDay);
   const expected =
     dates.find((date) => date === configuredDate) ??
     dates.find((date) => date.slice(0, 7) === month);
   const receiptId = posted?.id ?? lastReceiptId;
-  const linked = receiptId
-    ? await financialPlanningService.getSalaryReceiptReview(receiptId)
-    : null;
+  const linked = !receiptId ? null : receiptData
+    ? receiptData.receipts.find(item => item.id === receiptId || item.transactionId === receiptId)?.link
+    : await financialPlanningService.getSalaryReceiptReview(receiptId);
   const confirmedThisMonth =
     linked &&
     linked.salaryProfileId === profile.id &&

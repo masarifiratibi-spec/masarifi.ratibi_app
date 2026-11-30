@@ -2,9 +2,10 @@ import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefresh
 import { StyledText } from '@/components/StyledText';
 import { hasReadableSnapshot } from '@/services/read-snapshot';
 import React from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMonthlySalaryPlan } from '@/features/financial-planning/financial-planning-queries';
 import { readMonthlyPlan, postMonthlyIncome } from './monthly-salary-plan';
-import { invalidateCoreFinanceScopes, readForQueryOwner } from '@/features/core-finance/core-finance-queries';
+import { invalidateCoreFinanceScopes } from '@/features/core-finance/core-finance-queries';
 import { financialPlanningService } from '@/services/financial-planning-service';
 import { useAppShellStore } from '@/state/app-shell';
 import { PixelRatio, StyleSheet, Text, View } from 'react-native';
@@ -77,16 +78,12 @@ export function SalaryOverviewScreen() {
   const timeZone = usePreferenceStore((state) => state.timeZone);
   const today = localDateInTimeZone(Date.now(), timeZone);
   const query = useSalaryOverview(today, timeZone);
-  const profileQuery = useSalaryProfile();
+  const profileQuery = useSalaryProfile(Boolean(query.data?.profileId));
   const profile = profileQuery.data;
   const owner = useAppShellStore(state => state.session?.userId ?? null);
   const client = useQueryClient();
   const monthly = profile?.frequency === 'monthly' && profile.status === 'active';
-  const plan = useQuery({
-    queryKey: ['planning', 'monthly-salary', owner, profile?.id, profile?.version, today, timeZone, query.data?.startReceiptId],
-    enabled: monthly,
-    queryFn: ({ signal }) => readForQueryOwner(owner, () => readMonthlyPlan(profile!, today, timeZone, signal, query.data?.startReceiptId))
-  });
+  const plan = useMonthlySalaryPlan(owner, profile, today, timeZone, query.data);
   const received = Boolean(plan.data?.received);
   const confirm = useMutation({
     retry: false,
