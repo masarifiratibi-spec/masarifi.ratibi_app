@@ -80,6 +80,10 @@ it('posts the configured income with the same operation key after edits in the s
     amountMinor: 510000
   });
   expect(post.mock.calls[1][1]).toBe(post.mock.calls[0][1]);
+  await postMonthlyIncome(profile, '2026-12-01', zone);
+  expect(post.mock.calls[2][1]).toBe(post.mock.calls[0][1]);
+  await postMonthlyIncome(profile, '2026-12-27', zone);
+  expect(post.mock.calls[3][1]).not.toBe(post.mock.calls[0][1]);
 });
 
 it('clamps monthly paydays across a short month and rolls over once on payday', () => {

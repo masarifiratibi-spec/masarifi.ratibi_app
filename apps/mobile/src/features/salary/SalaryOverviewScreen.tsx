@@ -111,7 +111,7 @@ export function SalaryOverviewScreen() {
           await financialPlanningService.confirmSalaryReceipt({
             salaryProfileId: profile.id, transactionId: income.id, expectedOccurrenceDate: fresh.data.expected,
             receivedDate: localDateInTimeZone(income.occurredAt, timeZone), timeZone
-          }, `salary-confirm:${profile.id}:${today.slice(0, 7)}`);
+          }, `salary-confirm:${profile.id}:${fresh.data.expected}`);
         }
       }
       return result;

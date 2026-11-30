@@ -38,7 +38,8 @@ function isSalaryCategory(item: Category) {
 }
 
 function receiptMarker(profile: SalaryProfile, today: LocalDate) {
-  return `salary:${profile.id}:${today.slice(0, 7)}`;
+  const { start } = monthlyPeriod(today, profile.salaryDay);
+  return `salary-cycle:${profile.id}:${start.slice(0, 7)}`;
 }
 
 async function ledgerRows(
@@ -121,10 +122,9 @@ export async function readMonthlyPlan(
   lastReceiptId?: string | null
 ) {
   const { start, next } = monthlyPeriod(today, profile.salaryDay);
-  const monthStart = addMonthsClamped(today, 0, 1);
   const [rows, reserved, receiptData] = await Promise.all([
     ledgerRows(
-      start < monthStart ? start : monthStart,
+      start,
       today,
       timeZone,
       signal
@@ -138,7 +138,10 @@ export async function readMonthlyPlan(
   let posted: Transaction | undefined;
   for (const row of rows) {
     if (row.status !== 'posted' && row.status !== 'refunded') continue;
-    if (row.type === 'income' && row.notes === marker) posted = row;
+    if (row.type === 'income' && row.occurredAt >= cycleStart &&
+        (row.notes === marker || row.notes === `salary:${profile.id}:${localDateInTimeZone(row.occurredAt, timeZone).slice(0, 7)}`)) {
+      posted = row;
+    }
     if (
       row.currencyCode !== profile.currencyCode ||
       row.occurredAt < cycleStart
@@ -147,14 +150,13 @@ export async function readMonthlyPlan(
     if (row.type === 'expense') spent += row.amountMinor;
     if (row.type === 'refund') spent -= row.amountMinor;
   }
-  const month = today.slice(0, 7);
   let ambiguous = false;
   if (!posted) {
     const deposits = rows.filter(
       (row) =>
         row.type === 'income' &&
         row.status === 'posted' &&
-        localDateInTimeZone(row.occurredAt, timeZone).slice(0, 7) === month &&
+        row.occurredAt >= cycleStart &&
         row.currencyCode === profile.currencyCode &&
         row.accountId === profile.receivingAccountId &&
         row.amountMinor === profile.expectedAmountMinor
@@ -170,10 +172,10 @@ export async function readMonthlyPlan(
     }
   }
   const dates = receiptData?.expectedDates ?? await financialPlanningService.listSalaryExpectedDates();
-  const configuredDate = addMonthsClamped(today, 0, profile.salaryDay);
+  const configuredDate = start;
   const expected =
     dates.find((date) => date === configuredDate) ??
-    dates.find((date) => date.slice(0, 7) === month);
+    dates.find((date) => date >= start && date < next);
   const receiptId = posted?.id ?? lastReceiptId;
   const linked = !receiptId ? null : receiptData
     ? receiptData.receipts.find(item => item.id === receiptId || item.transactionId === receiptId)?.link
@@ -181,7 +183,7 @@ export async function readMonthlyPlan(
   const confirmedThisMonth =
     linked &&
     linked.salaryProfileId === profile.id &&
-    linked.expectedOccurrenceDate.slice(0, 7) === month &&
+    linked.expectedOccurrenceDate >= start && linked.expectedOccurrenceDate < next &&
     (linked.status === 'linked' || linked.status === 'corrected');
   const remaining = profile.expectedAmountMinor - spent - reserved;
   const days = daysBetween(today, next);
