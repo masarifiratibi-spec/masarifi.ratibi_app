@@ -1567,6 +1567,15 @@ export function createLiveFinancialPlanningService({
       return profile ? mapSalaryProfileFromApi(profile) : null;
     },
 
+    async readSalaryReceipts(profileId, timeZone, context) {
+      const rows = await allPages(`/api/v1/salary-profiles/${encodeURIComponent(profileId)}/receipts`, receiptSchema, context);
+      return {
+        expectedDates: rows.filter(item => ['expected', 'missed'].includes(item.status))
+          .map(item => localDateInTimeZone(Date.parse(item.expectedAt), timeZone)),
+        receipts: rows.map(item => ({ id: item.id, transactionId: item.transactionId, link: fromReceipt(item, timeZone) }))
+      };
+    },
+
     async getSalaryReceiptReview(transactionId) {
       const profiles = await allPages('/api/v1/salary-profiles', salarySchema);
       const profile = profiles.find((item) => item.status === 'active');

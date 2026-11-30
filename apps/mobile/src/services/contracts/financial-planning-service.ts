@@ -289,6 +289,10 @@ export interface FinancialPlanningService {
     context?: ReadContext
   ): Promise<SalaryCycle>;
   getSalaryProfile(context?: ReadContext): Promise<SalaryProfile | null>;
+  readSalaryReceipts?(profileId: string, timeZone: string, context?: ReadContext): Promise<{
+    expectedDates: LocalDate[];
+    receipts: { id: string; transactionId: string | null; link: SalaryReceiptLink | null }[];
+  }>;
   listSalaryExpectedDates(): Promise<LocalDate[]>;
   getSalaryReceiptReview(
     transactionId: string

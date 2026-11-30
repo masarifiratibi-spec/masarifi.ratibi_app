@@ -1697,6 +1697,9 @@ const ar: MessageCatalog = {
   'planning.salary.editSettings': 'تعديل إعدادات الراتب',
   'planning.salary.setup': 'إعداد الراتب',
   'planning.salary.review': 'مراجعة استلام الراتب',
+  'planning.salary.noEligibleIncome': 'لم يظهر دخل مطابق في المعاملات المعروضة. سجّل دخلًا في حساب استلام الراتب لتأكيده.',
+  'planning.salary.received': 'تم استلام الراتب',
+  'planning.salary.recordIncome': 'تسجيل دخل',
   'planning.salary.selectRecordedIncome':
     'اختَر دخلًا مسجّلًا لتأكيد استلام الراتب.',
   'planning.salary.loadMoreIncome': 'عرض دخل أقدم',

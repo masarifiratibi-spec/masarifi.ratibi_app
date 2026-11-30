@@ -6,6 +6,7 @@ import { translate } from '@/localization/i18n';
 import { renderWithProviders } from '@/test-utils/render';
 
 const mockParams: {
+  from?: string;
   type?: string;
   accountId?: string;
   originalTransactionId?: string;
@@ -26,6 +27,7 @@ jest.mock('@/features/transactions/TransactionForm', () => ({
 
 beforeEach(() => {
   jest.clearAllMocks();
+  delete mockParams.from;
   Object.assign(mockParams, {
     type: 'transfer',
     accountId: 'account-1',
@@ -42,6 +44,7 @@ it('renders only the manual transaction form and preserves supported prefills', 
 
   expect(screen.queryByText(translate('voice.mode.voice'))).toBeNull();
   expect(mockTransactionForm).toHaveBeenCalledWith({
+    reviewSalaryIncome: false,
     initialAccountId: 'account-1',
     initialType: 'transfer'
   });
@@ -53,6 +56,7 @@ it('falls back to expense for transaction types hidden from Add', () => {
   renderWithProviders(<AddRoute />);
 
   expect(mockTransactionForm).toHaveBeenCalledWith({
+    reviewSalaryIncome: false,
     initialAccountId: 'account-1',
     initialType: 'expense'
   });
@@ -67,6 +71,7 @@ it('accepts refund only when an original transaction id is present', () => {
   renderWithProviders(<AddRoute />);
 
   expect(mockTransactionForm).toHaveBeenCalledWith({
+    reviewSalaryIncome: false,
     initialAccountId: 'account-1',
     initialType: 'refund',
     originalTransactionId: 'transaction-1'
@@ -82,8 +87,19 @@ it('falls back to expense when refund is missing its original transaction id', (
   renderWithProviders(<AddRoute />);
 
   expect(mockTransactionForm).toHaveBeenCalledWith({
+    reviewSalaryIncome: false,
     initialAccountId: 'account-1',
     initialType: 'expense',
     originalTransactionId: undefined
   });
+});
+it('reviews income added from the salary screen', () => {
+  Object.assign(mockParams, { type: 'income', from: 'salary' });
+  renderWithProviders(<AddRoute />);
+  expect(mockTransactionForm).toHaveBeenCalledWith(
+    expect.objectContaining({
+      initialType: 'income',
+      reviewSalaryIncome: true
+    })
+  );
 });

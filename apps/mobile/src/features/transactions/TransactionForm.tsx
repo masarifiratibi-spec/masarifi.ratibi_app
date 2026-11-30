@@ -91,6 +91,7 @@ const EMPTY_AMOUNT_PLACEHOLDER = '0';
 
 type TransactionFormProps = {
   initialType?: TransactionType;
+  reviewSalaryIncome?: boolean;
   initialAccountId?: string;
   originalTransactionId?: string;
   transaction?: Transaction;
@@ -140,6 +141,7 @@ function RefundTransactionForm({
 
 function TransactionFormContent({
   initialType = 'expense',
+  reviewSalaryIncome = false,
   initialAccountId = '',
   originalTransactionId = '',
   transaction,
@@ -580,6 +582,8 @@ function TransactionFormContent({
           !submission.current?.pendingSync
       );
       if (!stillCurrent()) return;
+      const salaryIncomeId = reviewSalaryIncome && type === 'income' && !submission.current?.pendingSync
+        ? submission.current?.transactionId : undefined;
       if (!transaction) {
         await draftWrites.current;
         if (!stillCurrent()) return;
@@ -598,7 +602,7 @@ function TransactionFormContent({
       }
       if (transaction && router.canGoBack()) router.back();
       else if (transaction) router.replace('/(tabs)/transactions');
-      else leaveAfterSave(() => router.replace('/(tabs)/transactions'));
+      else leaveAfterSave(() => router.replace(salaryIncomeId ? `/salary/receipt/${salaryIncomeId}` : '/(tabs)/transactions'));
     };
     if (submission.current?.phase === 'saved' || savedEdit.current) {
       setSaving(true);

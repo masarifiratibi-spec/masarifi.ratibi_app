@@ -53,6 +53,7 @@ export interface RecordMetadata {
 }
 
 export interface SalaryProfile extends RecordMetadata {
+  frequency?: 'monthly' | 'weekly' | 'biweekly' | 'custom';
   expectedAmountMinor: number;
   currencyCode: string;
   salaryDay: number;

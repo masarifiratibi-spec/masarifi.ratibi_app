@@ -85,6 +85,7 @@ export const offlineProfileSchema = z
     expectedAmountMinor: minor.nonnegative(),
     currencyCode: currency,
     salaryDay: minor.min(1).max(31),
+    frequency: z.enum(['monthly', 'weekly', 'biweekly', 'custom']).optional(),
     sourceName: z.string(),
     receivingAccountId: z.string().nullable(),
     nextExpectedDate: localDate,

@@ -23,6 +23,7 @@ import { readRecoveryNetwork } from '@/services/platform/read-recovery-network';
 import { coreFinanceService } from '@/services/mocks/core-finance-service';
 import { coreFinanceKeys } from '@/features/core-finance/core-finance-queries';
 import { CategoryListScreen } from '@/features/categories/CategoryListScreen';
+import { fixtureSalaryProfile } from '@/test-utils/financial-planning-fixtures';
 import { fixtureCategories } from '@/test-utils/core-finance-fixtures';
 
 jest.mock('@/services/financial-planning-service', () => ({
@@ -396,6 +397,32 @@ it('discards a late menu preload when the authenticated identity is reset', asyn
     ).toBe(true);
   } finally {
     release();
+    view.unmount();
+    h.client.clear();
+  }
+});
+
+it('loads the configured monthly totals on More and reuses them for the first salary render', async () => {
+  const h = fixture();
+  const profile = { ...fixtureSalaryProfile, frequency: 'monthly' as const };
+  const snapshot = financialPlanningService.getPlanningSnapshot!;
+  jest.spyOn(financialPlanningService, 'getPlanningSnapshot').mockImplementation(async (input, context) => {
+    const result = await snapshot(input, context);
+    return { ...result, salary: { ...result.salary, profileId: profile.id } };
+  });
+  jest.spyOn(financialPlanningService, 'getSalaryProfile').mockResolvedValue(profile);
+  const ledger = jest.spyOn(coreFinanceService, 'listTransactions').mockResolvedValue({ items: [], nextCursor: null });
+  const receipts = jest.spyOn(financialPlanningService, 'readSalaryReceipts').mockResolvedValue({ expectedDates: [], receipts: [] });
+  const view = render(h.wrap(<MoreRoute />));
+  try {
+    await waitFor(() => expect(h.client.getQueriesData({ queryKey: ['planning', 'monthly-salary'] })[0]?.[1]).toMatchObject({
+      remaining: { value: { minorUnits: profile.expectedAmountMinor } }
+    }));
+    view.rerender(h.wrap(<SalaryOverviewScreen />));
+    expect(screen.getAllByText(/12,000.00.*SAR/).length).toBeGreaterThan(0);
+    expect(ledger).toHaveBeenCalledTimes(1);
+    expect(receipts).toHaveBeenCalledTimes(1);
+  } finally {
     view.unmount();
     h.client.clear();
   }

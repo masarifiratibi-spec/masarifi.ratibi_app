@@ -6,7 +6,8 @@ import type { TransactionType } from '@/domain/core-finance';
 const manualTypes: TransactionType[] = ['expense', 'income', 'transfer'];
 
 export default function AddRoute() {
-  const { type, accountId, originalTransactionId } = useLocalSearchParams<{
+  const { type, accountId, originalTransactionId, from } = useLocalSearchParams<{
+    from?: string;
     type?: string;
     accountId?: string;
     originalTransactionId?: string;
@@ -26,6 +27,7 @@ export default function AddRoute() {
     <TransactionForm
       initialAccountId={accountId}
       initialType={initialType}
+      reviewSalaryIncome={from === 'salary' && initialType === 'income'}
       originalTransactionId={originalTransactionId}
     />
   );

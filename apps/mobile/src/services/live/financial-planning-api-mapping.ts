@@ -12,6 +12,7 @@ type ApiRecord = {
   version: number;
 };
 type ApiSalary = ApiRecord & {
+  frequency?: SalaryProfile['frequency'];
   name: string;
   amountMinor: string;
   currencyCode: string;
@@ -89,6 +90,7 @@ export function mapSalaryProfileFromApi(value: ApiSalary): SalaryProfile {
     ...metadata(value),
     expectedAmountMinor: parsePlanningMinor(value.amountMinor),
     currencyCode: value.currencyCode,
+    frequency: value.frequency,
     salaryDay: value.expectedDay ?? 0,
     sourceName: value.name,
     receivingAccountId: value.accountId,

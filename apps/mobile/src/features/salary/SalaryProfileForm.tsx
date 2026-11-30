@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { PlanningArchiveAction } from '@/features/financial-planning/PlanningArchiveAction';
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { FormField } from '@/design-system/components/forms/FormField';
@@ -145,11 +146,13 @@ export function SalaryProfileForm() {
 
   useEffect(() => {
     if (saved) {
-      void discardDraft().catch(() =>
-        setError(translate('planning.state.error'))
-      );
+      let active = true;
+      void discardDraft().then(() => {
+        if (active) router.replace('/salary');
+      }).catch(() => setError(translate('planning.state.error')));
+      return () => { active = false; };
     }
-  }, [saved, discardDraft]);
+  }, [saved, discardDraft, router]);
 
   const submit = () => {
     if (save.isPending) return;
@@ -434,6 +437,9 @@ export function SalaryProfileForm() {
               }
             ]}
           />
+          {profile.data?.status === 'active' ? (
+            <PlanningArchiveAction kind="salary" id={profile.data.id} version={profile.data.version} name={profile.data.sourceName} />
+          ) : null}
           {saved ? (
             <StyledText
               accessibilityRole="alert"
