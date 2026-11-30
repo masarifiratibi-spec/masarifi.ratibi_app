@@ -715,7 +715,6 @@ describeLiveDatabase('migration application', () => {
       { role: 'masarifi_worker', entry: true, previous: false },
     ]);
 
-
     const roles = await pool.query<{ name: string; login: boolean }>(
       "select rolname as name, rolcanlogin as login from pg_roles where rolname like 'masarifi_%' order by name",
     );
