@@ -87,3 +87,24 @@ test('extracts an incoming salary without reversing its sign', async () => {
     })
   ).toMatchObject({ amountMinor: 550000, currency: 'SAR', kind: 'income' });
 });
+
+test('imports a shared UAE purchase in AED with stable replay identity on iPhone', async () => {
+  const purchase = {
+    ...message,
+    sender: 'QA UAE BANK',
+    body: 'Apple Pay purchase AED 34.00 at QA Market card XX4242'
+  };
+  const result = await prepareIosShortcut(purchase);
+  expect(result).toMatchObject({
+    amountMinor: 3400,
+    currency: 'AED',
+    kind: 'expense'
+  });
+  expect(await prepareIosShortcut(purchase)).toEqual(result);
+  expect(
+    await prepareIosShortcut({
+      ...purchase,
+      body: 'OTP 123456 for ' + purchase.body
+    })
+  ).toBeNull();
+});

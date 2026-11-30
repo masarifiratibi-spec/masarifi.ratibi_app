@@ -4,6 +4,24 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class FinancialDiscoveryPolicyTest {
+  @Test fun samsungLabelledReceiptsRespectThePublishedSourceAndOptOut() {
+    val policy = policy()
+    val wallet = "com.samsung.android.spay"
+    val receipts = listOf(
+      "Merchant: QA Market Card name: QA debit Status: Approved Amount: AED 34.00",
+      "التاجر: متجر التجربة اسم البطاقة: بطاقة اختبار الحالة: تمت الموافقة المبلغ: ٣٤٫٠٠ درهم"
+    )
+    for (receipt in receipts) {
+      assertTrue(policy.knownPackage(wallet))
+      assertTrue(policy.isStrong(receipt, wallet))
+      assertFalse(policy.isStrong(receipt, "example.wallet"))
+      assertFalse(policy.isStrong(receipt, wallet, "android_sms"))
+      assertFalse(policy.isStrong("OTP 123456 " + receipt, wallet))
+      assertEquals(NotificationAdmission.DISCARD, notificationAdmission(
+        wallet,"com.masarifi.mobile",true,emptySet(),setOf(wallet),policy,receipt))
+    }
+  }
+
   @Test fun nominalBalanceNoticesRequireMoneyAndRespectExclusions() {
     val nominal = FinancialDiscoveryPolicy.parse(org.json.JSONObject(javaClass.getResource("/financial-discovery-policy.json")!!.readText())
       .put("nominal",true).put("sourceAdmissionPolicy","financial_content_v1").toString())!!

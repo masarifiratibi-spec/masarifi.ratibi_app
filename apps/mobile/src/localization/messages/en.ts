@@ -1535,6 +1535,7 @@ const en = {
   'tracking.reason.date_ambiguous': 'The transaction date is unclear',
   'tracking.reason.conflicting_direction':
     'Incoming and outgoing details conflict',
+  'tracking.reason.wallet_receipt_review': 'Review the card account for this Samsung Wallet payment',
   'tracking.reason.action_unknown': 'The transaction type is unclear',
   'tracking.reason.ambiguous_lifecycle': 'Transaction status is uncertain',
   'tracking.reason.multiple_obligations': 'More than one obligation may match',

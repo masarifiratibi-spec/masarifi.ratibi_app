@@ -162,12 +162,17 @@ function extractTime(text, input) {
   };
   let m = text.match(/\b(20\d{2})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?\b/);
   if (m) return {occurredAt:build(m[1],m[2],m[3],m[4]??'00',m[5]??'00',m[6]), timeProvenance:'embedded'};
-  m = text.match(/\b(\d{1,2})([-/])(\d{1,2})\2(20\d{2}|\d{2})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?\b/);
+  m = text.match(/\b(\d{1,2})([-/])(\d{1,2})\2(20\d{2}|\d{2})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*(AM|PM))?)?\b/i);
   if (m) {
     // Short years are anchored to the receipt century; day/month order still needs proof.
     const year=m[4].length===4 ? +m[4] : Number.isFinite(input.receivedAt) ? Math.floor(new Date(input.receivedAt).getUTCFullYear()/100)*100+(+m[4]) : null;
     const dayFirst=+m[1]>12 || m[1]===m[3], monthFirst=+m[3]>12;
-    return {occurredAt:year!==null && (dayFirst || monthFirst) ? build(year,dayFirst?m[3]:m[1],dayFirst?m[1]:m[3],m[5]??'00',m[6]??'00',m[7]) : null,
+    let hour = Number(m[5] ?? '00');
+    if (m[8]) {
+      if (hour < 1 || hour > 12) return {occurredAt:null,timeProvenance:'ambiguous'};
+      hour = hour % 12 + (m[8].toUpperCase() === 'PM' ? 12 : 0);
+    }
+    return {occurredAt:year!==null && (dayFirst || monthFirst) ? build(year,dayFirst?m[3]:m[1],dayFirst?m[1]:m[3],hour,m[6]??'00',m[7]) : null,
       timeProvenance:dayFirst || monthFirst ? 'embedded' : 'ambiguous'};
   }
   m = text.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{1,2}),?\s+(20\d{2})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?/i);
@@ -251,6 +256,17 @@ function classifyFinancialMessage(input, snapshot = defaultSnapshot) {
   }
   const merchant = text.match(/(?:\bat\b|\bby\b|لدي|من)\s+(.+?)(?=,?\s*(?:\b(?:AE|SA)\b[.,]|Avl\.?\s*Bal|Available\s+Balance|\bon\b|\busing\b|\bwith\b|\bvia\b|\b(?:card|account)\s*[:#-]?\s*[xX*•]*\d|في\s+\d|بواسطة|عن طريق)|$)/iu)?.[1];
   result.merchant=merchant ? merchant.replace(/(?:[.;،]\s*|\s+)(?:never share|do not share|don't share|لا تشارك|لا تفصح)[\s\S]*$/iu,'').replace(/[.,\s]+$/,'').slice(0,160) : null;
+  if (action?.ruleKey.startsWith('action.samsung_wallet.approved_')) {
+    const merchantField = text.match(/(?:^|\s)(?:merchant|التاجر)\s*:\s*(.+?)(?=\s+(?:card name|status|amount|date|reference|اسم البطاقة|الحالة|المبلغ|التاريخ|الرقم المرجعي)\s*:|$)/iu);
+    result.merchant = merchantField?.[1].trim().slice(0,160) || null;
+  }
+  if (input.channel === 'android_notification' && input.sender?.toLowerCase() === 'com.samsung.android.spay' &&
+      snapshot.providers?.some(provider => provider.packages.includes('com.samsung.android.spay')) &&
+      result.direction === 'outgoing' && result.status === 'completed' &&
+      ['purchase','pos_purchase','online_purchase','card_purchase','payment'].includes(result.subtype)) {
+    // Wallet receipts often omit a stable card identifier. Let the owner verify the account.
+    result.reasonCodes.push('wallet_receipt_review');
+  }
   const originalReference=text.match(/(?:original(?: transaction)? reference|مرجع العملية الأصلية|مرجع العملية الاصلية)\s*[:#]?\s*([A-Za-z0-9-]{6,80})/iu);
   if(originalReference && ['refund','reversal'].includes(result.subtype)) result.originalProviderReference=originalReference[1];
   const referenceText=originalReference ? text.slice(0,originalReference.index)+text.slice(originalReference.index+originalReference[0].length) : text;

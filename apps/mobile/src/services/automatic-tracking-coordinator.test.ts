@@ -550,6 +550,13 @@ describe('automatic tracking coordinator', () => {
     ],
     [
       'android_notification',
+      'com.samsung.android.spay',
+      'Merchant: QA Market Status: Approved Amount: AED 34.00',
+      'AED',
+      -3400
+    ],
+    [
+      'android_notification',
       'com.synthetic.bank',
       'Apple Pay purchase AED 16.00 at HOUSE OF TEA CAFETERIA',
       'AED',
@@ -609,7 +616,12 @@ describe('automatic tracking coordinator', () => {
           {
             currency,
             amountMinor,
-            classification: { disposition: 'capture_candidate' }
+            classification: {
+              disposition:
+                sender === 'com.samsung.android.spay'
+                  ? 'review'
+                  : 'capture_candidate'
+            }
           }
         ]
       });
