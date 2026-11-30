@@ -17,7 +17,8 @@ const patchSchema = z
   .object({
     expectedVersion: z.number().int().positive(),
     reason: z.literal('Mobile edit'),
-    kind: z.enum(['expense', 'income']).optional(),
+    kind: z.enum(['expense', 'income', 'transfer']).optional(),
+    destinationAccountId: z.string().uuid().optional(),
     amountMinor: z.number().int().safe().nonnegative().optional(),
     accountId: z.string().uuid().optional(),
     categoryId: z.string().uuid().nullable().optional(),

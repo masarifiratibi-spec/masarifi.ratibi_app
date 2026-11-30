@@ -110,6 +110,19 @@ interface ReconciliationRow extends QueryResultRow {
 const digest = (value: string): string =>
   `sha256:${createHash('sha256').update(value).digest('hex')}`;
 
+const projectedAccountRoles = `case when t.kind='transfer' and t.fee_minor=0 and t.status='confirmed'
+    then (select account_id from public.transaction_postings where transaction_id=t.id
+      group by account_id having sum(amount_minor)<0 limit 1)
+    else (select account_id from public.transaction_postings where transaction_id=t.id
+      and posting_role in ('source','opening','refund','reversal','adjustment') order by created_at,id limit 1)
+    end source_account_id,
+  case when t.kind='transfer' and t.fee_minor=0 and t.status='confirmed'
+    then (select account_id from public.transaction_postings where transaction_id=t.id
+      group by account_id having sum(amount_minor)>0 limit 1)
+    else (select account_id from public.transaction_postings where transaction_id=t.id
+      and posting_role='destination' order by created_at,id limit 1)
+    end destination_account_id`;
+
 function transactionAccountRoles(
   kind: string,
   sourceAccountId: string | null | undefined,
@@ -483,11 +496,7 @@ export class LedgerRepository {
           t.note,t.occurred_at,t.source,t.reverses_transaction_id,t.version,t.deleted_at,
           t.undo_expires_at,
           private.ledger_account_ids(t.id) account_ids,
-          (select p.account_id from public.transaction_postings p where p.transaction_id=t.id
-            and p.posting_role in ('source','opening','refund','reversal','adjustment')
-            order by p.created_at,p.id limit 1) source_account_id,
-          (select p.account_id from public.transaction_postings p where p.transaction_id=t.id
-            and p.posting_role='destination' order by p.created_at,p.id limit 1) destination_account_id,
+          ${projectedAccountRoles},
           coalesce((select max(b.ledger_version) from public.account_balances b
             join public.accounts a on a.id=b.account_id where a.user_id=$1),0)::text ledger_version
         from public.transactions t
@@ -552,11 +561,7 @@ export class LedgerRepository {
           t.note,t.occurred_at,t.source,t.reverses_transaction_id,t.version,t.deleted_at,
           t.undo_expires_at,
           private.ledger_account_ids(t.id) account_ids,
-          (select p.account_id from public.transaction_postings p where p.transaction_id=t.id
-            and p.posting_role in ('source','opening','refund','reversal','adjustment')
-            order by p.created_at,p.id limit 1) source_account_id,
-          (select p.account_id from public.transaction_postings p where p.transaction_id=t.id
-            and p.posting_role='destination' order by p.created_at,p.id limit 1) destination_account_id,
+          ${projectedAccountRoles},
           coalesce((select max(b.ledger_version) from public.account_balances b
             join public.accounts a on a.id=b.account_id where a.user_id=$2),0)::text ledger_version,
           coalesce((select jsonb_agg(jsonb_build_object('id',p.id,'accountId',p.account_id,
@@ -617,11 +622,7 @@ export class LedgerRepository {
             t.category_id,t.title,t.merchant,t.payment_method,t.note,t.occurred_at,t.source,
             t.reverses_transaction_id,t.version,t.deleted_at,t.undo_expires_at,
             private.ledger_account_ids(t.id) account_ids,
-            (select p.account_id from public.transaction_postings p where p.transaction_id=t.id
-              and p.posting_role in ('source','opening','refund','reversal','adjustment')
-              order by p.created_at,p.id limit 1) source_account_id,
-            (select p.account_id from public.transaction_postings p where p.transaction_id=t.id
-              and p.posting_role='destination' order by p.created_at,p.id limit 1) destination_account_id
+            ${projectedAccountRoles}
           from public.transactions t where t.user_id=$1
             and exists(select 1 from public.transaction_postings p
               where p.transaction_id=t.id and p.account_id=$2)
@@ -1170,6 +1171,17 @@ export class LedgerRepository {
       ledgerVersion: Number(row.ledger_version),
       reconciledAt: row.reconciled_at?.toISOString() ?? null,
     }));
+    let transferAccounts: { source?: string; destination?: string } | undefined;
+    if (transaction.kind === 'transfer' && transaction.status === 'confirmed' && Number(transaction.fee_minor) === 0) {
+      const totals = new Map<string, bigint>();
+      for (const posting of postings) {
+        totals.set(posting.account_id, (totals.get(posting.account_id) ?? 0n) + BigInt(posting.amount_minor));
+      }
+      transferAccounts = {
+        source: [...totals].find(([, total]) => total < 0n)?.[0],
+        destination: [...totals].find(([, total]) => total > 0n)?.[0],
+      };
+    }
     const summary = {
       id: transaction.id,
       kind: transaction.kind,
@@ -1179,10 +1191,12 @@ export class LedgerRepository {
       accountIds,
       ...transactionAccountRoles(
         transaction.kind,
-        postings.find((row) =>
-          ['source', 'opening', 'refund', 'reversal', 'adjustment'].includes(row.posting_role),
-        )?.account_id,
-        postings.find((row) => row.posting_role === 'destination')?.account_id,
+        ['income', 'expense'].includes(transaction.kind) ? accountIds[0] :
+          transferAccounts?.source ?? postings.find((row) =>
+            ['source', 'opening', 'refund', 'reversal', 'adjustment'].includes(row.posting_role)
+          )?.account_id,
+        transaction.kind === 'income' ? accountIds[0] :
+          transferAccounts?.destination ?? postings.find((row) => row.posting_role === 'destination')?.account_id,
       ),
       feeMinor: Number(transaction.fee_minor),
       categoryId: transaction.category_id,
@@ -1228,11 +1242,7 @@ export class LedgerRepository {
       >(
         `select id,kind,status,amount_minor,fee_minor,btrim(currency_code::text) currency,category_id,title,
        merchant,payment_method,note,occurred_at,source,reverses_transaction_id,version,deleted_at,undo_expires_at,
-       (select p.account_id from public.transaction_postings p where p.transaction_id=t.id
-         and p.posting_role in ('source','opening','refund','reversal','adjustment')
-         order by p.created_at,p.id limit 1) source_account_id,
-       (select p.account_id from public.transaction_postings p where p.transaction_id=t.id
-         and p.posting_role='destination' order by p.created_at,p.id limit 1) destination_account_id
+       ${projectedAccountRoles}
        from public.transactions t where id=$1`,
         [transactionId],
       )
@@ -1254,8 +1264,8 @@ export class LedgerRepository {
       accountIds,
       ...transactionAccountRoles(
         transaction.kind,
-        transaction.source_account_id,
-        transaction.destination_account_id,
+        ['income','expense'].includes(transaction.kind) ? accountIds[0] : transaction.source_account_id,
+        transaction.kind === 'income' ? null : transaction.destination_account_id,
       ),
       feeMinor: Number(transaction.fee_minor),
       categoryId: transaction.category_id,

@@ -993,9 +993,22 @@ it('sends the selected Shopping system key as its existing database UUID', async
   });
 });
 
-it.each(['income', 'expense'] as const)(
-  'corrects a manual transaction to %s through one versioned PATCH',
-  async (kind) => {
+const transactionReclassifications = [
+  ['manual', 'income'],
+  ['manual', 'expense'],
+  ['voice', 'income'],
+  ['voice', 'expense'],
+  ['automatic', 'income'],
+  ['automatic', 'expense'],
+  ['tracking-import', 'income'],
+  ['tracking-import', 'expense'],
+  ['platform_assisted', 'income'],
+  ['platform_assisted', 'expense']
+] as const;
+
+it.each(transactionReclassifications)(
+  'corrects a %s transaction to %s through one versioned PATCH',
+  async (source, kind) => {
     const storage = useEditStorage();
     const priorKind = kind === 'income' ? 'expense' : 'income';
     const nextCategory = categoryId;
@@ -1013,7 +1026,7 @@ it.each(['income', 'expense'] as const)(
       init?.method === 'PATCH'
         ? response(
             mutation(
-              summary(transactionId, { kind, categoryId: nextCategory }),
+              summary(transactionId, { kind, categoryId: nextCategory, source }),
               [
                 ...posting(priorKind === 'income'),
                 {
@@ -1027,7 +1040,7 @@ it.each(['income', 'expense'] as const)(
           )
         : response(
             detail(
-              summary(transactionId, { kind: priorKind }),
+              summary(transactionId, { kind: priorKind, source }),
               posting(priorKind === 'income')
             )
           )
@@ -1045,7 +1058,11 @@ it.each(['income', 'expense'] as const)(
       title: 'Groceries',
       occurredAt: Date.parse(occurredAt)
     });
-    expect(result.value).toMatchObject({ id: transactionId, type: kind });
+    expect(result.value).toMatchObject({
+      id: transactionId,
+      type: kind,
+      source: source === 'tracking-import' ? 'automatic' : source
+    });
     const patches = request.mock.calls.filter(
       ([, init]) => init?.method === 'PATCH'
     );
@@ -1062,6 +1079,33 @@ it.each(['income', 'expense'] as const)(
     storage.close();
   }
 );
+
+it.each(['manual', 'voice', 'tracking-import'])('sends one versioned transfer edit for %s', async (source) => {
+  const storage = useEditStorage();
+  try {
+    const transfer = summary(transactionId, {
+      kind: 'transfer', source, sourceAccountId: accountId, destinationAccountId: destinationId,
+      accountIds: [accountId, destinationId], categoryId: null
+    });
+    const request = jest.fn(async (_url, init) => init?.method === 'PATCH'
+      ? response(mutation(transfer, [
+          ...detail().postings,
+          { ...detail().postings[0], id: '40000000-0000-4000-8000-000000000002', postingRole: 'adjustment', amountMinor: 1000 },
+          { ...detail().postings[0], id: '40000000-0000-4000-8000-000000000003', postingRole: 'source', amountMinor: -1000 },
+          { ...detail().postings[0], id: '40000000-0000-4000-8000-000000000004', postingRole: 'destination', accountId: destinationId, amountMinor: 1000 },
+        ])) : response(detail(summary(transactionId, { source }))));
+    const service = createLiveLedgerService({ baseUrl: 'https://api.test', request });
+    const result = await service.updateTransaction(transactionId, {
+      type: 'transfer', amountMinor: 1000, currencyCode: 'SAR', accountId,
+      destinationAccountId: destinationId, title: 'Groceries', occurredAt: Date.parse(occurredAt)
+    });
+    expect(result.value).toMatchObject({ id: transactionId, type: 'transfer', accountId, destinationAccountId: destinationId });
+    const changes = request.mock.calls.filter(([, init]) => init.method !== 'GET');
+    expect(changes).toHaveLength(1);
+    expect(changes[0][1].method).toBe('PATCH');
+    expect(JSON.parse(changes[0][1].body)).toMatchObject({ expectedVersion: 2, kind: 'transfer', destinationAccountId: destinationId });
+  } finally { storage.close(); }
+});
 
 it('keeps multiline notes out of the single-line edit audit reason', async () => {
   const storage = useEditStorage();

@@ -104,9 +104,14 @@ export const ledgerDetailSchema = z
   .strict()
   .superRefine(({ transaction, postings }, context) => {
     const accounts = new Set(transaction.accountIds);
+    const revised = postings.some((posting) => posting.postingRole === 'adjustment');
+    const totals = new Map<string, bigint>();
+    for (const posting of postings) {
+      totals.set(posting.accountId, (totals.get(posting.accountId) ?? 0n) + BigInt(posting.amountMinor));
+    }
     if (
       postings.length === 0 ||
-      postings.some((posting) => !accounts.has(posting.accountId)) ||
+      [...totals].some(([id, net]) => !accounts.has(id) && (!revised || net !== 0n)) ||
       transaction.accountIds.some(
         (accountId) =>
           !postings.some((posting) => posting.accountId === accountId)
@@ -121,7 +126,12 @@ export const ledgerDetailSchema = z
       (posting) => posting.postingRole === 'destination'
     );
     const fee = postings.find((posting) => posting.postingRole === 'fee');
-    if (transaction.kind === 'transfer') {
+    if (transaction.kind === 'transfer' && revised && transaction.feeMinor === 0 && transaction.status === 'confirmed') {
+      const amount = BigInt(transaction.amountMinor);
+      if (accounts.size !== 2 || totals.get(transaction.sourceAccountId) !== -amount ||
+          totals.get(transaction.destinationAccountId ?? '') !== amount)
+        context.addIssue({ code: z.ZodIssueCode.custom, message: 'invalid revised transfer postings' });
+    } else if (transaction.kind === 'transfer') {
       if (
         !source ||
         !destination ||
