@@ -110,6 +110,7 @@ const en = {
   'reports.pdf.open': 'Open PDF',
   'reports.pdf.share': 'Share PDF',
   'reports.pdf.retry': 'Retry',
+  'reports.pdf.requestRejected': 'The server rejected this report request. Your filters are saved.',
   'reports.pdf.failure':
     'Could not request the report email. Your filters were kept. Retry to continue.',
   'reports.pdf.accountUnsupported':

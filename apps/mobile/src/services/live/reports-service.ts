@@ -199,6 +199,11 @@ export function createLiveReportsService(
       object(value).code === 'REPORT_RECIPIENT_UNVERIFIED'
     )
       throw new ReportsApiError('report_recipient_unverified');
+    if (
+      response.status === 400 && method === 'POST' && path === '/api/v1/reports' &&
+      body && object(body).format === 'pdf' && object(body).delivery === 'email' &&
+      value && typeof value === 'object' && 'code' in value && value.code === 'VALIDATION_FAILED'
+    ) throw new ReportsApiError('report_request_rejected');
     if (!response.ok)
       throw new ReportsApiError(
         response.status === 401
