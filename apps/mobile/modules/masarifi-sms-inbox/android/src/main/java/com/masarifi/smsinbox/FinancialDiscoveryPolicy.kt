@@ -46,6 +46,11 @@ internal class FinancialDiscoveryPolicy private constructor(
     val text = normalize(raw).replace(Regex("\\byou have received\\b"), "transfer received")
     val country = providers.firstOrNull { (strings(it.optJSONArray("packages"))+strings(it.optJSONArray("senders"))).any { source -> source.equals(sender,ignoreCase=true) } }
       ?.optString("country")
+    val validWalletHeading by lazy {
+      val heading = Regex("""^(.{1,160}?)\s+date\s*:""").find(text)?.groupValues?.get(1)?.trim()
+      heading != null &&
+        heading.any(Char::isLetter) && !Regex("""^(?:samsung (?:wallet|pay)|recent transactions)(?:\s|$)|^wallet$""").containsMatchIn(heading)
+    }
     val matched = rules.filter { rule ->
       rule.optBoolean("enabled") &&
         mapOf("countries" to country, "providers" to sender, "channels" to channel, "locales" to null)
@@ -54,7 +59,8 @@ internal class FinancialDiscoveryPolicy private constructor(
           } } &&
         strings(rule.getJSONArray("any")).any { phrase(text, it) } &&
         strings(rule.optJSONArray("all")).all { phrase(text, it) } &&
-        strings(rule.optJSONArray("not")).none { phrase(text, it) }
+        strings(rule.optJSONArray("not")).none { phrase(text, it) } &&
+        (rule.optString("ruleKey") != "action.samsung_wallet.approved_en_header" || validWalletHeading)
     }
     if (Regex("\\b(?:use|enter|verification|security|one[ -]time)\\s+(?:the\\s+)?(?:code|password)\\b[^\\n]{0,40}[0-9]{4,8}\\b").containsMatchIn(text) || marketing.containsMatchIn(text) || matched.any {
       it.optString("family") == "exclusion" || it.getJSONObject("effects").optString("disposition") == "ignore"

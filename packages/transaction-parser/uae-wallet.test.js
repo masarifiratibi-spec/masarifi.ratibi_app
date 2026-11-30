@@ -55,3 +55,25 @@ test('known UAE bank packages retain supported receipts and never treat OTP as p
   }
   assert.equal(parse('Paid AED 34.00 at QA Market').classification.disposition, 'review');
 });
+
+
+test('captures approved Samsung receipts with the merchant in the header and a UAE date on its own line', () => {
+  const cardAndStatus = 'Card name: QA Debit Mastercard\nStatus: Approved';
+  for (const [merchant, printedDate, amount, utc] of [
+    ['QA Shop', '26/11/2026 5:24:30 pm', 3400, '2026-11-26T13:24:30.000Z'],
+    ['QA Services', '22/11/2026 7:56:24 am', 8200, '2026-11-22T03:56:24.000Z']
+  ]) {
+    const text = [merchant, 'Date: ' + printedDate, cardAndStatus, 'Amount: AED ' + (amount / 100).toFixed(2)].join('\n');
+    const capture = parse(text);
+    assert.equal(capture.strong, true);
+    assert.equal(capture.classification.merchant, merchant);
+    assert.equal(capture.classification.amountMinor, amount);
+    assert.equal(capture.classification.currency, 'AED');
+    assert.equal(capture.classification.occurredAt, utc);
+    assert.equal(capture.classification.disposition, 'review');
+    assert.equal(parse(text, 'other.app').strong, false);
+    assert.equal(parse(text.replace(merchant, 'Samsung Wallet')).strong, false);
+    assert.equal(parse(text.replace(cardAndStatus, '')).strong, false);
+  }
+  assert.equal(parse('Recent transactions\nQA Shop\nAED 34.00\n26/11/2026 5:24:30 pm').strong, false);
+});

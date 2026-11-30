@@ -539,32 +539,44 @@ describe('automatic tracking coordinator', () => {
       'FlexiblePay',
       'Your FlexiblePay card ending with 4753 has been used for USD 5.25 at ANTHROPIC +14152360599 US. Avl. Bal. is USD 17.95',
       'USD',
-      -525
+      -525,
+      null
     ],
     [
       'android_notification',
       'com.samsung.android.spay',
       'Paid AED 16.00 at HOUSE OF TEA CAFETERIA',
       'AED',
-      -1600
+      -1600,
+      null
     ],
     [
       'android_notification',
       'com.samsung.android.spay',
       'Merchant: QA Market Status: Approved Amount: AED 34.00',
       'AED',
-      -3400
+      -3400,
+      null
+    ],
+    [
+      'android_notification',
+      'com.samsung.android.spay',
+      'Date: 22/11/2026 7:56:24 am Card name: QA Debit Mastercard Status: Approved Amount: AED 82.00',
+      'AED',
+      -8200,
+      'QA Services'
     ],
     [
       'android_notification',
       'com.synthetic.bank',
       'Apple Pay purchase AED 16.00 at HOUSE OF TEA CAFETERIA',
       'AED',
-      -1600
+      -1600,
+      null
     ]
   ] as const)(
     'durably queues one %s receipt from %s and deduplicates a repeated read',
-    async (channel, sender, text, currency, amountMinor) => {
+    async (channel, sender, text, currency, amountMinor, merchantHeading) => {
       const context = setup({ prepare: prepareFinancialMessageImport });
       context.setOnline(false);
       context.dependencies.listCachedAccounts.mockResolvedValue([
@@ -596,9 +608,11 @@ describe('automatic tracking coordinator', () => {
               {
                 key: 'receipt-1',
                 packageName: sender,
-                title: 'Wallet',
+                title: merchantHeading ?? 'Wallet',
                 text,
-                postedAt: 100,
+                postedAt: merchantHeading
+                  ? Date.parse('2026-11-22T03:57:00.000Z')
+                  : 100,
                 capturePolicy: 'default_account_nominal_v1',
                 captureActivatedAt: 0
               }
@@ -626,6 +640,12 @@ describe('automatic tracking coordinator', () => {
         ]
       });
       expect(queued.pending[0].submission.events).toHaveLength(1);
+      if (merchantHeading) {
+        expect(queued.pending[0].submission.events[0]).toMatchObject({
+          merchant: merchantHeading,
+          occurredAt: '2026-11-22T03:56:24.000Z'
+        });
+      }
       expect(context.tracking.submitImport).not.toHaveBeenCalled();
     }
   );

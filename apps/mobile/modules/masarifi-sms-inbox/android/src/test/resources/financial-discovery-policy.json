@@ -464,6 +464,28 @@
         "subtype": "purchase",
         "status": "completed"
       }
+    },
+    {
+      "ruleKey": "action.samsung_wallet.approved_en_header",
+      "family": "action",
+      "enabled": true,
+      "priority": 758,
+      "channels": ["android_notification"],
+      "providers": ["com.samsung.android.spay"],
+      "any": ["status: approved"],
+      "all": ["date:", "card name:", "amount:"],
+      "not": [
+        "approve this",
+        "approval required",
+        "payment request",
+        "card activation",
+        "not approved"
+      ],
+      "effects": {
+        "direction": "outgoing",
+        "subtype": "purchase",
+        "status": "completed"
+      }
     }
   ],
   "currencies": [

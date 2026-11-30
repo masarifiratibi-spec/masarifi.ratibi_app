@@ -22,6 +22,16 @@ class FinancialDiscoveryPolicyTest {
     }
   }
 
+  @Test fun samsungReceiptCanUseTheMerchantAsItsHeading() {
+    val policy = policy()
+    val wallet = "com.samsung.android.spay"
+    val fields = "Date: 26/11/2026 5:24:30 pm Card name: QA Debit Mastercard Status: Approved Amount: AED 34.00"
+    assertTrue(policy.isStrong("QA Market " + fields, wallet))
+    assertFalse(policy.isStrong("Samsung Wallet " + fields, wallet))
+    assertFalse(policy.isStrong("QA Market " + fields, "example.other.wallet"))
+    assertFalse(policy.isStrong("Recent transactions QA Market AED 34.00", wallet))
+  }
+
   @Test fun nominalBalanceNoticesRequireMoneyAndRespectExclusions() {
     val nominal = FinancialDiscoveryPolicy.parse(org.json.JSONObject(javaClass.getResource("/financial-discovery-policy.json")!!.readText())
       .put("nominal",true).put("sourceAdmissionPolicy","financial_content_v1").toString())!!

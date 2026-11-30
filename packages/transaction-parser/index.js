@@ -88,10 +88,17 @@ function phraseMatches(text, phrase) {
       : escape(word)).join(' ');
   return new RegExp(`(?<![\\p{L}])${pattern}(?![\\p{L}])`, 'u').test(text);
 }
+function samsungReceiptMerchantHeading(text) {
+  const heading = text.match(/^(.{1,160}?)\s+date\s*:/iu)?.[1].trim();
+  if (!heading || !/\p{L}/u.test(heading) ||
+      /^(?:samsung (?:wallet|pay)|recent transactions)(?:\s|$)|^wallet$/iu.test(heading)) return null;
+  return heading;
+}
 function applies(rule, input, text) {
   return rule.enabled && [['countries', input.country], ['locales', input.locale], ['providers', input.sender], ['channels', input.channel]]
     .every(([key, v]) => !rule[key]?.length || v && rule[key].some(s => s.toLowerCase() === v.toLowerCase())) &&
-    rule.any.some(p => phraseMatches(text, p)) && (rule.all || []).every(p => phraseMatches(text, p)) && !(rule.not || []).some(p => phraseMatches(text, p));
+    rule.any.some(p => phraseMatches(text, p)) && (rule.all || []).every(p => phraseMatches(text, p)) && !(rule.not || []).some(p => phraseMatches(text, p)) &&
+    (rule.ruleKey !== 'action.samsung_wallet.approved_en_header' || Boolean(samsungReceiptMerchantHeading(text)));
 }
 function minorUnits(raw, scale) {
   if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(raw)) return null;
@@ -258,7 +265,9 @@ function classifyFinancialMessage(input, snapshot = defaultSnapshot) {
   result.merchant=merchant ? merchant.replace(/(?:[.;،]\s*|\s+)(?:never share|do not share|don't share|لا تشارك|لا تفصح)[\s\S]*$/iu,'').replace(/[.,\s]+$/,'').slice(0,160) : null;
   if (action?.ruleKey.startsWith('action.samsung_wallet.approved_')) {
     const merchantField = text.match(/(?:^|\s)(?:merchant|التاجر)\s*:\s*(.+?)(?=\s+(?:card name|status|amount|date|reference|اسم البطاقة|الحالة|المبلغ|التاريخ|الرقم المرجعي)\s*:|$)/iu);
-    result.merchant = merchantField?.[1].trim().slice(0,160) || null;
+    result.merchant = action.ruleKey === 'action.samsung_wallet.approved_en_header'
+      ? samsungReceiptMerchantHeading(text)
+      : merchantField?.[1].trim().slice(0,160) || null;
   }
   if (input.channel === 'android_notification' && input.sender?.toLowerCase() === 'com.samsung.android.spay' &&
       snapshot.providers?.some(provider => provider.packages.includes('com.samsung.android.spay')) &&
