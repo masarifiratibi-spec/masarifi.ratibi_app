@@ -1763,6 +1763,7 @@ const en = {
   'planning.salary.setup': 'Salary setup',
   'planning.salary.review': 'Salary receipt review',
   'planning.salary.noEligibleIncome': 'No matching income in the loaded transactions. Record income in the salary receiving account to confirm it.',
+  'planning.salary.received': 'Salary received',
   'planning.salary.recordIncome': 'Record income',
   'planning.salary.selectRecordedIncome':
     'Choose a recorded income to confirm salary receipt.',

@@ -427,34 +427,6 @@ export function addMonthsClamped(
   );
 }
 
-export function applyMonthlySalarySchedule(
-  cycle: SalaryCycle,
-  profile: SalaryProfile | null | undefined,
-  today: LocalDate
-): SalaryCycle {
-  if (profile?.frequency !== 'monthly' || profile.id !== cycle.profileId) return cycle;
-  const day = profile.salaryDay;
-  const previous = cycle.projectedNextSalaryDate;
-  if (previous && previous >= today && previous === addMonthsClamped(previous, 0, day)) return cycle;
-
-  // A generated receipt keeps its original due date even after the profile changes.
-  const thisMonth = addMonthsClamped(today, 0, day);
-  const payday = thisMonth < today ? addMonthsClamped(today, 1, day) : thisMonth;
-  const days = daysBetween(today, payday);
-  const balance = cycle.remaining;
-  let suggestedDaily = balance;
-  if (balance.status === 'available') {
-    const amount = balance.value.minorUnits;
-    if (amount < 0) suggestedDaily = unavailable('balance_negative');
-    else if (!days) suggestedDaily = unavailable('cycle_elapsed');
-    else suggestedDaily = {
-      ...balance,
-      value: { ...balance.value, minorUnits: Math.floor(amount / days) }
-    };
-  }
-  return { ...cycle, projectedNextSalaryDate: payday, daysRemaining: days, suggestedDaily };
-}
-
 export function daysBetween(start: LocalDate, end: LocalDate): number {
   const left = Date.parse(`${start}T00:00:00Z`);
   const right = Date.parse(`${end}T00:00:00Z`);

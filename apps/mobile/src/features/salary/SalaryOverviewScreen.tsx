@@ -2,6 +2,11 @@ import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefresh
 import { StyledText } from '@/components/StyledText';
 import { hasReadableSnapshot } from '@/services/read-snapshot';
 import React from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { readMonthlyPlan, postMonthlyIncome } from './monthly-salary-plan';
+import { invalidateCoreFinanceScopes, readForQueryOwner } from '@/features/core-finance/core-finance-queries';
+import { financialPlanningService } from '@/services/financial-planning-service';
+import { useAppShellStore } from '@/state/app-shell';
 import { PixelRatio, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import Svg, {
@@ -17,7 +22,7 @@ import { StateView } from '@/design-system/components/feedback/StateView';
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
 import { DesignIcon } from '@/design-system/icons';
 import { colorTokens, elevation, spacing } from '@/design-system/tokens';
-import { applyMonthlySalarySchedule, type Calculation } from '@/domain/financial-planning';
+import type { Calculation } from '@/domain/financial-planning';
 import type { MoneyValue } from '@/domain/core-finance';
 import { localDateInTimeZone } from '@/domain/financial-period';
 import {
@@ -34,15 +39,7 @@ import { useSensitiveVisibility } from '@/state/SensitiveVisibilityProvider';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 import { formatMinorAmount } from '@/utils/format-financial-value';
-import { PlanningArchiveAction } from '@/features/financial-planning/PlanningArchiveAction';
 import { useSalaryOverview, useSalaryProfile } from './salary-queries';
-
-function SalaryArchiveAction({ id }: { id: string }) {
-  const profile = useSalaryProfile();
-  const item = profile.data;
-  if (profile.isError || !item || item.id !== id || item.status === 'archived') return null;
-  return <PlanningArchiveAction kind="salary" id={id} version={item.version} name={item.sourceName} />;
-}
 
 /* ─── Helpers ─────────────────────────────────────────────────────────── */
 
@@ -80,7 +77,55 @@ export function SalaryOverviewScreen() {
   const timeZone = usePreferenceStore((state) => state.timeZone);
   const today = localDateInTimeZone(Date.now(), timeZone);
   const query = useSalaryOverview(today, timeZone);
-  const profile = useSalaryProfile().data;
+  const profileQuery = useSalaryProfile();
+  const profile = profileQuery.data;
+  const owner = useAppShellStore(state => state.session?.userId ?? null);
+  const client = useQueryClient();
+  const monthly = profile?.frequency === 'monthly' && profile.status === 'active';
+  const plan = useQuery({
+    queryKey: ['planning', 'monthly-salary', owner, profile?.id, profile?.version, today, timeZone, query.data?.startReceiptId],
+    enabled: monthly,
+    queryFn: ({ signal }) => readForQueryOwner(owner, () => readMonthlyPlan(profile!, today, timeZone, signal, query.data?.startReceiptId))
+  });
+  const received = Boolean(plan.data?.received);
+  const confirm = useMutation({
+    retry: false,
+    mutationFn: async () => {
+      if (!profile || received) return;
+      const fresh = await plan.refetch({ throwOnError: true });
+      if (!fresh.data || fresh.data.received || (useAppShellStore.getState().session?.userId ?? null) !== owner) return;
+      if (fresh.data.ambiguous) {
+        router.push('/salary/receipt/select');
+        return;
+      }
+      const latest = await query.refetch({ throwOnError: true });
+      if (latest.data?.startReceiptId !== query.data?.startReceiptId) {
+        const updated = await readMonthlyPlan(profile, today, timeZone, undefined, latest.data?.startReceiptId);
+        if (updated.received) return;
+      }
+      const existing = fresh.data.posted;
+      const result = existing ? undefined : await postMonthlyIncome(profile, today, timeZone);
+      const income = existing ?? result?.value;
+      if ((useAppShellStore.getState().session?.userId ?? null) !== owner) return;
+      if (income?.syncStatus === 'pending') throw new Error('Income pending sync');
+      if (income && fresh.data.expected) {
+        const linked = await financialPlanningService.getSalaryReceiptReview(income.id);
+        if (!linked || linked.status === 'undone') {
+          await financialPlanningService.confirmSalaryReceipt({
+            salaryProfileId: profile.id, transactionId: income.id, expectedOccurrenceDate: fresh.data.expected,
+            receivedDate: localDateInTimeZone(income.occurredAt, timeZone), timeZone
+          }, `salary-confirm:${profile.id}:${today.slice(0, 7)}`);
+        }
+      }
+      return result;
+    },
+    onSuccess: async result => {
+      if ((useAppShellStore.getState().session?.userId ?? null) !== owner) return;
+      if (result) await invalidateCoreFinanceScopes(client, result.affectedScopes);
+      await Promise.all([plan.refetch(), query.refetch()]);
+    },
+    onError: () => { void plan.refetch(); }
+  });
   const hideBalances = usePreferenceStore((state) => state.hideBalances);
   const { revealed } = useSensitiveVisibility();
   const theme = useTheme();
@@ -89,13 +134,17 @@ export function SalaryOverviewScreen() {
   const direction = locale === 'ar' ? 'rtl' : storedDirection;
   const largeText = PixelRatio.getFontScale() >= 1.25;
 
-  const data = query.data && applyMonthlySalarySchedule(query.data, profile, today);
-  const pending = !data && (query.isPending || query.isLoading);
+  const cycle = query.data;
+  const data = monthly && cycle ? (plan.data ? { ...cycle, ...plan.data, profileId: profile.id } : undefined) : cycle;
+  const pending = !data && (query.isPending || (monthly && plan.isPending));
   const needsSetup =
     data !== undefined && data.dataState !== 'offline' && !data.profileId;
   const offlineWithoutProfile = data?.dataState === 'offline' && !data.profileId;
-  const readFailed = !pending && (!hasReadableSnapshot(query) || (offlineWithoutProfile && query.isError));
-  const retryRead = () => { void query.refetch({ cancelRefetch: false }); };
+  const readFailed = !pending && (!hasReadableSnapshot(query) || (monthly && plan.isError && !plan.data) || (offlineWithoutProfile && query.isError));
+  const retryRead = () => {
+    void query.refetch({ cancelRefetch: false });
+    if (monthly) void plan.refetch({ cancelRefetch: false });
+  };
   const money = (calc?: Calculation<MoneyValue>) =>
     calc === undefined
       ? '—'
@@ -193,39 +242,29 @@ export function SalaryOverviewScreen() {
             nextSalaryDate={nextSalaryDate}
           />
 
-          {data?.profileId ? (
-            <>
+          {monthly && plan.isError ? (
+            <PlanningState state="error" onRetry={() => { void plan.refetch(); }} />
+          ) : null}
+          {confirm.isError && !received ? <StyledText accessibilityRole="alert">{translate('planning.state.error')}</StyledText> : null}
+          <View style={[styles.salaryActions, { flexDirection: direction === 'rtl' ? 'row-reverse' : 'row' }]}>
+            {data?.profileId ? (
               <ActionButton
-                label={translate('planning.salary.confirmReceipt')}
-                onPress={() => router.push('/salary/receipt/select')}
+                label={translate(received ? 'planning.salary.received' : 'planning.salary.confirmReceipt')}
+                disabled={!profile || profileQuery.isError || (monthly && (received || !plan.data || plan.isError || profileQuery.isError || query.isError || data.dataState === 'offline'))}
+                loading={confirm.isPending}
+                onPress={() => monthly ? confirm.mutate() : router.push('/salary/receipt/select')}
                 variant="secondary"
+                style={styles.actionHalf}
               />
-              {data.startReceiptId ? (
-                <ActionButton
-                  label={translate('planning.salary.review')}
-                  onPress={() =>
-                    router.push(`/salary/receipt/${data.startReceiptId}`)
-                  }
-                  variant="secondary"
-                />
-              ) : null}
-            </>
-          ) : null}
-
-          <ActionButton
-            disabled={!data}
-            label={translate(
-              needsSetup
-                ? 'planning.salary.setup'
-                : 'planning.salary.editSettings'
-            )}
-            onPress={() => router.push('/salary/profile')}
-            style={styles.primaryAction}
-            labelStyle={styles.primaryActionLabel}
-          />
-          {data?.profileId && data.dataState !== 'offline' && !query.isError ? (
-            <SalaryArchiveAction id={data.profileId} />
-          ) : null}
+            ) : null}
+            <ActionButton
+              disabled={!data || confirm.isPending}
+              label={translate(needsSetup ? 'planning.salary.setup' : 'planning.salary.editSettings')}
+              onPress={() => router.push('/salary/profile')}
+              style={[styles.primaryAction, styles.actionHalf]}
+              labelStyle={styles.primaryActionLabel}
+            />
+          </View>
         </View>
       )}
     </PlanningScreen>
@@ -601,6 +640,8 @@ const styles = StyleSheet.create({
     lineHeight: 27,
     maxWidth: '46%'
   },
+  salaryActions: { gap: spacing.sm, alignItems: 'stretch' },
+  actionHalf: { flex: 1 },
   primaryAction: {
     backgroundColor: colorTokens.raw['00B8A6'],
     borderColor: colorTokens.raw['00B8A6'],

@@ -1,0 +1,90 @@
+import { financialPlanningService as planning } from '@/services/financial-planning-service';
+import { coreFinanceService as ledger } from '@/services/mocks/core-finance-service';
+import {
+  fixtureSalaryProfile,
+  fixtureSalaryTransaction
+} from '@/test-utils/financial-planning-fixtures';
+import {
+  monthlyPeriod,
+  postMonthlyIncome,
+  readMonthlyPlan
+} from './monthly-salary-plan';
+
+jest.mock('expo-crypto', () => ({
+  ...jest.requireActual('expo-crypto'),
+  digestStringAsync: async (_algorithm: string, text: string) =>
+    jest
+      .requireActual('node:crypto')
+      .createHash('sha256')
+      .update(text)
+      .digest('hex')
+}));
+
+const profile = {
+  ...fixtureSalaryProfile,
+  frequency: 'monthly' as const,
+  expectedAmountMinor: 510000,
+  salaryDay: 27,
+  automaticDetectionEnabled: false
+};
+const today = '2026-11-30';
+const zone = 'Asia/Riyadh';
+afterEach(() => jest.restoreAllMocks());
+
+it('plans from saved settings before any receipt and recomputes after an edit without posting income', async () => {
+  const expense = {
+    ...fixtureSalaryTransaction,
+    type: 'expense' as const,
+    occurredAt: Date.parse('2026-11-29T09:00:00Z'),
+    amountMinor: 2601
+  };
+  jest
+    .spyOn(ledger, 'listTransactions')
+    .mockResolvedValue({ items: [expense], nextCursor: null });
+  jest
+    .spyOn(planning, 'listObligations')
+    .mockResolvedValue({ items: [], nextCursor: null, total: 0 });
+  jest.spyOn(planning, 'listSalaryExpectedDates').mockResolvedValue([]);
+  const post = jest.spyOn(ledger, 'createTransaction');
+  const plan = await readMonthlyPlan(profile, today, zone);
+  expect(plan.projectedNextSalaryDate).toBe('2026-12-27');
+  expect(plan.remaining).toMatchObject({ value: { minorUnits: 507399 } });
+  expect(plan.suggestedDaily).toMatchObject({ value: { minorUnits: 18792 } });
+  const changed = await readMonthlyPlan(
+    { ...profile, salaryDay: 28, expectedAmountMinor: 520000 },
+    today,
+    zone
+  );
+  expect(changed.income).toMatchObject({ value: { minorUnits: 520000 } });
+  expect(changed.projectedNextSalaryDate).toBe('2026-12-28');
+  expect(post).not.toHaveBeenCalled();
+});
+
+it('posts the configured income with the same operation key after edits in the same month', async () => {
+  jest
+    .spyOn(ledger, 'listCategories')
+    .mockResolvedValue([
+      { id: 'salary', financialType: 'income', status: 'active' } as Awaited<
+        ReturnType<typeof ledger.listCategories>
+      >[number]
+    ]);
+  jest.spyOn(planning, 'getSalaryProfile').mockResolvedValue(profile);
+  const post = jest
+    .spyOn(ledger, 'createTransaction')
+    .mockResolvedValue({ value: fixtureSalaryTransaction, affectedScopes: [] });
+  await postMonthlyIncome(profile, today, zone);
+  await postMonthlyIncome({ ...profile, salaryDay: 28 }, today, zone);
+  expect(post.mock.calls[0][0]).toMatchObject({
+    type: 'income',
+    accountId: profile.receivingAccountId,
+    amountMinor: 510000
+  });
+  expect(post.mock.calls[1][1]).toBe(post.mock.calls[0][1]);
+});
+
+it('clamps monthly paydays across a short month and rolls over once on payday', () => {
+  expect(monthlyPeriod('2026-02-28', 31)).toEqual({
+    start: '2026-02-28',
+    next: '2026-03-31'
+  });
+});

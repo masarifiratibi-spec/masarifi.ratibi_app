@@ -472,8 +472,8 @@ it('uses the edited monthly payday when the pending receipt still has the old da
       }],
       [financialPlanningKeys.salaryProfile(), { ...fixtureSalaryProfile, salaryDay: 27, frequency: 'monthly' }]
     ]);
-    expect(screen.getByText('December 27, 2026')).toBeOnTheScreen();
-    expect(screen.getByText(/0\.03.*SAR/)).toBeOnTheScreen();
+    expect(await screen.findByText('December 27, 2026')).toBeOnTheScreen();
+    expect(screen.getAllByText(/12,000\.00.*SAR/).length).toBeGreaterThan(0);
     screen.unmount();
   } finally {
     now.mockRestore();
