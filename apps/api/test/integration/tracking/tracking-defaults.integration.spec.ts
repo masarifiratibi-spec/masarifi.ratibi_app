@@ -29,7 +29,7 @@ describeLiveDatabase('automatic database tracking defaults', () => {
        from public.user_keyword_rules where user_id=$1 and origin='default'`,
       [owner],
     );
-    expect(result.rows[0]).toEqual({ total: 113, ar: 52, en: 61 });
+    expect(result.rows[0]).toEqual({ total: 115, ar: 53, en: 62 });
   });
 
   it('returns every seeded default across pages sharing a PostgreSQL microsecond timestamp', async () => {
@@ -52,9 +52,9 @@ describeLiveDatabase('automatic database tracking defaults', () => {
       'select id from public.user_keyword_rules where user_id=$1',
       [owner],
     );
-    expect(expected.rows).toHaveLength(113);
+    expect(expected.rows).toHaveLength(115);
     expect(identifiers.sort()).toEqual(expected.rows.map((row) => row.id).sort());
-    expect(new Set(identifiers).size).toBe(113);
+    expect(new Set(identifiers).size).toBe(115);
   });
 
   it('seeds idempotently while retaining disabled defaults and custom wording', async () => {
@@ -76,7 +76,7 @@ describeLiveDatabase('automatic database tracking defaults', () => {
        from public.user_keyword_rules where user_id=$1`,
       [owner],
     );
-    expect(result.rows[0]).toEqual({ total: 114, purchase: false, custom: 1 });
+    expect(result.rows[0]).toEqual({ total: 116, purchase: false, custom: 1 });
   });
 
   it('restores from the active database pack and includes protected status wording', async () => {
@@ -96,10 +96,12 @@ describeLiveDatabase('automatic database tracking defaults', () => {
     expect(entries.get('purchase')).toBe(740);
     expect(entries.get('declined')).toBe(950);
     expect(entries.get('pending')).toBe(920);
+    expect(entries.get('status: approved')).toBe(759);
+    expect(entries.get('الحالة: تمت الموافقة')).toBe(759);
     expect(entries.get('شراء عبر نقاط بيع')).toBe(820);
     expect(entries.get('سدادك')).toBe(790);
     expect(entries.has('my custom purchase')).toBe(true);
-    expect(result.rows).toHaveLength(114);
+    expect(result.rows).toHaveLength(116);
   });
 
   it('backfills an existing empty profile and safely repeats the seed migration', async () => {
@@ -148,7 +150,7 @@ describeLiveDatabase('automatic database tracking defaults', () => {
           )
         ).rows;
         expect(second).toEqual(first);
-        expect(second).toHaveLength(113);
+        expect(second).toHaveLength(115);
         expect(second.find((row) => row.keyword === 'purchase')).toMatchObject({
           enabled: false,
           origin: 'custom',

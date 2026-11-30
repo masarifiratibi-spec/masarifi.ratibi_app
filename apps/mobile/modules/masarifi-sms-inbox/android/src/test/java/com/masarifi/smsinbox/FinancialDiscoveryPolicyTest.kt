@@ -4,6 +4,34 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class FinancialDiscoveryPolicyTest {
+  @Test fun samsungLabelledReceiptsRespectThePublishedSourceAndOptOut() {
+    val policy = policy()
+    val wallet = "com.samsung.android.spay"
+    val receipts = listOf(
+      "Merchant: QA Market Card name: QA debit Status: Approved Amount: AED 34.00",
+      "التاجر: متجر التجربة اسم البطاقة: بطاقة اختبار الحالة: تمت الموافقة المبلغ: ٣٤٫٠٠ درهم"
+    )
+    for (receipt in receipts) {
+      assertTrue(policy.knownPackage(wallet))
+      assertTrue(policy.isStrong(receipt, wallet))
+      assertFalse(policy.isStrong(receipt, "example.wallet"))
+      assertFalse(policy.isStrong(receipt, wallet, "android_sms"))
+      assertFalse(policy.isStrong("OTP 123456 " + receipt, wallet))
+      assertEquals(NotificationAdmission.DISCARD, notificationAdmission(
+        wallet,"com.masarifi.mobile",true,emptySet(),setOf(wallet),policy,receipt))
+    }
+  }
+
+  @Test fun samsungReceiptCanUseTheMerchantAsItsHeading() {
+    val policy = policy()
+    val wallet = "com.samsung.android.spay"
+    val fields = "Date: 26/11/2026 5:24:30 pm Card name: QA Debit Mastercard Status: Approved Amount: AED 34.00"
+    assertTrue(policy.isStrong("QA Market " + fields, wallet))
+    assertFalse(policy.isStrong("Samsung Wallet " + fields, wallet))
+    assertFalse(policy.isStrong("QA Market " + fields, "example.other.wallet"))
+    assertFalse(policy.isStrong("Recent transactions QA Market AED 34.00", wallet))
+  }
+
   @Test fun nominalBalanceNoticesRequireMoneyAndRespectExclusions() {
     val nominal = FinancialDiscoveryPolicy.parse(org.json.JSONObject(javaClass.getResource("/financial-discovery-policy.json")!!.readText())
       .put("nominal",true).put("sourceAdmissionPolicy","financial_content_v1").toString())!!

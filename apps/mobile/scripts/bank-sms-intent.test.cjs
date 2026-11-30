@@ -74,6 +74,22 @@ test('an explicit non-debit prevents a purchase posting and a fee waiver keeps t
   }
 });
 
+test('the iOS Bank SMS action recognizes a UAE Apple Pay purchase and resolves its matching AED account', () => {
+  const context = vm.createContext({});
+  vm.runInContext(bundleBankSmsParser(root), context);
+  const routing = {
+    accounts: [{ id: 'uae', type: 'bank', currency: 'AED', lastFour: '4242', automaticRouting: true }],
+    categories: [{ id: 'shopping', kind: 'expense' }],
+    preferences: { expenseId: 'shopping' }
+  };
+  const receipt = 'Apple Pay purchase AED 34.00 at QA Market card XX4242';
+  const parse = text => context.masarifiClassifyBankSms(text, captureAt, 'Asia/Dubai', routing);
+  assert.equal(parse(receipt)?.amountMinor, 3400);
+  assert.equal(parse(receipt)?.currency, 'AED');
+  assert.equal(parse(receipt)?.accountId, 'uae');
+  assert.equal(parse('OTP 123456 for ' + receipt), null);
+});
+
 test('the native capture pod reuses ClerkExpo’s single ClerkKit linkage', () => {
   const spec = readFileSync(
     join(root, 'modules/masarifi-bank-sms/ios/MasarifiBankSms.podspec'),

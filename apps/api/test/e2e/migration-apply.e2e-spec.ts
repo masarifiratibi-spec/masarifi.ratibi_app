@@ -344,6 +344,7 @@ describeLiveDatabase('migration application', () => {
       'finalize_import_session_before_notification_destination',
       'finalize_import_session_before_owner_context',
       'finalize_import_session_before_production',
+      'finalize_import_session_before_wallet_review',
       'finalize_import_session_legacy',
       'finalize_import_session_rules_base',
       'finalize_voice_session',
@@ -695,6 +696,23 @@ describeLiveDatabase('migration application', () => {
       { role: 'authenticated', allowed: false },
       { role: 'masarifi_api', allowed: false },
       { role: 'masarifi_worker', allowed: false },
+    ]);
+
+    const walletReviewGrants = await pool.query<{
+      role: string;
+      entry: boolean;
+      previous: boolean;
+    }>(
+      `select role,
+              has_function_privilege(role,'private.finalize_import_session(uuid,uuid)','EXECUTE') entry,
+              has_function_privilege(role,'private.finalize_import_session_before_wallet_review(uuid,uuid)','EXECUTE') previous
+       from unnest(array['anon','authenticated','masarifi_api','masarifi_worker']) as role order by role`,
+    );
+    expect(walletReviewGrants.rows).toEqual([
+      { role: 'anon', entry: false, previous: false },
+      { role: 'authenticated', entry: false, previous: false },
+      { role: 'masarifi_api', entry: false, previous: false },
+      { role: 'masarifi_worker', entry: true, previous: false },
     ]);
 
     const roles = await pool.query<{ name: string; login: boolean }>(

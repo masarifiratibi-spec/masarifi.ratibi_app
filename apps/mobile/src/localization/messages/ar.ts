@@ -1480,6 +1480,7 @@ const ar: MessageCatalog = {
   'tracking.reason.date_ambiguous': 'تاريخ المعاملة غير واضح',
   'tracking.reason.conflicting_direction':
     'يوجد تعارض بين بيانات الوارد والصادر',
+  'tracking.reason.wallet_receipt_review': 'راجع حساب البطاقة لدفعة Samsung Wallet',
   'tracking.reason.action_unknown': 'نوع المعاملة غير واضح',
   'tracking.reason.ambiguous_lifecycle': 'حالة المعاملة غير مؤكدة',
   'tracking.reason.multiple_obligations': 'قد تتطابق عدة التزامات',

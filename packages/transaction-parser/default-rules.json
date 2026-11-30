@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "engineVersion": "2.0.0",
-  "releaseId": "bundled-report-closure-2026-10-24",
-  "releaseNo": 4,
+  "releaseId": "bundled-uae-wallet-2026-11-30",
+  "releaseNo": 5,
   "aiEnabled": false,
   "discoveryContexts": [
     "transaction",
@@ -614,6 +614,100 @@
         "subtype": "generic_credit",
         "status": "completed"
       }
+    },
+    {
+      "ruleKey": "action.samsung_wallet.approved_en",
+      "family": "action",
+      "enabled": true,
+      "priority": 759,
+      "channels": [
+        "android_notification"
+      ],
+      "providers": [
+        "com.samsung.android.spay"
+      ],
+      "any": [
+        "status: approved"
+      ],
+      "all": [
+        "merchant:",
+        "amount:"
+      ],
+      "not": [
+        "approve this",
+        "approval required",
+        "payment request",
+        "card activation",
+        "not approved"
+      ],
+      "effects": {
+        "direction": "outgoing",
+        "subtype": "purchase",
+        "status": "completed"
+      }
+    },
+    {
+      "ruleKey": "action.samsung_wallet.approved_ar",
+      "family": "action",
+      "enabled": true,
+      "priority": 759,
+      "channels": [
+        "android_notification"
+      ],
+      "providers": [
+        "com.samsung.android.spay"
+      ],
+      "any": [
+        "الحالة: تمت الموافقة"
+      ],
+      "all": [
+        "التاجر:",
+        "المبلغ:"
+      ],
+      "not": [
+        "طلب موافقة",
+        "يرجى الموافقة",
+        "طلب دفع",
+        "تفعيل البطاقة",
+        "لم تتم الموافقة"
+      ],
+      "effects": {
+        "direction": "outgoing",
+        "subtype": "purchase",
+        "status": "completed"
+      }
+    },
+    {
+      "ruleKey": "action.samsung_wallet.approved_en_header",
+      "family": "action",
+      "enabled": true,
+      "priority": 758,
+      "channels": [
+        "android_notification"
+      ],
+      "providers": [
+        "com.samsung.android.spay"
+      ],
+      "any": [
+        "status: approved"
+      ],
+      "all": [
+        "date:",
+        "card name:",
+        "amount:"
+      ],
+      "not": [
+        "approve this",
+        "approval required",
+        "payment request",
+        "card activation",
+        "not approved"
+      ],
+      "effects": {
+        "direction": "outgoing",
+        "subtype": "purchase",
+        "status": "completed"
+      }
     }
   ],
   "providers": [
@@ -631,7 +725,58 @@
       "senders": [
         "ADCBAlert"
       ],
-      "packages": []
+      "packages": [
+        "com.adcb.bank",
+        "com.adcb.nexgen"
+      ]
+    },
+    {
+      "providerKey": "samsung_wallet",
+      "country": "AE",
+      "senders": [],
+      "packages": [
+        "com.samsung.android.spay"
+      ]
+    },
+    {
+      "providerKey": "enbd",
+      "country": "AE",
+      "senders": [],
+      "packages": [
+        "com.emiratesnbd.android"
+      ]
+    },
+    {
+      "providerKey": "fab",
+      "country": "AE",
+      "senders": [],
+      "packages": [
+        "com.fab.personalbanking"
+      ]
+    },
+    {
+      "providerKey": "adib",
+      "country": "AE",
+      "senders": [],
+      "packages": [
+        "com.adib.mobile"
+      ]
+    },
+    {
+      "providerKey": "dib",
+      "country": "AE",
+      "senders": [],
+      "packages": [
+        "com.dib.app"
+      ]
+    },
+    {
+      "providerKey": "mashreq",
+      "country": "AE",
+      "senders": [],
+      "packages": [
+        "com.vipera.ts.starter.MashreqAE"
+      ]
     },
     {
       "providerKey": "instapay",
