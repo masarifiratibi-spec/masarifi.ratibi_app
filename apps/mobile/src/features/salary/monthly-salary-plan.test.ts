@@ -92,3 +92,44 @@ it('clamps monthly paydays across a short month and rolls over once on payday', 
     next: '2026-03-31'
   });
 });
+
+it.each(['manual', 'voice', 'automatic'] as const)(
+  'subtracts spending but keeps other %s income outside the salary allowance',
+  async (source) => {
+    const base = {
+      ...fixtureSalaryTransaction,
+      source,
+      currencyCode: profile.currencyCode,
+      occurredAt: Date.parse('2026-11-30T08:00:00Z')
+    };
+    const expense = {
+      ...base,
+      id: 'expense',
+      type: 'expense' as const,
+      amountMinor: 100
+    };
+    const deposit = {
+      ...base,
+      id: 'other-income',
+      type: 'income' as const,
+      amountMinor: 200
+    };
+    const list = jest.spyOn(ledger, 'listTransactions');
+    jest
+      .spyOn(planning, 'listObligations')
+      .mockResolvedValue({ items: [], nextCursor: null, total: 0 });
+    jest.spyOn(planning, 'listSalaryExpectedDates').mockResolvedValue([]);
+    list.mockResolvedValueOnce({ items: [expense], nextCursor: null });
+    const beforeDeposit = await readMonthlyPlan(profile, today, zone);
+    list.mockResolvedValueOnce({ items: [expense, deposit], nextCursor: null });
+    const afterDeposit = await readMonthlyPlan(profile, today, zone);
+    expect(beforeDeposit.remaining).toMatchObject({
+      value: { minorUnits: 509900 }
+    });
+    expect(afterDeposit.remaining).toEqual(beforeDeposit.remaining);
+    expect(afterDeposit.suggestedDaily).toEqual(beforeDeposit.suggestedDaily);
+    expect(afterDeposit.income).toMatchObject({
+      value: { minorUnits: 510000 }
+    });
+  }
+);
