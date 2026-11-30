@@ -1762,6 +1762,8 @@ const en = {
   'planning.salary.editSettings': 'Edit salary settings',
   'planning.salary.setup': 'Salary setup',
   'planning.salary.review': 'Salary receipt review',
+  'planning.salary.noEligibleIncome': 'No matching income in the loaded transactions. Record income in the salary receiving account to confirm it.',
+  'planning.salary.recordIncome': 'Record income',
   'planning.salary.selectRecordedIncome':
     'Choose a recorded income to confirm salary receipt.',
   'planning.salary.loadMoreIncome': 'Show older income',

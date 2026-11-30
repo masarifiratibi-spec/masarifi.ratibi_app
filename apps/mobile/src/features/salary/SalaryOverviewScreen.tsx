@@ -17,7 +17,7 @@ import { StateView } from '@/design-system/components/feedback/StateView';
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
 import { DesignIcon } from '@/design-system/icons';
 import { colorTokens, elevation, spacing } from '@/design-system/tokens';
-import type { Calculation } from '@/domain/financial-planning';
+import { applyMonthlySalarySchedule, type Calculation } from '@/domain/financial-planning';
 import type { MoneyValue } from '@/domain/core-finance';
 import { localDateInTimeZone } from '@/domain/financial-period';
 import {
@@ -78,10 +78,9 @@ function formatLocalDate(isoDate: string, locale: string): string {
 
 export function SalaryOverviewScreen() {
   const timeZone = usePreferenceStore((state) => state.timeZone);
-  const query = useSalaryOverview(
-    localDateInTimeZone(Date.now(), timeZone),
-    timeZone
-  );
+  const today = localDateInTimeZone(Date.now(), timeZone);
+  const query = useSalaryOverview(today, timeZone);
+  const profile = useSalaryProfile().data;
   const hideBalances = usePreferenceStore((state) => state.hideBalances);
   const { revealed } = useSensitiveVisibility();
   const theme = useTheme();
@@ -90,7 +89,7 @@ export function SalaryOverviewScreen() {
   const direction = locale === 'ar' ? 'rtl' : storedDirection;
   const largeText = PixelRatio.getFontScale() >= 1.25;
 
-  const data = query.data;
+  const data = query.data && applyMonthlySalarySchedule(query.data, profile, today);
   const pending = !data && (query.isPending || query.isLoading);
   const needsSetup =
     data !== undefined && data.dataState !== 'offline' && !data.profileId;

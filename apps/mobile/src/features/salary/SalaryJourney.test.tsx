@@ -457,3 +457,44 @@ it.each(['ar', 'en'] as const)(
     }
   }
 );
+
+it('uses the edited monthly payday when the pending receipt still has the old date', async () => {
+  changeLocale('en');
+  const timeZone = usePreferenceStore.getState().timeZone;
+  const now = jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-30T12:00:00Z'));
+  try {
+    const today = localDateInTimeZone(Date.now(), timeZone);
+    const cycle = await createMockFinancialPlanningService().getSalaryOverview({ today, timeZone });
+    const screen = renderWithQueryData(<SalaryOverviewScreen />, [
+      [financialPlanningKeys.salary(today, timeZone), {
+        ...cycle, profileId: fixtureSalaryProfile.id, projectedNextSalaryDate: '2026-11-30',
+        remaining: { status: 'available', value: { minorUnits: 100, currencyCode: 'SAR', scale: 2 }, estimated: false, asOf: null }
+      }],
+      [financialPlanningKeys.salaryProfile(), { ...fixtureSalaryProfile, salaryDay: 27, frequency: 'monthly' }]
+    ]);
+    expect(screen.getByText('December 27, 2026')).toBeOnTheScreen();
+    expect(screen.getByText(/0\.03.*SAR/)).toBeOnTheScreen();
+    screen.unmount();
+  } finally {
+    now.mockRestore();
+  }
+});
+
+it('opens an income form for the receiving account when there is no matching income', async () => {
+  changeLocale('en');
+  const push = jest.spyOn(router, 'push').mockImplementation(() => {});
+  const profile = { ...fixtureSalaryProfile, receivingAccountId: 'salary-only-test-account' };
+  const screen = renderWithQueryData(<SalaryReceiptReview receiptId="select" />, [
+    [financialPlanningKeys.salaryProfile(), profile]
+  ]);
+  try {
+    fireEvent.press(await screen.findByRole('button', { name: translate('planning.salary.recordIncome') }));
+    expect(push).toHaveBeenCalledWith({
+      pathname: '/(tabs)/add',
+      params: { type: 'income', accountId: profile.receivingAccountId, from: 'salary' }
+    });
+  } finally {
+    screen.unmount();
+    push.mockRestore();
+  }
+});

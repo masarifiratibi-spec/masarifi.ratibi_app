@@ -82,7 +82,13 @@ function SalaryIncomePicker() {
       ) : (
         <>
           {!candidates.length ? (
-            <PlanningState state="empty" />
+            <>
+              <StyledText>{translate('planning.salary.noEligibleIncome')}</StyledText>
+              <ActionButton
+                label={translate('planning.salary.recordIncome')}
+                onPress={() => router.push({ pathname: '/(tabs)/add', params: { type: 'income', accountId: profile.data?.receivingAccountId ?? '', from: 'salary' } })}
+              />
+            </>
           ) : (
             <GroupedList label={translate('planning.salary.detectedIncome')}>
               {candidates.map((item) => (
