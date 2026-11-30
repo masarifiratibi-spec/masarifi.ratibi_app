@@ -222,7 +222,8 @@ export function normalizeRevision(
     patch.amountMinor = input.amountMinor;
   }
   if ('accountId' in input) patch.accountId = normalizeTransactionId(input.accountId);
-  if ('destinationAccountId' in input) patch.destinationAccountId = normalizeTransactionId(input.destinationAccountId);
+  if ('destinationAccountId' in input)
+    patch.destinationAccountId = normalizeTransactionId(input.destinationAccountId);
   if ('categoryId' in input) {
     if (input.categoryId !== null) normalizeTransactionId(input.categoryId);
     patch.categoryId = input.categoryId;

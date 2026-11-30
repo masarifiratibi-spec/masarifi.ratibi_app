@@ -1172,10 +1172,17 @@ export class LedgerRepository {
       reconciledAt: row.reconciled_at?.toISOString() ?? null,
     }));
     let transferAccounts: { source?: string; destination?: string } | undefined;
-    if (transaction.kind === 'transfer' && transaction.status === 'confirmed' && Number(transaction.fee_minor) === 0) {
+    if (
+      transaction.kind === 'transfer' &&
+      transaction.status === 'confirmed' &&
+      Number(transaction.fee_minor) === 0
+    ) {
       const totals = new Map<string, bigint>();
       for (const posting of postings) {
-        totals.set(posting.account_id, (totals.get(posting.account_id) ?? 0n) + BigInt(posting.amount_minor));
+        totals.set(
+          posting.account_id,
+          (totals.get(posting.account_id) ?? 0n) + BigInt(posting.amount_minor),
+        );
       }
       transferAccounts = {
         source: [...totals].find(([, total]) => total < 0n)?.[0],
@@ -1191,12 +1198,18 @@ export class LedgerRepository {
       accountIds,
       ...transactionAccountRoles(
         transaction.kind,
-        ['income', 'expense'].includes(transaction.kind) ? accountIds[0] :
-          transferAccounts?.source ?? postings.find((row) =>
-            ['source', 'opening', 'refund', 'reversal', 'adjustment'].includes(row.posting_role)
-          )?.account_id,
-        transaction.kind === 'income' ? accountIds[0] :
-          transferAccounts?.destination ?? postings.find((row) => row.posting_role === 'destination')?.account_id,
+        ['income', 'expense'].includes(transaction.kind)
+          ? accountIds[0]
+          : (transferAccounts?.source ??
+              postings.find((row) =>
+                ['source', 'opening', 'refund', 'reversal', 'adjustment'].includes(
+                  row.posting_role,
+                ),
+              )?.account_id),
+        transaction.kind === 'income'
+          ? accountIds[0]
+          : (transferAccounts?.destination ??
+              postings.find((row) => row.posting_role === 'destination')?.account_id),
       ),
       feeMinor: Number(transaction.fee_minor),
       categoryId: transaction.category_id,
@@ -1264,7 +1277,9 @@ export class LedgerRepository {
       accountIds,
       ...transactionAccountRoles(
         transaction.kind,
-        ['income','expense'].includes(transaction.kind) ? accountIds[0] : transaction.source_account_id,
+        ['income', 'expense'].includes(transaction.kind)
+          ? accountIds[0]
+          : transaction.source_account_id,
         transaction.kind === 'income' ? null : transaction.destination_account_id,
       ),
       feeMinor: Number(transaction.fee_minor),
