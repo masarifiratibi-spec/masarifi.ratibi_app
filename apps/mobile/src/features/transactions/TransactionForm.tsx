@@ -70,6 +70,7 @@ import {
   type MutationResult
 } from '@/services/contracts/core-finance-service';
 import { coreFinanceService } from '@/services/mocks/core-finance-service';
+import { hasReadableSnapshot } from '@/services/read-snapshot';
 import { usePreferenceStore } from '@/state/preferences';
 import { useAppShellStore } from '@/state/app-shell';
 import { useSensitiveVisibility } from '@/state/SensitiveVisibilityProvider';
@@ -162,7 +163,6 @@ function TransactionFormContent({
   onRefundOriginalRetry
 }: TransactionFormContentProps) {
   const accounts = useAccounts();
-  const categories = useCategories();
   const client = useQueryClient();
   const theme = useTheme();
   const direction = usePreferenceStore((state) => state.direction);
@@ -175,6 +175,7 @@ function TransactionFormContent({
       ? sanitizeReturnRoute(`/accounts/${initialDestinationAccountId}`)
       : null;
   const repaymentCardId = repaymentReturnTo ? initialDestinationAccountId : '';
+  const categories = useCategories(false, !repaymentCardId);
   const savedTimeZone = usePreferenceStore((state) => repaymentCardId ? state.timeZone : undefined);
   const repaymentTimeZone = useMemo(
     () => validTimeZone(savedTimeZone) ? savedTimeZone : undefined,
@@ -479,6 +480,13 @@ function TransactionFormContent({
   const repaymentReviewKey = repaymentCardId
     ? JSON.stringify([fields, selectedCurrencyCode, repaymentTimeZone])
     : null;
+  const repaymentAccountsReadable = !repaymentCardId || hasReadableSnapshot(accounts);
+  useEffect(() => {
+    if (repaymentReview && (
+      !repaymentAccountsReadable || !repaymentCard || !selectedAccount ||
+      repaymentReview !== repaymentReviewKey
+    )) setRepaymentReview(null);
+  }, [repaymentReview, repaymentReviewKey, repaymentAccountsReadable, repaymentCard, selectedAccount]);
   const editDirty = Boolean(
     transaction &&
     (type !== transaction.type ||
@@ -630,7 +638,7 @@ function TransactionFormContent({
     transaction
   ]);
   const save = async (confirmedRepayment?: string) => {
-    if (editSaved || savingRef.current || deleted || recoveryBlocked || !draftReady) return;
+    if (editSaved || savingRef.current || deleted || recoveryBlocked || !draftReady || !repaymentAccountsReadable) return;
     savingRef.current = true;
     const expectedOwner = ownerRef.current;
     const expectedTransaction = transactionRef.current;
@@ -1020,7 +1028,7 @@ function TransactionFormContent({
     );
   if (
     accounts.isLoading ||
-    categories.isLoading ||
+    (!repaymentCardId && categories.isLoading) ||
     (!transaction && !showRestoredDraft) ||
     (refundLocked && refundOriginalLoading) ||
     (refundLocked && refundable.isLoading)
@@ -1032,8 +1040,8 @@ function TransactionFormContent({
       />
     );
   if (
-    (accounts.isError && !accounts.data) ||
-    (categories.isError && !categories.data) ||
+    (accounts.isError && (!accounts.data || !repaymentAccountsReadable)) ||
+    (!repaymentCardId && categories.isError && !categories.data) ||
     (refundLocked && (refundOriginalError || !refundOriginal)) ||
     (refundLocked && refundable.isError)
   )
@@ -1052,7 +1060,7 @@ function TransactionFormContent({
             return;
           }
           void accounts.refetch();
-          void categories.refetch();
+          if (!repaymentCardId) void categories.refetch();
           if (refundLocked) {
             onRefundOriginalRetry?.();
             void refundable.refetch();
@@ -1148,7 +1156,7 @@ function TransactionFormContent({
   const headerSaveLabel = translate(repaymentCardId && !operationPending
     ? 'coreFinance.cardRepayment.review'
     : 'coreFinance.form.save');
-  const saveDisabled = editSaved || !draftReady || saving || Boolean(transaction && deleted) ||
+  const saveDisabled = editSaved || !draftReady || saving || recoveryBlocked || Boolean(transaction && deleted) ||
     (repaymentUnavailable && !submission.current);
   const repaymentAmount = repaymentReview ? parseManualAmount(amount, selectedCurrencyCode) : null;
   const dateField = (

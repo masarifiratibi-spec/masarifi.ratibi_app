@@ -113,3 +113,13 @@ On the Redmi, opened the الأهلي card in the Arabic QA app. Expanded and co
 Selected the مصاريفي bank account and reviewed a 100 SAR demo repayment to الأهلي. Checked the funding label, amount, currency and destination on the device. Discarded the draft at the confirmation step and returned to the card.
 
 All 213 focused mobile tests passed across 10 suites. Mobile TypeScript and frontend quality checks passed. The iOS demo JavaScript bundle exported successfully. Native iPhone and server-backed device acceptance remain pending.
+
+### Functional review and repeatable user walkthrough
+
+The [Arabic review and walkthrough](functional-review-ar.pdf) distinguishes device observations from automated checks. In the الأهلي demo fixture, a single 100 SAR transfer from مصاريفي reduced used credit from 4,000 to 3,900 SAR and the closed statement remainder from 3,200 to 3,100 SAR. Available credit rose from 6,000 to 6,100 SAR. The source balance fell by 100 SAR, applied repayments reached 100 SAR, and new purchases stayed at 800 SAR. The activity assertion checks both the original purchase and one incoming transfer.
+
+The review corrected stale repayment confirmation after a denied account read, removed the transfer form's dependency on expense categories, and invalidated the payoff calculator result when any input changes. The sample card now uses its edited terms and retains the known balance when a period cannot be estimated. The ledger now rounds its next scheduled refresh up to the first millisecond at which the future posting is eligible.
+
+The 13-suite mobile run passed 378 tests. After adding explicit checks on the funding balance, availability, and applied repayments, the demo service suite passed all 14 again. Mobile and API TypeScript, frontend quality checks, and the Android and iOS demo JavaScript exports passed. Nine statement and transfer integration tests passed against a disposable local PostgreSQL 17.6 copy, including the sub-millisecond refresh regression.
+
+The prior Redmi run reached the payment review and discarded the draft on الأهلي. During this follow-up Android listed the USB device as unauthorized, so the new payment could not be confirmed on the phone. Native iPhone and a mobile session against an isolated server-backed account remain pending.

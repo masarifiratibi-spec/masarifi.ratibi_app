@@ -275,12 +275,13 @@ describeLiveDatabase('credit card statement', () => {
         reason: 'Cancel repayment',
       })
     ).transaction.transaction;
-    const future = '2026-09-08T09:01:00.000Z';
+    const future = '2026-09-08T09:01:00.000500Z';
+    const firstVisibleMillisecond = '2026-09-08T09:01:00.001Z';
     await repay(100, future, 0, correctionsCard);
     const available = await statement(correctionsCard);
     expect(available).toMatchObject({
       signedConfirmedMinor: -350000,
-      refreshAfter: future,
+      refreshAfter: firstVisibleMillisecond,
       statement: {
         closingDebtMinor: 320000,
         repaymentsAppliedMinor: 0,
@@ -292,7 +293,11 @@ describeLiveDatabase('credit card statement', () => {
         otherNewCycleDebitsMinor: 0,
       },
     });
-    await expect(statement(correctionsCard, new Date(future))).resolves.toMatchObject({
+    await expect(statement(correctionsCard, new Date('2026-09-08T09:01:00.000Z'))).resolves.toMatchObject({
+      signedConfirmedMinor: -350000,
+      refreshAfter: firstVisibleMillisecond,
+    });
+    await expect(statement(correctionsCard, new Date(firstVisibleMillisecond))).resolves.toMatchObject({
       signedConfirmedMinor: -349900,
       statement: { repaymentsAppliedMinor: 100, remainingDueMinor: 269900 },
     });

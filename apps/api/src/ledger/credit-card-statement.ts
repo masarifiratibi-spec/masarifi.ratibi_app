@@ -173,7 +173,9 @@ export const readCreditCardStatement = `
     greatest(-closing_balance-repayments-other_credits,0)::text remaining_due,
     purchases::text, refunds::text, other_debits::text,
     least((next_closing_day+1)::timestamp at time zone time_zone,
-      (select min(effective_at) from effective_card_effects where effective_at>calculated_at)) refresh_after,
+      -- Report the first JavaScript millisecond at which the future posting is visible.
+      (select date_trunc('milliseconds', min(effective_at) + interval '999 microseconds')
+       from effective_card_effects where effective_at>calculated_at)) refresh_after,
     case when type<>'credit_card' then 'unsupported_account_type'
          when time_zone is null then 'invalid_timezone'
          when statement_day is null or payment_due_day is null then 'missing_terms'

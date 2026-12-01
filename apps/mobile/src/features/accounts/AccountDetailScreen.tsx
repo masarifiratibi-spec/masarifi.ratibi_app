@@ -524,7 +524,10 @@ export function AccountDetailScreen({ id }: { id: string }) {
                             'coreFinance.accounts.payoff.balance'
                           )}
                           value={payoffBalance}
-                          onChangeText={setPayoffBalance}
+                          onChangeText={(text) => {
+                            setPayoffBalance(text);
+                            setPayoffResult(undefined);
+                          }}
                           variant="amount"
                         />
                         <FormField
@@ -532,7 +535,13 @@ export function AccountDetailScreen({ id }: { id: string }) {
                             'coreFinance.accounts.payoff.rateBasisPoints'
                           )}
                           value={payoffRate}
-                          onChangeText={setPayoffRate}
+                          onChangeText={(text) => {
+                            setPayoffRate(text);
+                            setPayoffResult(undefined);
+                          }}
+                          helperText={translate(
+                            'coreFinance.accounts.payoff.rateExample'
+                          )}
                           keyboardType="number-pad"
                         />
                         <FormField
@@ -540,7 +549,10 @@ export function AccountDetailScreen({ id }: { id: string }) {
                             'coreFinance.accounts.payoff.payment'
                           )}
                           value={payoffPayment}
-                          onChangeText={setPayoffPayment}
+                          onChangeText={(text) => {
+                            setPayoffPayment(text);
+                            setPayoffResult(undefined);
+                          }}
                           variant="amount"
                         />
                         <ActionButton
@@ -551,7 +563,9 @@ export function AccountDetailScreen({ id }: { id: string }) {
                           onPress={calculatePayoff}
                         />
                         {payoffResult ? (
-                          <StyledText>{payoffResult}</StyledText>
+                          <StyledText accessibilityLiveRegion="polite">
+                            {payoffResult}
+                          </StyledText>
                         ) : null}
                       </>
                     ) : null}

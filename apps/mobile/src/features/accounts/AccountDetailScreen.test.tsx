@@ -446,6 +446,17 @@ it('shows card terms and calculates an integer-safe payoff', async () => {
   await screen.findByText(
     translateDynamic('coreFinance.accounts.payoff.months', { months: 4 })
   );
+  fireEvent.changeText(
+    screen.getByLabelText(translate('coreFinance.accounts.payoff.payment')),
+    '60'
+  );
+  expect(
+    screen.queryByText(translateDynamic('coreFinance.accounts.payoff.months', { months: 4 }))
+  ).toBeNull();
+  fireEvent.press(screen.getByText(translate('coreFinance.accounts.payoff.calculate')));
+  expect(
+    screen.getByText(translateDynamic('coreFinance.accounts.payoff.months', { months: 2 }))
+  ).toBeOnTheScreen();
 });
 
 it.each(['١٠٠', '۱۰۰'])(

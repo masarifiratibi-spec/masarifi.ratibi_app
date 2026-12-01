@@ -15,21 +15,22 @@ const exampleId = 'demo-statement-card';
 const dayMs = 86_400_000;
 const riyadhOffset = 3 * 3_600_000;
 
-// The example has a fifth-of-month closing day and a twenty-eighth due day in Riyadh.
-function examplePeriod(now: number) {
+// The example account uses Riyadh time. Card terms are limited to days 1–28.
+function examplePeriod(now: number, closingDay: number, dueDay: number) {
   const local = new Date(now + riyadhOffset);
-  const month = local.getUTCMonth() - (local.getUTCDate() <= 5 ? 1 : 0);
+  const month =
+    local.getUTCMonth() - (local.getUTCDate() <= closingDay ? 1 : 0);
   const midnight = (offset: number, day: number) =>
     Date.UTC(local.getUTCFullYear(), month + offset, day) - riyadhOffset;
   const dateLabel = (time: number) =>
     new Date(time + riyadhOffset).toISOString().slice(0, 10);
   return {
-    start: midnight(-1, 6),
-    cutoff: midnight(0, 6),
-    nextCutoff: midnight(1, 6),
-    closingDate: dateLabel(midnight(0, 5)),
-    nextClosingDate: dateLabel(midnight(1, 5)),
-    dueDate: dateLabel(midnight(0, 28))
+    start: midnight(-1, closingDay + 1),
+    cutoff: midnight(0, closingDay + 1),
+    nextCutoff: midnight(1, closingDay + 1),
+    closingDate: dateLabel(midnight(0, closingDay)),
+    nextClosingDate: dateLabel(midnight(1, closingDay)),
+    dueDate: dateLabel(midnight(dueDay <= closingDay ? 1 : 0, dueDay))
   };
 }
 
@@ -39,7 +40,7 @@ export function createDemoStatementExample(
   baseCard: Account,
   baseExpense: Transaction
 ) {
-  const period = examplePeriod(now);
+  const period = examplePeriod(now, 5, 28);
   const account: Account = {
     ...baseCard,
     id: exampleId,
@@ -102,11 +103,9 @@ export function withDemoStatement<T extends CoreFinanceService>(
       .allTransactions()
       .filter((row) => row.accountId === id || row.destinationAccountId === id);
     // Only model the example's purchases and ordinary incoming repayments.
-    // Edited terms or other operations require the authoritative ledger reader.
+    // Other operations require the authoritative ledger reader.
     const unsupported =
       account.type !== 'credit_card' ||
-      account.statementDay !== 5 ||
-      account.paymentDueDay !== 28 ||
       account.openingBalanceMinor !== 0 ||
       entries.some(
         (row) =>
@@ -140,7 +139,10 @@ export function withDemoStatement<T extends CoreFinanceService>(
     async getCreditCardStatement(id): Promise<CreditCardStatementResponse> {
       const { account, rows, ledgerVersion, unsupported } = await read(id);
       const now = Date.now();
-      const period = examplePeriod(now);
+      const period =
+        account.statementDay !== null && account.paymentDueDay !== null
+          ? examplePeriod(now, account.statementDay, account.paymentDueDay)
+          : null;
       const snapshot = {
         accountId: id,
         currencyCode: account.currencyCode,
@@ -151,7 +153,7 @@ export function withDemoStatement<T extends CoreFinanceService>(
         configuredCreditLimitMinor: account.creditLimitMinor,
         configuredMinimumPaymentMinor: account.minimumPaymentMinor
       };
-      if (unsupported || account.createdAt > period.start) {
+      if (unsupported) {
         const unavailable = {
           ...snapshot,
           statement: null,
@@ -161,13 +163,12 @@ export function withDemoStatement<T extends CoreFinanceService>(
           estimatedAvailableMinor: null,
           overLimitMinor: null
         };
-        if (account.statementDay === null || account.paymentDueDay === null) {
+        if (!period)
           return {
             ...unavailable,
             status: 'unavailable',
             reason: 'missing_terms'
           };
-        }
         return {
           ...unavailable,
           status: 'incomplete',
@@ -190,6 +191,28 @@ export function withDemoStatement<T extends CoreFinanceService>(
       const available = limit === null ? null : Math.max(0, limit + signed);
       if (available !== null && !Number.isSafeInteger(available))
         throw new CoreFinanceError('validation');
+      const position = {
+        ...snapshot,
+        signedConfirmedMinor: signed,
+        debtMinor: debt,
+        creditBalanceMinor: Math.max(0, signed),
+        estimatedAvailableMinor: available,
+        overLimitMinor: limit === null ? null : Math.max(0, debt - limit)
+      };
+      if (!period)
+        return {
+          ...position,
+          status: 'unavailable',
+          reason: 'missing_terms',
+          statement: null
+        };
+      if (account.createdAt > period.start)
+        return {
+          ...position,
+          status: 'incomplete',
+          reason: 'insufficient_history',
+          statement: null
+        };
       const closed = Math.max(
         0,
         -sum(posted.filter((row) => row.occurredAt < period.cutoff))
@@ -207,13 +230,8 @@ export function withDemoStatement<T extends CoreFinanceService>(
       return {
         status: 'available',
         reason: null,
-        ...snapshot,
+        ...position,
         refreshAfter: new Date(refreshAt).toISOString(),
-        signedConfirmedMinor: signed,
-        debtMinor: debt,
-        creditBalanceMinor: Math.max(0, signed),
-        estimatedAvailableMinor: available,
-        overLimitMinor: limit === null ? null : Math.max(0, debt - limit),
         statement: {
           closingDate: period.closingDate,
           periodStartInclusive: new Date(period.start).toISOString(),
@@ -229,8 +247,8 @@ export function withDemoStatement<T extends CoreFinanceService>(
           remainingDueMinor: closed - repayments,
           nextClosingDate: period.nextClosingDate,
           nextPeriodStartInclusive: new Date(period.cutoff).toISOString(),
-          newCyclePurchasesMinor: -sum(
-            next.filter((row) => row.type === 'expense')
+          newCyclePurchasesMinor: Math.abs(
+            sum(next.filter((row) => row.type === 'expense'))
           ),
           newCycleRefundsMinor: 0,
           otherNewCycleDebitsMinor: 0,

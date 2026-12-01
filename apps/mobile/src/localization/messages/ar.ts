@@ -1169,6 +1169,7 @@ const ar: MessageCatalog = {
   'coreFinance.accounts.payoff.balance': 'الرصيد المطلوب سداده',
   'coreFinance.accounts.payoff.rateBasisPoints':
     'فائدة الحاسبة الشهرية (نقاط أساس)',
+  'coreFinance.accounts.payoff.rateExample': 'لو الفائدة الشهرية ١٪، أدخل ١٠٠. ولو بدون فائدة، أدخل ٠.',
   'coreFinance.accounts.payoff.payment': 'السداد الشهري',
   'coreFinance.accounts.payoff.calculate': 'احسب مدة السداد',
   'coreFinance.accounts.payoff.months': 'مدة السداد المقدرة: {{months}} شهرًا',

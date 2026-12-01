@@ -1,6 +1,6 @@
 import React from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { Alert, BackHandler, Platform, StyleSheet } from 'react-native';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Alert, BackHandler, Button, Platform, StyleSheet } from 'react-native';
 import {
   act,
   fireEvent,
@@ -1360,18 +1360,17 @@ const repaymentCard = {
   status: 'active' as const
 };
 
-function renderRepayment(accounts = [...fixtureAccounts, repaymentCard]) {
+function renderRepayment(accounts = [...fixtureAccounts, repaymentCard], companion?: React.ReactNode) {
   jest.mocked(coreFinanceService.listAccounts).mockResolvedValue(accounts);
   jest.mocked(useLocalSearchParams).mockReturnValue({
     type: 'transfer', destinationAccountId: repaymentCard.id, from: `/accounts/${repaymentCard.id}`
   });
   return renderWithQueryData(
-    <AddRoute />,
+    <>{companion}<AddRoute /></>,
     [
       [coreFinanceKeys.accounts(false), accounts],
       [coreFinanceKeys.accounts(true), accounts],
-      [coreFinanceKeys.accountBalances(true), []],
-      [coreFinanceKeys.categories(false), fixtureCategories]
+      [coreFinanceKeys.accountBalances(true), []]
     ]
   );
 }
@@ -1412,9 +1411,14 @@ it('reviews a card repayment before posting to the fixed card and returns to its
   expect(within(review).getByText('Wallet')).toBeTruthy();
   expect(within(review).getByText('Repayment card')).toBeTruthy();
   expect(coreFinanceService.createTransaction).not.toHaveBeenCalled();
-  fireEvent.press(within(review).getByText('Confirm payment'));
+  const confirm = within(review).getByText('Confirm payment');
+  act(() => {
+    fireEvent.press(confirm);
+    fireEvent.press(confirm);
+  });
   await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith('/accounts/account-card-payment'));
   expect(coreFinanceService.createTransaction).toHaveBeenCalledTimes(1);
+  expect(coreFinanceService.listCategories).not.toHaveBeenCalled();
   expect(coreFinanceService.createTransaction).toHaveBeenCalledWith(
     expect.objectContaining({
       type: 'transfer', accountId: 'account-wallet', destinationAccountId: repaymentCard.id,
@@ -1426,6 +1430,34 @@ it('reviews a card repayment before posting to the fixed card and returns to its
   expect(coreFinanceService.loadDraft).toHaveBeenCalledWith(repaymentDraftId);
   expect(coreFinanceService.loadDraft).not.toHaveBeenCalledWith(MANUAL_TRANSACTION_DRAFT_ID);
   expect(coreFinanceService.discardDraft).toHaveBeenCalledWith(repaymentDraftId);
+});
+
+it('drops a stale review on account access denial and requires a new review after recovery', async () => {
+  function RefetchAccounts() {
+    const client = useQueryClient();
+    return <Button title="Refresh test accounts" onPress={() => {
+      void client.refetchQueries({ queryKey: coreFinanceKeys.accounts(false), exact: true });
+    }} />;
+  }
+  renderRepayment(undefined, <RefetchAccounts />);
+  const source = translate('coreFinance.cardRepayment.source');
+  const choose = translate('coreFinance.home.accountScope.title');
+  fireEvent.press(await screen.findByLabelText(`${source}, ${choose}`));
+  fireEvent.press(screen.getByLabelText(/Wallet/));
+  fireEvent.changeText(screen.getByLabelText('Amount'), '25');
+  fireEvent.press(screen.getByLabelText(translate('coreFinance.cardRepayment.review')));
+  expect(await screen.findByTestId('card-repayment-review')).toBeOnTheScreen();
+  jest.mocked(coreFinanceService.listAccounts).mockRejectedValueOnce(
+    new CoreFinanceError('validation', { status: 403, domainCode: 'FORBIDDEN' })
+  );
+  fireEvent.press(screen.getByText('Refresh test accounts'));
+  await screen.findByText(translate('coreFinance.state.error'));
+  expect(screen.queryByTestId('card-repayment-review')).toBeNull();
+  expect(screen.queryByText(repaymentCard.name)).toBeNull();
+  fireEvent.press(screen.getByText(translate('coreFinance.action.retry')));
+  await screen.findByLabelText('To account, Repayment card');
+  expect(screen.queryByTestId('card-repayment-review')).toBeNull();
+  expect(coreFinanceService.createTransaction).not.toHaveBeenCalled();
 });
 
 it('masks the payment amount in the editor and review when balances are hidden', async () => {

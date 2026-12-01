@@ -1218,6 +1218,7 @@ const en = {
   'coreFinance.accounts.payoff.balance': 'Balance to repay',
   'coreFinance.accounts.payoff.rateBasisPoints':
     'Calculator monthly interest (basis points)',
+  'coreFinance.accounts.payoff.rateExample': 'Enter 100 for 1% monthly interest, or 0 for no interest.',
   'coreFinance.accounts.payoff.payment': 'Monthly payment',
   'coreFinance.accounts.payoff.calculate': 'Calculate payoff',
   'coreFinance.accounts.payoff.months': 'Estimated payoff: {{months}} months',
