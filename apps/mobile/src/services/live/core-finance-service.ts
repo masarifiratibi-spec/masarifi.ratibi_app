@@ -916,11 +916,13 @@ export function createLiveLedgerService({
           const prior = await current(id, identity);
           if (
             (prior.type !== next.type &&
-              (prior.source !== 'manual' ||
-                !['expense', 'income'].includes(prior.type) ||
-                !['expense', 'income'].includes(next.type))) ||
+              (!['manual', 'voice', 'automatic', 'platform_assisted'].includes(
+                prior.source
+              ) ||
+                !['expense', 'income', 'transfer'].includes(prior.type) ||
+                !['expense', 'income', 'transfer'].includes(next.type))) ||
             prior.currencyCode !== next.currencyCode ||
-            prior.destinationAccountId !== next.destinationAccountId ||
+            (prior.type === 'transfer' && prior.feeMinor !== 0 && next.type !== prior.type) ||
             prior.feeMinor !== next.feeMinor ||
             prior.originalTransactionId !== next.originalTransactionId
           )
@@ -930,6 +932,8 @@ export function createLiveLedgerService({
             reason: 'Mobile edit'
           };
           if (prior.type !== next.type) body.kind = next.type;
+          if (next.type === 'transfer' && prior.destinationAccountId !== next.destinationAccountId)
+            body.destinationAccountId = next.destinationAccountId;
           for (const [field, value] of [
             ['amountMinor', next.amountMinor],
             ['accountId', next.accountId],
@@ -1593,8 +1597,8 @@ function transactionFromDetail(value: unknown): Transaction {
   );
   return transactionFromSummary(
     detail.transaction,
-    source?.accountId,
-    destination?.accountId,
+    detail.transaction.sourceAccountId ?? source?.accountId,
+    detail.transaction.destinationAccountId ?? destination?.accountId,
     source?.amountMinor
   );
 }

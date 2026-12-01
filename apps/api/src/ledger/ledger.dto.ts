@@ -194,6 +194,7 @@ export function normalizeRevision(
     'kind',
     'amountMinor',
     'accountId',
+    'destinationAccountId',
     'categoryId',
     'title',
     'merchant',
@@ -205,7 +206,9 @@ export function normalizeRevision(
   if (!fields.some((field) => field in input)) invalid();
   const patch: Record<string, unknown> = {};
   if ('kind' in input) {
-    if (input.kind !== 'income' && input.kind !== 'expense') invalid();
+    if (input.kind !== 'income' && input.kind !== 'expense' && input.kind !== 'transfer') invalid();
+    if (input.kind === 'transfer' && !('destinationAccountId' in input)) invalid();
+    if (input.kind !== 'transfer' && 'destinationAccountId' in input) invalid();
     patch.kind = input.kind;
   }
   if ('amountMinor' in input) {
@@ -219,6 +222,8 @@ export function normalizeRevision(
     patch.amountMinor = input.amountMinor;
   }
   if ('accountId' in input) patch.accountId = normalizeTransactionId(input.accountId);
+  if ('destinationAccountId' in input)
+    patch.destinationAccountId = normalizeTransactionId(input.destinationAccountId);
   if ('categoryId' in input) {
     if (input.categoryId !== null) normalizeTransactionId(input.categoryId);
     patch.categoryId = input.categoryId;
