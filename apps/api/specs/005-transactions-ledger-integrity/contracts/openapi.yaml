@@ -60,6 +60,8 @@ paths:
         - { name: source, in: query, schema: { type: string, minLength: 1, maxLength: 64 } }
         - { name: from, in: query, schema: { type: string, format: date-time } }
         - { name: to, in: query, schema: { type: string, format: date-time } }
+        - { name: before, in: query, schema: { type: string, format: date-time }, description: Exclusive upper bound. }
+        - { name: asOf, in: query, schema: { type: string, format: date-time }, description: Inclusive statement horizon over effective card effects. Requires accountId. }
         - { name: query, in: query, schema: { type: string, minLength: 1, maxLength: 100 } }
       responses:
         '200':
@@ -223,6 +225,28 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/AccountSummary' }
         '404': { $ref: '#/components/responses/NotFoundError' }
+  /api/v1/accounts/{accountId}/credit-card-statement:
+    get:
+      operationId: getCreditCardStatement
+      security: [{ clerkSession: [] }]
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/Uuid' }
+      responses:
+        '200':
+          description: Statement estimate and current recorded position evaluated at calculatedAt.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreditCardStatementResponse' }
+        '400': { $ref: '#/components/responses/LedgerValidationError' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+        '409': { $ref: '#/components/responses/ConflictError' }
+        '429': { $ref: '#/components/responses/RateError' }
+        '503': { $ref: '#/components/responses/LedgerUnavailableError' }
 components:
   securitySchemes:
     clerkSession:
@@ -257,6 +281,81 @@ components:
     CurrencyCode: { type: string, pattern: '^[A-Z]{3}$' }
     SafeMinor: { type: integer, minimum: -9007199254740991, maximum: 9007199254740991 }
     PositiveMinor: { type: integer, minimum: 1, maximum: 9007199254740991 }
+    CreditCardStatementMinor:
+      type: integer
+      minimum: 0
+      maximum: 9007199254740991
+    NullableCreditCardStatementMinor:
+      oneOf: [{ $ref: '#/components/schemas/CreditCardStatementMinor' }, { type: 'null' }]
+    CreditCardStatementResponse:
+      type: object
+      additionalProperties: false
+      required: [accountId, currencyCode, timeZone, calculatedAt, refreshAfter, ledgerVersion, requestId, status, reason, signedConfirmedMinor, debtMinor, creditBalanceMinor, configuredCreditLimitMinor, estimatedAvailableMinor, overLimitMinor, configuredMinimumPaymentMinor, statement]
+      properties:
+        accountId: { $ref: '#/components/schemas/Uuid' }
+        currencyCode: { $ref: '#/components/schemas/CurrencyCode' }
+        timeZone: { type: [string, 'null'], description: Owner IANA timezone when valid. }
+        calculatedAt: { type: string, format: date-time }
+        refreshAfter: { type: [string, 'null'], format: date-time, description: Earliest next effective operation or cutoff. }
+        requestId: { type: string }
+        ledgerVersion:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: Owner-wide ledger revision in the same snapshot, with the same version semantics as the ledger transaction page.
+        status: { enum: [available, incomplete, unavailable] }
+        reason: { enum: [null, missing_terms, invalid_timezone, insufficient_history, unsupported_account_type] }
+        signedConfirmedMinor:
+          oneOf: [{ $ref: '#/components/schemas/SafeMinor' }, { type: 'null' }]
+        debtMinor: { $ref: '#/components/schemas/NullableCreditCardStatementMinor' }
+        creditBalanceMinor: { $ref: '#/components/schemas/NullableCreditCardStatementMinor' }
+        configuredCreditLimitMinor: { $ref: '#/components/schemas/NullableCreditCardStatementMinor' }
+        estimatedAvailableMinor: { $ref: '#/components/schemas/NullableCreditCardStatementMinor' }
+        overLimitMinor: { $ref: '#/components/schemas/NullableCreditCardStatementMinor' }
+        configuredMinimumPaymentMinor:
+          oneOf: [{ $ref: '#/components/schemas/PositiveMinor' }, { type: 'null' }]
+        statement:
+          oneOf: [{ $ref: '#/components/schemas/CreditCardStatementCycle' }, { type: 'null' }]
+      allOf:
+        - if: { properties: { status: { const: available } } }
+          then:
+            properties:
+              reason: { type: 'null' }
+              statement: { $ref: '#/components/schemas/CreditCardStatementCycle' }
+              timeZone: { type: string }
+              signedConfirmedMinor: { $ref: '#/components/schemas/SafeMinor' }
+              debtMinor: { $ref: '#/components/schemas/CreditCardStatementMinor' }
+              creditBalanceMinor: { $ref: '#/components/schemas/CreditCardStatementMinor' }
+        - if: { properties: { status: { const: incomplete } } }
+          then: { properties: { reason: { const: insufficient_history }, statement: { type: 'null' } } }
+        - if: { properties: { status: { const: unavailable } } }
+          then: { properties: { reason: { enum: [missing_terms, invalid_timezone, unsupported_account_type] }, statement: { type: 'null' } } }
+    CreditCardStatementCycle:
+      type: object
+      additionalProperties: false
+      required: [closingDate, periodStartInclusive, periodEndExclusive, dueDate, signedCarryoverMinor, signedOpeningInPeriodMinor, closingDebtMinor, repaymentsAppliedMinor, otherCreditsAppliedMinor, remainingDueMinor, nextClosingDate, nextPeriodStartInclusive, newCyclePurchasesMinor, newCycleRefundsMinor, otherNewCycleDebitsMinor, estimationBasis, allocationPolicy]
+      properties:
+        closingDate: { type: string, format: date }
+        periodStartInclusive: { type: string, format: date-time }
+        periodEndExclusive: { type: string, format: date-time }
+        dueDate: { type: string, format: date }
+        signedCarryoverMinor:
+          $ref: '#/components/schemas/SafeMinor'
+          description: Effective balance strictly before the period start. Includes any opening before that start.
+        signedOpeningInPeriodMinor:
+          $ref: '#/components/schemas/SafeMinor'
+          description: Signed opening contributions within the completed period, shown separately from purchases and carryover.
+        closingDebtMinor: { $ref: '#/components/schemas/CreditCardStatementMinor' }
+        repaymentsAppliedMinor: { $ref: '#/components/schemas/CreditCardStatementMinor' }
+        otherCreditsAppliedMinor: { $ref: '#/components/schemas/CreditCardStatementMinor' }
+        remainingDueMinor: { $ref: '#/components/schemas/CreditCardStatementMinor' }
+        nextClosingDate: { type: string, format: date }
+        nextPeriodStartInclusive: { type: string, format: date-time }
+        newCyclePurchasesMinor: { $ref: '#/components/schemas/CreditCardStatementMinor' }
+        newCycleRefundsMinor: { $ref: '#/components/schemas/CreditCardStatementMinor' }
+        otherNewCycleDebitsMinor: { $ref: '#/components/schemas/CreditCardStatementMinor' }
+        estimationBasis: { const: recorded_occurrence_time }
+        allocationPolicy: { const: oldest_debt_first }
     TransactionKind:
       type: string
       enum: [income, expense, transfer, opening, refund, reversal, adjustment]
@@ -290,6 +389,7 @@ components:
         occurredAt: { type: string, format: date-time }
         source: { type: string, minLength: 1, maxLength: 64 }
         originalTransactionId: { oneOf: [ { $ref: '#/components/schemas/Uuid' }, { type: 'null' } ] }
+        statementSignedMinor: { $ref: '#/components/schemas/SafeMinor', description: Effective signed card effect on asOf pages only. }
         version: { type: integer, format: int64, minimum: 1 }
         deletedAt: { type: [string, 'null'], format: date-time }
         undoExpiresAt: { type: [string, 'null'], format: date-time }

@@ -7,7 +7,8 @@ import {
   type QueryClient,
   type QueryKey
 } from '@tanstack/react-query';
-import { useCallback } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
+import { AppState } from 'react-native';
 import { inheritReadProvenance } from '@/services/read-snapshot';
 import { assertReadActive } from '@/services/live/read-context';
 
@@ -21,12 +22,15 @@ import {
   type TransactionFilterSet
 } from '@/domain/core-finance';
 import type {
+  CreditCardStatementResponse,
   HomeTodayActivity,
   TransactionPage
 } from '@/services/contracts/core-finance-service';
+import { statementReadPrefixes } from '@/services/contracts/core-finance-service';
 import { coreFinanceService } from '@/services/mocks/core-finance-service';
 import { summarizeHomeBalances } from '@/domain/home-balance';
 import { useAppShellStore } from '@/state/app-shell';
+import { usePreferenceStore } from '@/state/preferences';
 
 const currentQueryOwner = () =>
   useAppShellStore.getState().session?.userId ?? null;
@@ -53,6 +57,15 @@ export const coreFinanceKeys = {
   accountBalances: (archived = false, owner = currentQueryOwner()) =>
     ['core-finance', 'account-balances', archived, { ownerId: owner }] as const,
   account: (id: string) => ['core-finance', 'account', id] as const,
+  creditCardStatement: (id: string, owner: string | null, timeZone: string) =>
+    [...statementReadPrefixes[0], id, { owner, timeZone }] as const,
+  statementOperations: (
+    id: string,
+    owner: string | null,
+    cycle: 'completed' | 'next' | null,
+    calculatedAt: string | undefined,
+    ledgerVersion: number | undefined
+  ) => [...statementReadPrefixes[1], id, { owner, cycle, calculatedAt, ledgerVersion }] as const,
   transactions: (filters: TransactionFilterSet = emptyTransactionFilters) =>
     ['core-finance', 'transactions', filters] as const,
   transactionPages: (filters: TransactionFilterSet = emptyTransactionFilters) =>
@@ -296,6 +309,86 @@ export function useAccount(id: string) {
   });
 }
 
+export function useCreditCardStatement(id: string, enabled: boolean) {
+  const owner = useAppShellStore((state) => state.session?.userId ?? null);
+  const timeZone = usePreferenceStore((state) => state.timeZone);
+  const handledBoundary = useRef<string | null>(null);
+  const active = enabled && Boolean(id && owner);
+  const query = useQuery({
+    queryKey: coreFinanceKeys.creditCardStatement(id, owner, timeZone),
+    queryFn: ({ signal }) => readForQueryOwner(owner, () =>
+      coreFinanceService.getCreditCardStatement(id, signal)),
+    enabled: active,
+    retry: false,
+    staleTime: 0,
+    refetchOnReconnect: true,
+    refetchInterval: (state) =>
+      state.state.data && state.state.data.refreshAfter === undefined ? 60_000 : false
+  });
+  const client = useQueryClient();
+  useEffect(() => {
+    if (!active) return;
+    const key = coreFinanceKeys.creditCardStatement(id, owner, timeZone);
+    const refresh = () => void client.invalidateQueries({ queryKey: key });
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refresh();
+    });
+    const boundary = Date.parse(query.data?.refreshAfter ?? '');
+    const remainingMs = boundary - Date.now();
+    const tag = JSON.stringify([id, owner, timeZone, boundary]);
+    const timeout = Number.isFinite(boundary) && handledBoundary.current !== tag
+      ? setTimeout(() => {
+          if (Date.now() >= boundary) handledBoundary.current = tag;
+          refresh();
+        }, Math.max(0, Math.min(remainingMs, 2_147_483_647)))
+      : undefined;
+    return () => {
+      subscription.remove();
+      if (timeout !== undefined) clearTimeout(timeout);
+    };
+  }, [active, client, id, owner, timeZone, query.data?.refreshAfter, query.dataUpdatedAt]);
+  return query;
+}
+
+export function useStatementOperations(
+  id: string,
+  cycle: 'completed' | 'next' | null,
+  response: CreditCardStatementResponse | undefined
+) {
+  const owner = useAppShellStore((state) => state.session?.userId ?? null);
+  const timeZone = usePreferenceStore((state) => state.timeZone);
+  const client = useQueryClient();
+  const requestedRefresh = useRef<string | null>(null);
+  const period = response?.accountId === id ? response.statement : null;
+  const query = useInfiniteQuery({
+    queryKey: coreFinanceKeys.statementOperations(id, owner, cycle, response?.calculatedAt, response?.ledgerVersion),
+    enabled: Boolean(owner && cycle && period && response),
+    initialPageParam: null as string | null,
+    retry: false,
+    queryFn: ({ pageParam, signal }) => {
+      if (!cycle || !period || !response) throw new Error('Statement period unavailable');
+      return readForQueryOwner(owner, () => coreFinanceService.listStatementOperations({
+        accountId: id,
+        from: cycle === 'completed' ? period.periodStartInclusive : period.nextPeriodStartInclusive,
+        before: cycle === 'completed' ? period.periodEndExclusive : undefined,
+        asOf: response.calculatedAt
+      }, pageParam, signal));
+    },
+    getNextPageParam: (page, _pages, _cursor, cursors) =>
+      page.nextCursor && !cursors.includes(page.nextCursor) ? page.nextCursor : undefined
+  });
+  const unmatchedVersion = query.data?.pages.find((page) => page.ledgerVersion !== response?.ledgerVersion)?.ledgerVersion;
+  useEffect(() => {
+    if (!cycle || unmatchedVersion === undefined) return;
+    const tag = JSON.stringify([owner, id, unmatchedVersion]);
+    if (requestedRefresh.current === tag) return;
+    requestedRefresh.current = tag;
+    void client.invalidateQueries({ queryKey: coreFinanceKeys.creditCardStatement(id, owner, timeZone) });
+  }, [client, cycle, id, owner, timeZone, unmatchedVersion]);
+  const isOutdated = unmatchedVersion !== undefined;
+  return { ...query, data: isOutdated ? undefined : query.data, isOutdated };
+}
+
 export function useTransactions(
   filters: TransactionFilterSet = emptyTransactionFilters,
   enabled = true
@@ -516,6 +609,7 @@ export async function invalidateCoreFinanceScopes(
   const refreshPlanning = scopes.some((scope) =>
     /^(?:home|accounts|transactions)(?:[.]|$)/.test(scope)
   );
+  const statementKeys = refreshPlanning ? statementReadPrefixes : [];
   const planning = (query: { queryKey: readonly unknown[] }) =>
     refreshPlanning &&
     query.queryKey[0] === 'planning' &&
@@ -523,6 +617,7 @@ export async function invalidateCoreFinanceScopes(
     !(query.queryKey[1] === 'salary' && query.queryKey[2] === 'profile');
   await Promise.all([
     ...keys.map((queryKey) => client.cancelQueries({ queryKey })),
+    ...statementKeys.map((queryKey) => client.cancelQueries({ queryKey })),
     client.cancelQueries({ predicate: planning })
   ]);
   // Mark shared sources stale before any dependent query can run.
@@ -532,6 +627,7 @@ export async function invalidateCoreFinanceScopes(
   });
   await client.invalidateQueries({ predicate: planning, refetchType: 'none' });
   await Promise.all([
+    ...statementKeys.map((queryKey) => client.invalidateQueries({ queryKey })),
     ...keys.map((queryKey) =>
       client.invalidateQueries({ queryKey }, { throwOnError: requireSuccess })
     ),

@@ -1,10 +1,15 @@
 import React from 'react';
-import { fireEvent, screen } from '@testing-library/react-native';
-import { PixelRatio, Platform } from 'react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
+import { Button, PixelRatio, Platform } from 'react-native';
+import { onlineManager, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 
 import { emptyTransactionFilters } from '@/domain/core-finance';
-import { coreFinanceKeys } from '@/features/core-finance/core-finance-queries';
+import {
+  coreFinanceKeys,
+  invalidateCoreFinanceScopes,
+  useCoreFinanceMutation
+} from '@/features/core-finance/core-finance-queries';
 import { translate, translateDynamic } from '@/localization/i18n';
 import {
   fixtureAccounts,
@@ -14,21 +19,48 @@ import {
 } from '@/test-utils/core-finance-fixtures';
 import { renderWithProviders, renderWithQueryData } from '@/test-utils/render';
 import { AccountDetailScreen } from './AccountDetailScreen';
+import { useAppShellStore } from '@/state/app-shell';
 import { usePreferenceStore } from '@/state/preferences';
 import { coreFinanceService } from '@/services/mocks/core-finance-service';
-import { CoreFinanceError } from '@/services/contracts/core-finance-service';
+import {
+  CoreFinanceError,
+  type CreditCardStatementResponse
+} from '@/services/contracts/core-finance-service';
 import { elevation, lightThemeColors } from '@/design-system/tokens';
+import { authenticatedSession } from '@/test-utils/app-shell-fixtures';
 
 jest.mock('expo-router', () => ({
   router: { back: jest.fn(), push: jest.fn(), replace: jest.fn() }
 }));
 
 const originalPlatform = Platform.OS;
+const previousSession = useAppShellStore.getState().session;
+const previousQuiescing = useAppShellStore.getState().logoutQuiescingOwnerId;
 
 afterEach(() => {
   jest.restoreAllMocks();
-  Object.defineProperty(Platform, 'OS', { configurable: true, value: originalPlatform });
+  usePreferenceStore.setState({
+    hideBalances: false,
+    locale: 'en',
+    direction: 'ltr'
+  });
+  useAppShellStore.setState({
+    session: previousSession,
+    logoutQuiescingOwnerId: previousQuiescing
+  });
+  Object.defineProperty(Platform, 'OS', {
+    configurable: true,
+    value: originalPlatform
+  });
 });
+
+function openCardSettings() {
+  fireEvent.press(
+    screen.getByRole('button', {
+      name: translate('coreFinance.accounts.statement.settings')
+    })
+  );
+}
 
 it('shows the account shell before its first record read without editable invented data', () => {
   jest
@@ -79,6 +111,7 @@ it('calculates entered payoff values immediately without a network request', asy
     [coreFinanceKeys.account(account.id), account],
     [coreFinanceKeys.accountBalances(true), []]
   ]);
+  openCardSettings();
   fireEvent.changeText(
     screen.getByLabelText(translate('coreFinance.accounts.payoff.balance')),
     '100'
@@ -115,7 +148,13 @@ it('hides the saved minimum payment when financial privacy is enabled', () => {
       [coreFinanceKeys.accountBalances(true), []]
     ]
   );
+  openCardSettings();
   expect(screen.queryByText(/123[.,]45/)).toBeNull();
+  expect(
+    screen.getByText(
+      translate('coreFinance.accounts.statement.revealForPayoff')
+    )
+  ).toBeOnTheScreen();
   rendered.unmount();
   usePreferenceStore.setState({ hideBalances: false });
 });
@@ -251,28 +290,41 @@ it.each([
   ['ios', 0, '-100.00 SAR'],
   ['ios', 1, '+100.00 SAR'],
   ['android', 0, '+100.00 SAR']
-] as const)('shows the transfer from the %s account %i perspective', (platform, accountIndex, amount) => {
-  Object.defineProperty(Platform, 'OS', { configurable: true, value: platform });
-  const source = fixtureAccounts[0];
-  const destination = fixtureAccounts[1];
-  const account = fixtureAccounts[accountIndex];
-  const transaction = makeTransaction(1, {
-    type: 'transfer',
-    title: 'QA transfer',
-    amountMinor: 10_000,
-    accountId: source.id,
-    destinationAccountId: destination.id,
-    categoryId: null
-  });
-  renderWithQueryData(<AccountDetailScreen id={account.id} />, [
-    [coreFinanceKeys.account(account.id), account],
-    [coreFinanceKeys.accountBalances(true), []],
-    [coreFinanceKeys.transactions({ ...emptyTransactionFilters, accountIds: [account.id] }),
-      { items: [transaction], nextCursor: null, total: 1 }]
-  ]);
+] as const)(
+  'shows the transfer from the %s account %i perspective',
+  (platform, accountIndex, amount) => {
+    Object.defineProperty(Platform, 'OS', {
+      configurable: true,
+      value: platform
+    });
+    const source = fixtureAccounts[0];
+    const destination = fixtureAccounts[1];
+    const account = fixtureAccounts[accountIndex];
+    const transaction = makeTransaction(1, {
+      type: 'transfer',
+      title: 'QA transfer',
+      amountMinor: 10_000,
+      accountId: source.id,
+      destinationAccountId: destination.id,
+      categoryId: null
+    });
+    renderWithQueryData(<AccountDetailScreen id={account.id} />, [
+      [coreFinanceKeys.account(account.id), account],
+      [coreFinanceKeys.accountBalances(true), []],
+      [
+        coreFinanceKeys.transactions({
+          ...emptyTransactionFilters,
+          accountIds: [account.id]
+        }),
+        { items: [transaction], nextCursor: null, total: 1 }
+      ]
+    ]);
 
-  expect(screen.getByTestId(`account-transaction-amount-${transaction.id}`)).toHaveTextContent(amount);
-});
+    expect(
+      screen.getByTestId(`account-transaction-amount-${transaction.id}`)
+    ).toHaveTextContent(amount);
+  }
+);
 
 it('reuses the RTL transaction card for recent account activity', () => {
   jest.spyOn(PixelRatio, 'getFontScale').mockReturnValue(1);
@@ -334,6 +386,11 @@ it('shows card terms and calculates an integer-safe payoff', async () => {
   ]);
 
   expect(
+    screen.queryByText(translate('coreFinance.accounts.setup.statementDay'))
+  ).toBeNull();
+  openCardSettings();
+
+  expect(
     screen.getByText(translate('coreFinance.accounts.setup.statementDay'))
   ).toBeTruthy();
   expect(
@@ -373,6 +430,7 @@ it.each(['١٠٠', '۱۰۰'])(
       [coreFinanceKeys.account(account.id), account],
       [coreFinanceKeys.accountBalances(true), []]
     ]);
+    openCardSettings();
     fireEvent.changeText(
       screen.getByLabelText(translate('coreFinance.accounts.payoff.balance')),
       '100'
@@ -398,3 +456,306 @@ it.each(['١٠٠', '۱۰۰'])(
     expect(calculate).not.toHaveBeenCalled();
   }
 );
+
+function statementFixture(): Extract<
+  CreditCardStatementResponse,
+  { status: 'available' }
+> {
+  return {
+    accountId: fixtureAccounts[3].id,
+    currencyCode: 'SAR',
+    timeZone: 'Asia/Riyadh',
+    calculatedAt: '2026-12-01T12:00:00Z',
+    ledgerVersion: 10,
+    requestId: 'qa-statement',
+    status: 'available',
+    reason: null,
+    signedConfirmedMinor: -400000,
+    debtMinor: 400000,
+    creditBalanceMinor: 0,
+    configuredCreditLimitMinor: 1000000,
+    estimatedAvailableMinor: 600000,
+    overLimitMinor: 0,
+    configuredMinimumPaymentMinor: 80000,
+    statement: {
+      closingDate: '2026-11-05',
+      periodStartInclusive: '2026-10-05T21:00:00Z',
+      periodEndExclusive: '2026-11-05T21:00:00Z',
+      dueDate: '2026-12-03',
+      signedCarryoverMinor: -100000,
+      signedOpeningInPeriodMinor: 0,
+      closingDebtMinor: 320000,
+      repaymentsAppliedMinor: 0,
+      otherCreditsAppliedMinor: 0,
+      remainingDueMinor: 320000,
+      nextClosingDate: '2026-12-05',
+      nextPeriodStartInclusive: '2026-11-05T21:00:00Z',
+      newCyclePurchasesMinor: 80000,
+      newCycleRefundsMinor: 0,
+      otherNewCycleDebitsMinor: 0,
+      estimationBasis: 'recorded_occurrence_time',
+      allocationPolicy: 'oldest_debt_first'
+    }
+  };
+}
+
+function PostedTransferFixture({ onPost }: { onPost: () => void }) {
+  const client = useQueryClient();
+  const affectedScopes = ['transactions', 'accounts.balances'];
+  const mutation = useCoreFinanceMutation(async () => {
+    onPost();
+    return { value: undefined, affectedScopes };
+  });
+  return (
+    <>
+      <Button
+        title="Post transfer receipt"
+        onPress={() => mutation.mutate(undefined)}
+      />
+      <Button
+        title="Refresh statement snapshot"
+        onPress={() => void invalidateCoreFinanceScopes(client, affectedScopes)}
+      />
+    </>
+  );
+}
+
+function renderStatementCard(
+  response: CreditCardStatementResponse | Error,
+  onPost?: () => void
+) {
+  useAppShellStore.setState({
+    session: authenticatedSession,
+    logoutQuiescingOwnerId: null
+  });
+  const account = { ...fixtureAccounts[3], status: 'active' as const };
+  const request = jest.spyOn(coreFinanceService, 'getCreditCardStatement');
+  if (response instanceof Error) request.mockRejectedValue(response);
+  else request.mockResolvedValue(response);
+  const view = renderWithQueryData(
+    <>
+      {onPost ? <PostedTransferFixture onPost={onPost} /> : null}
+      <AccountDetailScreen id={account.id} />
+    </>,
+    [
+      [coreFinanceKeys.account(account.id), account],
+      [coreFinanceKeys.accountBalances(true, authenticatedSession.userId), []],
+      [
+        coreFinanceKeys.transactions({
+          ...emptyTransactionFilters,
+          accountIds: [account.id]
+        }),
+        { items: [], nextCursor: null }
+      ]
+    ]
+  );
+  return { ...view, request };
+}
+
+it('separates statement debt and upcoming purchases and opens transfer with the card as destination', async () => {
+  const statement = statementFixture();
+  renderStatementCard(statement);
+
+  const latest = await screen.findByTestId('credit-card-next-statement');
+  expect(latest).toHaveTextContent(/800\.00\s+SAR/);
+  expect(screen.getByTestId('credit-card-statement')).toHaveTextContent(
+    /3,200\.00\s+SAR/
+  );
+  expect(screen.getByTestId('credit-card-overview')).toHaveTextContent(
+    /4,000\.00\s+SAR/
+  );
+  fireEvent.press(
+    screen.getByRole('button', {
+      name: translate('coreFinance.accounts.statement.recordPayment')
+    })
+  );
+  expect(router.push).toHaveBeenCalledWith({
+    pathname: '/(tabs)/add',
+    params: {
+      type: 'transfer',
+      destinationAccountId: statement.accountId,
+      from: `/accounts/${statement.accountId}`
+    }
+  });
+});
+
+it('reads the current cycle on request and shows the signed posting rather than the transfer principal', async () => {
+  const statement = statementFixture();
+  const entry = {
+    ...makeTransaction(9, {
+      title: 'Card fee',
+      type: 'transfer',
+      amountMinor: 20_000
+    }),
+    statementSignedMinor: -725
+  };
+  const history = jest
+    .spyOn(coreFinanceService, 'listStatementOperations')
+    .mockResolvedValue({
+      items: [entry],
+      nextCursor: null,
+      ledgerVersion: statement.ledgerVersion
+    });
+  renderStatementCard(statement);
+  await screen.findByTestId('credit-card-next-statement');
+  expect(history).not.toHaveBeenCalled();
+  fireEvent.press(
+    screen.getByRole('button', {
+      name: translate('coreFinance.accounts.statement.nextOperations')
+    })
+  );
+  expect(await screen.findByText(/-7\.25\s+SAR/)).toBeOnTheScreen();
+  expect(screen.queryByText(/^\u2066200\.00\s+SAR\u2069$/)).toBeNull();
+  expect(history).toHaveBeenCalledWith(
+    {
+      accountId: statement.accountId,
+      from: statement.statement.nextPeriodStartInclusive,
+      before: undefined,
+      asOf: statement.calculatedAt
+    },
+    null,
+    expect.anything()
+  );
+});
+
+it('masks estimates and sensitive accessibility values with the breakdown open', async () => {
+  usePreferenceStore.setState({ hideBalances: true });
+  renderStatementCard(statementFixture());
+  await screen.findByTestId('credit-card-next-statement');
+  fireEvent.press(
+    screen.getByRole('button', {
+      name: translate('coreFinance.accounts.statement.breakdown')
+    })
+  );
+  expect(
+    screen.getAllByLabelText(translate('designSystem.privacy.hidden')).length
+  ).toBeGreaterThan(5);
+  expect(screen.queryByText(/3,200\.00|4,000\.00|800\.00/)).toBeNull();
+  expect(screen.queryByRole('progressbar')).toBeNull();
+  fireEvent.press(
+    screen.getByRole('button', {
+      name: translate('coreFinance.accounts.statement.revealAmounts')
+    })
+  );
+  expect(screen.getByText(/4,000\.00\s+SAR/)).toBeOnTheScreen();
+  fireEvent.press(
+    screen.getByRole('button', {
+      name: translate('coreFinance.accounts.statement.hideAmounts')
+    })
+  );
+  expect(screen.queryByText(/4,000\.00\s+SAR/)).toBeNull();
+});
+
+it('shows that a positive position is a credit balance and the completed statement is settled', async () => {
+  const statement = statementFixture();
+  renderStatementCard({
+    ...statement,
+    signedConfirmedMinor: 2500,
+    debtMinor: 0,
+    creditBalanceMinor: 2500,
+    statement: { ...statement.statement, remainingDueMinor: 0 }
+  });
+  expect(
+    await screen.findByText(
+      translate('coreFinance.accounts.statement.currentCredit')
+    )
+  ).toBeOnTheScreen();
+  expect(
+    screen.getByText(translate('coreFinance.accounts.statement.noAmountDue'))
+  ).toBeOnTheScreen();
+  expect(
+    screen.queryByText(translate('coreFinance.accounts.statement.currentDebt'))
+  ).toBeNull();
+});
+
+it('keeps card controls reachable when the server has no statement endpoint', async () => {
+  renderStatementCard(new CoreFinanceError('not_found'));
+  expect(
+    await screen.findByText(
+      translate('coreFinance.accounts.statement.unavailable')
+    )
+  ).toBeOnTheScreen();
+  expect(
+    screen.getByRole('button', {
+      name: translate('coreFinance.accounts.statement.recordPayment')
+    })
+  ).toBeOnTheScreen();
+  expect(
+    screen.getByRole('button', { name: translate('coreFinance.accounts.edit') })
+  ).toBeOnTheScreen();
+  expect(screen.queryByTestId('credit-card-next-statement')).toBeNull();
+});
+
+it('refreshes the visible statement with authoritative amounts after a recorded payment', async () => {
+  const statement = statementFixture();
+  const { request } = renderStatementCard(statement, () => {
+    request.mockResolvedValue({
+      ...statement,
+      ledgerVersion: statement.ledgerVersion + 1,
+      signedConfirmedMinor: -300000,
+      debtMinor: 300000,
+      statement: {
+        ...statement.statement,
+        repaymentsAppliedMinor: 100000,
+        remainingDueMinor: 220000
+      }
+    });
+  });
+  await screen.findByText(/3,200\.00\s+SAR/);
+  fireEvent.press(
+    screen.getByRole('button', { name: 'Post transfer receipt' })
+  );
+  expect(await screen.findByText(/2,200\.00\s+SAR/)).toBeOnTheScreen();
+  expect(screen.getByTestId('credit-card-overview')).toHaveTextContent(
+    /3,000\.00\s+SAR/
+  );
+  expect(screen.queryByText(/3,200\.00\s+SAR/)).toBeNull();
+});
+
+it('labels estimates as saved when the network pauses a refresh', async () => {
+  const { unmount } = renderStatementCard(statementFixture(), () => {});
+  await screen.findByText(/3,200\.00\s+SAR/);
+  try {
+    act(() => onlineManager.setOnline(false));
+    fireEvent.press(
+      screen.getByRole('button', { name: 'Refresh statement snapshot' })
+    );
+    expect(
+      await screen.findByText(
+        translate('coreFinance.accounts.statement.cached')
+      )
+    ).toBeOnTheScreen();
+    expect(screen.getByText(/3,200\.00\s+SAR/)).toBeOnTheScreen();
+  } finally {
+    unmount();
+    act(() => onlineManager.setOnline(true));
+  }
+});
+
+it('retains a labeled estimate after a transient refresh failure and clears it after an authoritative denial', async () => {
+  let code: 'offline' | 'not_found' = 'offline';
+  const { request } = renderStatementCard(statementFixture(), () => {
+    request.mockRejectedValue(new CoreFinanceError(code));
+  });
+  await screen.findByText(/3,200\.00\s+SAR/);
+  const post = () =>
+    fireEvent.press(
+      screen.getByRole('button', { name: 'Post transfer receipt' })
+    );
+  post();
+  expect(
+    await within(screen.getByTestId('credit-card-statement')).findByText(
+      translate('coreFinance.state.refreshFailedSnapshot')
+    )
+  ).toBeOnTheScreen();
+  expect(screen.getByText(/3,200\.00\s+SAR/)).toBeOnTheScreen();
+  code = 'not_found';
+  post();
+  expect(
+    await screen.findByText(
+      translate('coreFinance.accounts.statement.unavailable')
+    )
+  ).toBeOnTheScreen();
+  expect(screen.queryByText(/3,200\.00\s+SAR/)).toBeNull();
+  expect(screen.queryByTestId('credit-card-next-statement')).toBeNull();
+});

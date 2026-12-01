@@ -40,6 +40,7 @@ import {
 } from '@/storage/runtime-user-data-reset';
 import { SensitiveVisibilityProvider } from './SensitiveVisibilityProvider';
 import { subscribeTrackingSaves } from '@/services/tracking-save-events';
+import { statementReadPrefixes } from '@/services/contracts/core-finance-service';
 import { useAppShellStore } from './app-shell';
 import type { UserProfile } from '@/domain/settings';
 import {
@@ -54,6 +55,8 @@ import { LogoutProgressOverlay } from '@/features/auth/LogoutProgressOverlay';
 import { LocalReadCacheReady } from './local-read-cache-context';
 
 initI18n();
+
+const privateReadPrefixes = [...offlineReadPrefixes, ...statementReadPrefixes];
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -168,7 +171,7 @@ export function FoundationProviders({
       if (previousOwner && previousOwner !== ownerId) client.clear();
       // Closing a privacy/read gate withdraws only reads, not an in-flight mutation's state.
       if (!scope)
-        for (const prefix of offlineReadPrefixes)
+        for (const prefix of privateReadPrefixes)
           client.removeQueries({ queryKey: prefix });
       previousOwner = ownerId;
       identity = next;
@@ -186,13 +189,13 @@ export function FoundationProviders({
       if (remotelyRestored) {
         // Retire reads from the old auth context; never resume or clear commands.
         void Promise.all(
-          offlineReadPrefixes.map((queryKey) =>
+          privateReadPrefixes.map((queryKey) =>
             client.cancelQueries({ queryKey })
           )
         ).then(() => {
           if (identity !== next) return;
           return Promise.all(
-            offlineReadPrefixes.map((queryKey) =>
+            privateReadPrefixes.map((queryKey) =>
               client.invalidateQueries({ queryKey, refetchType: 'active' })
             )
           );
@@ -249,7 +252,8 @@ export function FoundationProviders({
             'account',
             'account-balances',
             'transactions',
-            'transaction'
+            'transaction',
+            ...statementReadPrefixes.map((prefix) => prefix[1])
           ].includes(String(resource));
         if (root === 'planning')
           return (

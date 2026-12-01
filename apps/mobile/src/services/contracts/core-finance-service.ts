@@ -39,6 +39,78 @@ export interface TransactionPage {
   total?: number;
 }
 
+export interface CreditCardStatement {
+  closingDate: string;
+  periodStartInclusive: string;
+  periodEndExclusive: string;
+  dueDate: string;
+  signedCarryoverMinor: number;
+  signedOpeningInPeriodMinor: number;
+  closingDebtMinor: number;
+  repaymentsAppliedMinor: number;
+  otherCreditsAppliedMinor: number;
+  remainingDueMinor: number;
+  nextClosingDate: string;
+  nextPeriodStartInclusive: string;
+  newCyclePurchasesMinor: number;
+  newCycleRefundsMinor: number;
+  otherNewCycleDebitsMinor: number;
+  estimationBasis: 'recorded_occurrence_time';
+  allocationPolicy: 'oldest_debt_first';
+}
+
+interface CreditCardStatementSnapshot {
+  accountId: string;
+  currencyCode: string;
+  timeZone: string | null;
+  calculatedAt: string;
+  refreshAfter?: string | null;
+  ledgerVersion: number;
+  requestId: string;
+  signedConfirmedMinor: number | null;
+  debtMinor: number | null;
+  creditBalanceMinor: number | null;
+  configuredCreditLimitMinor: number | null;
+  estimatedAvailableMinor: number | null;
+  overLimitMinor: number | null;
+  configuredMinimumPaymentMinor: number | null;
+}
+
+export type CreditCardStatementResponse = CreditCardStatementSnapshot &
+  (
+    | {
+        status: 'available';
+        reason: null;
+        statement: CreditCardStatement;
+        signedConfirmedMinor: number;
+        debtMinor: number;
+        creditBalanceMinor: number;
+      }
+    | { status: 'incomplete'; reason: 'insufficient_history'; statement: null }
+    | {
+        status: 'unavailable';
+        reason: 'missing_terms' | 'invalid_timezone' | 'unsupported_account_type';
+        statement: null;
+      }
+  );
+
+export interface StatementOperationsFilter {
+  accountId: string;
+  from: string;
+  before?: string;
+  asOf: string;
+}
+
+export interface StatementOperationsPage extends TransactionPage {
+  items: (Transaction & { statementSignedMinor: number })[];
+  ledgerVersion: number;
+}
+
+export const statementReadPrefixes = [
+  ['core-finance', 'credit-card-statement'],
+  ['core-finance', 'statement-operations']
+] as const;
+
 export interface HomeTodayActivity {
   transaction: Transaction;
   group: 'expense' | 'income';
@@ -110,6 +182,12 @@ export interface CoreFinanceService {
     accountIds?: readonly string[]
   ): Promise<AccountBalanceProjection[]>;
   getAccount(id: string): Promise<Account>;
+  getCreditCardStatement(id: string, signal?: AbortSignal): Promise<CreditCardStatementResponse>;
+  listStatementOperations(
+    filter: StatementOperationsFilter,
+    cursor?: string | null,
+    signal?: AbortSignal
+  ): Promise<StatementOperationsPage>;
   createAccount(input: AccountInput): Promise<MutationResult<Account>>;
   updateAccount(
     id: string,

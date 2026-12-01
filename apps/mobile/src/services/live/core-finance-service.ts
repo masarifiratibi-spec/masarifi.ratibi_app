@@ -64,6 +64,8 @@ import {
 import { readHomeTodayActivity } from '@/services/home-today-activity';
 import { measurePerformance } from '@/services/platform/performance-timing';
 import { SharedReadPool } from './shared-read';
+import { creditCardStatementSchema } from './credit-card-statement-contract';
+import { withReadContext } from './read-context';
 import {
   registerRuntimeIdentityReset,
   registerRuntimeUserDataReset
@@ -81,6 +83,8 @@ const pageSchema = z
     requestId: z.string().min(1).max(128)
   })
   .strict();
+const statementOperationSchema = z.object({ statementSignedMinor: safeMinor }).passthrough();
+const statementPageSchema = pageSchema.extend({ items: z.array(statementOperationSchema).max(100) });
 const balanceSchema = z
   .object({
     accountId: uuid,
@@ -239,6 +243,8 @@ const devicePageSchema = z
 type LedgerService = Pick<
   CoreFinanceService,
   | 'getHomeTodayActivity'
+  | 'getCreditCardStatement'
+  | 'listStatementOperations'
   | 'listTransactions'
   | 'getTransaction'
   | 'getRemainingRefundableMinor'
@@ -586,6 +592,50 @@ export function createLiveLedgerService({
   };
   return {
     listTransactions,
+    async getCreditCardStatement(id, signal) {
+      if (!uuid.safeParse(id).success) throw new CoreFinanceError('validation');
+      return withReadContext({ signal }, async (activeSignal) => {
+        const owner = await captureLiveReadClerkIdentity();
+        const result = await send(
+          'GET', `/api/v1/accounts/${id}/credit-card-statement`,
+          creditCardStatementSchema, undefined, undefined, activeSignal, owner
+        );
+        if (result.accountId !== id.toLowerCase()) throw new HttpError('contract_mismatch', 502);
+        return result;
+      });
+    },
+    async listStatementOperations(filter, cursor, signal) {
+      const { accountId, from, before, asOf } = filter;
+      if (!uuid.safeParse(accountId).success || !instant.safeParse(from).success ||
+        !instant.safeParse(asOf).success || (before && !instant.safeParse(before).success))
+        throw new CoreFinanceError('validation');
+      return withReadContext({ signal }, async (activeSignal) => {
+        const owner = await captureLiveReadClerkIdentity();
+        const query = new URLSearchParams({ accountId, from, asOf, limit: '25' });
+        if (before) query.set('before', before);
+        if (cursor) query.set('cursor', cursor);
+        const page = await send(
+          'GET', `/api/v1/transactions?${query}`, statementPageSchema,
+          undefined, undefined, activeSignal, owner
+        );
+        const items = page.items.map(({ statementSignedMinor, ...raw }) => {
+          const parsed = summarySchema.safeParse(raw);
+          if (!parsed.success) throw new HttpError('contract_mismatch', 502);
+          const summary = parsed.data;
+          if (!summary.accountIds.includes(accountId.toLowerCase()) ||
+            (summary.status !== 'confirmed' && summary.status !== 'reversed'))
+            throw new HttpError('contract_mismatch', 502);
+          const correction = ['opening', 'reversal', 'adjustment'].includes(summary.kind);
+          return {
+            ...localTransaction(transactionFromSummary(
+              summary, correction ? accountId : undefined, undefined, statementSignedMinor
+            )),
+            statementSignedMinor
+          };
+        });
+        return { items, nextCursor: page.nextCursor, ledgerVersion: page.ledgerVersion };
+      });
+    },
     async getHomeTodayActivity(filters, signal) {
       return measurePerformance('ledger.today', async () => {
         const owner = await captureLiveReadClerkIdentity();

@@ -106,6 +106,22 @@ export class LedgerController {
     );
   }
 
+  @Get('api/v1/accounts/:accountId/credit-card-statement')
+  @ApiOperation({ operationId: 'getCreditCardStatement' })
+  @ApiBearerAuth('ClerkBearer')
+  @UseGuards(ClerkAuthGuard)
+  async getCreditCardStatement(
+    @Req() request: ClerkPrincipalRequest & { requestId?: string },
+    @Param('accountId') accountId: string,
+  ): Promise<unknown> {
+    if (!request.clerkPrincipal) throw new HttpException({ code: 'AUTH_TOKEN_INVALID' }, 401);
+    return this.ledger.getCreditCardStatement(
+      request.clerkPrincipal,
+      accountId,
+      request.requestId ?? 'missing-request-id',
+    );
+  }
+
   @Post('api/v1/transactions')
   @HttpCode(201)
   @ApiOperation({ operationId: 'createTransaction' })

@@ -1,0 +1,412 @@
+import { randomUUID } from 'node:crypto';
+
+import { LedgerRepository } from '../../../src/ledger/ledger.repository';
+import { createLivePool, describeLiveDatabase } from '../../live-database';
+
+const now = new Date('2026-09-08T09:00:00.000Z');
+const beforeCutoff = '2026-09-05T20:59:59.999Z';
+const cutoff = '2026-09-05T21:00:00.000Z';
+const afterCutoff = '2026-09-07T08:00:00.000Z';
+
+describeLiveDatabase('credit card statement', () => {
+  const pool = createLivePool();
+  const repository = new LedgerRepository(pool);
+  const owner = { userId: `t1_${randomUUID()}`, sessionId: 'statement-test', factorAgeSeconds: 0 };
+  const other = { ...owner, userId: `t1_${randomUUID()}` };
+  const bank = randomUUID();
+  const emptyCard = randomUUID();
+  const newCard = randomUUID();
+  const card = randomUUID();
+  const correctionsCard = randomUUID();
+  const longHistoryCard = randomUUID();
+  const missingTermsCard = randomUUID();
+  const dstCard = randomUUID();
+
+  beforeAll(async () => {
+    await pool.withClient(async (client) => {
+      await client.query('begin');
+      try {
+        await client.query('set local role masarifi_migration');
+        await client.query(
+          "insert into public.profiles(id,status,timezone) values($1,'active','Asia/Riyadh'),($2,'active','America/New_York')",
+          [owner.userId, other.userId],
+        );
+        await client.query(
+          "insert into public.accounts(id,user_id,name,type,currency_code,created_at,statement_day,payment_due_day) values($1,$2,'DST card','credit_card','SAR','2026-06-01',1,1)",
+          [dstCard, other.userId],
+        );
+        await client.query(
+          `insert into public.accounts(id,user_id,name,type,currency_code,created_at,statement_day,payment_due_day,credit_limit_minor)
+           values($1,$8,'Bank','bank','SAR','2026-06-01',null,null,null),
+                 ($2,$8,'Card','credit_card','SAR','2026-06-01',5,28,1000000),
+                 ($3,$8,'Empty card','credit_card','SAR','2026-06-01',5,3,null),
+                 ($4,$8,'New card','credit_card','SAR','2026-09-04',5,5,null),
+                 ($5,$8,'Corrections','credit_card','SAR','2026-06-01',5,5,null),
+                 ($6,$8,'Long card history','credit_card','SAR','2026-06-01',5,28,300000),
+                 ($7,$8,'Missing terms','credit_card','SAR','2026-06-01',5,null,null)`,
+          [
+            bank,
+            card,
+            emptyCard,
+            newCard,
+            correctionsCard,
+            longHistoryCard,
+            missingTermsCard,
+            owner.userId,
+          ],
+        );
+        await client.query('commit');
+      } catch (error) {
+        await client.query('rollback');
+        throw error;
+      }
+    });
+  });
+  afterAll(() => pool.onModuleDestroy());
+
+  async function mutate(
+    operation: string,
+    scope: string,
+    command: Record<string, unknown>,
+  ): Promise<{ transaction: { transaction: { id: string; version: number } } }> {
+    return (await repository.mutate({
+      operation,
+      scope,
+      principal: owner,
+      command,
+      idempotencyKey: randomUUID(),
+      requestId: 'statement-test',
+      status: 201,
+    })) as Awaited<ReturnType<typeof mutate>>;
+  }
+
+  async function expense(amountMinor: number, occurredAt: string, accountId = card) {
+    return mutate('createTransaction', 'ledger.transaction.create', {
+      kind: 'expense',
+      amountMinor,
+      currency: 'SAR',
+      accountId,
+      categoryId: null,
+      title: 'Card purchase',
+      paymentMethod: null,
+      merchant: null,
+      note: null,
+      occurredAt,
+      source: 'manual',
+      externalRef: null,
+    });
+  }
+
+  async function repay(
+    amountMinor: number,
+    occurredAt = afterCutoff,
+    feeMinor = 0,
+    destinationAccountId = card,
+  ) {
+    return mutate('transfer', 'ledger.transfer.create', {
+      sourceAccountId: bank,
+      destinationAccountId,
+      amountMinor,
+      currency: 'SAR',
+      feeMinor,
+      feeAccountId: bank,
+      occurredAt,
+      title: 'Card repayment',
+      note: null,
+    });
+  }
+
+  const statement = (id = card, when = now) =>
+    repository.getCreditCardStatement(owner, id, 'statement-test', when);
+
+  it('distinguishes established empty, incomplete history, unsupported type, and foreign ownership', async () => {
+    await expect(statement(emptyCard)).resolves.toMatchObject({
+      status: 'available',
+      reason: null,
+      signedConfirmedMinor: 0,
+      estimatedAvailableMinor: null,
+      statement: { dueDate: '2026-10-03', remainingDueMinor: 0 },
+    });
+    await expect(statement(newCard)).resolves.toMatchObject({
+      status: 'incomplete',
+      reason: 'insufficient_history',
+      signedConfirmedMinor: 0,
+      statement: null,
+    });
+    await expect(statement(bank)).resolves.toMatchObject({
+      status: 'unavailable',
+      reason: 'unsupported_account_type',
+      statement: null,
+    });
+    await expect(statement(missingTermsCard)).resolves.toMatchObject({
+      status: 'unavailable',
+      reason: 'missing_terms',
+      debtMinor: 0,
+      statement: null,
+    });
+    await expect(
+      repository.getCreditCardStatement(other, card, 'statement-test', now),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('splits the exact cutoff and applies only the recorded incoming amount up to closing debt', async () => {
+    await expense(320000, beforeCutoff);
+    await expense(80000, cutoff);
+    await expect(statement(card, new Date(beforeCutoff))).resolves.toMatchObject({
+      signedConfirmedMinor: -320000,
+      statement: { closingDate: '2026-08-05' },
+    });
+    await expect(statement()).resolves.toMatchObject({
+      signedConfirmedMinor: -400000,
+      debtMinor: 400000,
+      creditBalanceMinor: 0,
+      estimatedAvailableMinor: 600000,
+      statement: {
+        closingDate: '2026-09-05',
+        periodStartInclusive: '2026-08-05T21:00:00.000Z',
+        periodEndExclusive: cutoff,
+        dueDate: '2026-09-28',
+        closingDebtMinor: 320000,
+        newCyclePurchasesMinor: 80000,
+        remainingDueMinor: 320000,
+      },
+    });
+    await repay(100, afterCutoff, 5);
+    await expect(statement()).resolves.toMatchObject({
+      signedConfirmedMinor: -399900,
+      statement: { repaymentsAppliedMinor: 100, remainingDueMinor: 319900 },
+    });
+    await repay(419900);
+    await expect(statement()).resolves.toMatchObject({
+      signedConfirmedMinor: 20000,
+      debtMinor: 0,
+      creditBalanceMinor: 20000,
+      estimatedAvailableMinor: 1020000,
+      statement: {
+        repaymentsAppliedMinor: 320000,
+        remainingDueMinor: 0,
+        newCyclePurchasesMinor: 80000,
+      },
+    });
+  });
+
+  it('changes statement at local midnight after a daylight-saving transition', async () => {
+    const read = (at: string) =>
+      repository.getCreditCardStatement(other, dstCard, 'statement-test', new Date(at));
+    await expect(read('2026-11-02T04:59:59.999Z')).resolves.toMatchObject({
+      timeZone: 'America/New_York',
+      refreshAfter: '2026-11-02T05:00:00.000Z',
+      statement: { closingDate: '2026-10-01' },
+    });
+    await expect(read('2026-11-02T05:00:00.000Z')).resolves.toMatchObject({
+      timeZone: 'America/New_York',
+      refreshAfter: '2026-12-02T05:00:00.000Z',
+      statement: {
+        closingDate: '2026-11-01',
+        periodStartInclusive: '2026-10-02T04:00:00.000Z',
+        periodEndExclusive: '2026-11-02T05:00:00.000Z',
+        dueDate: '2026-12-01',
+      },
+    });
+  });
+
+  it('separates prior refunds, cancels backdated reversals after their original, and exposes one next refresh', async () => {
+    const openingPurchase = (await expense(320000, beforeCutoff, correctionsCard)).transaction
+      .transaction;
+    const nextPurchase = (await expense(80000, cutoff, correctionsCard)).transaction.transaction;
+    await mutate('refundTransaction', 'ledger.transaction.refund', {
+      transactionId: openingPurchase.id,
+      expectedVersion: openingPurchase.version,
+      amountMinor: 50000,
+      accountId: correctionsCard,
+      occurredAt: afterCutoff,
+      reason: 'Prior cycle refund',
+    });
+    const payment = (await repay(100000, afterCutoff, 0, correctionsCard)).transaction.transaction;
+    const reversal = (
+      await mutate('reverseTransaction', 'ledger.transaction.reverse', {
+        transactionId: payment.id,
+        expectedVersion: payment.version,
+        occurredAt: beforeCutoff,
+        reason: 'Cancel repayment',
+      })
+    ).transaction.transaction;
+    const future = '2026-09-08T09:01:00.000Z';
+    await repay(100, future, 0, correctionsCard);
+    const available = await statement(correctionsCard);
+    expect(available).toMatchObject({
+      signedConfirmedMinor: -350000,
+      refreshAfter: future,
+      statement: {
+        closingDebtMinor: 320000,
+        repaymentsAppliedMinor: 0,
+        otherCreditsAppliedMinor: 50000,
+        remainingDueMinor: 270000,
+        dueDate: '2026-10-05',
+        newCyclePurchasesMinor: 80000,
+        newCycleRefundsMinor: 0,
+        otherNewCycleDebitsMinor: 0,
+      },
+    });
+    await expect(statement(correctionsCard, new Date(future))).resolves.toMatchObject({
+      signedConfirmedMinor: -349900,
+      statement: { repaymentsAppliedMinor: 100, remainingDueMinor: 269900 },
+    });
+    const previousPage = await repository.listTransactions(owner, {
+      accountId: correctionsCard,
+      asOf: now.toISOString(),
+      before: cutoff,
+    });
+    expect(previousPage).toMatchObject({
+      items: [{ id: openingPurchase.id, occurredAt: beforeCutoff, statementSignedMinor: -320000 }],
+      ledgerVersion: available.ledgerVersion,
+    });
+    const nextPage = await repository.listTransactions(owner, {
+      accountId: correctionsCard,
+      from: cutoff,
+      asOf: now.toISOString(),
+    });
+    expect(nextPage.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: nextPurchase.id, statementSignedMinor: -80000 }),
+        expect.objectContaining({
+          id: reversal.id,
+          occurredAt: afterCutoff,
+          statementSignedMinor: -100000,
+        }),
+      ]),
+    );
+    expect(nextPage.ledgerVersion).toBe(available.ledgerVersion);
+    expect(nextPage.items).toHaveLength(4);
+    await expect(
+      repository.listTransactions(owner, {
+        accountId: correctionsCard,
+        from: '2026-09-09T00:00:00.000Z',
+        asOf: now.toISOString(),
+      }),
+    ).resolves.toMatchObject({ items: [], ledgerVersion: available.ledgerVersion });
+    await expect(
+      repository.listTransactions(other, {
+        accountId: correctionsCard,
+        asOf: now.toISOString(),
+      }),
+    ).resolves.toMatchObject({ items: [] });
+
+    const currentRefund = (
+      await mutate('refundTransaction', 'ledger.transaction.refund', {
+        transactionId: nextPurchase.id,
+        expectedVersion: nextPurchase.version,
+        amountMinor: 5000,
+        accountId: correctionsCard,
+        occurredAt: beforeCutoff,
+        reason: 'Backdated next-cycle refund',
+      })
+    ).transaction.transaction;
+    await expect(statement(correctionsCard)).resolves.toMatchObject({
+      signedConfirmedMinor: -345000,
+      statement: {
+        closingDebtMinor: 320000,
+        newCycleRefundsMinor: 5000,
+        remainingDueMinor: 265000,
+      },
+    });
+    await mutate('reverseTransaction', 'ledger.transaction.reverse', {
+      transactionId: currentRefund.id,
+      expectedVersion: currentRefund.version,
+      occurredAt: beforeCutoff,
+      reason: 'Cancel backdated refund',
+    });
+    await expect(statement(correctionsCard)).resolves.toMatchObject({
+      signedConfirmedMinor: -350000,
+      statement: { closingDebtMinor: 320000, newCycleRefundsMinor: 0, remainingDueMinor: 270000 },
+    });
+  });
+
+  it('uses full confirmed history beyond list limits and ignores pending postings', async () => {
+    await pool.withClient(async (client) => {
+      await client.query('begin');
+      try {
+        await client.query('set local role masarifi_migration');
+        await client.query("select set_config('masarifi.ledger_command','on',true)");
+        await client.query(
+          `with fixture as (
+            select n, '2026-09-04T08:00:00Z'::timestamptz + n*interval '1 minute' stamp,
+              case when n=1 then 321000 else 1 end amount,
+              case when n=131 then 'pending' else 'confirmed' end state
+            from generate_series(1,131) fixture(n)
+          ), inserted as (
+            insert into public.transactions(user_id,kind,status,amount_minor,currency_code,title,occurred_at)
+              select $1,'expense',state,amount,'SAR','Bulk purchase',stamp from fixture
+              returning id,amount_minor,occurred_at,status
+          )
+          select private.ledger_apply_posting(id,$2,-amount_minor,status,'source',occurred_at,700)
+          from inserted`,
+          [owner.userId, longHistoryCard],
+        );
+        await client.query('commit');
+      } catch (error) {
+        await client.query('rollback');
+        throw error;
+      }
+    });
+    const estimate = await statement(longHistoryCard);
+    expect(estimate).toMatchObject({
+      signedConfirmedMinor: -321129,
+      debtMinor: 321129,
+      estimatedAvailableMinor: 0,
+      overLimitMinor: 21129,
+      statement: { closingDebtMinor: 321129, remainingDueMinor: 321129 },
+    });
+    const filters = {
+      accountId: longHistoryCard,
+      asOf: now.toISOString(),
+      before: cutoff,
+      limit: 100,
+    };
+    const first = await repository.listTransactions(owner, filters);
+    expect(first.items).toHaveLength(100);
+    const second = await repository.listTransactions(owner, {
+      ...filters,
+      cursor: first.nextCursor,
+    });
+    expect(second.items).toHaveLength(30);
+    expect(second.nextCursor).toBeNull();
+    expect(second.ledgerVersion).toBe(estimate.ledgerVersion);
+  });
+
+  it('uses the effective revised occurrence and ignores deleted effects until restored', async () => {
+    const purchase = (await expense(420000, beforeCutoff, emptyCard)).transaction.transaction;
+    await expect(statement(emptyCard)).resolves.toMatchObject({
+      statement: { closingDebtMinor: 420000, newCyclePurchasesMinor: 0 },
+    });
+    const revision = (
+      await mutate('reviseTransaction', 'ledger.transaction.revise', {
+        transactionId: purchase.id,
+        expectedVersion: purchase.version,
+        reason: 'Correct dated purchase',
+        patch: { amountMinor: 320000, occurredAt: cutoff },
+      })
+    ).transaction.transaction;
+    await expect(statement(emptyCard)).resolves.toMatchObject({
+      signedConfirmedMinor: -320000,
+      statement: { closingDebtMinor: 0, repaymentsAppliedMinor: 0, newCyclePurchasesMinor: 320000 },
+    });
+    await mutate('deleteTransaction', 'ledger.transaction.delete', {
+      transactionId: purchase.id,
+      expectedVersion: revision.version,
+      reason: 'Delete test purchase',
+    });
+    await expect(statement(emptyCard)).resolves.toMatchObject({
+      signedConfirmedMinor: 0,
+      statement: { newCyclePurchasesMinor: 0 },
+    });
+    await mutate('restoreTransaction', 'ledger.transaction.restore', {
+      transactionId: purchase.id,
+      expectedVersion: revision.version + 1,
+    });
+    await expect(statement(emptyCard)).resolves.toMatchObject({
+      signedConfirmedMinor: -320000,
+      statement: { newCyclePurchasesMinor: 320000 },
+    });
+  });
+});

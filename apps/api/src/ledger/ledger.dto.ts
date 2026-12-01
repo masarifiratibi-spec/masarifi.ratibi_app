@@ -306,6 +306,8 @@ export interface LedgerReadQuery {
   source: string | null;
   from: string | null;
   to: string | null;
+  before: string | null;
+  asOf: string | null;
   query: string | null;
 }
 
@@ -360,13 +362,20 @@ export function normalizeLedgerRead(value: unknown): LedgerReadQuery {
     'source',
     'from',
     'to',
+    'before',
+    'asOf',
     'query',
   ]);
   const limitValue = input.limit === undefined ? 25 : Number(input.limit);
   if (!Number.isInteger(limitValue) || limitValue < 1 || limitValue > 100) invalid();
   const from = input.from === undefined ? null : readTimestamp(input.from);
   const to = input.to === undefined ? null : readTimestamp(input.to);
+  const before = input.before === undefined ? null : readTimestamp(input.before);
+  const asOf = input.asOf === undefined ? null : readTimestamp(input.asOf);
+  const accountId = optionalUuid(input.accountId);
   if (from && to && from > to) invalid();
+  if (from && before && from >= before) invalid();
+  if (asOf && accountId === null) invalid();
   if (input.kind !== undefined && (typeof input.kind !== 'string' || !KINDS.has(input.kind)))
     invalid();
   if (
@@ -379,13 +388,15 @@ export function normalizeLedgerRead(value: unknown): LedgerReadQuery {
   return {
     cursor,
     limit: limitValue,
-    accountId: optionalUuid(input.accountId),
+    accountId,
     categoryId: optionalUuid(input.categoryId),
     kind: input.kind ?? null,
     status: input.status ?? null,
     source: optionalReadText(input.source, 64),
     from,
     to,
+    before,
+    asOf,
     query: optionalReadText(input.query, 100),
   };
 }

@@ -8,7 +8,7 @@ import {
   waitFor,
   within
 } from '@testing-library/react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { usePreventRemove } from '@react-navigation/native';
 
@@ -28,6 +28,7 @@ import {
 import { renderWithQueryData } from '@/test-utils/render';
 import { MANUAL_TRANSACTION_DRAFT_ID } from './manual-transaction-draft';
 import { TransactionForm } from './TransactionForm';
+import AddRoute from '../../../app/(tabs)/add';
 import { CoreFinanceError } from '@/services/contracts/core-finance-service';
 import { CoreFinanceRepository } from '@/storage/core-finance-repository';
 import { transactionInputSchema } from '@/domain/core-finance';
@@ -44,6 +45,7 @@ jest.mock('expo-crypto', () => ({
 }));
 
 jest.mock('expo-router', () => ({
+  useLocalSearchParams: jest.fn(),
   router: {
     back: jest.fn(),
     canGoBack: jest.fn(() => true),
@@ -1348,6 +1350,143 @@ it('passes the source currency to the destination picker for a new transfer', as
       '/modals/account-picker?draft=manual&field=destinationAccountId&currencyCode=SAR'
     )
   );
+});
+
+const repaymentCard = {
+  ...fixtureAccounts.find((account) => account.type === 'credit_card')!,
+  id: 'account-card-payment',
+  name: 'Repayment card',
+  status: 'active' as const
+};
+
+function renderRepayment(accounts = [...fixtureAccounts, repaymentCard]) {
+  jest.mocked(coreFinanceService.listAccounts).mockResolvedValue(accounts);
+  jest.mocked(useLocalSearchParams).mockReturnValue({
+    type: 'transfer', destinationAccountId: repaymentCard.id, from: `/accounts/${repaymentCard.id}`
+  });
+  return renderWithQueryData(
+    <AddRoute />,
+    [
+      [coreFinanceKeys.accounts(false), accounts],
+      [coreFinanceKeys.accounts(true), accounts],
+      [coreFinanceKeys.accountBalances(true), []],
+      [coreFinanceKeys.categories(false), fixtureCategories]
+    ]
+  );
+}
+
+it.each([
+  { destinationAccountId: [repaymentCard.id], from: `/accounts/${repaymentCard.id}` },
+  { destinationAccountId: repaymentCard.id, from: '/accounts/other-card' },
+  { destinationAccountId: `${repaymentCard.id}/edit`, from: `/accounts/${repaymentCard.id}/edit` }
+])('ignores an invalid repayment origin and leaves ordinary transfer available', async (params) => {
+  jest.mocked(useLocalSearchParams).mockReturnValue({ type: 'transfer', ...params });
+  renderWithQueryData(<AddRoute />, [
+    [coreFinanceKeys.accounts(false), fixtureAccounts],
+    [coreFinanceKeys.categories(false), fixtureCategories]
+  ]);
+  expect(await screen.findByTestId('transaction-edit-type-selector')).toBeTruthy();
+  expect(screen.queryByText('Record card payment')).toBeNull();
+  expect(coreFinanceService.loadDraft).toHaveBeenCalledWith(MANUAL_TRANSACTION_DRAFT_ID);
+});
+
+it('reviews a card repayment before posting to the fixed card and returns to its detail', async () => {
+  jest.mocked(coreFinanceService.createTransaction).mockResolvedValue({
+    value: fixtureTransactions[0],
+    affectedScopes: []
+  });
+  renderRepayment();
+  const source = translate('coreFinance.cardRepayment.source');
+  expect(await screen.findByLabelText('To account, Repayment card')).toBeDisabled();
+  expect(screen.queryByTestId('transaction-edit-type-selector')).toBeNull();
+  fireEvent.press(screen.getByLabelText(`${source}, ${source}`));
+  expect(screen.queryByText('Travel')).toBeNull();
+  expect(screen.queryByText('Old card')).toBeNull();
+  expect(screen.getAllByText('Repayment card')).toHaveLength(1);
+  fireEvent.press(screen.getByLabelText(/Wallet/));
+  fireEvent.changeText(screen.getByLabelText('Amount'), '25.25');
+  fireEvent.press(screen.getByLabelText(translate('coreFinance.cardRepayment.review')));
+  const review = await screen.findByTestId('card-repayment-review');
+  expect(within(review).getByText('Wallet')).toBeTruthy();
+  expect(within(review).getByText('Repayment card')).toBeTruthy();
+  expect(coreFinanceService.createTransaction).not.toHaveBeenCalled();
+  fireEvent.press(within(review).getByText('Confirm payment'));
+  await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith('/accounts/account-card-payment'));
+  expect(coreFinanceService.createTransaction).toHaveBeenCalledTimes(1);
+  expect(coreFinanceService.createTransaction).toHaveBeenCalledWith(
+    expect.objectContaining({
+      type: 'transfer', accountId: 'account-wallet', destinationAccountId: repaymentCard.id,
+      amountMinor: 2525, currencyCode: 'SAR', categoryId: null, feeMinor: 0
+    }),
+    expect.any(String)
+  );
+  const repaymentDraftId = `${MANUAL_TRANSACTION_DRAFT_ID}:card-repayment:${repaymentCard.id}`;
+  expect(coreFinanceService.loadDraft).toHaveBeenCalledWith(repaymentDraftId);
+  expect(coreFinanceService.loadDraft).not.toHaveBeenCalledWith(MANUAL_TRANSACTION_DRAFT_ID);
+  expect(coreFinanceService.discardDraft).toHaveBeenCalledWith(repaymentDraftId);
+});
+
+it('closes an empty payment draft and returns to the card without discarding an ordinary draft', async () => {
+  renderRepayment();
+  await screen.findByLabelText('To account, Repayment card');
+  fireEvent.press(screen.getByLabelText('Close'));
+  await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith('/accounts/account-card-payment'));
+  expect(coreFinanceService.discardDraft).not.toHaveBeenCalled();
+  expect(coreFinanceService.createTransaction).not.toHaveBeenCalled();
+});
+
+it('waits for an outstanding payment draft write before discarding it', async () => {
+  let finishDraftWrite: (() => void) | undefined;
+  jest.mocked(coreFinanceService.saveDraft).mockImplementationOnce((draft) =>
+    new Promise((resolve) => { finishDraftWrite = () => resolve(draft); })
+  );
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());
+  try {
+    renderRepayment();
+    fireEvent.changeText(await screen.findByLabelText('Amount'), '25');
+    await waitFor(() => expect(finishDraftWrite).toEqual(expect.any(Function)));
+    fireEvent.press(screen.getByLabelText('Close'));
+    await act(async () => { alert.mock.calls[0][2]?.[1]?.onPress?.(); });
+    expect(coreFinanceService.discardDraft).not.toHaveBeenCalled();
+    await act(async () => finishDraftWrite?.());
+    await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith('/accounts/account-card-payment'));
+    expect(coreFinanceService.discardDraft).toHaveBeenCalledWith(
+      `${MANUAL_TRANSACTION_DRAFT_ID}:card-repayment:${repaymentCard.id}`
+    );
+  } finally {
+    alert.mockRestore();
+  }
+});
+
+it('keeps an inaccessible or inactive destination from sending a repayment', async () => {
+  renderRepayment([...fixtureAccounts, { ...repaymentCard, status: 'archived' }]);
+  expect(await screen.findByText(translate('coreFinance.cardRepayment.unavailable'))).toBeTruthy();
+  const review = screen.getByLabelText(translate('coreFinance.cardRepayment.review'));
+  expect(review).toBeDisabled();
+  fireEvent.press(review);
+  expect(coreFinanceService.createTransaction).not.toHaveBeenCalled();
+});
+
+it('retries the exact confirmed card payment when its response was lost', async () => {
+  jest.mocked(coreFinanceService.createTransaction)
+    .mockRejectedValueOnce(new CoreFinanceError('offline', { uncertain: true }))
+    .mockResolvedValueOnce({ value: fixtureTransactions[0], affectedScopes: [] });
+  renderRepayment();
+  const source = translate('coreFinance.cardRepayment.source');
+  fireEvent.press(await screen.findByLabelText(`${source}, ${source}`));
+  fireEvent.press(screen.getByLabelText(/Wallet/));
+  fireEvent.changeText(screen.getByLabelText('Amount'), '25');
+  fireEvent.press(screen.getByLabelText(translate('coreFinance.cardRepayment.review')));
+  const review = await screen.findByTestId('card-repayment-review');
+  fireEvent.press(within(review).getByText('Confirm payment'));
+  await screen.findByText(translate('coreFinance.manual.uncertain'));
+  expect(screen.getByLabelText('Amount')).toHaveProp('editable', false);
+  fireEvent.press(screen.getByLabelText('Save transaction'));
+  await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith('/accounts/account-card-payment'));
+  const requests = jest.mocked(coreFinanceService.createTransaction).mock.calls;
+  expect(requests).toHaveLength(2);
+  expect(requests[1]).toEqual(requests[0]);
+  expect(requests[0]?.[0]).toMatchObject({ destinationAccountId: repaymentCard.id, amountMinor: 2500 });
 });
 
 it('keeps an existing cross-currency destination available while editing', async () => {

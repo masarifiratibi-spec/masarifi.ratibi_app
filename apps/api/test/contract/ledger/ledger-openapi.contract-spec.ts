@@ -22,8 +22,9 @@ describe('Phase 05 ledger OpenAPI contract', () => {
   });
   afterAll(() => app.close());
 
-  it('keeps eight exact relative paths, operations, schemas, and resolvable references', () => {
+  it('keeps the ledger paths, operations, schemas, and resolvable references', () => {
     expect(Object.keys(contract.paths).sort()).toEqual([
+      '/api/v1/accounts/{accountId}/credit-card-statement',
       '/api/v1/accounts/{accountId}/summary',
       '/api/v1/bank-sms/{mode}/{kind}',
       '/api/v1/transactions',
@@ -33,7 +34,7 @@ describe('Phase 05 ledger OpenAPI contract', () => {
       '/api/v1/transactions/{transactionId}/reverse',
       '/api/v1/transfers',
     ]);
-    expect(Object.keys(contract.components.schemas)).toHaveLength(24);
+    expect(Object.keys(contract.components.schemas)).toHaveLength(28);
     for (const match of JSON.stringify(contract).matchAll(/"\$ref":"#\/([^"#]+)"/g)) {
       expect(
         match[1]
@@ -53,6 +54,9 @@ describe('Phase 05 ledger OpenAPI contract', () => {
       'processBankSmsLedgerCommand',
     );
     expect(runtime.paths['/api/v1/transfers']?.post?.operationId).toBe('createTransfer');
+    expect(
+      runtime.paths['/api/v1/accounts/{accountId}/credit-card-statement']?.get?.operationId,
+    ).toBe('getCreditCardStatement');
     expect(runtime.paths['/api/v1/transactions/{transactionId}']?.patch?.operationId).toBe(
       'reviseTransaction',
     );
