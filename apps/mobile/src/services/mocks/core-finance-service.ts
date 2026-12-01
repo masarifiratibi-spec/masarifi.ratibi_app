@@ -1,3 +1,7 @@
+import {
+  createDemoStatementExample,
+  withDemoStatement
+} from './demo-card-statement';
 import { Platform } from 'react-native';
 import { isDemoModeEnabled, isFixtureModeEnabled } from '@/config/demo-mode';
 import {
@@ -48,23 +52,41 @@ export function createProductionCoreFinanceService(locale: Locale = 'ar') {
     persistent: Platform.OS !== 'web' && process.env.NODE_ENV !== 'test',
     registerForReset: true
   });
-  return fixture;
+  return demo ? withDemoStatement(fixture, repository) : fixture;
 }
 
 export function createDemoCoreFinanceService(locale: Locale = 'ar') {
-  return createMockCoreFinanceService(createDemoCoreFinanceRepository(locale), {
+  const repository = createDemoCoreFinanceRepository(locale);
+  const service = createMockCoreFinanceService(repository, {
     persistent: Platform.OS !== 'web' && process.env.NODE_ENV !== 'test'
   });
+  return withDemoStatement(service, repository);
+}
+
+function demoSeed(locale: Locale) {
+  const now = Date.now();
+  const accounts = createDemoAccounts(now, locale);
+  const transactions = createDemoTransactions(now, locale);
+  const example = createDemoStatementExample(
+    now,
+    locale,
+    accounts.find((item) => item.id === 'demo-account-card')!,
+    transactions.find((item) => item.id === 'demo-transaction-5')!
+  );
+  return {
+    accounts: [...accounts, example.account],
+    categories: createDefaultCategories(),
+    transactions: [...transactions, ...example.transactions],
+    demoAccountAddition: {
+      previousId: 'demo-account-card',
+      id: example.account.id
+    },
+    replaceEmptyDefaultLedger: true
+  };
 }
 
 function createDemoCoreFinanceRepository(locale: Locale) {
-  const now = Date.now();
-  return new CoreFinanceRepository({
-    accounts: createDemoAccounts(now, locale),
-    categories: createDefaultCategories(),
-    transactions: createDemoTransactions(now, locale),
-    replaceEmptyDefaultLedger: true
-  });
+  return new CoreFinanceRepository(demoSeed(locale));
 }
 
 export const coreFinanceService = createProductionCoreFinanceService();
@@ -89,9 +111,5 @@ export const categoryLifecycleService: CategoryLifecycleService = {
 };
 
 export function relocalizeDemoCoreFinanceRepository(locale: Locale): void {
-  const now = Date.now();
-  demoCoreFinanceRepository?.relocalizeDemoFixtures({
-    accounts: createDemoAccounts(now, locale),
-    transactions: createDemoTransactions(now, locale)
-  });
+  demoCoreFinanceRepository?.relocalizeDemoFixtures(demoSeed(locale));
 }

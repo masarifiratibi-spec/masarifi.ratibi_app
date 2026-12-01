@@ -2,7 +2,7 @@ import { normalizeLocalizedNumber } from '@/domain/localized-number';
 import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
 import { hasReadableSnapshot } from '@/services/read-snapshot';
 import { parseUserAmountToMinor as parseAmountToMinor } from '@/domain/user-amount';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Alert,
   PixelRatio,
@@ -23,7 +23,8 @@ import { StateView } from '@/design-system/components/feedback/StateView';
 import { BrandedScreenHeader } from '@/design-system/components/navigation/AppNavigation';
 import {
   iosTextLayoutStyle,
-  layoutDirectionStyle
+  layoutDirectionStyle,
+  leadingTextStyle
 } from '@/design-system/direction';
 import { DesignIcon } from '@/design-system/icons';
 import { colorTokens, elevation, spacing } from '@/design-system/tokens';
@@ -65,6 +66,9 @@ export function AccountDetailScreen({ id }: { id: string }) {
   const [payoffPayment, setPayoffPayment] = useState('');
   const [payoffResult, setPayoffResult] = useState<string>();
   const [cardSettingsOpen, setCardSettingsOpen] = useState(false);
+  const [calculatorOpen, setCalculatorOpen] = useState(false);
+  const scroll = useRef<ScrollView>(null);
+  const settingsTop = useRef(0);
   const account = useAccount(id);
   const statement = useCreditCardStatement(
     id,
@@ -245,27 +249,85 @@ export function AccountDetailScreen({ id }: { id: string }) {
   const accountEdit = () => router.push(`/accounts/${id}/edit`);
   const accountIdentity = `${translate(
     `coreFinance.accountType.${value.type}` as never
-  )} · ${
-    isCreditCard && value.lastFour
-      ? `${value.currencyCode} · •••• ${value.lastFour}`
-      : presentation.identityLine
-  }`;
+  )} · ${presentation.identityLine}`;
   return (
     <ScrollView
+      ref={scroll}
       contentContainerStyle={{
         backgroundColor: theme.colors.surfaces.page,
         minHeight: '100%'
       }}
     >
-      <BrandedScreenHeader
-        compact
-        direction={direction}
-        subtitle={accountIdentity}
-        testID="account-detail-masthead"
-        title={value.name}
-        titleTestID="account-detail-masthead-title"
-      />
-      <View style={styles.content}>
+      {!isCreditCard ? (
+        <BrandedScreenHeader
+          compact
+          direction={direction}
+          subtitle={accountIdentity}
+          testID="account-detail-masthead"
+          title={value.name}
+          titleTestID="account-detail-masthead-title"
+        />
+      ) : null}
+      <View style={[styles.content, isCreditCard && styles.cardContent]}>
+        {isCreditCard ? (
+          <View
+            testID="account-detail-masthead"
+            style={[
+              styles.cardHeader,
+              { flexDirection: isRtl ? 'row-reverse' : 'row' }
+            ]}
+          >
+            <View style={styles.cardIdentity}>
+              <StyledText
+                accessibilityRole="header"
+                testID="account-detail-masthead-title"
+                variant="title"
+                style={[styles.cardName, leadingTextStyle(direction)]}
+              >
+                {value.name}
+              </StyledText>
+              <StyledText
+                variant="caption"
+                style={[
+                  styles.cardSubtitle,
+                  leadingTextStyle(direction),
+                  { color: theme.colors.content.secondary }
+                ]}
+              >
+                {translate('coreFinance.accountType.credit_card')}
+                {value.lastFour ? ` · \u2066•••• ${value.lastFour}\u2069` : ''}
+              </StyledText>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: cardSettingsOpen }}
+              onPress={() => {
+                setCardSettingsOpen(true);
+                scroll.current?.scrollTo({
+                  y: settingsTop.current,
+                  animated: false
+                });
+              }}
+              style={[
+                styles.settingsButton,
+                {
+                  backgroundColor: theme.colors.surfaces.card,
+                  borderColor: theme.colors.borders.default
+                }
+              ]}
+            >
+              <StyledText
+                variant="subtitle"
+                style={[
+                  styles.settingsLabel,
+                  { color: theme.colors.content.link }
+                ]}
+              >
+                {translate('coreFinance.accounts.statement.headerSettings')}
+              </StyledText>
+            </Pressable>
+          </View>
+        ) : null}
         <FinancialRefreshStatus
           query={{
             dataUpdatedAt: Math.min(
@@ -286,7 +348,7 @@ export function AccountDetailScreen({ id }: { id: string }) {
               onTogglePrivacy={
                 hideBalances ? (hidden ? reveal : reset) : undefined
               }
-              trackingLabel={trackingLabel}
+              configuredLimit={value.creditLimitMinor}
             />
             <CreditCardStatementSection
               accountId={id}
@@ -365,6 +427,138 @@ export function AccountDetailScreen({ id }: { id: string }) {
             </Text>
           </View>
         )}
+        {isCreditCard ? (
+          <View
+            onLayout={(event) => {
+              settingsTop.current = event.nativeEvent.layout.y;
+            }}
+            style={[
+              styles.creditCardPanel,
+              {
+                backgroundColor: theme.colors.surfaces.card,
+                borderColor: theme.colors.borders.default
+              }
+            ]}
+          >
+            <CardDisclosure
+              label={translate('coreFinance.accounts.statement.settings')}
+              expanded={cardSettingsOpen}
+              onPress={() => setCardSettingsOpen(!cardSettingsOpen)}
+            />
+            {cardSettingsOpen ? (
+              <>
+                {trackingLabel ? (
+                  <StyledText variant="caption">{trackingLabel}</StyledText>
+                ) : null}
+                {value.creditLimitMinor !== null ? (
+                  <TermRow
+                    label={translate(
+                      'coreFinance.accounts.statement.creditLimit'
+                    )}
+                    value={
+                      formatFinancialDisplayValue({
+                        minorUnits: value.creditLimitMinor,
+                        currencyCode: value.currencyCode,
+                        locale,
+                        sign: 'none',
+                        state: hidden ? 'hidden' : 'confirmed'
+                      }).text
+                    }
+                  />
+                ) : null}
+                {value.statementDay !== null ? (
+                  <TermRow
+                    label={translate('coreFinance.accounts.setup.statementDay')}
+                    value={String(value.statementDay)}
+                  />
+                ) : null}
+                {value.paymentDueDay !== null ? (
+                  <TermRow
+                    label={translate('coreFinance.accounts.setup.dueDay')}
+                    value={String(value.paymentDueDay)}
+                  />
+                ) : null}
+                {value.monthlyInterestRateBasisPoints !== null ? (
+                  <TermRow
+                    label={translate(
+                      'coreFinance.accounts.setup.monthlyInterestBasisPoints'
+                    )}
+                    value={String(value.monthlyInterestRateBasisPoints)}
+                  />
+                ) : null}
+                {value.minimumPaymentMinor !== null ? (
+                  <TermRow
+                    label={translate(
+                      'coreFinance.accounts.setup.minimumPayment'
+                    )}
+                    value={
+                      formatFinancialDisplayValue({
+                        minorUnits: value.minimumPaymentMinor,
+                        currencyCode: value.currencyCode,
+                        locale,
+                        sign: 'none',
+                        state: hidden ? 'hidden' : 'confirmed'
+                      }).text
+                    }
+                  />
+                ) : null}
+                {hidden ? (
+                  <StyledText variant="caption">
+                    {translate(
+                      'coreFinance.accounts.statement.revealForPayoff'
+                    )}
+                  </StyledText>
+                ) : (
+                  <>
+                    <CardDisclosure
+                      label={translate('coreFinance.accounts.payoff.title')}
+                      expanded={calculatorOpen}
+                      onPress={() => setCalculatorOpen(!calculatorOpen)}
+                    />
+                    {calculatorOpen ? (
+                      <>
+                        <FormField
+                          label={translate(
+                            'coreFinance.accounts.payoff.balance'
+                          )}
+                          value={payoffBalance}
+                          onChangeText={setPayoffBalance}
+                          variant="amount"
+                        />
+                        <FormField
+                          label={translate(
+                            'coreFinance.accounts.payoff.rateBasisPoints'
+                          )}
+                          value={payoffRate}
+                          onChangeText={setPayoffRate}
+                          keyboardType="number-pad"
+                        />
+                        <FormField
+                          label={translate(
+                            'coreFinance.accounts.payoff.payment'
+                          )}
+                          value={payoffPayment}
+                          onChangeText={setPayoffPayment}
+                          variant="amount"
+                        />
+                        <ActionButton
+                          label={translate(
+                            'coreFinance.accounts.payoff.calculate'
+                          )}
+                          variant="secondary"
+                          onPress={calculatePayoff}
+                        />
+                        {payoffResult ? (
+                          <StyledText>{payoffResult}</StyledText>
+                        ) : null}
+                      </>
+                    ) : null}
+                  </>
+                )}
+              </>
+            ) : null}
+          </View>
+        ) : null}
         <View
           testID="account-detail-activity-header"
           style={[
@@ -465,96 +659,6 @@ export function AccountDetailScreen({ id }: { id: string }) {
             />
           )}
         </View>
-        {isCreditCard ? (
-          <View style={styles.creditCardPanel}>
-            <CardDisclosure
-              label={translate('coreFinance.accounts.statement.settings')}
-              expanded={cardSettingsOpen}
-              onPress={() => setCardSettingsOpen(!cardSettingsOpen)}
-            />
-            {cardSettingsOpen ? (
-              <>
-                {value.statementDay !== null ? (
-                  <TermRow
-                    label={translate('coreFinance.accounts.setup.statementDay')}
-                    value={String(value.statementDay)}
-                  />
-                ) : null}
-                {value.paymentDueDay !== null ? (
-                  <TermRow
-                    label={translate('coreFinance.accounts.setup.dueDay')}
-                    value={String(value.paymentDueDay)}
-                  />
-                ) : null}
-                {value.monthlyInterestRateBasisPoints !== null ? (
-                  <TermRow
-                    label={translate(
-                      'coreFinance.accounts.setup.monthlyInterestBasisPoints'
-                    )}
-                    value={String(value.monthlyInterestRateBasisPoints)}
-                  />
-                ) : null}
-                {value.minimumPaymentMinor !== null ? (
-                  <TermRow
-                    label={translate(
-                      'coreFinance.accounts.setup.minimumPayment'
-                    )}
-                    value={
-                      formatFinancialDisplayValue({
-                        minorUnits: value.minimumPaymentMinor,
-                        currencyCode: value.currencyCode,
-                        locale,
-                        sign: 'none',
-                        state: hidden ? 'hidden' : 'confirmed'
-                      }).text
-                    }
-                  />
-                ) : null}
-                {hidden ? (
-                  <StyledText variant="caption">
-                    {translate(
-                      'coreFinance.accounts.statement.revealForPayoff'
-                    )}
-                  </StyledText>
-                ) : (
-                  <>
-                    <StyledText variant="subtitle">
-                      {translate('coreFinance.accounts.payoff.title')}
-                    </StyledText>
-                    <FormField
-                      label={translate('coreFinance.accounts.payoff.balance')}
-                      value={payoffBalance}
-                      onChangeText={setPayoffBalance}
-                      variant="amount"
-                    />
-                    <FormField
-                      label={translate(
-                        'coreFinance.accounts.payoff.rateBasisPoints'
-                      )}
-                      value={payoffRate}
-                      onChangeText={setPayoffRate}
-                      keyboardType="number-pad"
-                    />
-                    <FormField
-                      label={translate('coreFinance.accounts.payoff.payment')}
-                      value={payoffPayment}
-                      onChangeText={setPayoffPayment}
-                      variant="amount"
-                    />
-                    <ActionButton
-                      label={translate('coreFinance.accounts.payoff.calculate')}
-                      variant="secondary"
-                      onPress={calculatePayoff}
-                    />
-                    {payoffResult ? (
-                      <StyledText>{payoffResult}</StyledText>
-                    ) : null}
-                  </>
-                )}
-              </>
-            ) : null}
-          </View>
-        ) : null}
         {actionError ? (
           <StyledText variant="caption">{actionError}</StyledText>
         ) : null}
@@ -648,10 +752,18 @@ function ReferenceAction({
 }
 
 function TermRow({ label, value }: { label: string; value: string }) {
+  const direction = usePreferenceStore((state) => state.direction);
   return (
-    <View>
-      <StyledText variant="caption">{label}</StyledText>
-      <StyledText>{value}</StyledText>
+    <View
+      style={[
+        styles.termRow,
+        { flexDirection: direction === 'rtl' ? 'row-reverse' : 'row' }
+      ]}
+    >
+      <StyledText variant="caption" style={leadingTextStyle(direction)}>
+        {label}
+      </StyledText>
+      <StyledText variant="subtitle">{value}</StyledText>
     </View>
   );
 }
@@ -696,7 +808,42 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     marginTop: 8
   },
-  creditCardPanel: { gap: spacing.md, marginTop: spacing.md },
+  cardContent: { paddingHorizontal: 16, paddingTop: 12 },
+  cardHeader: {
+    ...layoutDirectionStyle('ltr'),
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    marginBottom: 12
+  },
+  cardIdentity: { flex: 1, gap: 2 },
+  termRow: {
+    ...layoutDirectionStyle('ltr'),
+    alignItems: 'baseline',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: spacing.sm
+  },
+  cardName: { fontSize: 22, lineHeight: 32 },
+  cardSubtitle: { fontSize: 12, lineHeight: 18 },
+  settingsButton: {
+    minHeight: 44,
+    minWidth: 64,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 12
+  },
+  settingsLabel: { fontSize: 13, lineHeight: 20 },
+  creditCardPanel: {
+    borderWidth: 1,
+    borderRadius: 17,
+    gap: spacing.sm,
+    marginTop: 11,
+    paddingHorizontal: 13,
+    paddingVertical: 6
+  },
   sectionHeader: {
     alignItems: 'center',
     justifyContent: 'space-between',

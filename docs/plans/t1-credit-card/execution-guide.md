@@ -126,8 +126,8 @@ Render:
 2. Latest completed statement and its calculated remaining amount, due date and recorded minimum.
 3. Record-payment and detail actions. Detail shows closing debt, actual repayments applied, other credits and remaining amount.
 4. Next-cycle purchases and their operation drill-down.
-5. Existing recent activity and view-all navigation.
-6. Account terms and existing payoff calculator as expandable content, preserving its inputs and output.
+5. Collapsed card settings with account terms and the expandable payoff calculator. Link the header settings button to this panel.
+6. Existing recent activity and view-all navigation.
 Keep existing edit/transfer/archive behavior reachable. Show card-specific layout only for credit_card accounts.
 Use native UI components and existing typography, not a WebView of the prototype. Format all amounts through sensitive-value helpers. Mask the opened sections and accessibility labels too. Avoid passing raw financial values into analytics.
 Use inline loading/unavailable/retry states for the new section so existing account detail remains usable.

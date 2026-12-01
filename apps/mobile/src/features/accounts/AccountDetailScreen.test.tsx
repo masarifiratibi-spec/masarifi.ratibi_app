@@ -10,7 +10,12 @@ import {
   invalidateCoreFinanceScopes,
   useCoreFinanceMutation
 } from '@/features/core-finance/core-finance-queries';
-import { translate, translateDynamic } from '@/localization/i18n';
+import {
+  changeLocale,
+  currentLocale,
+  translate,
+  translateDynamic
+} from '@/localization/i18n';
 import {
   fixtureAccounts,
   fixtureCategories,
@@ -59,6 +64,14 @@ afterEach(() => {
     value: originalPlatform
   });
 });
+
+function openPayoffCalculator() {
+  fireEvent.press(
+    screen.getByRole('button', {
+      name: translate('coreFinance.accounts.payoff.title')
+    })
+  );
+}
 
 function openCardSettings() {
   fireEvent.press(
@@ -118,6 +131,7 @@ it('calculates entered payoff values immediately without a network request', asy
     [coreFinanceKeys.accountBalances(true), []]
   ]);
   openCardSettings();
+  openPayoffCalculator();
   fireEvent.changeText(
     screen.getByLabelText(translate('coreFinance.accounts.payoff.balance')),
     '100'
@@ -394,7 +408,15 @@ it('shows card terms and calculates an integer-safe payoff', async () => {
   expect(
     screen.queryByText(translate('coreFinance.accounts.setup.statementDay'))
   ).toBeNull();
-  openCardSettings();
+  fireEvent.press(
+    within(screen.getByTestId('account-detail-masthead')).getByRole('button', {
+      name: translate('coreFinance.accounts.statement.headerSettings')
+    })
+  );
+  expect(
+    screen.queryByLabelText(translate('coreFinance.accounts.payoff.balance'))
+  ).toBeNull();
+  openPayoffCalculator();
 
   expect(
     screen.getByText(translate('coreFinance.accounts.setup.statementDay'))
@@ -437,6 +459,7 @@ it.each(['١٠٠', '۱۰۰'])(
       [coreFinanceKeys.accountBalances(true), []]
     ]);
     openCardSettings();
+    openPayoffCalculator();
     fireEvent.changeText(
       screen.getByLabelText(translate('coreFinance.accounts.payoff.balance')),
       '100'
@@ -563,12 +586,12 @@ it('separates statement debt and upcoming purchases and opens transfer with the 
   renderStatementCard(statement);
 
   const latest = await screen.findByTestId('credit-card-next-statement');
-  expect(latest).toHaveTextContent(/800\.00\s+SAR/);
+  expect(latest).toHaveTextContent(/800\s*ر\.س/);
   expect(screen.getByTestId('credit-card-statement')).toHaveTextContent(
-    /3,200\.00\s+SAR/
+    /3,200\s*ر\.س/
   );
   expect(screen.getByTestId('credit-card-overview')).toHaveTextContent(
-    /4,000\.00\s+SAR/
+    /4,000\s*ر\.س/
   );
   fireEvent.press(
     screen.getByRole('button', {
@@ -583,6 +606,28 @@ it('separates statement debt and upcoming purchases and opens transfer with the 
       from: `/accounts/${statement.accountId}`
     }
   });
+});
+
+it('shows the same statement and settings shortcut in English', async () => {
+  const previous = currentLocale();
+  changeLocale('en');
+  try {
+    const { unmount } = renderStatementCard(statementFixture());
+    try {
+      const upcoming = await screen.findByTestId('credit-card-next-statement');
+      expect(upcoming).toHaveTextContent(/800\.00\s+SAR/);
+      expect(
+        screen.getByRole('button', { name: 'Settings' })
+      ).toBeOnTheScreen();
+      expect(screen.getByTestId('account-detail-masthead')).toHaveStyle({
+        flexDirection: 'row'
+      });
+    } finally {
+      unmount();
+    }
+  } finally {
+    changeLocale(previous);
+  }
 });
 
 it('opens the dedicated activity list for the chosen cycle without requesting pages on account detail', async () => {
@@ -731,20 +776,23 @@ it('masks estimates and sensitive accessibility values with the breakdown open',
   expect(
     screen.getAllByLabelText(translate('designSystem.privacy.hidden')).length
   ).toBeGreaterThan(5);
-  expect(screen.queryByText(/3,200\.00|4,000\.00|800\.00/)).toBeNull();
+  expect(screen.queryAllByText(/^(?:3,200|4,000|800)$/)).toHaveLength(0);
+  expect(
+    screen.queryAllByLabelText(/(?:3,200|4,000|800)\.00\s+SAR/)
+  ).toHaveLength(0);
   expect(screen.queryByRole('progressbar')).toBeNull();
   fireEvent.press(
     screen.getByRole('button', {
       name: translate('coreFinance.accounts.statement.revealAmounts')
     })
   );
-  expect(screen.getByText(/4,000\.00\s+SAR/)).toBeOnTheScreen();
+  expect(screen.getByLabelText(/4,000\.00\s+SAR/)).toBeOnTheScreen();
   fireEvent.press(
     screen.getByRole('button', {
       name: translate('coreFinance.accounts.statement.hideAmounts')
     })
   );
-  expect(screen.queryByText(/4,000\.00\s+SAR/)).toBeNull();
+  expect(screen.queryByLabelText(/4,000\.00\s+SAR/)).toBeNull();
 });
 
 it('shows that a positive position is a credit balance and the completed statement is settled', async () => {
@@ -802,20 +850,20 @@ it('refreshes the visible statement with authoritative amounts after a recorded 
       }
     });
   });
-  await screen.findByText(/3,200\.00\s+SAR/);
+  await screen.findByLabelText(/3,200\.00\s+SAR/);
   fireEvent.press(
     screen.getByRole('button', { name: 'Post transfer receipt' })
   );
-  expect(await screen.findByText(/2,200\.00\s+SAR/)).toBeOnTheScreen();
+  expect(await screen.findByLabelText(/2,200\.00\s+SAR/)).toBeOnTheScreen();
   expect(screen.getByTestId('credit-card-overview')).toHaveTextContent(
-    /3,000\.00\s+SAR/
+    /3,000\s*ر\.س/
   );
-  expect(screen.queryByText(/3,200\.00\s+SAR/)).toBeNull();
+  expect(screen.queryByLabelText(/3,200\.00\s+SAR/)).toBeNull();
 });
 
 it('labels estimates as saved when the network pauses a refresh', async () => {
   const { unmount } = renderStatementCard(statementFixture(), () => {});
-  await screen.findByText(/3,200\.00\s+SAR/);
+  await screen.findByLabelText(/3,200\.00\s+SAR/);
   try {
     act(() => onlineManager.setOnline(false));
     fireEvent.press(
@@ -826,7 +874,7 @@ it('labels estimates as saved when the network pauses a refresh', async () => {
         translate('coreFinance.accounts.statement.cached')
       )
     ).toBeOnTheScreen();
-    expect(screen.getByText(/3,200\.00\s+SAR/)).toBeOnTheScreen();
+    expect(screen.getByLabelText(/3,200\.00\s+SAR/)).toBeOnTheScreen();
   } finally {
     unmount();
     act(() => onlineManager.setOnline(true));
@@ -838,7 +886,7 @@ it('retains a labeled estimate after a transient refresh failure and clears it a
   const { request } = renderStatementCard(statementFixture(), () => {
     request.mockRejectedValue(new CoreFinanceError(code));
   });
-  await screen.findByText(/3,200\.00\s+SAR/);
+  await screen.findByLabelText(/3,200\.00\s+SAR/);
   const post = () =>
     fireEvent.press(
       screen.getByRole('button', { name: 'Post transfer receipt' })
@@ -849,7 +897,7 @@ it('retains a labeled estimate after a transient refresh failure and clears it a
       translate('coreFinance.state.refreshFailedSnapshot')
     )
   ).toBeOnTheScreen();
-  expect(screen.getByText(/3,200\.00\s+SAR/)).toBeOnTheScreen();
+  expect(screen.getByLabelText(/3,200\.00\s+SAR/)).toBeOnTheScreen();
   code = 'not_found';
   post();
   expect(
@@ -857,6 +905,6 @@ it('retains a labeled estimate after a transient refresh failure and clears it a
       translate('coreFinance.accounts.statement.unavailable')
     )
   ).toBeOnTheScreen();
-  expect(screen.queryByText(/3,200\.00\s+SAR/)).toBeNull();
+  expect(screen.queryByLabelText(/3,200\.00\s+SAR/)).toBeNull();
   expect(screen.queryByTestId('credit-card-next-statement')).toBeNull();
 });

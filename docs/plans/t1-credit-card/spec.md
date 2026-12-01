@@ -64,7 +64,7 @@ The user approved an account-detail-to-payment acceptance journey, cutoff/refund
 - Permit excess repayment if accepted by the established transfer contract. Explain account credit after overpayment.
 - Label minimum payment as configured/recorded. Do not claim it is a verified bank minimum or invent a percentage.
 - Reuse the existing payoff calculator and basis-point/minor-unit conversions. Do not copy the prototype formula.
-- Screen order is identity, debt/credit/capacity, completed statement, next-cycle activity, recent activity, terms/calculator and account management.
+- Follow the approved right-hand column in the [design reference](design-reference.html). Show the card identity and settings shortcut, debt or credit and capacity, the completed statement, next-cycle activity, then the collapsed terms and payoff tools. Recent activity and account management follow those panels. The settings shortcut opens and scrolls to the terms panel.
 - Reuse typography, theme, formatting, masking and read-snapshot components. Cash-account behavior remains compatible.
 - Older backends without the read produce unavailable statement functionality with existing account detail accessible.
 - Do not assume a migration or backfill is required. Add an additive migration only for a demonstrated query/contract need, with disposable-database validation.

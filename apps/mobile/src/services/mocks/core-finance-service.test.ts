@@ -414,3 +414,41 @@ it('keeps merge effects visible through the service', async () => {
     )
   ).toBe(false);
 });
+
+it('shows the example statement from recorded purchases and refreshes after repayment', async () => {
+  const demo = createDemoCoreFinanceService('ar');
+  const id = 'demo-statement-card';
+  const first = await demo.getCreditCardStatement(id);
+  expect(first).toMatchObject({
+    signedConfirmedMinor: -400_000, estimatedAvailableMinor: 600_000,
+    statement: { closingDebtMinor: 320_000, remainingDueMinor: 320_000, newCyclePurchasesMinor: 80_000 }
+  });
+  if (!first.statement) throw new Error('Missing demo statement');
+  const filter = {
+    accountId: id, from: first.statement.periodStartInclusive,
+    before: first.statement.periodEndExclusive, asOf: first.calculatedAt
+  };
+  expect(await demo.listStatementOperations(filter)).toMatchObject({
+    ledgerVersion: first.ledgerVersion, items: [{ id: 'demo-statement-closed-purchase', statementSignedMinor: -320_000 }]
+  });
+  await demo.createTransaction({
+    type: 'transfer', amountMinor: 100_00, currencyCode: 'SAR',
+    accountId: 'account-default', destinationAccountId: id, title: 'Test payment', occurredAt: Date.now()
+  }, 'demo-reference-repayment');
+  const updated = await demo.getCreditCardStatement(id);
+  expect(updated).toMatchObject({
+    signedConfirmedMinor: -390_000, statement: { remainingDueMinor: 310_000, newCyclePurchasesMinor: 80_000 }
+  });
+  expect(updated.ledgerVersion).toBeGreaterThan(first.ledgerVersion);
+  const page = await demo.listStatementOperations({
+    accountId: id, from: first.statement.nextPeriodStartInclusive, asOf: updated.calculatedAt
+  });
+  expect(page.items.map((row) => row.statementSignedMinor).sort((a, b) => a - b)).toEqual([-80_000, 10_000]);
+  await expect(demo.getCreditCardStatement('demo-account-card')).rejects.toMatchObject({ code: 'offline' });
+  const card = await demo.getAccount(id);
+  await demo.updateAccount(id, { ...card, statementDay: null });
+  await expect(demo.getCreditCardStatement(id)).resolves.toMatchObject({
+    status: 'unavailable', reason: 'missing_terms', statement: null
+  });
+  await expect(service().getCreditCardStatement(id)).rejects.toMatchObject({ code: 'offline' });
+});

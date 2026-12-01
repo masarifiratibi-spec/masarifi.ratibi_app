@@ -99,3 +99,9 @@ The first installation returned `INSTALL_FAILED_USER_RESTRICTED`. After the user
 From the Arabic account list, opened the demo credit card, selected the demo bank account as the source, and reviewed a 100.00 SAR repayment with the card as the destination. Confirmed once. The app returned to card detail and displayed one incoming 100.00 SAR transfer. Card debt changed from 320.00 SAR to 220.00 SAR, and the source balance changed from 9,697.26 SAR to 9,597.26 SAR.
 
 The demo adapter displayed the expected unavailable state for the estimate. Exact statement cutoff, cycle operations, and the updated statement remainder still require a device run against an isolated T1 API and test account. The automated API and mobile qualification evidence above covers those behaviors separately.
+
+### Visual review against the approved reference
+
+Compared the Arabic screen on the Redmi with the right-hand phone in the [design reference](design-reference.html). The settings shortcut sits beside the card name. The balance panel shows used credit, a utilisation bar, estimated availability and the configured limit. The completed statement places the repayment and details actions side by side. The next-cycle panel and collapsed settings are both visible on the initial viewport.
+
+The additional demo card “الأهلي” has two posted demo purchases totalling 4,000 SAR. On 1 December its completed November statement showed 3,200 SAR and its upcoming cycle showed 800 SAR. The next close was 5 December. Verified the settings shortcut and the drill-down to the 800 SAR purchase on the device. The earlier demo card and its recorded payment remained visible. This exercise qualifies the native Arabic layout using demo data. Server-backed device acceptance and native iPhone review remain open.

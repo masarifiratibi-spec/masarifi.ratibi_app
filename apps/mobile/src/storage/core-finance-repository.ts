@@ -44,6 +44,7 @@ export interface CoreFinanceSeed {
   conflicts?: SyncConflict[];
   cleanupLegacyFixtures?: boolean;
   replaceEmptyDefaultLedger?: boolean;
+  demoAccountAddition?: { previousId: string; id: string };
 }
 
 export class CoreFinanceRepository {
@@ -252,6 +253,35 @@ export class CoreFinanceRepository {
       this.transactions = seededTransactions;
       await this.persistAll({ preserveDrafts });
       return;
+    }
+    const addition = this.seed.demoAccountAddition;
+    if (addition && this.accounts.some((item) => item.id === addition.previousId) &&
+      !this.accounts.some((item) => item.id === addition.id)) {
+      const card = this.seed.accounts?.find((item) => item.id === addition.id);
+      const purchases = this.seed.transactions?.filter((item) => item.accountId === addition.id) ?? [];
+      if (card && purchases.length && purchases.every((row) => !row.categoryId ||
+        this.categories.some((category) => category.id === row.categoryId))) {
+        // Insert the complete new example once. Never overwrite an existing demo purchase or card.
+        let raced = false;
+        let inserted = false;
+        await runExclusiveDatabaseTransaction(database, async (tx) => {
+          if (await tx.getFirstAsync('SELECT 1 FROM finance_accounts WHERE id=?', card.id)) {
+            raced = true;
+            return;
+          }
+          for (const row of purchases) {
+            if (await tx.getFirstAsync('SELECT 1 FROM finance_transactions WHERE id=?', row.id)) return;
+          }
+          await persistAccount(tx, card);
+          for (const row of purchases) await persistTransaction(tx, row);
+          inserted = true;
+        });
+        if (raced) return this.hydrate({ preserveDrafts });
+        if (inserted) {
+          this.accounts.push(copy(card));
+          this.transactions.push(...purchases.map(copy));
+        }
+      }
     }
     if (this.cleanupLegacyFixtures) {
       const referencedTransactionIds = new Set([
