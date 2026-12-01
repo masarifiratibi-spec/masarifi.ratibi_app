@@ -546,6 +546,11 @@ it('shows the statement balance and opens repayment with the card as destination
   expect(screen.getByTestId('credit-card-statement')).toHaveTextContent(
     /3,200\s*ر\.س/
   );
+  const face = screen.getByTestId('credit-card-identity-button');
+  expect(
+    within(face).getByText(translate('coreFinance.accounts.setup.creditLimit'))
+  ).toBeOnTheScreen();
+  expect(face).toHaveTextContent(/10,000\s*ر\.س/);
   expect(screen.getByTestId('credit-card-overview')).toHaveTextContent(
     /4,000\s*ر\.س/
   );

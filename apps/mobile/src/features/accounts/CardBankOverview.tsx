@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, {
   Defs,
   Ellipse,
@@ -22,6 +22,7 @@ import type { CreditCardStatementResponse } from '@/services/contracts/core-fina
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 import { CardAmount } from './CardAmount';
+import { formatCardAmount } from './credit-card-statement-presentation';
 
 const contours = Array.from({ length: 22 }, (_, i) => 50 + i * 10);
 
@@ -41,12 +42,16 @@ export function CardBankOverview({
   onTogglePrivacy?: () => void;
 }) {
   const direction = usePreferenceStore((s) => s.direction);
+  const locale = usePreferenceStore((s) => s.locale);
+  const { fontScale } = useWindowDimensions();
   const row = direction === 'rtl' ? styles.rtl : styles.ltr;
   const theme = useTheme();
   const balance = statement ? statement.signedConfirmedMinor : projectedBalance;
   const limit = statement
     ? statement.configuredCreditLimitMinor
     : account.creditLimitMinor;
+  const limitLabel = translate('coreFinance.accounts.setup.creditLimit');
+  const limitDisplay = formatCardAmount(limit, account.currencyCode, hidden, locale);
   const usage =
     !hidden && balance !== null && limit !== null && limit > 0
       ? Math.round(Math.max(0, Math.min(1, -balance / limit)) * 100)
@@ -67,8 +72,15 @@ export function CardBankOverview({
           'coreFinance.accounts.journey.openCard',
           { name: account.name }
         )}
+        accessibilityValue={{
+          text: `${limitLabel} · ${limitDisplay.accessibilityLabel}`
+        }}
         onPress={onIdentity}
-        style={({ pressed }) => [styles.bank, pressed && styles.pressed]}
+        style={({ pressed }) => [
+          styles.bank,
+          fontScale >= 1.4 && { minHeight: 135 * fontScale },
+          pressed && styles.pressed
+        ]}
       >
         <View
           accessible={false}
@@ -108,13 +120,24 @@ export function CardBankOverview({
             </G>
           </Svg>
         </View>
-        <View style={[styles.line, row]}>
-          <StyledText
-            variant="title"
-            style={[styles.white, leadingTextStyle(direction)]}
-          >
-            {account.name}
-          </StyledText>
+        <View style={[styles.line, styles.bankHeader, row]}>
+          <View style={styles.bankLimit}>
+            <StyledText
+              variant="caption"
+              style={[styles.white, leadingTextStyle(direction)]}
+            >
+              {limitLabel}
+            </StyledText>
+            <View style={row}>
+              <CardAmount
+                amount={limit}
+                currencyCode={account.currencyCode}
+                hidden={hidden}
+                headline
+                inverse
+              />
+            </View>
+          </View>
           <Svg width={36} height={28} viewBox="0 0 36 28" accessible={false}>
             <Rect
               x={1}
@@ -234,6 +257,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     justifyContent: 'space-between'
   },
+  bankHeader: { alignItems: 'flex-start' },
+  bankLimit: { flex: 1, minWidth: 0, gap: 1 },
   pressed: { opacity: 0.9 },
   white: { color: colorTokens.surface.white },
   digits: {
