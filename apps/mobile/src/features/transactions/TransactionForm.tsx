@@ -1,9 +1,11 @@
 import { parseUserAmountToMinor as parseAmountToMinor } from '@/domain/user-amount';
-import { iosTextLayoutStyle } from '@/design-system/direction';
+import { iosTextLayoutStyle, layoutDirectionStyle, leadingTextStyle } from '@/design-system/direction';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   BackHandler,
+  Keyboard,
+  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
@@ -16,6 +18,8 @@ import { router, useFocusEffect } from 'expo-router';
 import { randomUUID } from 'expo-crypto';
 import { useQueryClient } from '@tanstack/react-query';
 
+import { StyledText } from '@/components/StyledText';
+import { CardAmount, cardCurrencyUnit } from '@/features/accounts/CardAmount';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { StateView } from '@/design-system/components/feedback/StateView';
 import { FormField } from '@/design-system/components/forms/FormField';
@@ -27,6 +31,7 @@ import {
 import { CategoryIcon } from '@/design-system/components/financial/FinancialPrimitives';
 import { DesignIcon, type DesignIconName } from '@/design-system/icons';
 import {
+  colorTokens,
   elevation,
   minTouchTarget,
   radius,
@@ -1062,6 +1067,7 @@ function TransactionFormContent({
       {picker === 'account' || picker === 'destination' ? (
         <AppSheet
           title={picker === 'account' ? sourceLabel : translate('coreFinance.form.destination')}
+          titleStyle={repaymentCardId ? styles.repaymentSheetTitle : undefined}
           visible
           onDismiss={() => setPicker(null)}
         >
@@ -1145,9 +1151,23 @@ function TransactionFormContent({
   const saveDisabled = editSaved || !draftReady || saving || Boolean(transaction && deleted) ||
     (repaymentUnavailable && !submission.current);
   const repaymentAmount = repaymentReview ? parseManualAmount(amount, selectedCurrencyCode) : null;
+  const dateField = (
+    <TransactionDateField
+      label={repaymentCardId ? translate('planning.obligation.paymentDate') : undefined}
+      value={occurredAt}
+      maximumDate={new Date()}
+      timeZone={repaymentTimeZone}
+      disabled={!draftReady || saving || operationPending || recoveryBlocked || Boolean(transaction && deleted)}
+      onChange={setOccurredAt}
+    />
+  );
+  const avoidPaymentKeyboard = Boolean(repaymentCardId && Platform.OS === 'ios');
+  const EditorContainer = avoidPaymentKeyboard ? KeyboardAvoidingView : View;
+  const heroForeground = repaymentCardId ? colorTokens.surface.white : theme.colors.content.primary;
 
   return (
-    <View
+    <EditorContainer
+      {...(avoidPaymentKeyboard ? { behavior: 'padding' as const } : {})}
       style={[styles.editRoot, { backgroundColor: theme.colors.background }]}
     >
       <View
@@ -1186,24 +1206,28 @@ function TransactionFormContent({
                   : refundDraft ? 'coreFinance.type.refund' : 'appShell.tabs.add'
               )}
         </Text>
-        <Pressable
-          accessibilityLabel={headerSaveLabel}
-          accessibilityRole="button"
-          accessibilityState={{
-            busy: saving || !draftReady,
-            disabled: saveDisabled
-          }}
-          disabled={saveDisabled}
-          onPress={() => void save()}
-          style={styles.headerAction}
-        >
-          <DesignIcon
-            name="check"
-            label={headerSaveLabel}
-            color={theme.colors.content.link}
-            decorative
-          />
-        </Pressable>
+        {repaymentCardId ? (
+          <View style={styles.headerAction} />
+        ) : (
+          <Pressable
+            accessibilityLabel={headerSaveLabel}
+            accessibilityRole="button"
+            accessibilityState={{
+              busy: saving || !draftReady,
+              disabled: saveDisabled
+            }}
+            disabled={saveDisabled}
+            onPress={() => void save()}
+            style={styles.headerAction}
+          >
+            <DesignIcon
+              name="check"
+              label={headerSaveLabel}
+              color={theme.colors.content.link}
+              decorative
+            />
+          </Pressable>
+        )}
       </View>
       <View testID="manual-save-feedback">
         {editSaved && !error ? (
@@ -1228,7 +1252,24 @@ function TransactionFormContent({
         contentContainerStyle={styles.editStack}
         keyboardShouldPersistTaps="handled"
       >
-        <View testID="transaction-edit-hero" style={styles.editHero}>
+        <View testID="transaction-edit-hero" style={[styles.editHero, repaymentCardId ? styles.repaymentHero : undefined]}>
+          {repaymentCardId ? (
+            <View
+              style={[styles.repaymentIdentity, { flexDirection: direction === 'rtl' ? 'row-reverse' : 'row' }]}
+              accessible
+              accessibilityLabel={[translate('coreFinance.form.destination'), repaymentCard?.name].filter(Boolean).join(', ')}
+            >
+              <DesignIcon name="card" label="" decorative size="md" color={colorTokens.teal[100]} />
+              <View style={styles.repaymentCardCopy}>
+                <StyledText variant="caption" style={[styles.onTealMuted, leadingTextStyle(direction)]}>
+                  {translate('coreFinance.form.destination')}
+                </StyledText>
+                <StyledText variant="subtitle" style={[styles.onTeal, leadingTextStyle(direction)]}>
+                  {repaymentCard?.name ?? '—'}
+                </StyledText>
+              </View>
+            </View>
+          ) : null}
           {refundLocked || repaymentCardId ? null : (
             <View
               testID="transaction-edit-type-selector"
@@ -1302,9 +1343,14 @@ function TransactionFormContent({
             </View>
           )}
           <View style={styles.amountBlock}>
+            {repaymentCardId ? (
+              <StyledText accessible={false} variant="caption" style={styles.onTealMuted}>
+                {translate('coreFinance.form.amount')}
+              </StyledText>
+            ) : null}
             <View
               testID="transaction-edit-amount-unit"
-              style={styles.amountEditor}
+              style={[styles.amountEditor, repaymentCardId ? layoutDirectionStyle('ltr') : undefined]}
             >
               <TextInput
                 ref={amountInput}
@@ -1322,12 +1368,13 @@ function TransactionFormContent({
                   setError(undefined);
                 }}
                 placeholder={EMPTY_AMOUNT_PLACEHOLDER}
-                placeholderTextColor={theme.colors.content.muted}
+                placeholderTextColor={repaymentCardId ? colorTokens.teal[100] : theme.colors.content.muted}
+                secureTextEntry={Boolean(repaymentCardId && hideBalances && !revealed)}
                 selectTextOnFocus
                 style={[
                   styles.amountInput,
                   {
-                    color: theme.colors.content.primary,
+                    color: heroForeground,
                     ...(amount === '' || amount === '0'
                       ? { textAlign: 'center', textAlignVertical: 'center' }
                       : {}),
@@ -1343,10 +1390,10 @@ function TransactionFormContent({
               <Text
                 style={[
                   styles.currency,
-                  { color: theme.colors.content.primary }
+                  { color: heroForeground }
                 ]}
               >
-                {selectedCurrencyCode}
+                {repaymentCardId ? cardCurrencyUnit(selectedCurrencyCode, locale) : selectedCurrencyCode}
               </Text>
             </View>
           </View>
@@ -1368,14 +1415,15 @@ function TransactionFormContent({
           direction={direction}
           icon="accounts"
           label={sourceLabel}
-          title={selectedAccount?.name ?? sourceLabel}
+          title={selectedAccount?.name ?? (repaymentCardId ? translate('coreFinance.home.accountScope.title') : sourceLabel)}
+          opensSheet={Boolean(repaymentCardId)}
           subtitle={selectedAccount?.currencyCode}
           disabled={
             !draftReady || refundLocked || Boolean(transaction && deleted) || repaymentUnavailable
           }
           onPress={() => void openPicker('account')}
         />
-        {type === 'transfer' ? (
+        {type === 'transfer' && !repaymentCardId ? (
           <TransactionPickerCard
             direction={direction}
             icon="transactions"
@@ -1385,10 +1433,11 @@ function TransactionFormContent({
               translate('coreFinance.form.destination')
             }
             subtitle={selectedDestination?.currencyCode}
-            disabled={Boolean(repaymentCardId) || !draftReady || Boolean(transaction && deleted)}
+            disabled={!draftReady || Boolean(transaction && deleted)}
             onPress={() => void openPicker('destination')}
           />
         ) : null}
+        {repaymentCardId ? dateField : null}
         <FormField
           inputRef={titleInput}
           label={translate('coreFinance.form.title')}
@@ -1426,19 +1475,7 @@ function TransactionFormContent({
             setError(undefined);
           }}
         />
-        <TransactionDateField
-          value={occurredAt}
-          maximumDate={new Date()}
-          timeZone={repaymentTimeZone}
-          disabled={
-            !draftReady ||
-            saving ||
-            operationPending ||
-            recoveryBlocked ||
-            Boolean(transaction && deleted)
-          }
-          onChange={setOccurredAt}
-        />
+        {!repaymentCardId ? dateField : null}
         {refundDraft && lockedOriginal ? (
           <>
             <Text
@@ -1537,10 +1574,27 @@ function TransactionFormContent({
           </>
         ) : null}
       </ScrollView>
+      {repaymentCardId ? (
+        <View style={[styles.repaymentFooter, {
+          borderColor: theme.colors.borders.default,
+          backgroundColor: theme.colors.surfaces.card
+        }]}>
+          <ActionButton
+            label={headerSaveLabel}
+            disabled={saveDisabled}
+            loading={saving}
+            onPress={() => {
+              Keyboard.dismiss();
+              void save();
+            }}
+          />
+        </View>
+      ) : null}
       {transaction || repaymentCardId ? pickerSheets : null}
       {repaymentReview && repaymentCard && selectedAccount && repaymentAmount ? (
         <AppSheet
           title={translate('coreFinance.cardRepayment.review')}
+          titleStyle={styles.repaymentSheetTitle}
           visible
           onDismiss={() => setRepaymentReview(null)}
         >
@@ -1548,6 +1602,16 @@ function TransactionFormContent({
             testID="card-repayment-review"
             contentContainerStyle={styles.repaymentReview}
           >
+            <View style={styles.repaymentTotal}>
+              <StyledText variant="caption" style={styles.onTealMuted}>{translate('coreFinance.form.amount')}</StyledText>
+              {hideBalances && !revealed ? (
+                <StyledText variant="amount" style={styles.onTeal}>
+                  {translate('designSystem.privacy.hidden')}
+                </StyledText>
+              ) : (
+                <CardAmount amount={repaymentAmount} currencyCode={selectedCurrencyCode} hidden={false} headline inverse />
+              )}
+            </View>
             <GroupedList label={translate('coreFinance.cardRepayment.review')}>
               <NavigationRow
                 label={translate('coreFinance.cardRepayment.source')}
@@ -1556,12 +1620,6 @@ function TransactionFormContent({
               <NavigationRow
                 label={translate('coreFinance.form.destination')}
                 value={repaymentCard.name}
-              />
-              <NavigationRow
-                label={translate('coreFinance.form.amount')}
-                value={hideBalances && !revealed
-                  ? translate('designSystem.privacy.hidden')
-                  : formatMinorAmount(repaymentAmount, selectedCurrencyCode, locale)}
               />
               <NavigationRow
                 label={translate('planning.obligation.paymentDate')}
@@ -1578,7 +1636,7 @@ function TransactionFormContent({
           </ScrollView>
         </AppSheet>
       ) : null}
-    </View>
+    </EditorContainer>
   );
 }
 
@@ -1590,11 +1648,13 @@ function TransactionPickerCard({
   title,
   subtitle,
   disabled = false,
+  opensSheet = false,
   onPress
 }: {
   direction: 'ltr' | 'rtl';
   icon: DesignIconName;
   categoryVisualKey?: string | null;
+  opensSheet?: boolean;
   label: string;
   title: string;
   subtitle?: string;
@@ -1611,7 +1671,8 @@ function TransactionPickerCard({
             color: theme.colors.content.primary,
             textAlign: direction === 'rtl' ? 'right' : 'left'
           },
-          iosTextLayoutStyle(direction)
+          iosTextLayoutStyle(direction),
+          opensSheet && leadingTextStyle(direction)
         ]}
       >
         {label}
@@ -1685,7 +1746,7 @@ function TransactionPickerCard({
           ) : null}
         </View>
         <DesignIcon
-          name="chevronEnd"
+          name={opensSheet ? 'chevronDown' : 'chevronEnd'}
           label={label}
           color={theme.colors.content.muted}
           direction={direction}
@@ -1697,6 +1758,36 @@ function TransactionPickerCard({
 }
 
 const styles = StyleSheet.create({
+  repaymentSheetTitle: { textAlign: 'center' },
+  repaymentHero: {
+    backgroundColor: colorTokens.teal[900],
+    borderRadius: radius.card,
+    padding: spacing.lg,
+    gap: spacing.sm
+  },
+  repaymentIdentity: {
+    direction: 'ltr',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingBottom: spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colorTokens.teal[600]
+  },
+  repaymentCardCopy: { flex: 1 },
+  onTeal: { color: colorTokens.surface.white },
+  onTealMuted: { color: colorTokens.teal[100] },
+  repaymentTotal: {
+    backgroundColor: colorTokens.teal[900],
+    alignItems: 'center',
+    gap: spacing.xs,
+    borderRadius: radius.card,
+    padding: spacing.lg
+  },
+  repaymentFooter: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm
+  },
   repaymentReview: { gap: spacing.md, paddingBottom: spacing.xs },
   editRoot: { flex: 1 },
   editHeader: {

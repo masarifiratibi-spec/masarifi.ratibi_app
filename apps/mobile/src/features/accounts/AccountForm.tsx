@@ -118,6 +118,7 @@ export function AccountForm({
 
   const isEditing = Boolean(account);
   const isCreditCard = type === 'credit_card';
+  const editingCard = isCreditCard && isEditing;
   const isCash = type === 'cash';
 
   const dirty =
@@ -341,15 +342,17 @@ export function AccountForm({
       >
         {/* Top Header with Progress Accent Bar and Back Button */}
         <View style={styles.topBar}>
-          <View
-            style={[
-              styles.progressBarTrack,
-              styles.physicalLtr,
-              { flexDirection: isRtl ? 'row-reverse' : 'row' }
-            ]}
-          >
-            <View style={styles.progressBarActive} />
-          </View>
+          {!editingCard ? (
+            <View
+              style={[
+                styles.progressBarTrack,
+                styles.physicalLtr,
+                { flexDirection: isRtl ? 'row-reverse' : 'row' }
+              ]}
+            >
+              <View style={styles.progressBarActive} />
+            </View>
+          ) : null}
 
           <View
             style={[
@@ -381,9 +384,11 @@ export function AccountForm({
             <Text
               style={[styles.stepLabel, { color: theme.colors.textSecondary }]}
             >
-              {isEditing
-                ? t('coreFinance.accounts.edit')
-                : t('coreFinance.accounts.step2Of2')}
+              {editingCard
+                ? account?.name
+                : isEditing
+                  ? t('coreFinance.accounts.edit')
+                  : t('coreFinance.accounts.step2Of2')}
             </Text>
           </View>
         </View>
@@ -403,6 +408,7 @@ export function AccountForm({
           <StyledText
             style={[
               styles.mainTitle,
+              editingCard && { color: theme.colors.content.primary },
               {
                 textAlign: isRtl ? 'right' : 'left',
                 writingDirection: direction,
@@ -412,25 +418,31 @@ export function AccountForm({
             variant="subtitle"
           >
             {isEditing
-              ? t('coreFinance.accounts.edit')
+              ? t(
+                  editingCard
+                    ? 'coreFinance.accounts.statement.editCard'
+                    : 'coreFinance.accounts.edit'
+                )
               : t('coreFinance.accounts.setup.introTitle')}
           </StyledText>
-          <StyledText
-            style={[
-              styles.subTitle,
-              {
-                textAlign: isRtl ? 'right' : 'left',
-                writingDirection: direction,
-                alignSelf: isRtl ? 'flex-end' : 'flex-start'
-              }
-            ]}
-          >
-            {t('coreFinance.accounts.setup.introSubtitle')}
-          </StyledText>
+          {!editingCard ? (
+            <StyledText
+              style={[
+                styles.subTitle,
+                {
+                  textAlign: isRtl ? 'right' : 'left',
+                  writingDirection: direction,
+                  alignSelf: isRtl ? 'flex-end' : 'flex-start'
+                }
+              ]}
+            >
+              {t('coreFinance.accounts.setup.introSubtitle')}
+            </StyledText>
+          ) : null}
         </View>
 
         {/* Selected Account Type Identity Hero */}
-        <AccountTypeHeroCard type={type} />
+        {!editingCard ? <AccountTypeHeroCard type={type} /> : null}
 
         {/* Form Fields Container */}
         <View style={styles.formContainer}>
@@ -476,6 +488,15 @@ export function AccountForm({
           {/* Credit Card Specific Fields */}
           {isCreditCard ? (
             <>
+              {editingCard ? (
+                <StyledText
+                  accessibilityRole="header"
+                  variant="subtitle"
+                  style={{ color: theme.colors.content.link }}
+                >
+                  {t('coreFinance.accounts.statement.cardTerms')}
+                </StyledText>
+              ) : null}
               {/* Credit Limit */}
               <FormField
                 label={t('coreFinance.accounts.setup.creditLimit')}

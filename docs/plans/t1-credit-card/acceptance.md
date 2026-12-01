@@ -105,3 +105,11 @@ The demo adapter displayed the expected unavailable state for the estimate. Exac
 Compared the Arabic screen on the Redmi with the right-hand phone in the [design reference](design-reference.html). The settings shortcut sits beside the card name. The balance panel shows used credit, a utilisation bar, estimated availability and the configured limit. The completed statement places the repayment and details actions side by side. The next-cycle panel and collapsed settings are both visible on the initial viewport.
 
 The additional demo card “الأهلي” has two posted demo purchases totalling 4,000 SAR. On 1 December its completed November statement showed 3,200 SAR and its upcoming cycle showed 800 SAR. The next close was 5 December. Verified the settings shortcut and the drill-down to the 800 SAR purchase on the device. The earlier demo card and its recorded payment remained visible. This exercise qualifies the native Arabic layout using demo data. Server-backed device acceptance and native iPhone review remain open.
+
+### Card navigation and repayment review on 1 December 2026
+
+On the Redmi, opened the الأهلي card in the Arabic QA app. Expanded and collapsed the statement calculation using the full-width row, opened card settings and returned from the edit form, then opened the upcoming cycle and its 800 SAR purchase. Verified the transaction title clears the system bar and that Back returns to the cycle. The card shows 4,000 SAR used and 3,200 SAR remaining on the closed statement.
+
+Selected the مصاريفي bank account and reviewed a 100 SAR demo repayment to الأهلي. Checked the funding label, amount, currency and destination on the device. Discarded the draft at the confirmation step and returned to the card.
+
+All 213 focused mobile tests passed across 10 suites. Mobile TypeScript and frontend quality checks passed. The iOS demo JavaScript bundle exported successfully. Native iPhone and server-backed device acceptance remain pending.

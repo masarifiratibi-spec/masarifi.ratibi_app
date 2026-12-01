@@ -32,6 +32,7 @@ import {
   CoreFinanceError,
   type CreditCardStatementResponse
 } from '@/services/contracts/core-finance-service';
+import { formatDate } from '@/utils/format-financial-value';
 import { elevation, lightThemeColors } from '@/design-system/tokens';
 import { authenticatedSession } from '@/test-utils/app-shell-fixtures';
 
@@ -644,14 +645,18 @@ it('opens the dedicated activity list for the chosen cycle without requesting pa
     pathname: '/accounts/[id]/statement-operations',
     params: { id: statement.accountId, cycle: 'next' }
   });
+  const breakdownLabel = translate('coreFinance.accounts.statement.breakdown');
+  const routeCalls = jest.mocked(router.push).mock.calls.length;
   fireEvent.press(
-    screen.getByRole('button', {
-      name: translate('coreFinance.accounts.statement.breakdown')
-    })
+    screen.getByRole('button', { name: breakdownLabel, expanded: false })
   );
+  expect(
+    screen.getByRole('button', { name: breakdownLabel, expanded: true })
+  ).toBeOnTheScreen();
+  expect(router.push).toHaveBeenCalledTimes(routeCalls);
   fireEvent.press(
     screen.getByRole('button', {
-      name: translate('coreFinance.accounts.statement.completedOperations')
+      name: translate('coreFinance.accounts.statement.detailsLink')
     })
   );
   expect(router.push).toHaveBeenCalledWith({
@@ -741,13 +746,47 @@ it('pages the recorded operations, labels corrections, and shows the signed post
       name: new RegExp(translate('coreFinance.type.reversal'))
     })
   );
-  expect(router.push).toHaveBeenCalledWith(`/transactions/${reversal.id}`);
+  expect(router.push).toHaveBeenCalledWith({
+    pathname: '/transactions/[id]',
+    params: { id: reversal.id, origin: 'card-statement' }
+  });
   fireEvent.press(
     screen.getByRole('button', { name: translate('appShell.navigation.back') })
   );
   expect(router.dismissTo).toHaveBeenCalledWith(
     `/accounts/${statement.accountId}`
   );
+});
+
+it('shows the current cycle window in the card timezone and masks its purchase total', async () => {
+  usePreferenceStore.setState({ hideBalances: true });
+  const statement = statementFixture();
+  jest.spyOn(coreFinanceService, 'listStatementOperations').mockResolvedValue({
+    items: [],
+    nextCursor: null,
+    ledgerVersion: statement.ledgerVersion
+  });
+  renderStatementOperations(statement, 'next');
+  await screen.findByText(
+    translate('coreFinance.accounts.statement.noCycleOperations')
+  );
+  expect(
+    screen.getByText(
+      translate('coreFinance.accounts.statement.currentCycleActivity')
+    )
+  ).toBeOnTheScreen();
+  const locale = currentLocale();
+  expect(
+    screen.getByText(
+      formatDate(Date.UTC(2026, 10, 6), locale, 'UTC') +
+        ' – ' +
+        formatDate(Date.UTC(2026, 11, 5), locale, 'UTC')
+    )
+  ).toBeOnTheScreen();
+  expect(
+    screen.getByLabelText(translate('designSystem.privacy.hidden'))
+  ).toBeOnTheScreen();
+  expect(screen.queryByText(/800\.00/)).toBeNull();
 });
 
 it('does not use card statement data for a bank account history route', () => {
@@ -829,9 +868,15 @@ it('keeps card controls reachable when the server has no statement endpoint', as
       name: translate('coreFinance.accounts.statement.recordPayment')
     })
   ).toBeOnTheScreen();
-  expect(
-    screen.getByRole('button', { name: translate('coreFinance.accounts.edit') })
-  ).toBeOnTheScreen();
+  openCardSettings();
+  fireEvent.press(
+    screen.getByRole('button', {
+      name: translate('coreFinance.accounts.statement.editCard')
+    })
+  );
+  expect(router.push).toHaveBeenCalledWith(
+    `/accounts/${fixtureAccounts[3].id}/edit`
+  );
   expect(screen.queryByTestId('credit-card-next-statement')).toBeNull();
 });
 

@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import {
   FlatList,
-  PixelRatio,
+  useWindowDimensions,
   Pressable,
   StyleSheet,
   View
@@ -12,7 +12,11 @@ import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { StateView } from '@/design-system/components/feedback/StateView';
 import { BrandedScreenHeader } from '@/design-system/components/navigation/AppNavigation';
-import { layoutDirectionStyle } from '@/design-system/direction';
+import {
+  layoutDirectionStyle,
+  leadingTextStyle
+} from '@/design-system/direction';
+import { DesignIcon } from '@/design-system/icons';
 import { radius, spacing } from '@/design-system/tokens';
 import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
 import {
@@ -21,7 +25,10 @@ import {
   useStatementOperations
 } from '@/features/core-finance/core-finance-queries';
 import { translate } from '@/localization/i18n';
-import type { StatementOperationsPage } from '@/services/contracts/core-finance-service';
+import type {
+  CreditCardStatement,
+  StatementOperationsPage
+} from '@/services/contracts/core-finance-service';
 import {
   hasReadableSnapshot,
   isAuthoritativeReadDenial,
@@ -32,6 +39,7 @@ import { useSensitiveVisibility } from '@/state/SensitiveVisibilityProvider';
 import { useTheme } from '@/state/theme-context';
 import { formatDate } from '@/utils/format-financial-value';
 
+import { CardAmount } from './CardAmount';
 import {
   formatCardAmount,
   type StatementCycle
@@ -47,6 +55,7 @@ export function CardStatementOperationsScreen({
   cycle: StatementCycle | null;
 }) {
   const direction = usePreferenceStore((state) => state.direction);
+  const locale = usePreferenceStore((state) => state.locale);
   const hideBalances = usePreferenceStore((state) => state.hideBalances);
   const { revealed, reveal, reset } = useSensitiveVisibility();
   const theme = useTheme();
@@ -102,7 +111,7 @@ export function CardStatementOperationsScreen({
     );
   const title = translate(
     cycle === 'next'
-      ? 'coreFinance.accounts.statement.nextOperations'
+      ? 'coreFinance.accounts.statement.currentCycleActivity'
       : 'coreFinance.accounts.statement.completedOperations'
   );
 
@@ -116,10 +125,10 @@ export function CardStatementOperationsScreen({
         onBack={() =>
           router.dismissTo(accountId ? `/accounts/${accountId}` : '/accounts')
         }
-        subtitle={snapshot ? card?.name : undefined}
+        subtitle={card?.name}
         title={title}
       />
-      {snapshot && usableOperations ? (
+      {snapshot?.statement && usableOperations && cycle ? (
         <FlatList
           testID="credit-card-operations-list"
           contentContainerStyle={styles.body}
@@ -128,9 +137,13 @@ export function CardStatementOperationsScreen({
           keyExtractor={(item) => item.id}
           ListHeaderComponent={
             <View style={styles.intro}>
-              <StyledText variant="caption">
-                {translate('coreFinance.accounts.statement.operationsNote')}
-              </StyledText>
+              <CycleSummary
+                cycle={cycle}
+                statement={snapshot.statement}
+                timeZone={snapshot.timeZone ?? undefined}
+                currencyCode={snapshot.currencyCode}
+                hidden={hideBalances && !revealed}
+              />
               <FinancialRefreshStatus query={statement} />
               <FinancialRefreshStatus query={operations} />
               {statement.fetchStatus === 'paused' ||
@@ -163,27 +176,66 @@ export function CardStatementOperationsScreen({
             />
           }
           ListFooterComponent={
-            operations.hasNextPage ? (
-              <ActionButton
-                label={translate(
-                  'coreFinance.accounts.statement.moreOperations'
-                )}
-                variant="quiet"
-                loading={operations.isFetchingNextPage}
-                onPress={() => void operations.fetchNextPage()}
-              />
-            ) : null
+            <View style={styles.footer}>
+              {operations.hasNextPage ? (
+                <ActionButton
+                  label={translate(
+                    'coreFinance.accounts.statement.moreOperations'
+                  )}
+                  variant="quiet"
+                  loading={operations.isFetchingNextPage}
+                  onPress={() => void operations.fetchNextPage()}
+                />
+              ) : null}
+              <StyledText
+                variant="caption"
+                style={[
+                  leadingTextStyle(direction),
+                  { color: theme.colors.content.secondary }
+                ]}
+              >
+                {translate('coreFinance.accounts.statement.operationsNote')}
+              </StyledText>
+            </View>
           }
           onRefresh={refreshStatement}
           refreshing={statement.isRefetching}
-          renderItem={({ item }) => (
-            <OperationRow
-              currencyCode={snapshot.currencyCode}
-              hidden={hideBalances && !revealed}
-              timeZone={snapshot.timeZone ?? undefined}
-              transaction={item}
-            />
-          )}
+          renderItem={({ item, index }) => {
+            const zone = snapshot.timeZone ?? undefined;
+            const date = formatDate(item.occurredAt, locale, zone);
+            const previous = entries[index - 1];
+            const next = entries[index + 1];
+            const first =
+              !previous ||
+              formatDate(previous.occurredAt, locale, zone) !== date;
+            const last =
+              !next || formatDate(next.occurredAt, locale, zone) !== date;
+            return (
+              <>
+                {first ? (
+                  <StyledText
+                    variant="subtitle"
+                    accessibilityRole="header"
+                    style={[
+                      styles.dayLabel,
+                      leadingTextStyle(direction),
+                      { color: theme.colors.content.secondary }
+                    ]}
+                  >
+                    {date}
+                  </StyledText>
+                ) : null}
+                <OperationRow
+                  currencyCode={snapshot.currencyCode}
+                  hidden={hideBalances && !revealed}
+                  date={date}
+                  transaction={item}
+                  first={first}
+                  last={last}
+                />
+              </>
+            );
+          }}
         />
       ) : (
         <View style={styles.body}>
@@ -229,22 +281,111 @@ export function CardStatementOperationsScreen({
   );
 }
 
+function CycleSummary({
+  cycle,
+  statement,
+  timeZone,
+  currencyCode,
+  hidden
+}: {
+  cycle: StatementCycle;
+  statement: CreditCardStatement;
+  timeZone?: string;
+  currencyCode: string;
+  hidden: boolean;
+}) {
+  const theme = useTheme();
+  const direction = usePreferenceStore((state) => state.direction);
+  const locale = usePreferenceStore((state) => state.locale);
+  const completed = cycle === 'completed';
+  const start = formatDate(
+    Date.parse(
+      completed
+        ? statement.periodStartInclusive
+        : statement.nextPeriodStartInclusive
+    ),
+    locale,
+    timeZone
+  );
+  // Closing dates are calendar labels, while the start is a ledger instant.
+  const end = formatDate(
+    Date.parse(completed ? statement.closingDate : statement.nextClosingDate),
+    locale,
+    'UTC'
+  );
+  const leading = leadingTextStyle(direction);
+  const row = direction === 'rtl' ? styles.rtlRow : styles.ltrRow;
+  return (
+    <View
+      style={[
+        styles.summary,
+        { backgroundColor: theme.colors.surfaces.brandSubtle }
+      ]}
+    >
+      <View style={[styles.dates, row]}>
+        <DesignIcon
+          name="calendar"
+          label=""
+          decorative
+          size="sm"
+          color={theme.colors.content.link}
+        />
+        <StyledText
+          variant="caption"
+          style={[leading, { color: theme.colors.content.link }]}
+        >
+          {start} – {end}
+        </StyledText>
+      </View>
+      <StyledText
+        variant="caption"
+        style={[
+          styles.metricLabel,
+          leading,
+          { color: theme.colors.content.secondary }
+        ]}
+      >
+        {translate(
+          completed
+            ? 'coreFinance.accounts.statement.closingDebt'
+            : 'coreFinance.accounts.statement.newPurchases'
+        )}
+      </StyledText>
+      <View style={row}>
+        <CardAmount
+          currencyCode={currencyCode}
+          hidden={hidden}
+          amount={
+            completed
+              ? statement.closingDebtMinor
+              : statement.newCyclePurchasesMinor
+          }
+          headline
+        />
+      </View>
+    </View>
+  );
+}
+
 function OperationRow({
   transaction,
   currencyCode,
   hidden,
-  timeZone
+  date,
+  first,
+  last
 }: {
   transaction: Operation;
   currencyCode: string;
   hidden: boolean;
-  timeZone?: string;
+  date: string;
+  first: boolean;
+  last: boolean;
 }) {
   const direction = usePreferenceStore((state) => state.direction);
   const locale = usePreferenceStore((state) => state.locale);
   const theme = useTheme();
-  const largeText = PixelRatio.getFontScale() >= 1.5;
-  const date = formatDate(transaction.occurredAt, locale, timeZone);
+  const { fontScale, width } = useWindowDimensions();
   const amount = formatCardAmount(
     transaction.statementSignedMinor,
     currencyCode,
@@ -252,67 +393,108 @@ function OperationRow({
     locale,
     true
   );
-  const kind =
-    transaction.type === 'reversal'
-      ? translate('coreFinance.type.reversal')
-      : transaction.type === 'adjustment'
-        ? translate('coreFinance.type.adjustment')
-        : null;
+  const stacked = fontScale >= 1.4 || width < 350 || amount.text.length > 20;
+  const kind = translate(`coreFinance.type.${transaction.type}`);
   const status =
     transaction.status === 'reversed'
       ? translate('coreFinance.status.reversed')
       : null;
-  const caption = [date, kind, status].filter(Boolean).join(' · ');
+  const caption = [kind, status].filter(Boolean).join(' · ');
+  const row = direction === 'rtl' ? styles.rtlRow : styles.ltrRow;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={[
         transaction.title,
         caption,
+        date,
         amount.accessibilityLabel
       ].join(', ')}
-      onPress={() => router.push(`/transactions/${transaction.id}`)}
+      onPress={() =>
+        router.push({
+          pathname: '/transactions/[id]',
+          params: { id: transaction.id, origin: 'card-statement' }
+        })
+      }
       style={({ pressed }) => [
         styles.operation,
+        row,
+        first && styles.first,
+        last && styles.last,
         {
           backgroundColor: pressed
             ? theme.colors.interactions.quietPressed
             : theme.colors.surfaces.card,
-          borderColor: theme.colors.borders.default,
-          flexDirection: largeText
-            ? 'column'
-            : direction === 'rtl'
-              ? 'row-reverse'
-              : 'row'
+          borderColor: theme.colors.borders.subtle
         }
       ]}
     >
-      <View style={styles.operationCopy}>
-        <StyledText variant="subtitle">{transaction.title}</StyledText>
-        <StyledText variant="caption">{caption}</StyledText>
+      <View style={[styles.entry, !stacked && [styles.inlineEntry, row]]}>
+        <View style={!stacked && styles.operationCopy}>
+          <StyledText variant="subtitle" style={leadingTextStyle(direction)}>
+            {transaction.title}
+          </StyledText>
+          <StyledText
+            variant="caption"
+            style={[
+              leadingTextStyle(direction),
+              { color: theme.colors.content.secondary }
+            ]}
+          >
+            {caption}
+          </StyledText>
+        </View>
+        <View style={row}>
+          <StyledText style={styles.amount} variant="subtitle">
+            {amount.text}
+          </StyledText>
+        </View>
       </View>
-      <StyledText style={styles.amount} variant="subtitle">
-        {amount.text}
-      </StyledText>
+      <DesignIcon
+        name="chevronEnd"
+        label=""
+        decorative
+        direction={direction}
+        size="sm"
+        color={theme.colors.content.link}
+      />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  body: { padding: spacing.md },
-  intro: { gap: spacing.xs, paddingBottom: spacing.md },
+  body: { padding: spacing.lg, paddingBottom: spacing.xxl },
+  intro: { gap: spacing.xs },
+  summary: { padding: spacing.lg, borderRadius: radius.card },
+  dates: { alignItems: 'center', gap: spacing.sm },
+  metricLabel: { marginTop: spacing.md },
+  dayLabel: { marginTop: spacing.lg, marginBottom: spacing.sm },
+  ltrRow: { ...layoutDirectionStyle('ltr'), flexDirection: 'row' },
+  rtlRow: { ...layoutDirectionStyle('ltr'), flexDirection: 'row-reverse' },
   operation: {
-    ...layoutDirectionStyle('ltr'),
-    alignItems: 'baseline',
-    borderRadius: radius.control,
-    borderWidth: 1,
+    alignItems: 'center',
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     gap: spacing.sm,
-    justifyContent: 'space-between',
-    marginBottom: spacing.sm,
-    minHeight: 44,
-    padding: spacing.sm
+    minHeight: 76,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md
   },
-  operationCopy: { flexShrink: 1 },
-  amount: { fontVariant: ['tabular-nums'], writingDirection: 'ltr' }
+  first: {
+    borderTopLeftRadius: radius.card,
+    borderTopRightRadius: radius.card,
+    borderTopWidth: 1
+  },
+  last: {
+    borderBottomLeftRadius: radius.card,
+    borderBottomRightRadius: radius.card,
+    borderBottomWidth: 1
+  },
+  entry: { flex: 1, gap: spacing.sm },
+  inlineEntry: { alignItems: 'center' },
+  operationCopy: { flex: 1 },
+  amount: { fontVariant: ['tabular-nums'], writingDirection: 'ltr' },
+  footer: { paddingTop: spacing.lg, gap: spacing.sm }
 });

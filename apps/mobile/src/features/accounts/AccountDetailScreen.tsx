@@ -52,7 +52,7 @@ import { useTheme } from '@/state/theme-context';
 import { formatFinancialDisplayValue } from '@/utils/format-financial-value';
 import { projectAccount } from './account-presentation';
 import {
-  CardDisclosure,
+  CardActionRow,
   CreditCardOverview,
   CreditCardStatementSection
 } from './CreditCardStatementSection';
@@ -440,7 +440,8 @@ export function AccountDetailScreen({ id }: { id: string }) {
               }
             ]}
           >
-            <CardDisclosure
+            <CardActionRow
+              icon="settings"
               label={translate('coreFinance.accounts.statement.settings')}
               expanded={cardSettingsOpen}
               onPress={() => setCardSettingsOpen(!cardSettingsOpen)}
@@ -510,7 +511,8 @@ export function AccountDetailScreen({ id }: { id: string }) {
                   </StyledText>
                 ) : (
                   <>
-                    <CardDisclosure
+                    <CardActionRow
+                      icon="reports"
                       label={translate('coreFinance.accounts.payoff.title')}
                       expanded={calculatorOpen}
                       onPress={() => setCalculatorOpen(!calculatorOpen)}
@@ -555,6 +557,13 @@ export function AccountDetailScreen({ id }: { id: string }) {
                     ) : null}
                   </>
                 )}
+                {value.status !== 'closed' ? (
+                  <CardActionRow
+                    icon="edit"
+                    label={translate('coreFinance.accounts.statement.editCard')}
+                    onPress={accountEdit}
+                  />
+                ) : null}
               </>
             ) : null}
           </View>
@@ -664,11 +673,13 @@ export function AccountDetailScreen({ id }: { id: string }) {
         ) : null}
         {value.status !== 'closed' ? (
           <View style={styles.actions}>
-            <ReferenceAction
-              label={translate('coreFinance.accounts.edit')}
-              kind="primary"
-              onPress={accountEdit}
-            />
+            {!isCreditCard ? (
+              <ReferenceAction
+                label={translate('coreFinance.accounts.edit')}
+                kind="primary"
+                onPress={accountEdit}
+              />
+            ) : null}
             <ReferenceAction
               label={translate('coreFinance.action.transfer')}
               kind="secondary"
@@ -821,6 +832,9 @@ const styles = StyleSheet.create({
     ...layoutDirectionStyle('ltr'),
     alignItems: 'baseline',
     flexWrap: 'wrap',
+    minHeight: 44,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.sm,
     justifyContent: 'space-between',
     gap: spacing.sm
   },

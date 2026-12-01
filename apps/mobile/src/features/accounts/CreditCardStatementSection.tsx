@@ -5,14 +5,17 @@ import { router } from 'expo-router';
 
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
-import { layoutDirectionStyle } from '@/design-system/direction';
+import {
+  layoutDirectionStyle,
+  leadingTextStyle
+} from '@/design-system/direction';
+import { DesignIcon, type AppIconName } from '@/design-system/icons';
 import {
   colorTokens,
   minTouchTarget,
   radius,
   spacing
 } from '@/design-system/tokens';
-import { getCurrencyDetails, getCurrencySymbol } from '@/domain/currencies';
 import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
 import type { useCreditCardStatement } from '@/features/core-finance/core-finance-queries';
 import { translate, translateDynamic } from '@/localization/i18n';
@@ -26,10 +29,8 @@ import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 import { getDateFormatter } from '@/utils/intl-formatters';
 
-import {
-  formatCardAmount,
-  type StatementCycle
-} from './credit-card-statement-presentation';
+import type { StatementCycle } from './credit-card-statement-presentation';
+import { CardAmount } from './CardAmount';
 
 type Statement = NonNullable<CreditCardStatementResponse['statement']>;
 type StatementQuery = ReturnType<typeof useCreditCardStatement>;
@@ -38,63 +39,6 @@ type Display = { currencyCode: string; hidden: boolean };
 function useRowDirection() {
   const direction = usePreferenceStore((state) => state.direction);
   return direction === 'rtl' ? styles.rtlRow : styles.ltrRow;
-}
-
-function CardAmount({
-  amount,
-  currencyCode,
-  hidden,
-  headline = false,
-  inverse = false
-}: Display & { amount: number | null; headline?: boolean; inverse?: boolean }) {
-  const locale = usePreferenceStore((state) => state.locale);
-  const value = formatCardAmount(amount, currencyCode, hidden, locale);
-  // Keep the ledger's exact decimal string. Only Arabic presentation abbreviates whole units.
-  const numeric = value.text.replace(/[\u2066\u2069]/g, '').split(/\s+/)[0];
-  const arabicNumber = numeric.replace(/[.٫]0+$/, '');
-  const unit =
-    currencyCode === 'SAR'
-      ? translate('coreFinance.accounts.statement.riyal')
-      : getCurrencySymbol(getCurrencyDetails(currencyCode), 'ar');
-  const numberStyle = [
-    styles.amount,
-    headline ? styles.headlineAmount : styles.smallAmount,
-    inverse && styles.inverse,
-    headline && inverse && styles.heroAmount
-  ];
-  if (locale === 'ar') {
-    return (
-      <View
-        accessible
-        accessibilityLabel={value.accessibilityLabel}
-        style={[styles.ltrRow, styles.amountWithUnit]}
-      >
-        <StyledText
-          accessible={false}
-          variant={headline ? 'amount' : 'subtitle'}
-          style={numberStyle}
-        >
-          {arabicNumber}
-        </StyledText>
-        <StyledText
-          accessible={false}
-          variant="subtitle"
-          style={[styles.smallAmount, inverse && styles.inverse]}
-        >
-          {unit}
-        </StyledText>
-      </View>
-    );
-  }
-  return (
-    <StyledText
-      accessibilityLabel={value.accessibilityLabel}
-      variant={headline ? 'amount' : 'subtitle'}
-      style={numberStyle}
-    >
-      {value.text}
-    </StyledText>
-  );
 }
 
 export function CreditCardOverview({
@@ -236,12 +180,14 @@ function StatementRow({
   );
 }
 
-export function CardDisclosure({
+export function CardActionRow({
   label,
+  icon,
   expanded,
   onPress
 }: {
   label: string;
+  icon: AppIconName;
   expanded?: boolean;
   onPress: () => void;
 }) {
@@ -252,27 +198,44 @@ export function CardDisclosure({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ expanded }}
+      accessibilityState={expanded === undefined ? undefined : { expanded }}
       onPress={onPress}
       style={({ pressed }) => [
         styles.disclosure,
         rowDirection,
-        pressed && { backgroundColor: theme.colors.surfaces.brandSubtle }
+        (pressed || expanded) && {
+          backgroundColor: theme.colors.surfaces.brandSubtle
+        }
       ]}
     >
-      <StyledText
-        accessible={false}
-        style={[styles.triangle, { color: theme.colors.content.link }]}
-      >
-        {expanded ? '▾' : direction === 'rtl' ? '◂' : '▸'}
-      </StyledText>
+      <DesignIcon
+        name={icon}
+        decorative
+        label=""
+        size="md"
+        color={theme.colors.content.link}
+      />
       <StyledText
         accessible={false}
         variant="subtitle"
-        style={[styles.controlLabel, { color: theme.colors.content.link }]}
+        style={[
+          styles.disclosureLabel,
+          leadingTextStyle(direction),
+          { color: theme.colors.content.primary }
+        ]}
       >
         {label}
       </StyledText>
+      <View style={expanded ? styles.chevronUp : undefined}>
+        <DesignIcon
+          name={expanded === undefined ? 'chevronEnd' : 'chevronDown'}
+          direction={direction}
+          label=""
+          decorative
+          size="md"
+          color={theme.colors.content.link}
+        />
+      </View>
     </Pressable>
   );
 }
@@ -524,20 +487,21 @@ export function CreditCardStatementSection({
                 { backgroundColor: theme.colors.surfaces.card }
               ]}
               labelStyle={styles.controlLabel}
-              onPress={() => setDetails((current) => !current)}
-              accessibilityState={{ expanded: details }}
+              onPress={() => openOperations('completed')}
             />
           ) : null}
         </View>
-        {onPayment && (statement || primaryAction !== onPayment) ? (
-          <CardDisclosure
+        {onPayment && (paid || primaryAction !== onPayment) ? (
+          <CardActionRow
+            icon="card"
             label={translate('coreFinance.accounts.statement.paymentLink')}
             onPress={onPayment}
           />
         ) : null}
         {statement ? (
           <>
-            <CardDisclosure
+            <CardActionRow
+              icon="receipt"
               label={translate('coreFinance.accounts.statement.breakdown')}
               expanded={details}
               onPress={() => setDetails(!details)}
@@ -574,12 +538,6 @@ export function CreditCardStatementSection({
                     )}
                   </StyledText>
                 ) : null}
-                <CardDisclosure
-                  label={translate(
-                    'coreFinance.accounts.statement.completedOperations'
-                  )}
-                  onPress={() => openOperations('completed')}
-                />
               </View>
             ) : null}
           </>
@@ -632,7 +590,8 @@ export function CreditCardStatementSection({
           </StatementRow>
         ) : null}
         {statement ? (
-          <CardDisclosure
+          <CardActionRow
+            icon="transactions"
             label={translate('coreFinance.accounts.statement.nextOperations')}
             onPress={() => openOperations('next')}
           />
@@ -643,15 +602,6 @@ export function CreditCardStatementSection({
 }
 
 const styles = StyleSheet.create({
-  amount: {
-    fontVariant: ['tabular-nums'],
-    writingDirection: 'ltr',
-    textAlign: 'left'
-  },
-  smallAmount: { fontSize: 13, lineHeight: 20 },
-  headlineAmount: { fontSize: 28, lineHeight: 39 },
-  heroAmount: { fontSize: 32, lineHeight: 46 },
-  amountWithUnit: { alignItems: 'baseline', gap: spacing.xs, flexShrink: 1 },
   box: {
     borderRadius: radius.card,
     borderWidth: 1,
@@ -721,10 +671,14 @@ const styles = StyleSheet.create({
   controlLabel: { fontSize: 13, lineHeight: 21 },
   disclosure: {
     alignItems: 'center',
-    minHeight: minTouchTarget,
-    gap: spacing.xs
+    alignSelf: 'stretch',
+    minHeight: 64,
+    gap: spacing.md,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.sm
   },
-  triangle: { fontSize: 12 },
+  disclosureLabel: { flex: 1, fontSize: 16, lineHeight: 25 },
+  chevronUp: { transform: [{ rotate: '180deg' }] },
   stack: { gap: spacing.xs },
   breakdown: { padding: spacing.sm, borderRadius: spacing.md, gap: spacing.xs }
 });

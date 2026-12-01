@@ -1398,9 +1398,10 @@ it('reviews a card repayment before posting to the fixed card and returns to its
   });
   renderRepayment();
   const source = translate('coreFinance.cardRepayment.source');
-  expect(await screen.findByLabelText('To account, Repayment card')).toBeDisabled();
+  expect(await screen.findByLabelText('To account, Repayment card')).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'To account, Repayment card' })).toBeNull();
   expect(screen.queryByTestId('transaction-edit-type-selector')).toBeNull();
-  fireEvent.press(screen.getByLabelText(`${source}, ${source}`));
+  fireEvent.press(screen.getByLabelText(`${source}, ${translate('coreFinance.home.accountScope.title')}`));
   expect(screen.queryByText('Travel')).toBeNull();
   expect(screen.queryByText('Old card')).toBeNull();
   expect(screen.getAllByText('Repayment card')).toHaveLength(1);
@@ -1427,6 +1428,51 @@ it('reviews a card repayment before posting to the fixed card and returns to its
   expect(coreFinanceService.discardDraft).toHaveBeenCalledWith(repaymentDraftId);
 });
 
+it('masks the payment amount in the editor and review when balances are hidden', async () => {
+  const previous = usePreferenceStore.getState().hideBalances;
+  usePreferenceStore.setState({ hideBalances: true });
+  const view = renderRepayment();
+  try {
+    const source = translate('coreFinance.cardRepayment.source');
+    const choose = translate('coreFinance.home.accountScope.title');
+    fireEvent.press(await screen.findByLabelText(`${source}, ${choose}`));
+    fireEvent.press(screen.getByLabelText(/Wallet/));
+    const amount = screen.getByLabelText('Amount');
+    expect(amount).toHaveProp('secureTextEntry', true);
+    fireEvent.changeText(amount, '25.25');
+    fireEvent.press(screen.getByLabelText(translate('coreFinance.cardRepayment.review')));
+    const review = within(await screen.findByTestId('card-repayment-review'));
+    expect(review.getByText(translate('designSystem.privacy.hidden'))).toBeOnTheScreen();
+    expect(review.queryByText(/25\.25/)).toBeNull();
+    expect(coreFinanceService.createTransaction).not.toHaveBeenCalled();
+  } finally {
+    view.unmount();
+    usePreferenceStore.setState({ hideBalances: previous });
+  }
+});
+
+it('uses the card currency unit in Arabic entry and review while retaining exact fractional amounts', async () => {
+  changeLocale('ar');
+  const view = renderRepayment();
+  try {
+    const source = translate('coreFinance.cardRepayment.source');
+    const choose = translate('coreFinance.home.accountScope.title');
+    const unit = translate('coreFinance.accounts.statement.riyal');
+    const amountField = await screen.findByTestId('transaction-edit-amount-unit');
+    expect(within(amountField).getByText(unit)).toBeTruthy();
+    fireEvent.press(await screen.findByLabelText(`${source}, ${choose}`));
+    fireEvent.press(screen.getByLabelText(/Wallet/));
+    fireEvent.changeText(screen.getByLabelText(translate('coreFinance.form.amount')), '25.25');
+    fireEvent.press(screen.getByLabelText(translate('coreFinance.cardRepayment.review')));
+    const review = within(await screen.findByTestId('card-repayment-review'));
+    expect(review.getByText(unit)).toBeTruthy();
+    expect(review.getByLabelText(/25[.٫]25\s+SAR/)).toBeOnTheScreen();
+  } finally {
+    view.unmount();
+    changeLocale('en');
+  }
+});
+
 it('closes an empty payment draft and returns to the card without discarding an ordinary draft', async () => {
   renderRepayment();
   await screen.findByLabelText('To account, Repayment card');
@@ -1447,7 +1493,7 @@ it('shows the saved timezone date in repayment review and keeps the original ins
   try {
     renderRepayment();
     const source = translate('coreFinance.cardRepayment.source');
-    fireEvent.press(await screen.findByLabelText(`${source}, ${source}`));
+    fireEvent.press(await screen.findByLabelText(`${source}, ${translate('coreFinance.home.accountScope.title')}`));
     fireEvent.press(screen.getByLabelText(/Wallet/));
     fireEvent.changeText(screen.getByLabelText('Amount'), '25');
     fireEvent.press(screen.getByLabelText(translate('coreFinance.cardRepayment.review')));
@@ -1502,7 +1548,7 @@ it('retries the exact confirmed card payment when its response was lost', async 
     .mockResolvedValueOnce({ value: fixtureTransactions[0], affectedScopes: [] });
   renderRepayment();
   const source = translate('coreFinance.cardRepayment.source');
-  fireEvent.press(await screen.findByLabelText(`${source}, ${source}`));
+  fireEvent.press(await screen.findByLabelText(`${source}, ${translate('coreFinance.home.accountScope.title')}`));
   fireEvent.press(screen.getByLabelText(/Wallet/));
   fireEvent.changeText(screen.getByLabelText('Amount'), '25');
   fireEvent.press(screen.getByLabelText(translate('coreFinance.cardRepayment.review')));
