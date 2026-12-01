@@ -65,3 +65,29 @@ The [VPS operating runbook](../../operations/selfhost-runbook.md) and [cutover h
 The source contract, draft and baseline evidence are ready for Step A review. The proposed cutoff, due-day rollover, recorded-coverage rule, linked correction treatment and safe JSON integer representation are design decisions for review. The new schema and reconstruction remain subject to live T1-specific tests in Step B.
 
 The standards review findings were addressed in the T1 constitution dispositions, reproducible verification notes and positive-or-null configured minimum. The spec review findings were addressed in the explicit coverage rule, required owner ledger revision, known balances for available estimates and linked timestamp cases. Product decisions above remain pending at user review.
+
+## Implementation on the T1 branch
+
+The user subsequently authorized all stages on `codex/t1-credit-card-statement-plan`. The approved calculation design did not require a schema migration. Historical Step A evidence above remains a record of baseline verification. The current API contract is the [ledger OpenAPI](../../../apps/api/specs/005-transactions-ledger-integrity/contracts/openapi.yaml).
+
+- Account detail shows the card position and estimate, completed statement, next-cycle activity, and existing terms and payoff tools. Other account types keep their existing journey. Completed and next-cycle operation lists open in `/accounts/[id]/statement-operations` with a virtualized list, paging, and signed effects.
+- Repayment uses the existing transfer command. The card is the destination. The source picker filters by active status and currency, and the confirmation shows the selected date and accounts. A retry retains the existing operation identity and the card has its own draft. A confirmed receipt refreshes the card statement and existing views.
+- Reads are owner scoped. The account estimate can retain a saved, stale-labeled snapshot in the existing owner-specific cache. Operations reconcile against the statement's ledger revision and are paginated separately. An authoritative denial clears the financial snapshot.
+- Follow-up review addressed lifetime-history scans in statement periods and operations, native row virtualization, repayment and fee separation, repayment date interpretation in the profile timezone, correction labels, and restoration of saved estimates offline.
+
+### Qualification results
+
+Verified runtime source commit `2d623ddd93c395b81df8b5917833e90cad2dd723`. All implementation and review commits are on the same T1 branch.
+
+| Gate | Evidence | Status |
+|---|---|---|
+| A Source decisions | Owner-local cutoff, recorded coverage, effective linked dates and safe minor-unit integers recorded above and used by the implementation. | Complete |
+| B Ledger and contract | On isolated PostgreSQL 17, `test:ledger:integration` passed 65 tests, `test:ledger:security` passed 17, ledger unit tests passed 171, ledger contracts passed 12, and OpenAPI drift passed 4. Typecheck and targeted lint passed. Live cases include the exact cutoff, future effects, history, corrections, refunds, fee separation and owner isolation. | Complete |
+| C Mobile data | The focused app run passed 362 tests across 10 suites. It verifies authenticated mapping, receipt invalidation, owner isolation and offline restoration. Mobile lint had zero errors, with 114 baseline warnings. Typecheck and the frontend quality checks passed. | Complete |
+| D Native presentation | The account and operations tests cover signed amounts, reversed entries, privacy states, virtualized pagination, and preservation of the cash-account display. | Complete |
+| E Repayment | The tests exercise fixed card destination, source selection, confirmation, profile-local date, response-lost retry with the same operation ID, return to the card and the refreshed estimate. Real transfer effects are checked separately in the live ledger suite. | Complete |
+| F Platform acceptance | The isolated Android debug APK compiled, and the Android and iOS JavaScript bundles exported with the T1 routes. Physical acceptance remains open. Android returned `INSTALL_FAILED_USER_RESTRICTED` during installation on the attached phone, and there was no iOS native or physical test environment in this Windows workspace. | Automated checks complete, device acceptance pending |
+
+The PostgreSQL plan reused the owner and transaction indexes. On the fixture with 1,000 older card postings, the statement ran in about 88 ms and the first operations page in about 12 ms. These local timings support the bounded query design and do not qualify a production latency target.
+
+Android artifact `apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk`, package `com.masarifi.mobile.t1qa`, SHA-256 `0a0fe08bb1d3ef1a412d49b4324f237af731183df9d3050475dcb83d30e351d0`. This developer-client APK uses a local Metro server for JavaScript. The separate package and local Firebase-free build configuration are QA-only. The iOS export is a bundle check and requires a native build before installation. Bundle qualification used a local parser resolution override for the dependencies junction. That override is outside the committed application configuration.

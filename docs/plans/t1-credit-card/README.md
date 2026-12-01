@@ -3,15 +3,10 @@
 Branch: codex/t1-credit-card-statement-plan
 Base: ratibi/main at 35b8a44150f8a03f215d7d59f2d5ff4892498f62
 
-1. Read [spec.md](spec.md) for the feature contract.
-2. Read [execution-guide.md](execution-guide.md) for source locations, task order, golden examples, commands and reviewer gates.
-3. Open [design-reference.html](design-reference.html) for appearance and interactions. Its warning describes prototype limitations.
-4. Read the [Step A evidence and decisions](acceptance.md). Record evidence for later stages in that file using the [acceptance template](acceptance-template.md).
+1. Read the [acceptance record](acceptance.md) for source and platform verification.
+2. Read [spec.md](spec.md) for the feature contract and [execution-guide.md](execution-guide.md) for source locations and the original task order.
+3. Open [design-reference.html](design-reference.html) for the original interaction reference. The implemented operation history uses a separate virtualized screen.
 
-Planning artifact only. Implementation, device qualification and production release are tracked independently.
-
-The user approved the test seams and selected both-platform test delivery. Cutoff convention, oldest-debt-first credit allocation and incomplete-history behavior are explicit proposed defaults for the reviewer to verify before implementation. The repository issue carries the ready-for-agent label.
-
-Senior review is required at each accounting/data/UI delivery gate because the implementation will be delegated to a lower-cost model. A reviewer must inspect actual changes and test evidence before marking a gate passed.
+The user approved proceeding through all T1 stages on this branch. Implementation, device qualification and production release are tracked separately in the acceptance record.
 
 Issue: [T1 implementation specification #16](https://github.com/masarifiratibi-spec/masarifi.ratibi_app/issues/16).
