@@ -5,29 +5,69 @@ export const ownerLedgerVersion = `coalesce((select max(b.ledger_version)
   from public.account_balances b join public.accounts a on a.id=b.account_id
   where a.user_id=$1),0)::text`;
 
-// Aggregate immutable postings by operation and account before placing the resulting
-// effect at the current ledger header's time. Posting time alone would retain
-// revisions, deletes, and restores in the wrong cycle.
+// Both reads supply an owned card and time window in effect_bounds. Search
+// indexed header dates and reverse links before touching the card's postings.
+// An older linked correction can enter the window when its original is revised.
+// Keep the candidate probes parameterized. Flattening these lookups allows a
+// bitmap plan to rescan all account postings for each in-range transaction.
 export const effectiveCardEffects = `
+  window_headers as materialized (
+    select t.id from effect_bounds b
+    cross join lateral (
+      select id from public.transactions
+      where user_id=$1 and occurred_at>=b.from_at and occurred_at<=b.through_at
+        and status in ('confirmed','reversed')
+      offset 0
+    ) t
+  ),
+  linked_headers as materialized (
+    select t.id from window_headers source
+    join lateral (
+      select id,user_id,kind,status from public.transactions
+      where reverses_transaction_id=source.id offset 0
+    ) t on t.user_id=$1 and t.kind in ('refund','reversal') and t.status in ('confirmed','reversed')
+  ),
+  candidate_ids as (
+    select id from window_headers
+    union
+    select id from linked_headers
+    union
+    select reversal.id from linked_headers refund
+    join lateral (
+      select id,user_id,kind,status from public.transactions
+      where reverses_transaction_id=refund.id offset 0
+    ) reversal on reversal.user_id=$1 and reversal.kind='reversal' and reversal.status='confirmed'
+  ),
   effective_card_effects as materialized (
     select t.id, t.kind, t.created_at, t.reverses_transaction_id,
       greatest(original.occurred_at, purchase.occurred_at) original_at,
       greatest(t.occurred_at, original.occurred_at, purchase.occurred_at) effective_at,
-      effects.delta
-    from (
-      select p.transaction_id, sum(p.amount_minor) delta
-      from public.transaction_postings p
-      join public.accounts a on a.id=p.account_id and a.user_id=$1 and a.type='credit_card'
+      effects.delta, effects.fee_delta
+    from candidate_ids candidate
+    join lateral (
+      select id,user_id,kind,created_at,occurred_at,reverses_transaction_id
+      from public.transactions where id=candidate.id offset 0
+    ) t on t.user_id=$1
+    left join lateral (
+      select occurred_at,reverses_transaction_id,kind from public.transactions
+      where id=t.reverses_transaction_id and user_id=$1 offset 0
+    ) original on t.kind in ('refund','reversal')
+    left join lateral (
+      select occurred_at from public.transactions
+      where id=original.reverses_transaction_id and user_id=$1 offset 0
+    ) purchase on original.kind='refund' and t.kind='reversal'
+    cross join effect_bounds b
+    join lateral (
+      select sum(p.amount_minor) delta,
+        coalesce(sum(p.amount_minor) filter(where p.posting_role='fee' and t.kind='transfer'),0) fee_delta
+      from (
+        select amount_minor,posting_role,account_id,clearing_state
+        from public.transaction_postings where transaction_id=t.id offset 0
+      ) p
       where p.account_id=$2 and p.clearing_state='confirmed'
-      group by p.transaction_id
-      having sum(p.amount_minor)<>0
-    ) effects
-    join public.transactions t on t.id=effects.transaction_id and t.user_id=$1
-    left join public.transactions original on original.id=t.reverses_transaction_id
-      and original.user_id=$1 and t.kind in ('refund','reversal')
-    left join public.transactions purchase on purchase.id=original.reverses_transaction_id
-      and purchase.user_id=$1 and original.kind='refund' and t.kind='reversal'
-    where t.status in ('confirmed','reversed')
+    ) effects on effects.delta<>0 or effects.fee_delta<>0
+    where greatest(t.occurred_at, original.occurred_at, purchase.occurred_at)
+      between b.from_at and b.through_at
   )`;
 
 export const readCreditCardStatement = `
@@ -35,9 +75,11 @@ export const readCreditCardStatement = `
     select a.id, a.type, btrim(a.currency_code::text) currency,
       a.created_at, a.statement_day, a.payment_due_day,
       a.credit_limit_minor::text, a.minimum_payment_minor::text,
+      coalesce(balance.confirmed_minor,0)::numeric confirmed_projection,
       $3::timestamptz calculated_at,
       (select name from pg_catalog.pg_timezone_names where name=p.timezone) time_zone
     from public.accounts a join public.profiles p on p.id=a.user_id
+    left join public.account_balances balance on balance.account_id=a.id
     where a.id=$2 and a.user_id=$1
   ),
   months as (
@@ -64,6 +106,10 @@ export const readCreditCardStatement = `
       (closing_month_start+statement_day)::timestamp at time zone time_zone cutoff
     from closing_month
   ),
+  effect_bounds as (
+    select coalesce(period_start,calculated_at) from_at, 'infinity'::timestamptz through_at
+    from periods where type='credit_card'
+  ),
   ${effectiveCardEffects},
   eligible as (
     select effects.*
@@ -71,12 +117,13 @@ export const readCreditCardStatement = `
     where effects.effective_at<=periods.calculated_at
   ),
   totals as (
-    select coalesce(sum(delta),0) confirmed,
-      coalesce(sum(delta) filter(where effective_at<cutoff),0) closing_balance,
-      coalesce(sum(delta) filter(where effective_at<period_start),0) carryover,
-      coalesce(sum(delta) filter(where kind='opening' and effective_at>=period_start
-        and effective_at<cutoff),0) period_opening
-    from eligible cross join periods
+    select confirmed_projection-coalesce(sum(delta) filter(
+        where effective_at>calculated_at),0) confirmed,
+      confirmed_projection-coalesce(sum(delta) filter(where effective_at>=cutoff),0) closing_balance,
+      confirmed_projection-coalesce(sum(delta),0) carryover,
+      coalesce(sum(delta) filter(where kind='opening' and effective_at<cutoff),0) period_opening
+    from periods left join effective_card_effects on true
+    group by confirmed_projection,calculated_at,cutoff
   ),
   cancelled as (
     select reversal.id, reversal.reverses_transaction_id original_id
@@ -91,7 +138,7 @@ export const readCreditCardStatement = `
     select original_id from cancelled
   ),
   cycle_effects as (
-    select eligible.*, periods.cutoff
+    select eligible.*, periods.cutoff, delta-fee_delta principal_delta
     from eligible cross join periods
     where effective_at>=cutoff
       and not exists (select 1 from cancelled_effects where id=eligible.id)
@@ -99,19 +146,21 @@ export const readCreditCardStatement = `
   cycle_totals as (
     select coalesce(sum(-delta) filter(where kind='expense' and delta<0),0) purchases,
       coalesce(sum(delta) filter(where kind='refund' and delta>0 and original_at>=cutoff),0) refunds,
-      coalesce(sum(-delta) filter(where delta<0 and kind not in ('expense','opening')),0) other_debits
+      coalesce(sum(-principal_delta) filter(
+        where principal_delta<0 and kind not in ('expense','opening')),0)
+        - coalesce(sum(fee_delta),0) other_debits
     from cycle_effects
   ),
   credits as (
-    select kind, delta,
-      coalesce(sum(delta) over (order by effective_at,id
+    select kind, principal_delta,
+      coalesce(sum(principal_delta) over (order by effective_at,id
         rows between unbounded preceding and 1 preceding),0) prior
-    from cycle_effects where delta>0 and kind<>'opening'
+    from cycle_effects where principal_delta>0 and kind<>'opening'
   ),
   allocations as (
     select
-      coalesce(sum(least(delta,greatest(-closing_balance-prior,0))) filter(where kind='transfer'),0) repayments,
-      coalesce(sum(least(delta,greatest(-closing_balance-prior,0))) filter(where kind<>'transfer'),0) other_credits
+      coalesce(sum(least(principal_delta,greatest(-closing_balance-prior,0))) filter(where kind='transfer'),0) repayments,
+      coalesce(sum(least(principal_delta,greatest(-closing_balance-prior,0))) filter(where kind<>'transfer'),0) other_credits
     from credits cross join totals
   )
   select id, currency, calculated_at, time_zone, ${ownerLedgerVersion} ledger_version,

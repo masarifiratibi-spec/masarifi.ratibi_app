@@ -58,14 +58,14 @@ export const coreFinanceKeys = {
     ['core-finance', 'account-balances', archived, { ownerId: owner }] as const,
   account: (id: string) => ['core-finance', 'account', id] as const,
   creditCardStatement: (id: string, owner: string | null, timeZone: string) =>
-    [...statementReadPrefixes[0], id, { owner, timeZone }] as const,
+    [...statementReadPrefixes[0], id, { ownerId: owner, timeZone }] as const,
   statementOperations: (
     id: string,
     owner: string | null,
     cycle: 'completed' | 'next' | null,
     calculatedAt: string | undefined,
     ledgerVersion: number | undefined
-  ) => [...statementReadPrefixes[1], id, { owner, cycle, calculatedAt, ledgerVersion }] as const,
+  ) => [...statementReadPrefixes[1], id, { ownerId: owner, cycle, calculatedAt, ledgerVersion }] as const,
   transactions: (filters: TransactionFilterSet = emptyTransactionFilters) =>
     ['core-finance', 'transactions', filters] as const,
   transactionPages: (filters: TransactionFilterSet = emptyTransactionFilters) =>

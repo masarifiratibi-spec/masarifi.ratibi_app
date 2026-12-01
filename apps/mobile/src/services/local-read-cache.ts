@@ -1,5 +1,6 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
-import { isAuthoritativeReadDenial } from './read-snapshot';
+import { isAuthoritativeReadDenial, markOfflineSnapshot } from './read-snapshot';
+import { statementReadPrefixes } from './contracts/core-finance-service';
 
 export interface ReadCacheScope {
   ownerId: string;
@@ -29,7 +30,8 @@ export const offlineReadPrefixes = Object.entries({
     'account',
     'transactions',
     'transaction',
-    'categories'
+    'categories',
+    statementReadPrefixes[0][1]
   ],
   planning: [
     'snapshot',
@@ -65,6 +67,7 @@ export function isOfflineReadableKey(key: QueryKey): boolean {
   if (
     key[0] === 'assistant' ||
     key[0] === 'automatic-tracking' ||
+    isCardStatement(key) ||
     (key[0] === 'settings' && key[1] === 'sessions')
   ) {
     const owner = key.at(-1);
@@ -90,6 +93,7 @@ export function readBelongsToScope(
     key[0] === 'core-finance' &&
     (key[1] === 'accounts' ||
       key[1] === 'account-balances' ||
+      isCardStatement(key) ||
       (key[1] === 'home' && key[2] === 'balance-source'))
   ) {
     const owner = key[3];
@@ -137,11 +141,15 @@ export function readBelongsToScope(
   );
 }
 
-function isHomeDisplaySnapshot(key: QueryKey): boolean {
+function isCardStatement(key: QueryKey): boolean {
+  return key[0] === statementReadPrefixes[0][0] && key[1] === statementReadPrefixes[0][1];
+}
+
+function keepSavedReadOnRefresh(key: QueryKey): boolean {
   return (
-    key[0] === 'core-finance' &&
+    isCardStatement(key) || (key[0] === 'core-finance' &&
     ((key[1] === 'home' && key[2] === 'balance-source') ||
-      (key[1] === 'transactions' && key[2] === 'home-today'))
+      (key[1] === 'transactions' && key[2] === 'home-today')))
   );
 }
 
@@ -172,10 +180,10 @@ export function bindLocalReadCache(
     )
       return;
     const state = event.query.state;
-    // A refresh does not replace the last saved Home. Denials still evict it below.
+    // A refresh preserves saved financial snapshots. Denials still evict them.
     if (
       event.action.type === 'invalidate' &&
-      isHomeDisplaySnapshot(event.query.queryKey)
+      keepSavedReadOnRefresh(event.query.queryKey)
     )
       return;
     if (
@@ -219,7 +227,7 @@ export function bindLocalReadCache(
             continue;
           const previous = client.getQueryState(row.key);
           if (
-            (previous?.isInvalidated && !isHomeDisplaySnapshot(row.key)) ||
+            (previous?.isInvalidated && !keepSavedReadOnRefresh(row.key)) ||
             isAuthoritativeReadDenial(previous?.error)
           )
             continue;
@@ -228,7 +236,8 @@ export function bindLocalReadCache(
             previous.dataUpdatedAt >= row.updatedAt
           )
             continue;
-          client.setQueryData(row.key, row.data, { updatedAt: row.updatedAt });
+          const data = isCardStatement(row.key) ? markOfflineSnapshot(row.data) : row.data;
+          client.setQueryData(row.key, data, { updatedAt: row.updatedAt });
           // A persisted projection must be checked against current local/synced state on first use.
           void client.invalidateQueries({
             queryKey: row.key,

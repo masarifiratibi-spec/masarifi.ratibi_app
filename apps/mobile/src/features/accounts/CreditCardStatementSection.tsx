@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 
 import { StyledText } from '@/components/StyledText';
@@ -12,12 +12,8 @@ import {
   radius,
   spacing
 } from '@/design-system/tokens';
-import type { Locale } from '@/domain/foundation';
 import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
-import {
-  useStatementOperations,
-  type useCreditCardStatement
-} from '@/features/core-finance/core-finance-queries';
+import type { useCreditCardStatement } from '@/features/core-finance/core-finance-queries';
 import { translate, translateDynamic } from '@/localization/i18n';
 import type { CreditCardStatementResponse } from '@/services/contracts/core-finance-service';
 import {
@@ -27,40 +23,16 @@ import {
 } from '@/services/read-snapshot';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
-import {
-  formatDate,
-  formatFinancialDisplayValue
-} from '@/utils/format-financial-value';
+import { formatDate } from '@/utils/format-financial-value';
 import { getDateFormatter } from '@/utils/intl-formatters';
 
-type Cycle = 'completed' | 'next';
+import {
+  formatCardAmount,
+  type StatementCycle
+} from './credit-card-statement-presentation';
 type Statement = NonNullable<CreditCardStatementResponse['statement']>;
 type StatementQuery = ReturnType<typeof useCreditCardStatement>;
 type Display = { currencyCode: string; hidden: boolean };
-
-function formatCardAmount(
-  amount: number | null,
-  currencyCode: string,
-  hidden: boolean,
-  locale: Locale,
-  showPositiveSign = false
-) {
-  const value = formatFinancialDisplayValue({
-    minorUnits: amount ?? undefined,
-    currencyCode,
-    locale,
-    sign:
-      amount !== null && amount < 0
-        ? 'negative'
-        : showPositiveSign && (amount ?? 0) > 0
-          ? 'positive'
-          : 'none',
-    state: hidden ? 'hidden' : amount === null ? 'unknown' : 'estimated'
-  });
-  return hidden
-    ? { ...value, accessibilityLabel: translate('designSystem.privacy.hidden') }
-    : value;
-}
 
 function CardAmount({
   amount,
@@ -296,130 +268,6 @@ function StatementBox({
   );
 }
 
-function CycleOperations({
-  accountId,
-  accountName,
-  cycle,
-  response,
-  hidden,
-  largeText,
-  onRefresh
-}: {
-  accountId: string;
-  accountName: string;
-  cycle: Cycle;
-  response: CreditCardStatementResponse;
-  hidden: boolean;
-  largeText: boolean;
-  onRefresh: () => void;
-}) {
-  const query = useStatementOperations(accountId, cycle, response);
-  const locale = usePreferenceStore((state) => state.locale);
-  const direction = usePreferenceStore((state) => state.direction);
-  const theme = useTheme();
-  if (query.isOutdated) {
-    return (
-      <View style={styles.stack}>
-        <StyledText variant="caption" accessibilityLiveRegion="polite">
-          {translate('coreFinance.accounts.statement.operationsChanged')}
-        </StyledText>
-        <ActionButton
-          label={translate('coreFinance.action.retry')}
-          variant="quiet"
-          onPress={onRefresh}
-        />
-      </View>
-    );
-  }
-  if (query.isLoading) {
-    return (
-      <StyledText variant="caption" accessibilityLiveRegion="polite">
-        {translate('coreFinance.state.loading')}
-      </StyledText>
-    );
-  }
-  if (query.isError && !hasReadableSnapshot(query)) {
-    return (
-      <View style={styles.stack}>
-        <StyledText variant="caption" accessibilityLiveRegion="polite">
-          {translate('coreFinance.state.error')}
-        </StyledText>
-        <ActionButton
-          label={translate('coreFinance.action.retry')}
-          variant="quiet"
-          onPress={() => void query.refetch()}
-        />
-      </View>
-    );
-  }
-  const items = query.data?.pages.flatMap((page) => page.items) ?? [];
-  return (
-    <View style={styles.stack}>
-      <FinancialRefreshStatus query={query} />
-      {items.length ? (
-        items.map((transaction) => {
-          const date = formatDate(
-            transaction.occurredAt,
-            locale,
-            response.timeZone ?? undefined
-          );
-          const amount = formatCardAmount(
-            transaction.statementSignedMinor,
-            response.currencyCode,
-            hidden,
-            locale,
-            true
-          );
-          return (
-            <Pressable
-              key={transaction.id}
-              accessibilityRole="button"
-              accessibilityLabel={[
-                transaction.title,
-                accountName,
-                date,
-                amount.accessibilityLabel
-              ].join(', ')}
-              onPress={() => router.push(`/transactions/${transaction.id}`)}
-              style={[
-                styles.operation,
-                {
-                  borderColor: theme.colors.borders.default,
-                  flexDirection: largeText
-                    ? 'column'
-                    : direction === 'rtl'
-                      ? 'row-reverse'
-                      : 'row'
-                }
-              ]}
-            >
-              <View style={styles.operationCopy}>
-                <StyledText variant="subtitle">{transaction.title}</StyledText>
-                <StyledText variant="caption">{date}</StyledText>
-              </View>
-              <StyledText style={styles.amount} variant="subtitle">
-                {amount.text}
-              </StyledText>
-            </Pressable>
-          );
-        })
-      ) : (
-        <StyledText variant="caption">
-          {translate('coreFinance.accounts.statement.noCycleOperations')}
-        </StyledText>
-      )}
-      {query.hasNextPage ? (
-        <ActionButton
-          label={translate('coreFinance.accounts.statement.moreOperations')}
-          variant="quiet"
-          loading={query.isFetchingNextPage}
-          onPress={() => void query.fetchNextPage()}
-        />
-      ) : null}
-    </View>
-  );
-}
-
 function CompletedBreakdown({
   statement,
   currencyCode,
@@ -471,23 +319,18 @@ const reasonLabels = {
 
 export function CreditCardStatementSection({
   accountId,
-  accountName,
   currencyCode,
   hidden,
-  largeText,
   query,
   onPayment,
   onEdit
 }: Display & {
   accountId: string;
-  accountName: string;
-  largeText: boolean;
   query: StatementQuery;
   onPayment?: () => void;
   onEdit?: () => void;
 }) {
   const [details, setDetails] = useState(false);
-  const [operations, setOperations] = useState<Cycle | null>(null);
   const locale = usePreferenceStore((state) => state.locale);
   const data = hasReadableSnapshot(query) ? query.data : undefined;
   const statement = data?.statement;
@@ -504,8 +347,11 @@ export function CreditCardStatementSection({
       timeZone: data.timeZone ?? undefined
     }).format(new Date(data.calculatedAt));
   const refresh = () => void query.refetch();
-  const toggleOperations = (cycle: Cycle) =>
-    setOperations((current) => (current === cycle ? null : cycle));
+  const openOperations = (cycle: StatementCycle) =>
+    router.push({
+      pathname: '/accounts/[id]/statement-operations',
+      params: { id: accountId, cycle }
+    });
   const amount = (value: number) => (
     <CardAmount amount={value} currencyCode={currencyCode} hidden={hidden} />
   );
@@ -597,10 +443,7 @@ export function CreditCardStatementSection({
             <CardDisclosure
               label={translate('coreFinance.accounts.statement.breakdown')}
               expanded={details}
-              onPress={() => {
-                if (details && operations === 'completed') setOperations(null);
-                setDetails(!details);
-              }}
+              onPress={() => setDetails((current) => !current)}
             />
             {details ? (
               <>
@@ -609,24 +452,13 @@ export function CreditCardStatementSection({
                   currencyCode={currencyCode}
                   hidden={hidden}
                 />
-                <CardDisclosure
+                <ActionButton
                   label={translate(
                     'coreFinance.accounts.statement.completedOperations'
                   )}
-                  expanded={operations === 'completed'}
-                  onPress={() => toggleOperations('completed')}
+                  variant="secondary"
+                  onPress={() => openOperations('completed')}
                 />
-                {operations === 'completed' ? (
-                  <CycleOperations
-                    accountId={accountId}
-                    accountName={accountName}
-                    cycle="completed"
-                    response={data}
-                    hidden={hidden}
-                    largeText={largeText}
-                    onRefresh={refresh}
-                  />
-                ) : null}
               </>
             ) : null}
           </>
@@ -668,22 +500,11 @@ export function CreditCardStatementSection({
               {amount(statement.otherNewCycleDebitsMinor)}
             </StatementRow>
           ) : null}
-          <CardDisclosure
+          <ActionButton
             label={translate('coreFinance.accounts.statement.nextOperations')}
-            expanded={operations === 'next'}
-            onPress={() => toggleOperations('next')}
+            variant="secondary"
+            onPress={() => openOperations('next')}
           />
-          {operations === 'next' ? (
-            <CycleOperations
-              accountId={accountId}
-              accountName={accountName}
-              cycle="next"
-              response={data}
-              hidden={hidden}
-              largeText={largeText}
-              onRefresh={refresh}
-            />
-          ) : null}
         </StatementBox>
       ) : null}
     </View>
@@ -711,16 +532,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm
   },
-  operation: {
-    ...layoutDirectionStyle('ltr'),
-    alignItems: 'baseline',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    gap: spacing.sm,
-    justifyContent: 'space-between',
-    minHeight: 44,
-    paddingVertical: spacing.sm
-  },
-  operationCopy: { flexShrink: 1 },
   panels: { gap: spacing.md },
   progressFill: { backgroundColor: colorTokens.teal[300], height: '100%' },
   privacyAction: {

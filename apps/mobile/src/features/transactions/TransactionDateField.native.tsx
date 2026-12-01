@@ -9,6 +9,7 @@ import { AppSheet } from '@/design-system/components/overlays/AppSheet';
 import { iosTextLayoutStyle } from '@/design-system/direction';
 import { DesignIcon } from '@/design-system/icons';
 import { minTouchTarget, radius, spacing } from '@/design-system/tokens';
+import { localDateInTimeZone, replaceDateInTimeZone } from '@/domain/financial-period';
 import { currentLocale, translate } from '@/localization/i18n';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
@@ -20,12 +21,14 @@ export function TransactionDateField({
   disabled = false,
   label: providedLabel,
   maximumDate,
+  timeZone,
   onChange
 }: {
   value: number;
   disabled?: boolean;
   label?: string;
   maximumDate?: Date;
+  timeZone?: string;
   onChange: (value: number) => void;
 }) {
   const theme = useTheme();
@@ -33,17 +36,21 @@ export function TransactionDateField({
   const [visible, setVisible] = useState(false);
   const label = providedLabel ?? translate('coreFinance.transaction.date');
   const locale = currentLocale();
-  const timezoneOffset = new Date(value).getTimezoneOffset();
+  const timezoneOffset = timeZone ? undefined : new Date(value).getTimezoneOffset();
   // Offset changes can move this date-only label across midnight on a mounted form.
   const dateLabel = useMemo(
-    () => formatDate(value, locale),
+    () => formatDate(value, locale, timeZone),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- The formatter uses the current device timezone implicitly.
-    [value, locale, timezoneOffset]
+    [value, locale, timeZone, timezoneOffset]
   );
   const update = (event: DateTimePickerEvent, selected?: Date) => {
     if (event.type === 'set' && selected) {
       onChange(
-        replaceLocalDate(value, selected.getTime(), maximumDate?.getTime())
+        timeZone
+          ? replaceDateInTimeZone(
+              value, localDateInTimeZone(selected.getTime(), timeZone), timeZone, maximumDate?.getTime()
+            )
+          : replaceLocalDate(value, selected.getTime(), maximumDate?.getTime())
       );
     }
   };
@@ -52,6 +59,7 @@ export function TransactionDateField({
       DateTimePickerAndroid.open({
         value: new Date(value),
         maximumDate,
+        timeZoneName: timeZone,
         mode: 'date',
         onChange: update
       });
@@ -124,6 +132,7 @@ export function TransactionDateField({
             mode="date"
             value={new Date(value)}
             maximumDate={maximumDate}
+            timeZoneName={timeZone}
             onChange={update}
           />
         </AppSheet>

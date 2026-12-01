@@ -295,6 +295,8 @@ const KINDS = new Set([
   'adjustment',
 ]);
 const STATUSES = new Set(['draft', 'pending', 'confirmed', 'reversed', 'deleted']);
+// A calendar month at any card cutoff, including a daylight-saving transition.
+const MAX_STATEMENT_PAGE_MS = 32 * 24 * 60 * 60 * 1000;
 
 export interface LedgerReadQuery {
   cursor: string | null;
@@ -375,7 +377,15 @@ export function normalizeLedgerRead(value: unknown): LedgerReadQuery {
   const accountId = optionalUuid(input.accountId);
   if (from && to && from > to) invalid();
   if (from && before && from >= before) invalid();
-  if (asOf && accountId === null) invalid();
+  if (asOf) {
+    if (accountId === null || from === null) invalid();
+    const end = Math.min(
+      Date.parse(asOf),
+      before === null ? Infinity : Date.parse(before),
+      to === null ? Infinity : Date.parse(to),
+    );
+    if (end - Date.parse(from) > MAX_STATEMENT_PAGE_MS) invalid();
+  }
   if (input.kind !== undefined && (typeof input.kind !== 'string' || !KINDS.has(input.kind)))
     invalid();
   if (

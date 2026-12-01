@@ -56,7 +56,7 @@ import { LocalReadCacheReady } from './local-read-cache-context';
 
 initI18n();
 
-const privateReadPrefixes = [...offlineReadPrefixes, ...statementReadPrefixes];
+const privateReadPrefixes = [...offlineReadPrefixes, statementReadPrefixes[1]];
 
 const queryClient = new QueryClient({
   defaultOptions: {

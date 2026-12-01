@@ -1,6 +1,6 @@
 import { parseUserAmountToMinor as parseAmountToMinor } from '@/domain/user-amount';
 import { iosTextLayoutStyle } from '@/design-system/direction';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   BackHandler,
@@ -44,6 +44,7 @@ import {
   type TransactionType
 } from '@/domain/core-finance';
 import { minorToMajorAmountText } from '@/domain/currencies';
+import { validTimeZone } from '@/domain/effective-time-zone';
 import {
   coreFinanceKeys,
   invalidateCoreFinanceScopes,
@@ -169,6 +170,11 @@ function TransactionFormContent({
       ? sanitizeReturnRoute(`/accounts/${initialDestinationAccountId}`)
       : null;
   const repaymentCardId = repaymentReturnTo ? initialDestinationAccountId : '';
+  const savedTimeZone = usePreferenceStore((state) => repaymentCardId ? state.timeZone : undefined);
+  const repaymentTimeZone = useMemo(
+    () => validTimeZone(savedTimeZone) ? savedTimeZone : undefined,
+    [savedTimeZone]
+  );
   const [enteredType, setType] = useState<TransactionType>(
     transaction?.type ?? initialType
   );
@@ -466,7 +472,7 @@ function TransactionFormContent({
     : (lockedOriginal?.currencyCode ?? repaymentCard?.currencyCode ??
       selectedAccount?.currencyCode ?? 'SAR');
   const repaymentReviewKey = repaymentCardId
-    ? JSON.stringify([fields, selectedCurrencyCode])
+    ? JSON.stringify([fields, selectedCurrencyCode, repaymentTimeZone])
     : null;
   const editDirty = Boolean(
     transaction &&
@@ -1423,6 +1429,7 @@ function TransactionFormContent({
         <TransactionDateField
           value={occurredAt}
           maximumDate={new Date()}
+          timeZone={repaymentTimeZone}
           disabled={
             !draftReady ||
             saving ||
@@ -1558,7 +1565,7 @@ function TransactionFormContent({
               />
               <NavigationRow
                 label={translate('planning.obligation.paymentDate')}
-                value={formatDate(occurredAt, locale)}
+                value={formatDate(occurredAt, locale, repaymentTimeZone)}
               />
             </GroupedList>
             <ActionButton

@@ -231,7 +231,7 @@ it('invalidates only the current owner financial reads after a tracking receipt'
   const home = ['core-finance', 'home', 'SAR'];
   const settings = ['settings', 'profile'];
   const categories = ['core-finance', 'categories', false];
-  const statement = ['core-finance', 'credit-card-statement', 'card', { owner: 'owner' }];
+  const statement = ['core-finance', 'credit-card-statement', 'card', { ownerId: 'owner' }];
   const draft = ['planning', 'draft', 'salary'];
   const history = ['reports', 'history'];
   for (const key of [home, settings, categories, draft, history])

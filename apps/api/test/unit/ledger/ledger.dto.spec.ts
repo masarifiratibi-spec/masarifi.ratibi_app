@@ -349,6 +349,8 @@ describe('ledger read DTO normalization', () => {
     { to: 'not-a-date' },
     { asOf: '2026-08-31T00:00:00.000Z' },
     { accountId, asOf: 'not-a-date' },
+    { accountId, asOf: '2026-08-31T00:00:00.000Z' },
+    { accountId, from: '2026-07-01T00:00:00.000Z', asOf: '2026-08-31T00:00:00.000Z' },
     { from: '2026-08-31T00:00:00.000Z', before: '2026-08-31T00:00:00.000Z' },
     { from: '2026-08-31T00:00:00.000Z', to: '2026-08-01T00:00:00.000Z' },
     { query: 'x'.repeat(101) },

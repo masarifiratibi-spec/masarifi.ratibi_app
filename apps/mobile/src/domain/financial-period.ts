@@ -139,10 +139,12 @@ export function localDateInTimeZone(
 export function localDateTimeInstant(
   date: LocalDate,
   timeZone: string,
-  hour = 0
+  hour = 0,
+  minute = 0,
+  second = 0
 ): number {
   const [year, month, day] = date.split('-').map(Number);
-  const desired = Date.UTC(year, month - 1, day, hour);
+  const desired = Date.UTC(year, month - 1, day, hour, minute, second);
   let candidate = desired;
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const parts = zonedDateParts(candidate, timeZone);
@@ -157,6 +159,28 @@ export function localDateTimeInstant(
     candidate = desired - (represented - candidate);
   }
   return candidate;
+}
+
+export function replaceDateInTimeZone(
+  timestamp: number,
+  selectedDate: LocalDate,
+  timeZone: string,
+  maximumTimestamp?: number
+): number {
+  const local = zonedDateParts(timestamp, timeZone);
+  const currentDate = utcLocalDate(local.year, local.month - 1, local.day);
+  let chosen = timestamp;
+  if (selectedDate !== currentDate) {
+    const milliseconds = new Date(timestamp).getUTCMilliseconds();
+    chosen = localDateTimeInstant(selectedDate, timeZone, local.hour, local.minute, local.second)
+      + milliseconds;
+    if (localDateInTimeZone(chosen, timeZone) !== selectedDate) {
+      // Keep the selected civil day if a timezone transition makes the old clock time impossible.
+      chosen = localDateTimeInstant(selectedDate, timeZone, 12);
+      if (localDateInTimeZone(chosen, timeZone) !== selectedDate) chosen = timestamp;
+    }
+  }
+  return maximumTimestamp === undefined ? chosen : Math.min(chosen, maximumTimestamp);
 }
 
 function zonedDateParts(timestamp: number, timeZone: string) {

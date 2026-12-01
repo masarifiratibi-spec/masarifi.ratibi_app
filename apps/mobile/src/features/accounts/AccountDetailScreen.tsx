@@ -290,10 +290,8 @@ export function AccountDetailScreen({ id }: { id: string }) {
             />
             <CreditCardStatementSection
               accountId={id}
-              accountName={value.name}
               currencyCode={value.currencyCode}
               hidden={hidden}
-              largeText={largeText}
               query={statement}
               onEdit={value.status === 'active' ? accountEdit : undefined}
               onPayment={

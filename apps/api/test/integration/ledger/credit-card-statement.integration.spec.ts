@@ -21,6 +21,7 @@ describeLiveDatabase('credit card statement', () => {
   const longHistoryCard = randomUUID();
   const missingTermsCard = randomUUID();
   const dstCard = randomUUID();
+  const feeCard = randomUUID();
 
   beforeAll(async () => {
     await pool.withClient(async (client) => {
@@ -34,6 +35,10 @@ describeLiveDatabase('credit card statement', () => {
         await client.query(
           "insert into public.accounts(id,user_id,name,type,currency_code,created_at,statement_day,payment_due_day) values($1,$2,'DST card','credit_card','SAR','2026-06-01',1,1)",
           [dstCard, other.userId],
+        );
+        await client.query(
+          "insert into public.accounts(id,user_id,name,type,currency_code,created_at,statement_day,payment_due_day) values($1,$2,'Card fee fixture','credit_card','SAR','2026-06-01',5,28)",
+          [feeCard, owner.userId],
         );
         await client.query(
           `insert into public.accounts(id,user_id,name,type,currency_code,created_at,statement_day,payment_due_day,credit_limit_minor)
@@ -102,6 +107,7 @@ describeLiveDatabase('credit card statement', () => {
     occurredAt = afterCutoff,
     feeMinor = 0,
     destinationAccountId = card,
+    feeAccountId = bank,
   ) {
     return mutate('transfer', 'ledger.transfer.create', {
       sourceAccountId: bank,
@@ -109,7 +115,7 @@ describeLiveDatabase('credit card statement', () => {
       amountMinor,
       currency: 'SAR',
       feeMinor,
-      feeAccountId: bank,
+      feeAccountId,
       occurredAt,
       title: 'Card repayment',
       note: null,
@@ -210,6 +216,44 @@ describeLiveDatabase('credit card statement', () => {
     });
   });
 
+  it('allocates incoming principal and shows a destination fee separately from the net effect', async () => {
+    await expense(320000, beforeCutoff, feeCard);
+    const payment = (await repay(10000, afterCutoff, 500, feeCard, feeCard)).transaction
+      .transaction;
+    await expect(statement(feeCard)).resolves.toMatchObject({
+      signedConfirmedMinor: -310500,
+      statement: {
+        repaymentsAppliedMinor: 10000,
+        otherNewCycleDebitsMinor: 500,
+        remainingDueMinor: 310000,
+      },
+    });
+    const zeroNet = (await repay(100, afterCutoff, 100, feeCard, feeCard)).transaction.transaction;
+    await expect(statement(feeCard)).resolves.toMatchObject({
+      signedConfirmedMinor: -310500,
+      statement: {
+        repaymentsAppliedMinor: 10100,
+        otherNewCycleDebitsMinor: 600,
+        remainingDueMinor: 309900,
+      },
+    });
+    const page = await repository.listTransactions(owner, {
+      accountId: feeCard,
+      from: cutoff,
+      asOf: now.toISOString(),
+    });
+    expect(page.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: payment.id, statementSignedMinor: 9500 }),
+        expect.objectContaining({
+          id: zeroNet.id,
+          statementSignedMinor: 0,
+          accountIds: [bank, feeCard].sort(),
+        }),
+      ]),
+    );
+  });
+
   it('separates prior refunds, cancels backdated reversals after their original, and exposes one next refresh', async () => {
     const openingPurchase = (await expense(320000, beforeCutoff, correctionsCard)).transaction
       .transaction;
@@ -254,6 +298,7 @@ describeLiveDatabase('credit card statement', () => {
     });
     const previousPage = await repository.listTransactions(owner, {
       accountId: correctionsCard,
+      from: '2026-08-05T21:00:00.000Z',
       asOf: now.toISOString(),
       before: cutoff,
     });
@@ -288,6 +333,7 @@ describeLiveDatabase('credit card statement', () => {
     await expect(
       repository.listTransactions(other, {
         accountId: correctionsCard,
+        from: cutoff,
         asOf: now.toISOString(),
       }),
     ).resolves.toMatchObject({ items: [] });
@@ -322,7 +368,7 @@ describeLiveDatabase('credit card statement', () => {
     });
   });
 
-  it('uses full confirmed history beyond list limits and ignores pending postings', async () => {
+  it('retains older carryover while paging only the effective window and ignoring pending postings', async () => {
     await pool.withClient(async (client) => {
       await client.query('begin');
       try {
@@ -334,6 +380,9 @@ describeLiveDatabase('credit card statement', () => {
               case when n=1 then 321000 else 1 end amount,
               case when n=131 then 'pending' else 'confirmed' end state
             from generate_series(1,131) fixture(n)
+            union all
+            select n, '2026-07-04T08:00:00Z'::timestamptz + n*interval '1 minute', 50, 'confirmed'
+            from generate_series(1,1000) old(n)
           ), inserted as (
             insert into public.transactions(user_id,kind,status,amount_minor,currency_code,title,occurred_at)
               select $1,'expense',state,amount,'SAR','Bulk purchase',stamp from fixture
@@ -351,14 +400,19 @@ describeLiveDatabase('credit card statement', () => {
     });
     const estimate = await statement(longHistoryCard);
     expect(estimate).toMatchObject({
-      signedConfirmedMinor: -321129,
-      debtMinor: 321129,
+      signedConfirmedMinor: -371129,
+      debtMinor: 371129,
       estimatedAvailableMinor: 0,
-      overLimitMinor: 21129,
-      statement: { closingDebtMinor: 321129, remainingDueMinor: 321129 },
+      overLimitMinor: 71129,
+      statement: {
+        signedCarryoverMinor: -50000,
+        closingDebtMinor: 371129,
+        remainingDueMinor: 371129,
+      },
     });
     const filters = {
       accountId: longHistoryCard,
+      from: '2026-08-05T21:00:00.000Z',
       asOf: now.toISOString(),
       before: cutoff,
       limit: 100,

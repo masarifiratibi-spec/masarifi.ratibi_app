@@ -33,6 +33,7 @@ import { CoreFinanceError } from '@/services/contracts/core-finance-service';
 import { CoreFinanceRepository } from '@/storage/core-finance-repository';
 import { transactionInputSchema } from '@/domain/core-finance';
 import { useAppShellStore } from '@/state/app-shell';
+import { usePreferenceStore } from '@/state/preferences';
 import {
   clearManualDiagnostics,
   readManualDiagnostics
@@ -1433,6 +1434,34 @@ it('closes an empty payment draft and returns to the card without discarding an 
   await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith('/accounts/account-card-payment'));
   expect(coreFinanceService.discardDraft).not.toHaveBeenCalled();
   expect(coreFinanceService.createTransaction).not.toHaveBeenCalled();
+});
+
+it('shows the saved timezone date in repayment review and keeps the original instant', async () => {
+  const occurredAt = Date.parse('2026-08-01T10:30:00Z');
+  const clock = jest.spyOn(Date, 'now').mockReturnValue(occurredAt);
+  const previousTimeZone = usePreferenceStore.getState().timeZone;
+  usePreferenceStore.setState({ timeZone: 'Pacific/Kiritimati' });
+  jest.mocked(coreFinanceService.createTransaction).mockResolvedValue({
+    value: fixtureTransactions[0], affectedScopes: []
+  });
+  try {
+    renderRepayment();
+    const source = translate('coreFinance.cardRepayment.source');
+    fireEvent.press(await screen.findByLabelText(`${source}, ${source}`));
+    fireEvent.press(screen.getByLabelText(/Wallet/));
+    fireEvent.changeText(screen.getByLabelText('Amount'), '25');
+    fireEvent.press(screen.getByLabelText(translate('coreFinance.cardRepayment.review')));
+    const review = await screen.findByTestId('card-repayment-review');
+    expect(within(review).getByText('Aug 2, 2026')).toBeTruthy();
+    fireEvent.press(within(review).getByText('Confirm payment'));
+    await waitFor(() => expect(router.dismissTo).toHaveBeenCalled());
+    expect(coreFinanceService.createTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ occurredAt }), expect.any(String)
+    );
+  } finally {
+    clock.mockRestore();
+    usePreferenceStore.setState({ timeZone: previousTimeZone });
+  }
 });
 
 it('waits for an outstanding payment draft write before discarding it', async () => {

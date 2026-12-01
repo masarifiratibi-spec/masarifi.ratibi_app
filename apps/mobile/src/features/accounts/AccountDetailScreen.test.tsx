@@ -19,6 +19,7 @@ import {
 } from '@/test-utils/core-finance-fixtures';
 import { renderWithProviders, renderWithQueryData } from '@/test-utils/render';
 import { AccountDetailScreen } from './AccountDetailScreen';
+import { CardStatementOperationsScreen } from './CardStatementOperationsScreen';
 import { useAppShellStore } from '@/state/app-shell';
 import { usePreferenceStore } from '@/state/preferences';
 import { coreFinanceService } from '@/services/mocks/core-finance-service';
@@ -30,7 +31,12 @@ import { elevation, lightThemeColors } from '@/design-system/tokens';
 import { authenticatedSession } from '@/test-utils/app-shell-fixtures';
 
 jest.mock('expo-router', () => ({
-  router: { back: jest.fn(), push: jest.fn(), replace: jest.fn() }
+  router: {
+    back: jest.fn(),
+    push: jest.fn(),
+    replace: jest.fn(),
+    dismissTo: jest.fn()
+  }
 }));
 
 const originalPlatform = Platform.OS;
@@ -579,43 +585,138 @@ it('separates statement debt and upcoming purchases and opens transfer with the 
   });
 });
 
-it('reads the current cycle on request and shows the signed posting rather than the transfer principal', async () => {
+it('opens the dedicated activity list for the chosen cycle without requesting pages on account detail', async () => {
   const statement = statementFixture();
-  const entry = {
-    ...makeTransaction(9, {
-      title: 'Card fee',
-      type: 'transfer',
-      amountMinor: 20_000
-    }),
-    statementSignedMinor: -725
-  };
-  const history = jest
-    .spyOn(coreFinanceService, 'listStatementOperations')
-    .mockResolvedValue({
-      items: [entry],
-      nextCursor: null,
-      ledgerVersion: statement.ledgerVersion
-    });
+  const history = jest.spyOn(coreFinanceService, 'listStatementOperations');
   renderStatementCard(statement);
   await screen.findByTestId('credit-card-next-statement');
-  expect(history).not.toHaveBeenCalled();
   fireEvent.press(
     screen.getByRole('button', {
       name: translate('coreFinance.accounts.statement.nextOperations')
     })
   );
+  expect(router.push).toHaveBeenCalledWith({
+    pathname: '/accounts/[id]/statement-operations',
+    params: { id: statement.accountId, cycle: 'next' }
+  });
+  fireEvent.press(
+    screen.getByRole('button', {
+      name: translate('coreFinance.accounts.statement.breakdown')
+    })
+  );
+  fireEvent.press(
+    screen.getByRole('button', {
+      name: translate('coreFinance.accounts.statement.completedOperations')
+    })
+  );
+  expect(router.push).toHaveBeenCalledWith({
+    pathname: '/accounts/[id]/statement-operations',
+    params: { id: statement.accountId, cycle: 'completed' }
+  });
+  expect(history).not.toHaveBeenCalled();
+});
+
+function renderStatementOperations(
+  statement: CreditCardStatementResponse,
+  cycle: 'completed' | 'next',
+  account = fixtureAccounts[3]
+) {
+  useAppShellStore.setState({
+    session: authenticatedSession,
+    logoutQuiescingOwnerId: null
+  });
+  const request = jest
+    .spyOn(coreFinanceService, 'getCreditCardStatement')
+    .mockResolvedValue(statement);
+  renderWithQueryData(
+    <CardStatementOperationsScreen accountId={account.id} cycle={cycle} />,
+    [[coreFinanceKeys.account(account.id), account]]
+  );
+  return request;
+}
+
+it('pages the recorded operations, labels corrections, and shows the signed posting rather than transfer principal', async () => {
+  const statement = statementFixture();
+  const entry = {
+    ...makeTransaction(9, {
+      title: 'Original transfer',
+      type: 'transfer',
+      status: 'reversed',
+      amountMinor: 20_000
+    }),
+    statementSignedMinor: -725
+  };
+  const reversal = {
+    ...makeTransaction(10, {
+      title: 'Card correction',
+      type: 'reversal',
+      amountMinor: 20_000
+    }),
+    statementSignedMinor: 725
+  };
+  const history = jest
+    .spyOn(coreFinanceService, 'listStatementOperations')
+    .mockResolvedValueOnce({
+      items: [entry],
+      nextCursor: 'page-2',
+      ledgerVersion: statement.ledgerVersion
+    })
+    .mockResolvedValueOnce({
+      items: [reversal],
+      nextCursor: null,
+      ledgerVersion: statement.ledgerVersion
+    });
+  renderStatementOperations(statement, 'completed');
   expect(await screen.findByText(/-7\.25\s+SAR/)).toBeOnTheScreen();
   expect(screen.queryByText(/^\u2066200\.00\s+SAR\u2069$/)).toBeNull();
-  expect(history).toHaveBeenCalledWith(
-    {
-      accountId: statement.accountId,
-      from: statement.statement.nextPeriodStartInclusive,
-      before: undefined,
-      asOf: statement.calculatedAt
-    },
-    null,
-    expect.anything()
+  expect(
+    screen.getByText(translate('coreFinance.accounts.statement.operationsNote'))
+  ).toBeOnTheScreen();
+  expect(
+    screen.getByRole('button', {
+      name: new RegExp(translate('coreFinance.status.reversed'))
+    })
+  ).toBeOnTheScreen();
+  const filters = {
+    accountId: statement.accountId,
+    from: statement.statement.periodStartInclusive,
+    before: statement.statement.periodEndExclusive,
+    asOf: statement.calculatedAt
+  };
+  expect(history).toHaveBeenCalledWith(filters, null, expect.anything());
+  fireEvent.press(
+    screen.getByRole('button', {
+      name: translate('coreFinance.accounts.statement.moreOperations')
+    })
   );
+  expect(await screen.findByText(/\+7\.25\s+SAR/)).toBeOnTheScreen();
+  expect(history).toHaveBeenCalledWith(filters, 'page-2', expect.anything());
+  fireEvent.press(
+    screen.getByRole('button', {
+      name: new RegExp(translate('coreFinance.type.reversal'))
+    })
+  );
+  expect(router.push).toHaveBeenCalledWith(`/transactions/${reversal.id}`);
+  fireEvent.press(
+    screen.getByRole('button', { name: translate('appShell.navigation.back') })
+  );
+  expect(router.dismissTo).toHaveBeenCalledWith(
+    `/accounts/${statement.accountId}`
+  );
+});
+
+it('does not use card statement data for a bank account history route', () => {
+  const history = jest.spyOn(coreFinanceService, 'listStatementOperations');
+  const request = renderStatementOperations(
+    statementFixture(),
+    'next',
+    fixtureAccounts[0]
+  );
+  expect(
+    screen.getByText(translate('coreFinance.accounts.statement.unavailable'))
+  ).toBeOnTheScreen();
+  expect(request).not.toHaveBeenCalled();
+  expect(history).not.toHaveBeenCalled();
 });
 
 it('masks estimates and sensitive accessibility values with the breakdown open', async () => {

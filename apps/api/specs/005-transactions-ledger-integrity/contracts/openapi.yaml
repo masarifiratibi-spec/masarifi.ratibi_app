@@ -61,7 +61,7 @@ paths:
         - { name: from, in: query, schema: { type: string, format: date-time } }
         - { name: to, in: query, schema: { type: string, format: date-time } }
         - { name: before, in: query, schema: { type: string, format: date-time }, description: Exclusive upper bound. }
-        - { name: asOf, in: query, schema: { type: string, format: date-time }, description: Inclusive statement horizon over effective card effects. Requires accountId. }
+        - { name: asOf, in: query, schema: { type: string, format: date-time }, description: Inclusive statement horizon over effective card effects. Requires accountId and from. The selected effective window is limited to 32 days. }
         - { name: query, in: query, schema: { type: string, minLength: 1, maxLength: 100 } }
       responses:
         '200':

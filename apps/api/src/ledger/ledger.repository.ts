@@ -575,7 +575,11 @@ export class LedgerRepository {
     return this.observeRead('list_credit_card_statement_transactions', () =>
       this.customerTransaction(principal, async (client) => {
         const { rows } = await client.query<ListRow & { effect_minor: string }>(
-          `with ${effectiveCardEffects}
+          `with effect_bounds as (
+            select $4::timestamptz from_at,
+              least($3::timestamptz,$5::timestamptz,$6::timestamptz) through_at
+            from public.accounts where id=$2 and user_id=$1 and type='credit_card'
+          ), ${effectiveCardEffects}
           select page.*, ${ownerLedgerVersion} ledger_version
           from (select 1) anchor
           left join lateral (
@@ -583,7 +587,9 @@ export class LedgerRepository {
               btrim(t.currency_code::text) currency,coalesce(t.category_id,original.category_id) category_id,
               t.title,t.merchant,t.payment_method,t.note,e.effective_at occurred_at,t.created_at,
               t.source,t.reverses_transaction_id,t.version,t.deleted_at,t.undo_expires_at,
-              private.ledger_account_ids(t.id) account_ids,${projectedAccountRoles},e.delta::text effect_minor
+              array(select distinct card_id
+                from unnest(private.ledger_account_ids(t.id) || array[$2::uuid]) ids(card_id)
+                order by card_id) account_ids,${projectedAccountRoles},e.delta::text effect_minor
             from effective_card_effects e join public.transactions t on t.id=e.id
             left join public.transactions original on t.kind='refund'
               and original.id=t.reverses_transaction_id and original.user_id=$1
