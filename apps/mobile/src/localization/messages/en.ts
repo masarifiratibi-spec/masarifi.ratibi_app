@@ -1211,7 +1211,6 @@ const en = {
   'coreFinance.accounts.statement.otherDebits': 'Other activity increasing debt',
   'coreFinance.accounts.statement.currentCycleActivity': 'Current cycle activity',
   'coreFinance.accounts.statement.completedOperations': 'Completed cycle activity',
-  'coreFinance.accounts.statement.nextOperations': 'Current cycle purchases',
   'coreFinance.accounts.statement.inside': 'Transactions in this statement',
   'coreFinance.accounts.statement.noCycleOperations': 'No recorded activity in this cycle',
   'coreFinance.accounts.statement.cachedOperations': 'Showing saved activity that may be out of date',

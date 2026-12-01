@@ -538,12 +538,11 @@ function renderStatementCard(
   return { ...view, request };
 }
 
-it('separates statement debt and upcoming purchases and opens transfer with the card as destination', async () => {
+it('shows the statement balance and opens repayment with the card as destination', async () => {
   const statement = statementFixture();
   renderStatementCard(statement);
 
-  const latest = await screen.findByTestId('credit-card-next-statement');
-  expect(latest).toHaveTextContent(/800\s*ر\.س/);
+  expect(await screen.findByLabelText(/3,200\.00\s+SAR/)).toBeOnTheScreen();
   expect(screen.getByTestId('credit-card-statement')).toHaveTextContent(
     /3,200\s*ر\.س/
   );
@@ -567,8 +566,7 @@ it('shows the same statement and card identity shortcut in English', async () =>
   try {
     const { unmount } = renderStatementCard(statementFixture());
     try {
-      const upcoming = await screen.findByTestId('credit-card-next-statement');
-      expect(upcoming).toHaveTextContent(/800\.00\s+SAR/);
+      expect(await screen.findByLabelText(/3,200\.00\s+SAR/)).toBeOnTheScreen();
       expect(
         screen.getByTestId('credit-card-identity-button')
       ).toBeOnTheScreen();
@@ -583,20 +581,15 @@ it('shows the same statement and card identity shortcut in English', async () =>
   }
 });
 
-it('opens the dedicated activity list for the chosen cycle without requesting pages on account detail', async () => {
+it('opens the single history entry on All without requesting cycle operations on account detail', async () => {
   const statement = statementFixture();
   const history = jest.spyOn(coreFinanceService, 'listStatementOperations');
   renderStatementCard(statement);
-  await screen.findByTestId('credit-card-next-statement');
-  fireEvent.press(
-    screen.getByRole('button', {
-      name: translate('coreFinance.accounts.statement.nextOperations')
-    })
-  );
-  expect(router.push).toHaveBeenCalledWith({
-    pathname: '/accounts/[id]/statement-operations',
-    params: { id: statement.accountId, cycle: 'next' }
-  });
+  expect(await screen.findByLabelText(/3,200\.00\s+SAR/)).toBeOnTheScreen();
+  expect(screen.queryByTestId('credit-card-next-statement')).toBeNull();
+  expect(screen.getAllByRole('button', {
+    name: translate('coreFinance.accounts.statement.allActivity')
+  })).toHaveLength(1);
   fireEvent.press(
     screen.getByRole('button', {
       name: translate('coreFinance.accounts.statement.detailsLink')
@@ -797,7 +790,7 @@ it('does not use card statement data for a bank account history route', () => {
 it('masks card overview amounts and accessible values until revealed', async () => {
   usePreferenceStore.setState({ hideBalances: true });
   renderStatementCard(statementFixture());
-  await screen.findByTestId('credit-card-next-statement');
+  expect(await screen.findAllByLabelText(translate('designSystem.privacy.hidden'))).not.toHaveLength(0);
   expect(
     screen.getAllByLabelText(translate('designSystem.privacy.hidden')).length
   ).toBeGreaterThan(2);

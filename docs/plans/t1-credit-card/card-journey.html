@@ -539,19 +539,16 @@
           ) +
           '</div><div class="statement">' +
           (t.known
-            ? '<h2>المتبقي من آخر كشف</h2><div class="money">' +
+            ? '<h2>المتبقي من الكشف</h2><div class="money">' +
               money(t.left) +
               "</div>" +
-              hint(t.left ? "موعد السداد · " + date(t.due) : "تمت تسوية الكشف")
+              hint(t.left ? "موعد السداد · " + date(t.due) : "ما عليك مبلغ من هذا الكشف")
             : "<h2>أول كشف</h2>" +
-              hint(
-                "بعد اكتمال أول دورة مسجّلة، تقدر تشوف المبلغ المستحق وتفاصيله هنا.",
-              )) +
-          (!a.archived && t.used > 0 ? btn("سجّل سدادًا", "pay") : "") +
+              hint("الكشف ما اكتمل للحين.")) +
+          (!a.archived && t.used > 0 ? btn("تسجيل سداد", "pay") : "") +
           (t.known ? row("تفاصيل الكشف", "statement") : "") +
           "</div>" +
-          (!a.archived ? row("＋ تسجيل مشتريات", "purchase") : "") +
-          row("مشتريات الدورة الجارية", "current", money(t.fresh)) +
+          (!a.archived ? row("＋ تسجيل شراء", "purchase") : "") +
           row("سجل العمليات", "all");
       } else if (s === "identity") {
         h =
@@ -611,21 +608,20 @@
           box(
             info("الفترة", date(t.begin) + " – " + date(t.end)) +
               info("الرصيد عند الإقفال", money(t.closed)) +
-              info("الدفعات المحتسبة", money(t.applied)) +
+              info("السداد المحتسب", money(t.applied)) +
               info("المتبقي للسداد", money(t.left)) +
               info("موعد السداد", date(t.due)),
           ) +
-          row("العمليات داخل الكشف", "closed") +
-          (!a.archived && t.left ? btn("سجّل سدادًا", "pay") : "") +
-          hint("تقدير من العمليات المسجّلة في مصاريفي.");
+          row("عمليات الكشف", "closed") +
+          (!a.archived && t.left ? btn("تسجيل سداد", "pay") : "");
       } else if (s === "activity") {
         h =
           head("سجل العمليات", parent) +
           '<div class="tabs">' +
           [
             ["all", "الكل"],
-            ["current", "الدورة الجارية"],
-            ["closed", "آخر كشف"],
+            ["current", "الدورة الحالية"],
+            ["closed", "الكشف السابق"],
           ]
             .map(
               ([v, n]) =>
@@ -661,7 +657,7 @@
       } else if (s === "purchase" || s === "pay") {
         const p = s === "pay";
         h =
-          head(p ? "تسجيل سداد" : "تسجيل مشتريات", "home") +
+          head(p ? "تسجيل سداد" : "تسجيل شراء", "home") +
           form(
             s,
             info(p ? "إلى البطاقة" : "باستخدام بطاقة", esc(a.name)) +

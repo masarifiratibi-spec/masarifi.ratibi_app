@@ -22,7 +22,6 @@ import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 import { getDateFormatter } from '@/utils/intl-formatters';
 import { CardAmount } from './CardAmount';
-import { formatCardAmount } from './credit-card-statement-presentation';
 
 type StatementQuery = ReturnType<typeof useCreditCardStatement>;
 
@@ -31,16 +30,12 @@ export function CardActionRow({
   icon,
   expanded,
   onPress,
-  children,
-  valueLabel,
   testID
 }: {
   label: string;
   icon: AppIconName;
   expanded?: boolean;
   onPress: () => void;
-  children?: React.ReactNode;
-  valueLabel?: string;
   testID?: string;
 }) {
   const theme = useTheme();
@@ -50,7 +45,6 @@ export function CardActionRow({
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityValue={valueLabel ? { text: valueLabel } : undefined}
       accessibilityState={expanded === undefined ? undefined : { expanded }}
       onPress={onPress}
       style={({ pressed }) => [
@@ -75,7 +69,6 @@ export function CardActionRow({
       >
         {label}
       </StyledText>
-      {children}
       <View style={expanded ? styles.chevronUp : undefined}>
         <DesignIcon
           name={expanded === undefined ? 'chevronEnd' : 'chevronDown'}
@@ -270,40 +263,7 @@ export function CreditCardStatementSection({
             }
           />
         ) : null}
-        {statement ? (
-          <View style={onPayment && [styles.separator, border]}>
-            <CardActionRow
-              testID="credit-card-next-statement"
-              label={translate('coreFinance.accounts.statement.nextOperations')}
-              icon="calendar"
-              valueLabel={
-                formatCardAmount(
-                  statement.newCyclePurchasesMinor,
-                  currencyCode,
-                  hidden,
-                  locale
-                ).accessibilityLabel
-              }
-              onPress={() =>
-                router.push({
-                  pathname: '/accounts/[id]/statement-operations',
-                  params: { id: accountId, cycle: 'next' }
-                })
-              }
-            >
-              <CardAmount
-                amount={statement.newCyclePurchasesMinor}
-                currencyCode={currencyCode}
-                hidden={hidden}
-              />
-            </CardActionRow>
-          </View>
-        ) : null}
-        <View
-          style={
-            onPayment || statement ? [styles.separator, border] : undefined
-          }
-        >
+        <View style={onPayment ? [styles.separator, border] : undefined}>
           <CardActionRow
             testID="credit-card-history"
             label={translate('coreFinance.accounts.statement.allActivity')}
