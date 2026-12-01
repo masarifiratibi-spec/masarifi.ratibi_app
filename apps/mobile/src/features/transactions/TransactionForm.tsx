@@ -72,7 +72,6 @@ import {
 import { useTheme } from '@/state/theme-context';
 import { formatMinorAmount } from '@/utils/format-financial-value';
 import { useTransactionDraftGuard } from './useTransactionDraftGuard';
-import { announceTransactionEdit } from './TransactionEditNotice';
 import { AccountPicker } from './AccountPicker';
 import { TransactionDateField } from './TransactionDateField';
 import { TransactionActions } from './TransactionActions';
@@ -201,6 +200,11 @@ function TransactionFormContent({
   const lockedAccountId = lockedOriginal?.accountId ?? '';
   const lockedCategoryId = lockedOriginal?.categoryId ?? '';
   const [error, setError] = useState<string>();
+  const [savedFields, setSavedFields] = useState<string>();
+  const fields = JSON.stringify([
+    transaction?.id, type, amount, title, notes, accountId, destinationAccountId, categoryId, occurredAt
+  ]);
+  const editSaved = Boolean(transaction && savedFields === fields);
   const amountInput = useRef<TextInput>(null);
   const titleInput = useRef<TextInput>(null);
   const noteInput = useRef<TextInput>(null);
@@ -434,7 +438,7 @@ function TransactionFormContent({
       occurredAt !== transaction.occurredAt)
   );
   const closeEdit = () => {
-    if (!editDirty) {
+    if (editSaved || !editDirty) {
       router.back();
       return;
     }
@@ -565,7 +569,7 @@ function TransactionFormContent({
     transaction
   ]);
   const save = async () => {
-    if (savingRef.current || deleted || recoveryBlocked || !draftReady) return;
+    if (editSaved || savingRef.current || deleted || recoveryBlocked || !draftReady) return;
     savingRef.current = true;
     const expectedOwner = ownerRef.current;
     const expectedTransaction = transactionRef.current;
@@ -582,9 +586,10 @@ function TransactionFormContent({
         void invalidateCoreFinanceScopes(client, scopes).catch(() =>
           recordManualDiagnostic('refresh', { failed: true })
         );
-        if (router.canGoBack()) router.back();
-        else router.replace('/(tabs)/transactions');
-        announceTransactionEdit();
+        savedEdit.current = null;
+        setOperationPending(false);
+        setError(undefined);
+        setSavedFields(fields);
         return;
       }
       await invalidateCoreFinanceScopes(
@@ -957,8 +962,8 @@ function TransactionFormContent({
       />
     );
   if (
-    accounts.isError ||
-    categories.isError ||
+    (accounts.isError && !accounts.data) ||
+    (categories.isError && !categories.data) ||
     (refundLocked && (refundOriginalError || !refundOriginal)) ||
     (refundLocked && refundable.isError)
   )
@@ -1113,9 +1118,9 @@ function TransactionFormContent({
           accessibilityRole="button"
           accessibilityState={{
             busy: saving || !draftReady,
-            disabled: !draftReady || saving || Boolean(transaction && deleted)
+            disabled: editSaved || !draftReady || saving || Boolean(transaction && deleted)
           }}
-          disabled={!draftReady || saving || Boolean(transaction && deleted)}
+          disabled={editSaved || !draftReady || saving || Boolean(transaction && deleted)}
           onPress={() => void save()}
           style={styles.headerAction}
         >
@@ -1128,6 +1133,12 @@ function TransactionFormContent({
         </Pressable>
       </View>
       <View testID="manual-save-feedback">
+        {editSaved && !error ? (
+          <Text accessibilityLiveRegion="polite" accessibilityRole="alert"
+            style={{ color: theme.colors.status.success, paddingHorizontal: spacing.lg }}>
+            {translate('coreFinance.manual.edited')}
+          </Text>
+        ) : null}
         {error ? (
           <Text
             accessibilityRole="alert"

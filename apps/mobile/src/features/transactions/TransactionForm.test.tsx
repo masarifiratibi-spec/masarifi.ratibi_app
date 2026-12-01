@@ -1811,7 +1811,7 @@ it('keeps Android money-unit sizing centered for small and large amounts', async
   expect(largeUnit).toHaveStyle({ alignSelf: 'center', maxWidth: '100%' });
 });
 
-it('saves notes and current metadata then returns to the originating screen', async () => {
+it('saves notes and current metadata and confirms inline', async () => {
   const transaction = {
     ...fixtureTransactions[1],
     notes: 'Old note'
@@ -1841,7 +1841,8 @@ it('saves notes and current metadata then returns to the originating screen', as
       })
     )
   );
-  expect(router.back).toHaveBeenCalledTimes(1);
+  await screen.findByText(translate('coreFinance.manual.edited'));
+  expect(router.back).not.toHaveBeenCalled();
   expect(router.replace).not.toHaveBeenCalled();
 });
 
@@ -1886,7 +1887,7 @@ it('confirms before discarding changed edit values without touching the add draf
   expect(coreFinanceService.discardDraft).not.toHaveBeenCalled();
 });
 
-it('falls back to transactions after save when edit was opened directly', async () => {
+it('confirms inline when edit was opened directly', async () => {
   const transaction = fixtureTransactions[1];
   jest.mocked(router.canGoBack).mockReturnValue(false);
   jest.mocked(coreFinanceService.updateTransaction).mockResolvedValue({
@@ -1899,9 +1900,8 @@ it('falls back to transactions after save when edit was opened directly', async 
   ]);
 
   fireEvent.press(await screen.findByLabelText('Save transaction'));
-  await waitFor(() =>
-    expect(router.replace).toHaveBeenCalledWith('/(tabs)/transactions')
-  );
+  await screen.findByText(translate('coreFinance.manual.edited'));
+  expect(router.replace).not.toHaveBeenCalled();
   expect(router.back).not.toHaveBeenCalled();
 });
 
@@ -2831,7 +2831,7 @@ it.each([
   }
 );
 
-it('leaves the edit screen once when the account refresh is unavailable', async () => {
+it('confirms the edit when the account refresh is unavailable', async () => {
   const transaction = fixtureTransactions.find(
     (row) => row.type === 'expense'
   )!;
@@ -2848,7 +2848,8 @@ it('leaves the edit screen once when the account refresh is unavailable', async 
   ]);
   fireEvent.changeText(await screen.findByLabelText('Note'), 'Saved edit');
   fireEvent.press(screen.getByLabelText('Save transaction'));
-  await waitFor(() => expect(router.back).toHaveBeenCalledTimes(1));
+  await screen.findByText(translate('coreFinance.manual.edited'));
+  expect(router.back).not.toHaveBeenCalled();
   expect(coreFinanceService.updateTransaction).toHaveBeenCalledTimes(1);
 });
 it('does not reuse a saved receipt after the form changes transaction identity', async () => {
@@ -2876,7 +2877,8 @@ it('does not reuse a saved receipt after the form changes transaction identity',
   ]);
   fireEvent.changeText(await screen.findByLabelText('Note'), 'First edit');
   fireEvent.press(screen.getByLabelText('Save transaction'));
-  await waitFor(() => expect(router.back).toHaveBeenCalledTimes(1));
+  await screen.findByText(translate('coreFinance.manual.edited'));
+  expect(router.back).not.toHaveBeenCalled();
   fireEvent.press(screen.getByText('Switch record'));
   fireEvent.changeText(screen.getByLabelText('Note'), 'Second edit');
   fireEvent.press(screen.getByLabelText('Save transaction'));
@@ -2983,7 +2985,8 @@ it('waits for durable offline persistence before leaving the edit and tolerates 
       affectedScopes: ['accounts.list']
     })
   );
-  await waitFor(() => expect(router.back).toHaveBeenCalledTimes(1));
+  await screen.findByText(translate('coreFinance.manual.edited'));
+  expect(router.back).not.toHaveBeenCalled();
   expect(
     screen.queryByText(translate('coreFinance.validation.invalid'))
   ).toBeNull();
@@ -3017,7 +3020,12 @@ it('completes a confirmed edit even when the reports refresh fails', async () =>
     'Known saved note'
   );
   fireEvent.press(screen.getByLabelText('Save transaction'));
-  await waitFor(() => expect(router.back).toHaveBeenCalledTimes(1));
+  await screen.findByText(translate('coreFinance.manual.edited'));
+  expect(router.back).not.toHaveBeenCalled();
   expect(coreFinanceService.updateTransaction).toHaveBeenCalledTimes(1);
   expect(screen.queryByText(translate('coreFinance.manual.savedRefresh'))).toBeNull();
+  fireEvent.changeText(screen.getByLabelText('Note'), 'Second edit');
+  expect(screen.queryByText(translate('coreFinance.manual.edited'))).toBeNull();
+  fireEvent.press(screen.getByLabelText('Save transaction'));
+  await waitFor(() => expect(coreFinanceService.updateTransaction).toHaveBeenCalledTimes(2));
 });
