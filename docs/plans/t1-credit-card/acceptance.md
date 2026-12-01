@@ -86,8 +86,16 @@ Verified runtime source commit `2d623ddd93c395b81df8b5917833e90cad2dd723`. All i
 | C Mobile data | The focused app run passed 362 tests across 10 suites. It verifies authenticated mapping, receipt invalidation, owner isolation and offline restoration. Mobile lint had zero errors, with 114 baseline warnings. Typecheck and the frontend quality checks passed. | Complete |
 | D Native presentation | The account and operations tests cover signed amounts, reversed entries, privacy states, virtualized pagination, and preservation of the cash-account display. | Complete |
 | E Repayment | The tests exercise fixed card destination, source selection, confirmation, profile-local date, response-lost retry with the same operation ID, return to the card and the refreshed estimate. Real transfer effects are checked separately in the live ledger suite. | Complete |
-| F Platform acceptance | The isolated Android debug APK compiled, and the Android and iOS JavaScript bundles exported with the T1 routes. Physical acceptance remains open. Android returned `INSTALL_FAILED_USER_RESTRICTED` during installation on the attached phone, and there was no iOS native or physical test environment in this Windows workspace. | Automated checks complete, device acceptance pending |
+| F Platform acceptance | The Android and iOS JavaScript bundles exported with the T1 routes. The isolated Android debug APK installed and passed the repayment journey in demo mode on the attached Redmi. Verifying the server-backed statement on Android and repeating the journey in a native iOS build are still pending. | Android demo passed, full device acceptance pending |
 
 The PostgreSQL plan reused the owner and transaction indexes. On the fixture with 1,000 older card postings, the statement ran in about 88 ms and the first operations page in about 12 ms. These local timings support the bounded query design and do not qualify a production latency target.
 
 Android artifact `apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk`, package `com.masarifi.mobile.t1qa`, SHA-256 `0a0fe08bb1d3ef1a412d49b4324f237af731183df9d3050475dcb83d30e351d0`. This developer-client APK uses a local Metro server for JavaScript. The separate package and local Firebase-free build configuration are QA-only. The iOS export is a bundle check and requires a native build before installation. Bundle qualification used a local parser resolution override for the dependencies junction. That override is outside the committed application configuration.
+
+### Android device smoke test on 1 December 2026
+
+The first installation returned `INSTALL_FAILED_USER_RESTRICTED`. After the user made the phone available again, ADB installed the same verified APK and the app opened the branch's demo bundle from local Metro over USB.
+
+From the Arabic account list, opened the demo credit card, selected the demo bank account as the source, and reviewed a 100.00 SAR repayment with the card as the destination. Confirmed once. The app returned to card detail and displayed one incoming 100.00 SAR transfer. Card debt changed from 320.00 SAR to 220.00 SAR, and the source balance changed from 9,697.26 SAR to 9,597.26 SAR.
+
+The demo adapter displayed the expected unavailable state for the estimate. Exact statement cutoff, cycle operations, and the updated statement remainder still require a device run against an isolated T1 API and test account. The automated API and mobile qualification evidence above covers those behaviors separately.
