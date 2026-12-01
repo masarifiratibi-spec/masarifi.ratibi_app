@@ -1,0 +1,834 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>مصاريفي | تجربة البطاقة</title
+  ><style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #dce7e0;
+      color: #18392e;
+      font:
+        15px/1.55 Tahoma,
+        Arial,
+        sans-serif;
+    }
+    main {
+      max-width: 430px;
+      min-height: 100svh;
+      margin: auto;
+      background: #fafbf7;
+      padding: 20px 20px 28px;
+      box-shadow: 0 0 70px #24443117;
+    }
+    header,
+    .line,
+    .bar,
+    .cardtop,
+    .foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    header {
+      min-height: 46px;
+      margin-bottom: 17px;
+    }
+    button,
+    input,
+    select {
+      font: inherit;
+    }
+    button {
+      cursor: pointer;
+      color: inherit;
+    }
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible {
+      outline: 3px solid #bb862a;
+    }
+    button {
+      border: 0;
+      background: transparent;
+    }
+    .link {
+      color: #176348;
+      font-weight: bold;
+      min-height: 44px;
+    }
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: 22px;
+    }
+    h2 {
+      font-size: 18px;
+    }
+    small,
+    .sub {
+      color: #576c60;
+      font-size: 13px;
+    }
+    .bank {
+      aspect-ratio: 1.94;
+      border-radius: 20px;
+      background: linear-gradient(123deg, #105943, #163c32 65%, #102e26);
+      color: #fff;
+      padding: 21px 22px;
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .bank:before {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      inset: -60% 35% -85% -65%;
+      border-radius: 50%;
+      background: repeating-radial-gradient(
+        ellipse at center,
+        transparent 0 6px,
+        #bad3aa40 6.5px 7px,
+        transparent 7.5px 10px
+      );
+      transform: rotate(35deg);
+    }
+    .bank b {
+      font-size: 24px;
+    }
+    .chip {
+      width: 35px;
+      height: 27px;
+      border-radius: 7px;
+      border: 1px solid #e4ca91;
+      background:
+        linear-gradient(
+          0deg,
+          transparent 43%,
+          #967f4d 45% 49%,
+          transparent 51%
+        ),
+        linear-gradient(
+          90deg,
+          #e2c995 26%,
+          #ab925e 28% 30%,
+          #e8d6a4 32% 67%,
+          #ae9764 69% 72%,
+          #d8be83 74%
+        );
+    }
+    .bank span {
+      font-size: 12px;
+      color: #e0eade;
+    }
+    .digits {
+      font: 18px monospace;
+      letter-spacing: 2px;
+      direction: ltr;
+    }
+    .meter {
+      height: 5px;
+      border-radius: 8px;
+      background: #dae4da;
+      margin: 9px 0;
+    }
+    .meter i {
+      display: block;
+      height: 100%;
+      background: #789784;
+      border-radius: 8px;
+    }
+    .capacity {
+      margin: 17px 2px 21px;
+    }
+    .statement,
+    .box {
+      border: 1px solid #d6e0d6;
+      background: white;
+      border-radius: 17px;
+      padding: 17px;
+    }
+    .statement {
+      border-top: 3px solid #54866c;
+    }
+    .money {
+      font-size: 32px;
+      line-height: 1.4;
+      font-weight: bold;
+    }
+    .unit {
+      font-size: 13px;
+      font-weight: normal;
+    }
+    .cta {
+      background: #14533e;
+      color: white;
+      border-radius: 11px;
+      min-height: 48px;
+      font-weight: bold;
+      width: 100%;
+      margin-top: 15px;
+    }
+    .row {
+      font-size: 15px;
+      width: 100%;
+      min-height: 55px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      text-align: start;
+      padding: 10px 0;
+      border-bottom: 1px solid #dce4dc;
+    }
+    .row:last-child {
+      border: 0;
+    }
+    .row b {
+      font-weight: 600;
+    }
+    .chev {
+      color: #63796c;
+      font-size: 20px;
+    }
+    .group {
+      margin: 20px 0 8px;
+    }
+    .back {
+      border-radius: 50%;
+      background: #e9efe7;
+      width: 44px;
+      height: 44px;
+      font-size: 23px;
+    }
+    .tabs {
+      display: flex;
+      background: #e9efe8;
+      border-radius: 12px;
+      padding: 4px;
+      margin-bottom: 15px;
+    }
+    .tabs button {
+      flex: 1;
+      min-height: 40px;
+      border-radius: 9px;
+    }
+    .tabs [aria-pressed="true"] {
+      background: white;
+      font-weight: bold;
+      box-shadow: 0 1px 4px #18392e20;
+    }
+    .line {
+      padding: 10px 0;
+    }
+    .stack {
+      display: grid;
+      gap: 12px;
+    }
+    .field {
+      display: grid;
+      gap: 6px;
+    }
+    input,
+    select {
+      border: 1px solid #bdcdbd;
+      border-radius: 10px;
+      background: white;
+      padding: 12px;
+      width: 100%;
+      color: inherit;
+    }
+    details summary {
+      cursor: pointer;
+      padding: 9px 0;
+    }
+    .fine {
+      font-size: 12px;
+      color: #596b60;
+      margin-top: 13px;
+    }
+    .period {
+      color: #516f5d;
+      font-size: 13px;
+    }
+    section {
+      animation: show 0.15s ease-out;
+    }
+    @keyframes show {
+      from {
+        opacity: 0.6;
+      }
+      to {
+        opacity: 1;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      section {
+        animation: none;
+      }
+    }
+  </style>
+  <main id="app"></main>
+  <script>
+    const app = document.querySelector("main");
+    const DAY = 86400000,
+      start = Date.UTC(2026, 11, 2);
+    const seed = {
+      name: "الأهلي",
+      last: "0000",
+      limit: 10000,
+      close: 5,
+      due: 28,
+      created: Date.UTC(2026, 8, 1),
+      today: start,
+      opening: 0,
+      archived: false,
+      rows: [
+        { name: "مشتريات المنزل", v: 3200, at: Date.UTC(2026, 10, 5) },
+        { name: "مشتريات البقالة", v: 800, at: Date.UTC(2026, 10, 7) },
+        { name: "سداد من مصاريفي", v: -100, at: Date.UTC(2026, 11, 1) },
+      ],
+    };
+    let cards = [structuredClone(seed)],
+      idx = 0,
+      cycle = "all",
+      selected = 0,
+      draft = null,
+      parent = "home",
+      cash = 9497.26;
+    const c = () => cards[idx];
+    const esc = (v) =>
+      String(v).replace(
+        /[&<>"']/g,
+        (x) =>
+          ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;",
+          })[x],
+      );
+    const fmt = (n) =>
+      Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 });
+    const money = (n) => "<bdi>" + fmt(n) + "</bdi> <small>ر.س</small>";
+    const date = (t) =>
+      new Intl.DateTimeFormat("ar-EG", {
+        month: "long",
+        day: "numeric",
+        timeZone: "UTC",
+      }).format(t);
+    const sum = (rows) =>
+      Math.round(rows.reduce((n, r) => n + r.v, 0) * 100) / 100;
+    const go = (s) => {
+      if (location.hash === "#" + s) draw();
+      else location.hash = s;
+    };
+    function totals() {
+      const a = c(),
+        d = new Date(a.today),
+        y = d.getUTCFullYear(),
+        m = d.getUTCMonth() - (d.getUTCDate() <= a.close ? 1 : 0);
+      const day = (off, k) => Date.UTC(y, m + off, k),
+        end = day(0, a.close),
+        begin = day(-1, a.close) + DAY,
+        next = day(1, a.close);
+      const rows = a.rows.filter((r) => r.at <= a.today),
+        fresh = rows.filter((r) => r.at > end),
+        closed = Math.max(0, a.opening + sum(rows.filter((r) => r.at <= end)));
+      const applied = Math.min(closed, -sum(fresh.filter((r) => r.v < 0)));
+      return {
+        known: a.created <= begin,
+        begin,
+        end,
+        next,
+        due: day(a.due <= a.close ? 1 : 0, a.due),
+        closed,
+        applied,
+        left: Math.max(0, closed - applied),
+        used: a.opening + sum(rows),
+        fresh: sum(fresh.filter((r) => r.v > 0)),
+      };
+    }
+    const btn = (t, act, cls = "cta") =>
+      '<button type="button" class="' +
+      cls +
+      '" data-act="' +
+      act +
+      '">' +
+      t +
+      "</button>";
+    const row = (t, act, side = "") =>
+      btn(
+        "<b>" + t + "</b><span>" + side + ' <span class="chev">‹</span></span>',
+        act,
+        "row",
+      );
+    const info = (k, v) =>
+      '<div class="line"><span>' + k + "</span><b>" + v + "</b></div>";
+    const hint = (t) => '<p class="sub">' + t + "</p>";
+    const box = (t) => '<div class="box">' + t + "</div>";
+    const head = (title, back) =>
+      "<header>" +
+      (back ? btn("→", back, "back") : "") +
+      "<h1>" +
+      title +
+      "</h1><span></span></header>";
+    const field = (label, id, value, type = "text", attrs = "") =>
+      '<label class="field">' +
+      label +
+      '<input required name="' +
+      id +
+      '" type="' +
+      type +
+      '" value="' +
+      esc(value) +
+      '" ' +
+      attrs +
+      "></label>";
+    const form = (mode, content, label) =>
+      '<form class="box stack" data-form="' +
+      mode +
+      '">' +
+      content +
+      '<button class="cta">' +
+      label +
+      "</button></form>";
+    const bank = () =>
+      '<button class="bank" style="width:100%;text-align:start" data-act="identity" aria-label="عرض بيانات بطاقة ' +
+      esc(c().name) +
+      '"><div class="cardtop"><b>' +
+      esc(c().name) +
+      '</b><i class="chip"></i></div><div class="foot"><span>بيانات البطاقة ‹</span><div class="digits">•••• ' +
+      esc(c().last) +
+      "</div></div></button>";
+    function txlist(filter) {
+      const a = c(),
+        t = totals();
+      let lastDate = -1;
+      const items = a.rows
+        .map((r, i) => ({ ...r, i }))
+        .filter(
+          (r) =>
+            filter === "all" ||
+            (filter === "current"
+              ? r.at > t.end
+              : r.at >= t.begin && r.at <= t.end),
+        )
+        .sort((l, r) => r.at - l.at || r.i - l.i);
+      return (
+        items
+          .map((r) => {
+            const label =
+              r.at !== lastDate
+                ? '<p class="period" style="margin-top:12px">' +
+                  date(r.at) +
+                  "</p>"
+                : "";
+            lastDate = r.at;
+            return label + row(esc(r.name), "tx:" + r.i, money(Math.abs(r.v)));
+          })
+          .join("") || hint("هتظهر هنا أول عملية تسجّلها في الفترة دي.")
+      );
+    }
+    function draw() {
+      const a = c(),
+        t = totals(),
+        s = location.hash.slice(1) || "accounts";
+      let h = "";
+      if (s === "accounts") {
+        h =
+          head("الحسابات") +
+          hint("بطاقات الائتمان") +
+          box(
+            cards
+              .map((v, i) =>
+                row(
+                  esc(v.name) + (v.archived ? " · مؤرشفة" : ""),
+                  "card:" + i,
+                  "•••• " + esc(v.last),
+                ),
+              )
+              .join(""),
+          ) +
+          btn("＋ أضف بطاقة ائتمان", "create") +
+          '<p class="fine">نموذج تجريبي. افتح الأهلي لاستكشاف بطاقة فيها عمليات، أو أضف بطاقتك وابدأ من أول استخدام.</p>';
+      } else if (s === "create" || s === "edit") {
+        const edit = s === "edit";
+        h =
+          head(
+            edit ? "تعديل بيانات البطاقة" : "إضافة بطاقة ائتمان",
+            edit ? "identity" : "accounts",
+          ) +
+          form(
+            s,
+            field(
+              "اسم البطاقة",
+              "name",
+              edit ? a.name : "",
+              "text",
+              'maxlength="32" placeholder="مثلاً: بطاقتي اليومية"',
+            ) +
+              field(
+                "آخر أربعة أرقام",
+                "last",
+                edit ? a.last : "",
+                "text",
+                'pattern="[0-9]{4}" maxlength="4" inputmode="numeric" placeholder="1234"',
+              ) +
+              field(
+                "الحد الائتماني بالريال",
+                "limit",
+                edit ? a.limit : "",
+                "number",
+                'min=".01" step=".01"',
+              ) +
+              (edit
+                ? ""
+                : field(
+                    "المستخدم عند البداية بالريال",
+                    "opening",
+                    0,
+                    "number",
+                    'min="0" step=".01"',
+                  )) +
+              field(
+                "يوم كشف الحساب",
+                "close",
+                edit ? a.close : 5,
+                "number",
+                'min="1" max="28"',
+              ) +
+              field(
+                "يوم الاستحقاق",
+                "due",
+                edit ? a.due : 28,
+                "number",
+                'min="1" max="28"',
+              ),
+            edit ? "حفظ التعديل" : "إنشاء البطاقة",
+          );
+      } else if (s === "home") {
+        h =
+          head("بطاقتي", "accounts") +
+          bank() +
+          '<div class="capacity">' +
+          info(
+            t.used < 0 ? "رصيد دائن" : "المستخدم من الحد",
+            money(Math.abs(t.used)),
+          ) +
+          '<div class="meter"><i style="width:' +
+          Math.min(100, Math.max(0, (t.used / a.limit) * 100)) +
+          '%"></i></div>' +
+          hint(
+            "المتاح " +
+              money(Math.max(0, a.limit - t.used)) +
+              " من " +
+              money(a.limit),
+          ) +
+          '</div><div class="statement">' +
+          (t.known
+            ? '<h2>المتبقي من آخر كشف</h2><div class="money">' +
+              money(t.left) +
+              "</div>" +
+              hint(t.left ? "موعد السداد · " + date(t.due) : "تمت تسوية الكشف")
+            : "<h2>أول كشف</h2>" +
+              hint(
+                "بعد اكتمال أول دورة مسجّلة، تقدر تشوف المبلغ المستحق وتفاصيله هنا.",
+              )) +
+          (!a.archived && t.used > 0 ? btn("سجّل سدادًا", "pay") : "") +
+          (t.known ? row("تفاصيل الكشف", "statement") : "") +
+          "</div>" +
+          (!a.archived ? row("＋ تسجيل مشتريات", "purchase") : "") +
+          row("مشتريات الدورة الجارية", "current", money(t.fresh)) +
+          row("سجل العمليات", "all");
+      } else if (s === "identity") {
+        h =
+          head("بيانات البطاقة", "home") +
+          box(
+            info("البطاقة", esc(a.name) + " · " + esc(a.last)) +
+              info("الحد الائتماني", money(a.limit)) +
+              info("يوم الإقفال", a.close) +
+              info("يوم الاستحقاق", a.due),
+          ) +
+          row("تعديل البيانات والمواعيد", "edit") +
+          row("حاسبة مدة السداد", "calc") +
+          row(a.archived ? "استعادة البطاقة" : "أرشفة البطاقة", "archive");
+      } else if (s === "archive") {
+        h =
+          head(a.archived ? "استعادة البطاقة" : "أرشفة البطاقة", "identity") +
+          box(
+            hint(
+              a.archived
+                ? "تقدر ترجع تسجّل عمليات على البطاقة."
+                : "هيفضل سجل العمليات متاح. تقدر تستعيد البطاقة من بياناتها.",
+            ),
+          ) +
+          btn(a.archived ? "استعادة" : "تأكيد الأرشفة", "toggle");
+      } else if (s === "calc") {
+        h =
+          head("حاسبة مدة السداد", "identity") +
+          form(
+            "calc",
+            field(
+              "المبلغ المطلوب سداده",
+              "balance",
+              Math.max(0, t.used),
+              "number",
+              'min="0" step=".01"',
+            ) +
+              field(
+                "الفائدة الشهرية ٪",
+                "rate",
+                0,
+                "number",
+                'min="0" max="100" step=".01"',
+              ) +
+              field(
+                "الدفعة الشهرية",
+                "monthly",
+                500,
+                "number",
+                'min=".01" step=".01"',
+              ),
+            "احسب المدة",
+          ) +
+          '<p id="result" aria-live="polite"></p>';
+      } else if (s === "statement") {
+        h =
+          head("تفاصيل الكشف", "home") +
+          box(
+            info("الفترة", date(t.begin) + " – " + date(t.end)) +
+              info("الرصيد عند الإقفال", money(t.closed)) +
+              info("الدفعات المحتسبة", money(t.applied)) +
+              info("المتبقي للسداد", money(t.left)) +
+              info("موعد السداد", date(t.due)),
+          ) +
+          row("العمليات داخل الكشف", "closed") +
+          (!a.archived && t.left ? btn("سجّل سدادًا", "pay") : "") +
+          hint("تقدير من العمليات المسجّلة في مصاريفي.");
+      } else if (s === "activity") {
+        h =
+          head("سجل العمليات", parent) +
+          '<div class="tabs">' +
+          [
+            ["all", "الكل"],
+            ["current", "الدورة الجارية"],
+            ["closed", "آخر كشف"],
+          ]
+            .map(
+              ([v, n]) =>
+                '<button aria-pressed="' +
+                (cycle === v) +
+                '" data-act="filter:' +
+                v +
+                '">' +
+                n +
+                "</button>",
+            )
+            .join("") +
+          "</div>" +
+          box(txlist(cycle));
+      } else if (s === "transaction") {
+        const r = a.rows[selected];
+        if (!r) {
+          go("activity");
+          return;
+        }
+        h =
+          head("تفاصيل العملية", "activity") +
+          box(
+            "<h2>" +
+              esc(r.name) +
+              '</h2><div class="money">' +
+              money(Math.abs(r.v)) +
+              "</div>" +
+              info("نوع العملية", r.v < 0 ? "سداد وارد" : "مشتريات") +
+              info("التاريخ", date(r.at)) +
+              info("البطاقة", esc(a.name)),
+          );
+      } else if (s === "purchase" || s === "pay") {
+        const p = s === "pay";
+        h =
+          head(p ? "تسجيل سداد" : "تسجيل مشتريات", "home") +
+          form(
+            s,
+            info(p ? "إلى البطاقة" : "باستخدام بطاقة", esc(a.name)) +
+              field(
+                "المبلغ بالريال",
+                "amount",
+                p && draft ? draft.amount : "",
+                "number",
+                'min=".01" step=".01"',
+              ) +
+              (p
+                ? info("من حساب", "مصاريفي · " + money(cash))
+                : field(
+                    "وصف العملية",
+                    "name",
+                    "",
+                    "text",
+                    'maxlength="60" placeholder="مثلاً: مشتريات البقالة"',
+                  )) +
+              info("تاريخ العملية", date(a.today)),
+            p ? "مراجعة السداد" : "تسجيل المشتريات",
+          );
+      } else if (s === "review") {
+        if (!draft) {
+          go("pay");
+          return;
+        }
+        h =
+          head("مراجعة السداد", "pay") +
+          box(
+            info("من", "مصاريفي") +
+              info("إلى", esc(a.name)) +
+              info("المبلغ", money(draft.amount)) +
+              (t.known
+                ? info(
+                    "المتبقي من الكشف بعد السداد",
+                    money(Math.max(0, t.left - draft.amount)),
+                  )
+                : ""),
+          ) +
+          btn("تأكيد التسجيل التجريبي", "post");
+      } else if (s === "done") {
+        h =
+          head("تم تسجيل العملية", "home") +
+          box(
+            info("البطاقة", esc(a.name)) +
+              info("العملية", esc(a.rows[selected].name)) +
+              info("المبلغ", money(Math.abs(a.rows[selected].v))) +
+              info("المتاح الآن", money(Math.max(0, a.limit - t.used))),
+          ) +
+          btn("العودة للبطاقة", "home") +
+          row("عرض العملية في السجل", "all");
+      } else {
+        go("accounts");
+        return;
+      }
+      app.innerHTML = "<section>" + h + "</section>";
+      window.scrollTo(0, 0);
+    }
+    app.onclick = (e) => {
+      const el = e.target.closest("[data-act]");
+      if (!el) return;
+      const [act, arg] = el.dataset.act.split(":");
+      if (act === "card") {
+        idx = +arg;
+        draft = null;
+        go("home");
+      } else if (act === "filter") {
+        cycle = arg;
+        draw();
+      } else if (["current", "closed", "all"].includes(act)) {
+        cycle = act;
+        parent = act === "closed" ? "statement" : "home";
+        go("activity");
+      } else if (act === "tx") {
+        selected = +arg;
+        go("transaction");
+      } else if (act === "toggle") {
+        c().archived = !c().archived;
+        go("accounts");
+      } else if (act === "post") {
+        if (!draft || c().archived) return;
+        cash = Math.round((cash - draft.amount) * 100) / 100;
+        c().rows.push({
+          name: "سداد من مصاريفي",
+          v: -draft.amount,
+          at: c().today,
+        });
+        selected = c().rows.length - 1;
+        draft = null;
+        go("done");
+      } else go(act);
+    };
+    app.onsubmit = (e) => {
+      e.preventDefault();
+      const f = e.target,
+        data = Object.fromEntries(new FormData(f)),
+        mode = f.dataset.form;
+      if (mode === "create" || mode === "edit") {
+        const v = {
+          name: data.name.trim(),
+          last: data.last,
+          limit: +data.limit,
+          close: +data.close,
+          due: +data.due,
+        };
+        if (!v.name) {
+          f.elements.name.focus();
+          return;
+        }
+        if (mode === "edit") Object.assign(c(), v);
+        else {
+          cards.push({
+            ...v,
+            opening: +data.opening,
+            created: start,
+            today: start,
+            rows: [],
+            archived: false,
+          });
+          idx = cards.length - 1;
+          draft = null;
+        }
+        go(mode === "edit" ? "identity" : "home");
+      }
+      if (mode === "purchase" && !c().archived) {
+        c().rows.push({
+          name: data.name.trim() || "مشتريات",
+          v: +data.amount,
+          at: c().today,
+        });
+        selected = c().rows.length - 1;
+        go("done");
+      }
+      if (mode === "pay" && !c().archived) {
+        if (+data.amount > cash) {
+          f.elements.amount.setCustomValidity(
+            "المبلغ أكبر من رصيد حساب مصاريفي",
+          );
+          f.reportValidity();
+          return;
+        }
+        draft = { amount: +data.amount };
+        go("review");
+      }
+      if (mode === "calc") {
+        let b = Math.round(+data.balance * 100),
+          n = 0;
+        while (b > 0 && n < 1200) {
+          const interest = Math.round((b * +data.rate) / 100),
+            p = Math.round(+data.monthly * 100);
+          if (p <= interest) break;
+          b += interest - p;
+          n++;
+        }
+        document.querySelector("#result").textContent =
+          b > 0
+            ? "جرّب دفعة أكبر لإتمام السداد خلال مدة الحاسبة."
+            : "مدة السداد التقديرية: " + n + " شهر.";
+      }
+    };
+    app.oninput = (e) => {
+      e.target.setCustomValidity?.("");
+      const r = document.querySelector("#result");
+      if (r) r.textContent = "";
+    };
+    window.addEventListener("hashchange", draw);
+    draw();
+  </script>
+</html>
