@@ -948,6 +948,7 @@ const en = {
   'coreFinance.manual.offlineCreate': 'Offline: add expenses or income only.',
   'coreFinance.manual.localCreateEdit':
     'Connect to edit a transaction created offline.',
+  'coreFinance.manual.edited': 'Transaction updated',
   'coreFinance.manual.savedRefresh':
     'Saved. Retry to refresh the list and finish cleanup.',
   'coreFinance.manual.reconcile':
