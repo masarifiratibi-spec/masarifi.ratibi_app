@@ -173,6 +173,8 @@ export function CardStatementOperationsScreen({
               <StyledText
                 variant={scope === value ? 'subtitle' : 'body'}
                 style={{
+                  fontSize: 14,
+                  lineHeight: 21,
                   textAlign: 'center',
                   writingDirection: direction,
                   color:
@@ -368,39 +370,23 @@ function CycleSummary({
     <View
       style={[
         styles.summary,
-        { backgroundColor: theme.colors.surfaces.brandSubtle }
+        {
+          backgroundColor: theme.colors.surfaces.card,
+          borderColor: theme.colors.borders.default
+        }
       ]}
     >
-      <View style={[styles.dates, row]}>
-        <DesignIcon
-          name="calendar"
-          label=""
-          decorative
-          size="sm"
-          color={theme.colors.content.link}
-        />
+      <View style={[styles.metricRow, row]}>
         <StyledText
-          variant="caption"
-          style={[leading, { color: theme.colors.content.link }]}
+          variant="body"
+          style={[styles.metricLabel, leading]}
         >
-          {start} – {end}
+          {translate(
+            completed
+              ? 'coreFinance.accounts.statement.closingDebt'
+              : 'coreFinance.accounts.statement.newPurchases'
+          )}
         </StyledText>
-      </View>
-      <StyledText
-        variant="caption"
-        style={[
-          styles.metricLabel,
-          leading,
-          { color: theme.colors.content.secondary }
-        ]}
-      >
-        {translate(
-          completed
-            ? 'coreFinance.accounts.statement.closingDebt'
-            : 'coreFinance.accounts.statement.newPurchases'
-        )}
-      </StyledText>
-      <View style={row}>
         <CardAmount
           currencyCode={currencyCode}
           hidden={hidden}
@@ -409,8 +395,23 @@ function CycleSummary({
               ? statement.closingDebtMinor
               : statement.newCyclePurchasesMinor
           }
-          headline
+          detail
         />
+      </View>
+      <View style={[styles.dates, row]}>
+        <DesignIcon
+          name="calendar"
+          label=""
+          decorative
+          size="sm"
+          color={theme.colors.content.secondary}
+        />
+        <StyledText
+          variant="caption"
+          style={[leading, { color: theme.colors.content.secondary }]}
+        >
+          {start} – {end}
+        </StyledText>
       </View>
       {!completed
         ? (
@@ -584,9 +585,20 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xxl
   },
   intro: { gap: spacing.xs },
-  summary: { padding: spacing.md, borderRadius: radius.card },
+  summary: {
+    padding: spacing.md,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    gap: spacing.sm
+  },
+  metricRow: {
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    flexWrap: 'wrap',
+    gap: spacing.sm
+  },
   dates: { alignItems: 'center', gap: spacing.sm },
-  metricLabel: { marginTop: spacing.sm },
+  metricLabel: { flexShrink: 1 },
   dayLabel: {
     marginTop: spacing.md,
     marginBottom: spacing.xs,

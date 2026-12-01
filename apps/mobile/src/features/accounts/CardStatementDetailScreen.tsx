@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { StateView } from '@/design-system/components/feedback/StateView';
-import { BrandedScreenHeader } from '@/design-system/components/navigation/AppNavigation';
+import { AppBar } from '@/design-system/components/navigation/AppNavigation';
 import {
   layoutDirectionStyle,
   leadingTextStyle
@@ -14,7 +14,7 @@ import {
   useAccount,
   useCreditCardStatement
 } from '@/features/core-finance/core-finance-queries';
-import { translate, translateDynamic } from '@/localization/i18n';
+import { translate } from '@/localization/i18n';
 import {
   hasReadableSnapshot,
   isAuthoritativeReadDenial
@@ -23,18 +23,15 @@ import { usePreferenceStore } from '@/state/preferences';
 import { useSensitiveVisibility } from '@/state/SensitiveVisibilityProvider';
 import { useTheme } from '@/state/theme-context';
 import { formatDate } from '@/utils/format-financial-value';
-import { getDateFormatter } from '@/utils/intl-formatters';
 import { CardAmount } from './CardAmount';
 import { CardActionRow, StatementFeedback } from './CreditCardStatementSection';
 
 function DetailRow({
   label,
-  children,
-  emphasis = false
+  children
 }: {
   label: string;
   children: React.ReactNode;
-  emphasis?: boolean;
 }) {
   const direction = usePreferenceStore((state) => state.direction);
   const theme = useTheme();
@@ -47,15 +44,11 @@ function DetailRow({
       ]}
     >
       <StyledText
-        variant={emphasis ? 'subtitle' : 'body'}
+        variant="body"
         style={[
           styles.rowLabel,
           leadingTextStyle(direction),
-          {
-            color: emphasis
-              ? theme.colors.content.primary
-              : theme.colors.content.secondary
-          }
+          { color: theme.colors.content.secondary }
         ]}
       >
         {label}
@@ -102,16 +95,20 @@ export function CardStatementDetailScreen({
   const canRetryAccount =
     account.isError && !isAuthoritativeReadDenial(account.error);
   const leading = leadingTextStyle(direction);
+  const row = direction === 'rtl' ? styles.rtlRow : styles.ltrRow;
+  const panel = {
+    backgroundColor: theme.colors.surfaces.card,
+    borderColor: theme.colors.borders.default
+  };
 
   return (
     <View
       style={[styles.screen, { backgroundColor: theme.colors.surfaces.page }]}
     >
-      <BrandedScreenHeader
-        compact
+      <AppBar
+        variant="page"
         direction={direction}
         title={translate('coreFinance.accounts.statement.detailsLink')}
-        subtitle={card?.name}
         onBack={() =>
           router.dismissTo(accountId ? `/accounts/${accountId}` : '/accounts')
         }
@@ -149,65 +146,95 @@ export function CardStatementDetailScreen({
           <>
             <View
               testID="credit-card-statement-detail"
-              style={[
-                styles.facts,
-                {
-                  backgroundColor: theme.colors.surfaces.card,
-                  borderColor: theme.colors.borders.default
-                }
-              ]}
+              style={[styles.panel, styles.summary, panel]}
             >
-              <DetailRow label={translate('coreFinance.filters.period')}>
-                <StyledText variant="body">
-                  {date(
-                    statement.periodStartInclusive,
-                    data.timeZone ?? undefined
-                  )}{' '}
-                  – {date(statement.closingDate, 'UTC')}
-                </StyledText>
-              </DetailRow>
-              <DetailRow
-                label={translate('coreFinance.accounts.statement.closingDebt')}
+              <StyledText variant="subtitle" style={leading}>
+                {translate('coreFinance.accounts.statement.remainingDue')}
+              </StyledText>
+              <View style={row}>
+                <CardAmount
+                  amount={statement.remainingDueMinor}
+                  currencyCode={data.currencyCode}
+                  hidden={hidden}
+                  headline
+                />
+              </View>
+              <StyledText
+                style={[leading, { color: theme.colors.content.secondary }]}
               >
-                {amount(statement.closingDebtMinor)}
-              </DetailRow>
-              <DetailRow
-                label={translate(
-                  'coreFinance.accounts.statement.appliedPayments'
-                )}
-              >
-                {amount(statement.repaymentsAppliedMinor)}
-              </DetailRow>
-              {hidden || statement.otherCreditsAppliedMinor > 0 ? (
-                <DetailRow
+                {translate('coreFinance.accounts.statement.dueDate')} ·{' '}
+                {date(statement.dueDate, 'UTC')}
+              </StyledText>
+              {card.status === 'active' &&
+              (hidden || statement.remainingDueMinor > 0) ? (
+                <ActionButton
                   label={translate(
-                    'coreFinance.accounts.statement.otherCredits'
+                    'coreFinance.accounts.statement.recordPayment'
                   )}
-                >
-                  {amount(statement.otherCreditsAppliedMinor)}
-                </DetailRow>
+                  onPress={() =>
+                    router.push({
+                      pathname: '/accounts/[id]/repayment',
+                      params: { id: accountId }
+                    })
+                  }
+                />
               ) : null}
-              <DetailRow
-                label={translate('coreFinance.accounts.statement.remainingDue')}
-                emphasis
-              >
-                {amount(statement.remainingDueMinor)}
-              </DetailRow>
-              <DetailRow
-                label={translate('coreFinance.accounts.statement.dueDate')}
-              >
-                <StyledText variant="subtitle">
-                  {date(statement.dueDate, 'UTC')}
-                </StyledText>
-              </DetailRow>
+            </View>
+            <View style={[styles.panel, styles.actions, panel]}>
               <CardActionRow
-                label={translate('coreFinance.accounts.statement.breakdown')}
-                icon="receipt"
-                expanded={expanded}
-                onPress={() => setExpanded(!expanded)}
+                label={translate('coreFinance.accounts.statement.inside')}
+                icon="transactions"
+                onPress={() =>
+                  router.push({
+                    pathname: '/accounts/[id]/statement-operations',
+                    params: {
+                      id: accountId,
+                      cycle: 'completed',
+                      origin: 'statement'
+                    }
+                  })
+                }
               />
+              <View style={[styles.divider, { borderColor: panel.borderColor }]}>
+                <CardActionRow
+                  label={translate('coreFinance.accounts.statement.breakdown')}
+                  icon="receipt"
+                  expanded={expanded}
+                  onPress={() => setExpanded((open) => !open)}
+                />
+              </View>
               {expanded ? (
                 <View style={styles.breakdown}>
+                  <DetailRow label={translate('coreFinance.filters.period')}>
+                    <StyledText variant="body">
+                      {date(
+                        statement.periodStartInclusive,
+                        data.timeZone ?? undefined
+                      )}{' '}
+                      – {date(statement.closingDate, 'UTC')}
+                    </StyledText>
+                  </DetailRow>
+                  <DetailRow
+                    label={translate('coreFinance.accounts.statement.closingDebt')}
+                  >
+                    {amount(statement.closingDebtMinor)}
+                  </DetailRow>
+                  <DetailRow
+                    label={translate(
+                      'coreFinance.accounts.statement.appliedPayments'
+                    )}
+                  >
+                    {amount(statement.repaymentsAppliedMinor)}
+                  </DetailRow>
+                  {hidden || statement.otherCreditsAppliedMinor > 0 ? (
+                    <DetailRow
+                      label={translate(
+                        'coreFinance.accounts.statement.otherCredits'
+                      )}
+                    >
+                      {amount(statement.otherCreditsAppliedMinor)}
+                    </DetailRow>
+                  ) : null}
                   <DetailRow
                     label={translate(
                       'coreFinance.accounts.statement.carryover'
@@ -232,57 +259,6 @@ export function CardStatementDetailScreen({
                 </View>
               ) : null}
             </View>
-            <CardActionRow
-              label={translate('coreFinance.accounts.statement.inside')}
-              icon="transactions"
-              onPress={() =>
-                router.push({
-                  pathname: '/accounts/[id]/statement-operations',
-                  params: {
-                    id: accountId,
-                    cycle: 'completed',
-                    origin: 'statement'
-                  }
-                })
-              }
-            />
-            {card.status === 'active' &&
-            (hidden || statement.remainingDueMinor > 0) ? (
-              <ActionButton
-                label={translate(
-                  'coreFinance.accounts.statement.recordPayment'
-                )}
-                onPress={() =>
-                  router.push({
-                    pathname: '/accounts/[id]/repayment',
-                    params: { id: accountId }
-                  })
-                }
-              />
-            ) : null}
-            <View style={styles.note}>
-              <StyledText
-                variant="caption"
-                style={[leading, { color: theme.colors.content.secondary }]}
-              >
-                {translateDynamic(
-                  'coreFinance.accounts.statement.estimatedAt',
-                  {
-                    date: getDateFormatter(
-                      locale === 'ar' ? 'ar-u-ca-gregory-nu-latn' : 'en-US',
-                      {
-                        year: 'numeric',
-                        month: 'short',
-                        day: 'numeric',
-                        hour: 'numeric',
-                        minute: '2-digit',
-                        timeZone: data.timeZone ?? undefined
-                      }
-                    ).format(new Date(data.calculatedAt))
-                  }
-                )}
-              </StyledText>
-            </View>
             {hideBalances ? (
               <ActionButton
                 variant="quiet"
@@ -304,11 +280,10 @@ export function CardStatementDetailScreen({
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   body: { padding: spacing.md, paddingBottom: spacing.xl, gap: spacing.md },
-  facts: {
-    borderWidth: 1,
-    borderRadius: radius.card,
-    paddingHorizontal: spacing.md
-  },
+  panel: { borderWidth: 1, borderRadius: radius.card },
+  summary: { padding: spacing.lg, gap: spacing.xs },
+  actions: { paddingHorizontal: spacing.sm },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth },
   entry: {
     alignItems: 'baseline',
     justifyContent: 'space-between',
@@ -319,8 +294,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth
   },
   rowLabel: { flexShrink: 1 },
-  breakdown: { paddingBottom: spacing.sm },
+  breakdown: { paddingHorizontal: spacing.sm, paddingBottom: spacing.sm },
   ltrRow: { ...layoutDirectionStyle('ltr'), flexDirection: 'row' },
-  rtlRow: { ...layoutDirectionStyle('ltr'), flexDirection: 'row-reverse' },
-  note: { gap: spacing.xs }
+  rtlRow: { ...layoutDirectionStyle('ltr'), flexDirection: 'row-reverse' }
 });

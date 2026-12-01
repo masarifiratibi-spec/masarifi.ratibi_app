@@ -1,7 +1,7 @@
 import React from 'react';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { BrandedScreenHeader } from '@/design-system/components/navigation/AppNavigation';
+import { AppBar } from '@/design-system/components/navigation/AppNavigation';
 import { translate } from '@/localization/i18n';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
@@ -16,12 +16,9 @@ export default function TransactionDetailRoute() {
   if (origin !== 'card-statement')
     return <TransactionDetailScreen id={id ?? ''} />;
   return (
-    <SafeAreaView
-      edges={['top', 'left', 'right']}
-      style={{ flex: 1, backgroundColor: theme.colors.surfaces.page }}
-    >
-      <BrandedScreenHeader
-        compact
+    <View style={{ flex: 1, backgroundColor: theme.colors.surfaces.page }}>
+      <AppBar
+        variant="page"
         direction={direction}
         title={translate('coreFinance.transaction.details')}
         onBack={() =>
@@ -31,6 +28,6 @@ export default function TransactionDetailRoute() {
         }
       />
       <TransactionDetailScreen id={id ?? ''} fromCardStatement />
-    </SafeAreaView>
+    </View>
   );
 }

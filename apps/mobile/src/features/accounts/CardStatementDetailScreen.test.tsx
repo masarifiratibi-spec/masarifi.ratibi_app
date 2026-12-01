@@ -55,13 +55,23 @@ function show(archived = false) {
   return request;
 }
 
-it('shows the closed statement dates in its local calendar, payments, credits and true remaining amount', async () => {
+it('shows the amount due first and keeps the statement figures behind the breakdown', async () => {
   show();
   await screen.findByTestId('credit-card-statement-detail');
   const locale = currentLocale();
   const period = [Date.UTC(2026, 9, 6), Date.UTC(2026, 10, 5)]
     .map((d) => formatDate(d, locale, 'UTC'))
     .join(' – ');
+  expect(screen.queryByText(period)).toBeNull();
+  expect(screen.getByLabelText(/3,050\.00\s+SAR/)).toBeOnTheScreen();
+  expect(screen.queryByLabelText(/3,200\.00\s+SAR/)).toBeNull();
+  expect(screen.queryByLabelText(/100\.00\s+SAR/)).toBeNull();
+  fireEvent.press(
+    screen.getByRole('button', {
+      name: translate('coreFinance.accounts.statement.breakdown'),
+      expanded: false
+    })
+  );
   expect(screen.getByText(period)).toBeOnTheScreen();
   for (const value of [
     /3,200\.00\s+SAR/,
@@ -70,15 +80,6 @@ it('shows the closed statement dates in its local calendar, payments, credits an
     /3,050\.00\s+SAR/
   ])
     expect(screen.getByLabelText(value)).toBeOnTheScreen();
-  expect(
-    screen.queryByText(translate('coreFinance.accounts.statement.carryover'))
-  ).toBeNull();
-  fireEvent.press(
-    screen.getByRole('button', {
-      name: translate('coreFinance.accounts.statement.breakdown'),
-      expanded: false
-    })
-  );
   expect(
     screen.getByText(translate('coreFinance.accounts.statement.carryover'))
   ).toBeOnTheScreen();
