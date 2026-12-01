@@ -48,12 +48,14 @@ The user approved an account-detail-to-payment acceptance journey, cutoff/refund
 - Ledger owns accounting computation. Reference metadata supplies dates, limit and currency.
 - Introduce an additive authenticated server statement read. Do not compute from the 25 recent summary transactions or three displayed rows.
 - Use confirmed effective ledger state with existing reversal, revision, deletion and restoration semantics. Identify effective incoming transfers before classifying credits as repayments.
+- Use one as-of horizon for all statement-read balances and activity. Existing account summaries can include committed operations timestamped slightly in the future; do not mix that raw balance with an as-of statement. Preserve the existing summary contract and reconcile any difference explicitly in tests.
 - Money uses integer minor units. Preserve decimal-string transport and reject unsafe conversion.
 - Signed confirmed balance B gives debt max(0,-B) and credit max(0,B). With known limit L, estimated available credit is max(0,L+B). An unknown limit produces unavailable capacity. The prototype's positive 4,000 debt example is incorrect for this ledger.
 - Cutoff is local midnight immediately after the configured closing day. A statement interval starts immediately after the previous closing day and ends at this cutoff, exclusively. Until the closing day finishes, use the previous month's completed statement.
 - Due date is the first configured due day strictly after the closing date. This proposed convention uses recorded occurrence dates, not bank-confirmed posting metadata.
 - Retain day range 1–28. Missing timezone or terms produces explicit unavailable reasons.
 - Reconstruct cutoff balance including known opening/carryover. Account history starting within the cycle or uncertain imports produces incomplete status rather than a full bank-statement claim.
+- Before implementation, establish concrete history-coverage evidence from account creation, opening records and import provenance. Include established zero-activity accounts. Supported revisions and refunds must be reconstructed; incomplete status must not replace that work.
 - Closing debt is max(0, negative signed cutoff balance). Replay effective post-cutoff activity chronologically. Credits reduce closing debt first, clamped at zero. New purchases increase current debt/new-cycle amounts without increasing closing debt. Label this an oldest-debt-first estimate.
 - Separate actual repayments from refunds/other credits. Report new-cycle purchases, refunds and other debits distinctly. Opening balances and corrections must not appear as purchases.
 - Backdated changes recompute the estimate and calculation timestamp. This read is not an immutable issued-bank statement.

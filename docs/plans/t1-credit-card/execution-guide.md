@@ -48,7 +48,7 @@ Implement it under the ledger controller/service/repository. Use the repository'
 Common fields:
 - accountId, currencyCode, timeZone, calculatedAt, and a ledger revision/snapshot token if available.
 - status available, incomplete or unavailable; stable reason code for missing terms, missing timezone, insufficient history or unsupported account type.
-- signedConfirmedMinor, debtMinor, creditBalanceMinor.
+- signedConfirmedMinor, debtMinor, creditBalanceMinor, all evaluated at calculatedAt from the same effective ledger snapshot.
 - configuredCreditLimitMinor, estimatedAvailableMinor and overLimitMinor, nullable when the limit is unknown.
 - configuredMinimumPaymentMinor, displayed as recorded metadata.
 
@@ -76,7 +76,7 @@ For drill-down, prefer extending existing transaction filters with a validated s
 9. Do not classify positive compensating postings from a revision as repayments. Use effective transaction identity and the established correction chain. A reversed/deleted credit no longer reduces D after recomputation.
 10. Compute new-cycle activity with the same effective semantics. Refunds linked to previous-cycle purchases are presented as credits to prior debt, not silently subtracted from new-cycle purchases. Keep totals internally reconcilable.
 11. If correction reconstruction cannot be established using existing read semantics, produce incomplete and escalate the exact case to the reviewer. Do not silently fall back to raw postings or raw transaction sums.
-12. Compute current debt/credit/capacity from the authoritative current confirmed balance. Keep the configured minimum distinct from the estimated due.
+12. Compute current debt/credit/capacity from confirmed effective effects at the same as-of horizon. Existing account summaries include committed postings and may include operations up to five minutes in the future. Do not feed that unadjusted balance into an as-of calculation. Reconstruct the as-of balance through established ledger semantics, keep the existing summary API unchanged, and test the temporary difference. Keep the configured minimum distinct from the estimated due.
 13. Return the estimate and calculation time. No bank-confirmed labels.
 
 Examples in SAR minor units:
@@ -100,6 +100,8 @@ Examples in SAR minor units:
 Record base SHA and branch. Read the source map and run existing affected tests before changing code. Save commands, exit codes and failures in acceptance.md. Verify transfer direction and signed balance with an existing disposable-ledger test. Document effective-history handling. Create the required ledger spec extension and additive API schema.
 
 Senior review gate A: approve exact money/date/history contract and golden cases before UI work. Reviewer checks source evidence, not only this document.
+
+Gate A must identify the concrete source of history-coverage evidence (creation/opening/import provenance), including an established account with zero activity. If the source cannot establish coverage, document the precise missing metadata and the smallest additive solution before proceeding. Routine supported revisions/refunds must be reconstructed successfully; an always-incomplete response is not acceptance. Also confirm the common as-of horizon against existing future-timestamp tolerance.
 
 ### Step B — Server statement read
 Add the owner-scoped read at the existing ledger boundary. Keep aggregation out of React. Reuse the read authorization and error response patterns. Add the server test matrix below with real commands. Inspect query plans for a long-history account; eliminate per-transaction queries. If an index is necessary, add a narrowly scoped migration and checksum using repository scripts.
@@ -190,6 +192,7 @@ Required tests beyond golden examples:
 - Boundary at cutoff minus 1 ms and exactly cutoff in owner timezone; year rollover and DST transition.
 - Foreign-owner account ID and foreign-owner payment source both rejected.
 - Unconfirmed/pending/review-required/conflicted operations excluded according to authoritative server semantics.
+- Operation timestamped within the API's allowed five-minute future tolerance: exclude it consistently from all statement-read metrics until effective; reconcile the temporary difference from the existing account summary. Verify results after the timestamp is reached.
 - Cross-cycle refund with original outside response page.
 - Outgoing transfer from card increases card debt and does not count as repayment.
 - Transfer fee debits source as existing contract specifies; card receives principal.
