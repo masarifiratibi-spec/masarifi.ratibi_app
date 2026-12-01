@@ -4,16 +4,23 @@ import { useLocalSearchParams } from 'expo-router';
 import { CardStatementOperationsScreen } from '@/features/accounts/CardStatementOperationsScreen';
 
 export default function CardStatementOperationsRoute() {
-  const { id, cycle } = useLocalSearchParams<{
+  const { id, cycle, origin } = useLocalSearchParams<{
     id?: string | string[];
     cycle?: string | string[];
+    origin?: string | string[];
   }>();
   const accountId =
     typeof id === 'string' && /^[a-z\d_-]{1,128}$/i.test(id) ? id : '';
   return (
     <CardStatementOperationsScreen
       accountId={accountId}
-      cycle={cycle === 'completed' || cycle === 'next' ? cycle : null}
+      key={JSON.stringify([accountId, cycle, origin])}
+      cycle={
+        cycle === 'completed' || cycle === 'next' || cycle === 'all'
+          ? cycle
+          : null
+      }
+      fromStatement={cycle === 'completed' && origin === 'statement'}
     />
   );
 }

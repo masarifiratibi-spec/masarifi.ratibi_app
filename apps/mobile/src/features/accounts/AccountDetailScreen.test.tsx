@@ -34,6 +34,7 @@ import {
 } from '@/services/contracts/core-finance-service';
 import { formatDate } from '@/utils/format-financial-value';
 import { elevation, lightThemeColors } from '@/design-system/tokens';
+import { statementFixture } from '@/test-utils/credit-card-statement-fixture';
 import { authenticatedSession } from '@/test-utils/app-shell-fixtures';
 
 jest.mock('expo-router', () => ({
@@ -65,22 +66,6 @@ afterEach(() => {
     value: originalPlatform
   });
 });
-
-function openPayoffCalculator() {
-  fireEvent.press(
-    screen.getByRole('button', {
-      name: translate('coreFinance.accounts.payoff.title')
-    })
-  );
-}
-
-function openCardSettings() {
-  fireEvent.press(
-    screen.getByRole('button', {
-      name: translate('coreFinance.accounts.statement.settings')
-    })
-  );
-}
 
 it('shows the account shell before its first record read without editable invented data', () => {
   jest
@@ -127,21 +112,19 @@ it('calculates entered payoff values immediately without a network request', asy
     .spyOn(coreFinanceService, 'calculateCreditCardPayoff')
     .mockRejectedValue(new CoreFinanceError('offline'));
   const account = fixtureAccounts[3];
-  renderWithQueryData(<AccountDetailScreen id={account.id} />, [
+  renderWithQueryData(<AccountDetailScreen id={account.id} cardPage="calculator" />, [
     [coreFinanceKeys.account(account.id), account],
     [coreFinanceKeys.accountBalances(true), []]
   ]);
-  openCardSettings();
-  openPayoffCalculator();
   fireEvent.changeText(
     screen.getByLabelText(translate('coreFinance.accounts.payoff.balance')),
     '100'
   );
   fireEvent.changeText(
     screen.getByLabelText(
-      translate('coreFinance.accounts.payoff.rateBasisPoints')
+      translate('coreFinance.accounts.journey.monthlyPercent')
     ),
-    '100'
+    '1'
   );
   fireEvent.changeText(
     screen.getByLabelText(translate('coreFinance.accounts.payoff.payment')),
@@ -163,13 +146,12 @@ it('hides the saved minimum payment when financial privacy is enabled', () => {
   usePreferenceStore.setState({ hideBalances: true });
   const account = { ...fixtureAccounts[3], minimumPaymentMinor: 12_345 };
   const rendered = renderWithQueryData(
-    <AccountDetailScreen id={account.id} />,
+    <AccountDetailScreen id={account.id} cardPage="calculator" />,
     [
       [coreFinanceKeys.account(account.id), account],
       [coreFinanceKeys.accountBalances(true), []]
     ]
   );
-  openCardSettings();
   expect(screen.queryByText(/123[.,]45/)).toBeNull();
   expect(
     screen.getByText(
@@ -224,6 +206,32 @@ it('shows derived balance and account management actions', () => {
   });
   expect(screen.queryByTestId('account-detail-metadata')).toBeNull();
   expect(screen.queryByTestId('account-row')).toBeNull();
+});
+
+it('opens card editing and the calculator from the standalone identity screen', () => {
+  const card = {...fixtureAccounts[3], status: 'active' as const, statementDay: 5, paymentDueDay: 28};
+  renderWithQueryData(<AccountDetailScreen id={card.id} cardPage="identity" />, [[coreFinanceKeys.account(card.id),card]]);
+  expect(screen.getByText('5')).toBeTruthy();
+  expect(screen.getByText('28')).toBeTruthy();
+  fireEvent.press(screen.getByRole('button',{name:translate('coreFinance.accounts.statement.editCard')}));
+  expect(router.push).toHaveBeenCalledWith({pathname:'/accounts/[id]/edit',params:{id:card.id,from:'identity'}});
+  fireEvent.press(screen.getByRole('button',{name:translate('coreFinance.accounts.payoff.title')}));
+  expect(router.push).toHaveBeenCalledWith({pathname:'/accounts/[id]/calculator',params:{id:card.id}});
+  const archive = jest.spyOn(coreFinanceService,'archiveAccount');
+  fireEvent.press(screen.getByRole('button',{name:translate('coreFinance.accounts.archive')}));
+  expect(router.push).toHaveBeenCalledWith({pathname:'/accounts/[id]/archive',params:{id:card.id}});
+  expect(archive).not.toHaveBeenCalled();
+});
+
+it('cancels archive confirmation back to card identity without a mutation', () => {
+  const card = { ...fixtureAccounts[3], status: 'active' as const };
+  const archive = jest.spyOn(coreFinanceService, 'archiveAccount');
+  renderWithQueryData(<AccountDetailScreen id={card.id} cardPage="archive" />, [
+    [coreFinanceKeys.account(card.id), card]
+  ]);
+  fireEvent.press(screen.getByRole('button', { name: translate('coreFinance.cancel') }));
+  expect(router.dismissTo).toHaveBeenCalledWith({pathname:'/accounts/[id]/identity', params:{id:card.id}});
+  expect(archive).not.toHaveBeenCalled();
 });
 
 it('keeps the minus sign on a negative account balance', () => {
@@ -393,7 +401,7 @@ it('reuses the RTL transaction card for recent account activity', () => {
   usePreferenceStore.setState({ direction: 'ltr', locale: 'en' });
 });
 
-it('shows card terms and calculates an integer-safe payoff', async () => {
+it('recalculates payoff when the monthly payment changes', async () => {
   const account = {
     ...fixtureAccounts[3],
     statementDay: 7,
@@ -401,39 +409,20 @@ it('shows card terms and calculates an integer-safe payoff', async () => {
     monthlyInterestRateBasisPoints: 100,
     minimumPaymentMinor: 3_000
   };
-  renderWithQueryData(<AccountDetailScreen id={account.id} />, [
+  renderWithQueryData(<AccountDetailScreen id={account.id} cardPage="calculator" />, [
     [coreFinanceKeys.account(account.id), account],
     [coreFinanceKeys.accountBalances(true), []]
   ]);
 
-  expect(
-    screen.queryByText(translate('coreFinance.accounts.setup.statementDay'))
-  ).toBeNull();
-  fireEvent.press(
-    within(screen.getByTestId('account-detail-masthead')).getByRole('button', {
-      name: translate('coreFinance.accounts.statement.headerSettings')
-    })
-  );
-  expect(
-    screen.queryByLabelText(translate('coreFinance.accounts.payoff.balance'))
-  ).toBeNull();
-  openPayoffCalculator();
-
-  expect(
-    screen.getByText(translate('coreFinance.accounts.setup.statementDay'))
-  ).toBeTruthy();
-  expect(
-    screen.getByText(translate('coreFinance.accounts.setup.dueDay'))
-  ).toBeTruthy();
   fireEvent.changeText(
     screen.getByLabelText(translate('coreFinance.accounts.payoff.balance')),
     '100'
   );
   fireEvent.changeText(
     screen.getByLabelText(
-      translate('coreFinance.accounts.payoff.rateBasisPoints')
+      translate('coreFinance.accounts.journey.monthlyPercent')
     ),
-    '100'
+    '1'
   );
   fireEvent.changeText(
     screen.getByLabelText(translate('coreFinance.accounts.payoff.payment')),
@@ -459,26 +448,24 @@ it('shows card terms and calculates an integer-safe payoff', async () => {
   ).toBeOnTheScreen();
 });
 
-it.each(['١٠٠', '۱۰۰'])(
-  'calculates the payoff from a localized basis-point rate: %s',
+it.each(['١٫٠٠', '۱٫۰۰'])(
+  'calculates the payoff from a localized monthly percentage: %s',
   async (rate) => {
     const calculate = jest
       .spyOn(coreFinanceService, 'calculateCreditCardPayoff')
       .mockRejectedValue(new CoreFinanceError('offline'));
     const account = fixtureAccounts[3];
-    renderWithQueryData(<AccountDetailScreen id={account.id} />, [
+    renderWithQueryData(<AccountDetailScreen id={account.id} cardPage="calculator" />, [
       [coreFinanceKeys.account(account.id), account],
       [coreFinanceKeys.accountBalances(true), []]
     ]);
-    openCardSettings();
-    openPayoffCalculator();
     fireEvent.changeText(
       screen.getByLabelText(translate('coreFinance.accounts.payoff.balance')),
       '100'
     );
     fireEvent.changeText(
       screen.getByLabelText(
-        translate('coreFinance.accounts.payoff.rateBasisPoints')
+        translate('coreFinance.accounts.journey.monthlyPercent')
       ),
       rate
     );
@@ -497,48 +484,6 @@ it.each(['١٠٠', '۱۰۰'])(
     expect(calculate).not.toHaveBeenCalled();
   }
 );
-
-function statementFixture(): Extract<
-  CreditCardStatementResponse,
-  { status: 'available' }
-> {
-  return {
-    accountId: fixtureAccounts[3].id,
-    currencyCode: 'SAR',
-    timeZone: 'Asia/Riyadh',
-    calculatedAt: '2026-12-01T12:00:00Z',
-    ledgerVersion: 10,
-    requestId: 'qa-statement',
-    status: 'available',
-    reason: null,
-    signedConfirmedMinor: -400000,
-    debtMinor: 400000,
-    creditBalanceMinor: 0,
-    configuredCreditLimitMinor: 1000000,
-    estimatedAvailableMinor: 600000,
-    overLimitMinor: 0,
-    configuredMinimumPaymentMinor: 80000,
-    statement: {
-      closingDate: '2026-11-05',
-      periodStartInclusive: '2026-10-05T21:00:00Z',
-      periodEndExclusive: '2026-11-05T21:00:00Z',
-      dueDate: '2026-12-03',
-      signedCarryoverMinor: -100000,
-      signedOpeningInPeriodMinor: 0,
-      closingDebtMinor: 320000,
-      repaymentsAppliedMinor: 0,
-      otherCreditsAppliedMinor: 0,
-      remainingDueMinor: 320000,
-      nextClosingDate: '2026-12-05',
-      nextPeriodStartInclusive: '2026-11-05T21:00:00Z',
-      newCyclePurchasesMinor: 80000,
-      newCycleRefundsMinor: 0,
-      otherNewCycleDebitsMinor: 0,
-      estimationBasis: 'recorded_occurrence_time',
-      allocationPolicy: 'oldest_debt_first'
-    }
-  };
-}
 
 function PostedTransferFixture({ onPost }: { onPost: () => void }) {
   const client = useQueryClient();
@@ -616,7 +561,7 @@ it('separates statement debt and upcoming purchases and opens transfer with the 
   });
 });
 
-it('shows the same statement and settings shortcut in English', async () => {
+it('shows the same statement and card identity shortcut in English', async () => {
   const previous = currentLocale();
   changeLocale('en');
   try {
@@ -625,9 +570,9 @@ it('shows the same statement and settings shortcut in English', async () => {
       const upcoming = await screen.findByTestId('credit-card-next-statement');
       expect(upcoming).toHaveTextContent(/800\.00\s+SAR/);
       expect(
-        screen.getByRole('button', { name: 'Settings' })
+        screen.getByTestId('credit-card-identity-button')
       ).toBeOnTheScreen();
-      expect(screen.getByTestId('account-detail-masthead')).toHaveStyle({
+      expect(screen.getByTestId('app-bar')).toHaveStyle({
         flexDirection: 'row'
       });
     } finally {
@@ -652,25 +597,41 @@ it('opens the dedicated activity list for the chosen cycle without requesting pa
     pathname: '/accounts/[id]/statement-operations',
     params: { id: statement.accountId, cycle: 'next' }
   });
-  const breakdownLabel = translate('coreFinance.accounts.statement.breakdown');
-  const routeCalls = jest.mocked(router.push).mock.calls.length;
-  fireEvent.press(
-    screen.getByRole('button', { name: breakdownLabel, expanded: false })
-  );
-  expect(
-    screen.getByRole('button', { name: breakdownLabel, expanded: true })
-  ).toBeOnTheScreen();
-  expect(router.push).toHaveBeenCalledTimes(routeCalls);
   fireEvent.press(
     screen.getByRole('button', {
       name: translate('coreFinance.accounts.statement.detailsLink')
     })
   );
   expect(router.push).toHaveBeenCalledWith({
+    pathname: '/accounts/[id]/statement',
+    params: { id: statement.accountId }
+  });
+  fireEvent.press(screen.getByTestId('credit-card-record-purchase'));
+  expect(router.push).toHaveBeenCalledWith({
+    pathname: '/accounts/[id]/purchase',
+    params: { id: statement.accountId }
+  });
+  fireEvent.press(screen.getByTestId('credit-card-history'));
+  expect(router.push).toHaveBeenCalledWith({
     pathname: '/accounts/[id]/statement-operations',
-    params: { id: statement.accountId, cycle: 'completed' }
+    params: { id: statement.accountId, cycle: 'all' }
   });
   expect(history).not.toHaveBeenCalled();
+});
+
+it('offers a first purchase on a new card without inviting repayment of zero debt', async () => {
+  renderStatementCard({
+    ...statementFixture(),
+    signedConfirmedMinor: 0,
+    debtMinor: 0,
+    creditBalanceMinor: 0,
+    status: 'incomplete',
+    reason: 'insufficient_history',
+    statement: null
+  });
+  expect(await screen.findByText(translate('coreFinance.accounts.statement.first'))).toBeOnTheScreen();
+  expect(screen.getByTestId('credit-card-record-purchase')).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: translate('coreFinance.accounts.statement.recordPayment') })).toBeNull();
 });
 
 function renderStatementOperations(
@@ -803,9 +764,10 @@ it('shows the current cycle window in the card timezone and masks its purchase t
     translate('coreFinance.accounts.statement.noCycleOperations')
   );
   expect(
-    screen.getByText(
-      translate('coreFinance.accounts.statement.currentCycleActivity')
-    )
+    screen.getByRole('tab', {
+      name: translate('coreFinance.accounts.statement.tabCurrent'),
+      selected: true
+    })
   ).toBeOnTheScreen();
   const locale = currentLocale();
   expect(
@@ -816,8 +778,8 @@ it('shows the current cycle window in the card timezone and masks its purchase t
     )
   ).toBeOnTheScreen();
   expect(
-    screen.getByLabelText(translate('designSystem.privacy.hidden'))
-  ).toBeOnTheScreen();
+    screen.getAllByLabelText(translate('designSystem.privacy.hidden')).length
+  ).toBeGreaterThan(0);
   expect(screen.queryByText(/800\.00/)).toBeNull();
 });
 
@@ -835,18 +797,13 @@ it('does not use card statement data for a bank account history route', () => {
   expect(history).not.toHaveBeenCalled();
 });
 
-it('masks estimates and sensitive accessibility values with the breakdown open', async () => {
+it('masks card overview amounts and accessible values until revealed', async () => {
   usePreferenceStore.setState({ hideBalances: true });
   renderStatementCard(statementFixture());
   await screen.findByTestId('credit-card-next-statement');
-  fireEvent.press(
-    screen.getByRole('button', {
-      name: translate('coreFinance.accounts.statement.breakdown')
-    })
-  );
   expect(
     screen.getAllByLabelText(translate('designSystem.privacy.hidden')).length
-  ).toBeGreaterThan(5);
+  ).toBeGreaterThan(2);
   expect(screen.queryAllByText(/^(?:3,200|4,000|800)$/)).toHaveLength(0);
   expect(
     screen.queryAllByLabelText(/(?:3,200|4,000|800)\.00\s+SAR/)
@@ -900,15 +857,8 @@ it('keeps card controls reachable when the server has no statement endpoint', as
       name: translate('coreFinance.accounts.statement.recordPayment')
     })
   ).toBeOnTheScreen();
-  openCardSettings();
-  fireEvent.press(
-    screen.getByRole('button', {
-      name: translate('coreFinance.accounts.statement.editCard')
-    })
-  );
-  expect(router.push).toHaveBeenCalledWith(
-    `/accounts/${fixtureAccounts[3].id}/edit`
-  );
+  fireEvent.press(screen.getByTestId('credit-card-identity-button'));
+  expect(router.push).toHaveBeenCalledWith({pathname: '/accounts/[id]/identity', params: {id:fixtureAccounts[3].id}});
   expect(screen.queryByTestId('credit-card-next-statement')).toBeNull();
 });
 

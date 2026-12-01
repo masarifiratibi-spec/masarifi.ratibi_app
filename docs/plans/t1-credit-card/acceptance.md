@@ -143,3 +143,23 @@ The attached physical device was the Redmi. No signed iOS build for the reviewed
 The [original entry screen](screenshots/repayment-before-android.png) opened in the Add tab, leaving the main navigation visible beneath the review button. The card now opens a dedicated repayment screen in the accounts stack. The [updated entry](screenshots/repayment-after-android.png) keeps the amount, funding account and date visible and groups the optional description and note in one expandable row. The [review sheet](screenshots/repayment-review-android.png) stays within the same journey. Incoming transfers to the displayed card are identified as repayments in the cycle list.
 
 Verified the entry and review after a cold start, the optional fields, returning to the card, and discarding the draft on the Redmi QA client. The card retained 3,900 SAR used, 3,100 SAR remaining on the statement, and one previously recorded repayment. No additional payment was confirmed. The nine-suite mobile verification, TypeScript, frontend quality checks and the iOS demo JavaScript export passed.
+
+### Native card journey on 2 December 2026
+
+The [Arabic device gallery](device-journey/index.html) contains original screenshots from the physical Redmi running the isolated Android QA app. The card was created from Accounts with a 6,000 SAR limit, zero used, closing day 5 and due day 28. The phone kept its real date. These figures came from the new card, QA-Card-0212 ending in 1234.
+
+| Step on the Redmi | Used | Available | Evidence |
+| --- | ---: | ---: | --- |
+| Open the new card | 0 SAR | 6,000 SAR | [New card](device-journey/home-new.png) |
+| Record one purchase | 250 SAR | 5,750 SAR | [Purchase receipt](device-journey/purchase-receipt.png) and [updated home](device-journey/home-purchase.png) |
+| Confirm one repayment from مصاريفي | 150 SAR | 5,850 SAR | [Review](device-journey/review.png), [repayment receipt](device-journey/payment-receipt.png) and [updated home](device-journey/home-final.png) |
+
+Both demo receipts identified the entries as pending synchronization. The [card activity screen](device-journey/activity.png) showed exactly one outgoing purchase of 250 SAR and one incoming repayment of 100 SAR. No financial operation was submitted to a server. The new card shows the first-statement waiting state until there is a full period of recorded history.
+
+The automated demo clock test separately advances a newly created card through its first complete period. A 250 SAR purchase appears in the 5 January statement and a subsequent 100 SAR repayment brings the remaining statement amount to 150 SAR. Mobile validation included 392 passing tests across 37 suites, TypeScript, frontend quality boundaries and an iOS JavaScript export. A physical iPhone and an authenticated server-backed run remain pending.
+
+The physical [November statement](device-journey/statement.png) and its [expanded calculation](device-journey/breakdown.png) were checked using the separate الأهلي demo card, which has a recorded closed cycle. Its closing balance was 3,200 SAR and applied repayments were 100 SAR, leaving 3,100 SAR due. The current used amount was 3,900 SAR and 6,100 SAR remained available.
+
+The newly created QA card was also archived and restored during management-screen verification. It remained active with 150 SAR used. The confirmation page now includes a separate Cancel action that returns to card details.
+
+After force-stopping and reopening the Android QA app, the new card still showed 150 SAR used and 5,850 SAR available. Its all-activity list still contained exactly two entries dated 2 December. Cancel on the revised archive confirmation returned to the active card identity without archiving it.

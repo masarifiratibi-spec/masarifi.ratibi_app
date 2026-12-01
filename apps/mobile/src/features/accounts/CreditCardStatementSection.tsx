@@ -1,6 +1,5 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { router } from 'expo-router';
 
 import { StyledText } from '@/components/StyledText';
@@ -10,16 +9,10 @@ import {
   leadingTextStyle
 } from '@/design-system/direction';
 import { DesignIcon, type AppIconName } from '@/design-system/icons';
-import {
-  colorTokens,
-  minTouchTarget,
-  radius,
-  spacing
-} from '@/design-system/tokens';
+import { radius, spacing } from '@/design-system/tokens';
 import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
 import type { useCreditCardStatement } from '@/features/core-finance/core-finance-queries';
-import { translate, translateDynamic } from '@/localization/i18n';
-import type { CreditCardStatementResponse } from '@/services/contracts/core-finance-service';
+import { translate } from '@/localization/i18n';
 import {
   hasReadableSnapshot,
   isAuthoritativeReadDenial,
@@ -28,181 +21,41 @@ import {
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 import { getDateFormatter } from '@/utils/intl-formatters';
-
-import type { StatementCycle } from './credit-card-statement-presentation';
 import { CardAmount } from './CardAmount';
+import { formatCardAmount } from './credit-card-statement-presentation';
 
-type Statement = NonNullable<CreditCardStatementResponse['statement']>;
 type StatementQuery = ReturnType<typeof useCreditCardStatement>;
-type Display = { currencyCode: string; hidden: boolean };
-
-function useRowDirection() {
-  const direction = usePreferenceStore((state) => state.direction);
-  return direction === 'rtl' ? styles.rtlRow : styles.ltrRow;
-}
-
-export function CreditCardOverview({
-  response,
-  projectedBalance,
-  currencyCode,
-  hidden,
-  onTogglePrivacy,
-  configuredLimit
-}: Display & {
-  response: CreditCardStatementResponse | undefined;
-  projectedBalance: number | null;
-  configuredLimit?: number | null;
-  onTogglePrivacy?: () => void;
-}) {
-  const rowDirection = useRowDirection();
-  const balance = response ? response.signedConfirmedMinor : projectedBalance;
-  const limit = response
-    ? response.configuredCreditLimitMinor
-    : (configuredLimit ?? null);
-  const usage =
-    balance !== null && limit !== null && limit > 0
-      ? Math.round(Math.min(1, Math.max(0, -balance / limit)) * 100)
-      : null;
-  const display = { currencyCode, hidden };
-  const numbers = (value: number | null) => (
-    <CardAmount {...display} amount={value} inverse />
-  );
-  return (
-    <View testID="credit-card-overview" style={styles.overview}>
-      <View
-        pointerEvents="none"
-        accessible={false}
-        importantForAccessibility="no-hide-descendants"
-        style={StyleSheet.absoluteFill}
-      >
-        <Svg width="100%" height="100%" accessible={false}>
-          <Defs>
-            <RadialGradient id="cardGlow" cx="0%" cy="0%" rx="90%" ry="110%">
-              <Stop offset="0" stopColor={colorTokens.teal[600]} />
-              <Stop offset="1" stopColor={colorTokens.teal[900]} />
-            </RadialGradient>
-          </Defs>
-          <Rect width="100%" height="100%" fill="url(#cardGlow)" />
-        </Svg>
-      </View>
-      <StyledText variant="caption" style={styles.inverse}>
-        {translate(
-          hidden || balance === null
-            ? 'coreFinance.accounts.statement.cardBalance'
-            : balance > 0
-              ? 'coreFinance.accounts.statement.currentCredit'
-              : 'coreFinance.accounts.statement.currentDebt'
-        )}
-      </StyledText>
-      <View style={rowDirection}>
-        <CardAmount
-          {...display}
-          amount={balance === null ? null : Math.abs(balance)}
-          headline
-          inverse
-        />
-      </View>
-      {usage !== null && !hidden ? (
-        <View
-          accessibilityRole="progressbar"
-          accessibilityLabel={translate(
-            'coreFinance.accounts.statement.limitUsage'
-          )}
-          accessibilityValue={{ min: 0, max: 100, now: usage }}
-          style={[styles.progressTrack, rowDirection]}
-        >
-          <View style={[styles.progressFill, { width: `${usage}%` }]} />
-        </View>
-      ) : null}
-      {limit !== null ? (
-        <View style={[styles.headingRow, rowDirection]}>
-          <View style={[styles.stat, rowDirection]}>
-            <StyledText variant="caption" style={styles.inverse}>
-              {translate('coreFinance.accounts.statement.availableCredit')}
-            </StyledText>
-            {numbers(response?.estimatedAvailableMinor ?? null)}
-          </View>
-          <View style={[styles.stat, rowDirection]}>
-            <StyledText variant="caption" style={styles.inverse}>
-              {translate('coreFinance.accounts.statement.creditLimit')}
-            </StyledText>
-            {numbers(limit)}
-          </View>
-        </View>
-      ) : null}
-      {!hidden && (response?.overLimitMinor ?? 0) > 0 ? (
-        <View style={[styles.stat, rowDirection]}>
-          <StyledText variant="caption" style={styles.inverse}>
-            {translate('coreFinance.accounts.statement.overLimit')}
-          </StyledText>
-          {numbers(response?.overLimitMinor ?? null)}
-        </View>
-      ) : null}
-      {onTogglePrivacy ? (
-        <ActionButton
-          label={translate(
-            hidden
-              ? 'coreFinance.accounts.statement.revealAmounts'
-              : 'coreFinance.accounts.statement.hideAmounts'
-          )}
-          labelStyle={styles.inverse}
-          onPress={onTogglePrivacy}
-          style={styles.privacyAction}
-          variant="quiet"
-        />
-      ) : null}
-    </View>
-  );
-}
-
-function StatementRow({
-  label,
-  children
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
-  const theme = useTheme();
-  const rowDirection = useRowDirection();
-  return (
-    <View
-      style={[
-        styles.row,
-        rowDirection,
-        { borderColor: theme.colors.borders.default }
-      ]}
-    >
-      <StyledText variant="caption" style={styles.rowLabel}>
-        {label}
-      </StyledText>
-      {children}
-    </View>
-  );
-}
 
 export function CardActionRow({
   label,
   icon,
   expanded,
-  onPress
+  onPress,
+  children,
+  valueLabel,
+  testID
 }: {
   label: string;
   icon: AppIconName;
   expanded?: boolean;
   onPress: () => void;
+  children?: React.ReactNode;
+  valueLabel?: string;
+  testID?: string;
 }) {
   const theme = useTheme();
   const direction = usePreferenceStore((state) => state.direction);
-  const rowDirection = useRowDirection();
   return (
     <Pressable
+      testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityValue={valueLabel ? { text: valueLabel } : undefined}
       accessibilityState={expanded === undefined ? undefined : { expanded }}
       onPress={onPress}
       style={({ pressed }) => [
         styles.disclosure,
-        rowDirection,
+        direction === 'rtl' ? styles.rtlRow : styles.ltrRow,
         (pressed || expanded) && {
           backgroundColor: theme.colors.surfaces.brandSubtle
         }
@@ -218,14 +71,11 @@ export function CardActionRow({
       <StyledText
         accessible={false}
         variant="subtitle"
-        style={[
-          styles.disclosureLabel,
-          leadingTextStyle(direction),
-          { color: theme.colors.content.primary }
-        ]}
+        style={[styles.disclosureLabel, leadingTextStyle(direction)]}
       >
         {label}
       </StyledText>
+      {children}
       <View style={expanded ? styles.chevronUp : undefined}>
         <DesignIcon
           name={expanded === undefined ? 'chevronEnd' : 'chevronDown'}
@@ -240,78 +90,55 @@ export function CardActionRow({
   );
 }
 
-function StatementBox({
-  testID,
-  children
-}: {
-  testID: string;
-  children: React.ReactNode;
-}) {
-  const theme = useTheme();
-  return (
-    <View
-      testID={testID}
-      style={[
-        styles.box,
-        {
-          backgroundColor: theme.colors.surfaces.card,
-          borderColor: theme.colors.borders.default
-        }
-      ]}
-    >
-      {children}
-    </View>
-  );
-}
-
-function CompletedBreakdown({
-  statement,
-  currencyCode,
-  hidden
-}: Display & { statement: Statement }) {
-  const rows = [
-    [
-      'coreFinance.accounts.statement.carryover',
-      statement.signedCarryoverMinor
-    ],
-    [
-      'coreFinance.accounts.statement.opening',
-      statement.signedOpeningInPeriodMinor
-    ],
-    ['coreFinance.accounts.statement.closingDebt', statement.closingDebtMinor],
-    [
-      'coreFinance.accounts.statement.appliedPayments',
-      statement.repaymentsAppliedMinor
-    ],
-    [
-      'coreFinance.accounts.statement.otherCredits',
-      statement.otherCreditsAppliedMinor
-    ]
-  ] as const;
-  return (
-    <View style={styles.stack}>
-      {rows.map(([label, amount]) => (
-        <StatementRow key={label} label={translate(label)}>
-          <CardAmount
-            amount={amount}
-            currencyCode={currencyCode}
-            hidden={hidden}
-          />
-        </StatementRow>
-      ))}
-      <StyledText variant="caption">
-        {translate('coreFinance.accounts.statement.allocationNote')}
-      </StyledText>
-    </View>
-  );
-}
-
 const reasonLabels = {
   missing_terms: 'coreFinance.accounts.statement.missingTerms',
   invalid_timezone: 'coreFinance.accounts.statement.invalidTimezone',
   insufficient_history: 'coreFinance.accounts.statement.incomplete',
   unsupported_account_type: 'coreFinance.accounts.statement.unavailable'
 } as const;
+
+export function StatementFeedback({
+  query,
+  accountId
+}: {
+  query: StatementQuery;
+  accountId: string;
+}) {
+  const data =
+    hasReadableSnapshot(query) && query.data?.accountId === accountId
+      ? query.data
+      : undefined;
+  return (
+    <>
+      <FinancialRefreshStatus query={query} />
+      {data &&
+      (query.fetchStatus === 'paused' || offlineSnapshot(data)) &&
+      !query.isError ? (
+        <StyledText variant="caption" accessibilityLiveRegion="polite">
+          {translate('coreFinance.accounts.statement.cached')}
+        </StyledText>
+      ) : null}
+      {!data?.statement ? (
+        <StyledText variant="body" accessibilityLiveRegion="polite">
+          {translate(
+            query.isLoading
+              ? 'coreFinance.state.loading'
+              : data?.reason
+                ? reasonLabels[data.reason]
+                : 'coreFinance.accounts.statement.unavailable'
+          )}
+        </StyledText>
+      ) : null}
+      {query.isError && !isAuthoritativeReadDenial(query.error) ? (
+        <ActionButton
+          label={translate('coreFinance.action.retry')}
+          variant="quiet"
+          onPress={() => void query.refetch()}
+        />
+      ) : null}
+    </>
+  );
+}
 
 export function CreditCardStatementSection({
   accountId,
@@ -320,109 +147,55 @@ export function CreditCardStatementSection({
   query,
   onPayment,
   onEdit
-}: Display & {
+}: {
   accountId: string;
+  currencyCode: string;
+  hidden: boolean;
   query: StatementQuery;
   onPayment?: () => void;
   onEdit?: () => void;
 }) {
-  const [details, setDetails] = useState(false);
   const locale = usePreferenceStore((state) => state.locale);
+  const direction = usePreferenceStore((state) => state.direction);
   const theme = useTheme();
-  const rowDirection = useRowDirection();
-  const data = hasReadableSnapshot(query) ? query.data : undefined;
+  const data =
+    hasReadableSnapshot(query) && query.data?.accountId === accountId
+      ? query.data
+      : undefined;
   const statement = data?.statement;
-  const calendarLocale = locale === 'ar' ? 'ar-u-ca-gregory-nu-latn' : 'en-US';
-  const formatCalendar = (value: string, options: Intl.DateTimeFormatOptions) =>
-    getDateFormatter(calendarLocale, { ...options, timeZone: 'UTC' }).format(
-      new Date(value)
-    );
-  const shortDate = (value: string) =>
-    formatCalendar(value, { month: 'long', day: 'numeric' });
-  const estimatedAt =
-    data &&
-    getDateFormatter(calendarLocale, {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
-      timeZone: data.timeZone ?? undefined
-    }).format(new Date(data.calculatedAt));
-  const openOperations = (cycle: StatementCycle) =>
-    router.push({
-      pathname: '/accounts/[id]/statement-operations',
-      params: { id: accountId, cycle }
-    });
-  const amount = (value: number | null) => (
-    <CardAmount amount={value} currencyCode={currencyCode} hidden={hidden} />
-  );
   const paid = !hidden && statement?.remainingDueMinor === 0;
-  const primaryAction =
-    data?.reason === 'missing_terms' && onEdit ? onEdit : onPayment;
+  const showPayment = Boolean(
+    onPayment && (hidden || data?.debtMinor == null || data.debtMinor > 0)
+  );
+  const leading = leadingTextStyle(direction);
+  const row = direction === 'rtl' ? styles.rtlRow : styles.ltrRow;
+  const border = { borderColor: theme.colors.borders.default };
   return (
     <View style={styles.panels}>
-      <StatementBox testID="credit-card-statement">
-        <View style={[styles.headingRow, rowDirection]}>
-          <StyledText
-            variant="subtitle"
-            accessibilityRole="header"
-            style={[
-              styles.panelTitle,
-              { textAlign: locale === 'ar' ? 'right' : 'left' }
-            ]}
-          >
-            {statement
-              ? translateDynamic('coreFinance.accounts.statement.monthTitle', {
-                  month: formatCalendar(statement.closingDate, {
-                    month: 'long'
-                  })
-                })
-              : translate('coreFinance.accounts.statement.title')}
-          </StyledText>
-          {data ? (
-            <View
-              style={[
-                styles.badge,
-                { backgroundColor: theme.colors.surfaces.brandSubtle }
-              ]}
-            >
-              <StyledText
-                variant="caption"
-                style={[styles.badgeText, { color: theme.colors.content.link }]}
-              >
-                {translate(
-                  statement
-                    ? paid
-                      ? 'coreFinance.accounts.statement.paidBadge'
-                      : 'coreFinance.accounts.statement.estimateBadge'
-                    : 'coreFinance.accounts.statement.incompleteBadge'
-                )}
-              </StyledText>
-            </View>
-          ) : null}
-        </View>
-        <FinancialRefreshStatus query={query} />
-        {data &&
-        (query.fetchStatus === 'paused' || offlineSnapshot(data)) &&
-        !query.isError ? (
-          <StyledText variant="caption" accessibilityLiveRegion="polite">
-            {translate('coreFinance.accounts.statement.cached')}
-          </StyledText>
-        ) : null}
-        {statement && data ? (
+      <View
+        testID="credit-card-statement"
+        style={[
+          styles.summary,
+          border,
+          { backgroundColor: theme.colors.surfaces.card }
+        ]}
+      >
+        <StyledText
+          accessibilityRole="header"
+          variant="subtitle"
+          style={leading}
+        >
+          {translate(
+            statement
+              ? 'coreFinance.accounts.statement.remainingDue'
+              : data?.reason === 'insufficient_history'
+                ? 'coreFinance.accounts.statement.first'
+                : 'coreFinance.accounts.statement.title'
+          )}
+        </StyledText>
+        {statement ? (
           <>
-            <StyledText
-              variant="caption"
-              style={{ color: theme.colors.content.secondary }}
-            >
-              {translate(
-                paid
-                  ? 'coreFinance.accounts.statement.noAmountDue'
-                  : 'coreFinance.accounts.statement.remainingDue'
-              )}
-            </StyledText>
-            <View style={rowDirection}>
+            <View style={row}>
               <CardAmount
                 amount={statement.remainingDueMinor}
                 currencyCode={currencyCode}
@@ -430,255 +203,150 @@ export function CreditCardStatementSection({
                 headline
               />
             </View>
-            <StatementRow
-              label={translate('coreFinance.accounts.statement.dueDate')}
+            <StyledText
+              variant="body"
+              style={[leading, { color: theme.colors.content.secondary }]}
             >
-              <StyledText variant="subtitle" style={styles.controlLabel}>
-                {shortDate(statement.dueDate)}
-              </StyledText>
-            </StatementRow>
-            {data.configuredMinimumPaymentMinor !== null && !paid ? (
-              <StatementRow
-                label={translate(
-                  'coreFinance.accounts.statement.recordedMinimum'
-                )}
-              >
-                {amount(data.configuredMinimumPaymentMinor)}
-              </StatementRow>
-            ) : null}
+              {paid
+                ? translate('coreFinance.accounts.statement.noAmountDue')
+                : [
+                    translate('coreFinance.accounts.statement.dueDate'),
+                    getDateFormatter(
+                      locale === 'ar' ? 'ar-u-ca-gregory-nu-latn' : 'en-US',
+                      { day: 'numeric', month: 'long', timeZone: 'UTC' }
+                    ).format(new Date(statement.dueDate))
+                  ].join(' · ')}
+            </StyledText>
           </>
-        ) : (
-          <StyledText variant="caption" accessibilityLiveRegion="polite">
-            {translate(
-              query.isLoading
-                ? 'coreFinance.state.loading'
-                : data?.reason
-                  ? reasonLabels[data.reason]
-                  : 'coreFinance.accounts.statement.unavailable'
-            )}
-          </StyledText>
-        )}
-        {query.isError && !isAuthoritativeReadDenial(query.error) ? (
+        ) : null}
+        <StatementFeedback accountId={accountId} query={query} />
+        {data?.reason === 'missing_terms' && onEdit ? (
           <ActionButton
-            label={translate('coreFinance.action.retry')}
-            variant="quiet"
-            onPress={() => void query.refetch()}
+            label={translate('coreFinance.accounts.statement.editTerms')}
+            onPress={onEdit}
           />
         ) : null}
-        <View style={[styles.actions, rowDirection]}>
-          {primaryAction && !paid ? (
-            <ActionButton
-              label={translate(
-                primaryAction === onEdit
-                  ? 'coreFinance.accounts.statement.editTerms'
-                  : 'coreFinance.accounts.statement.recordPayment'
-              )}
-              style={styles.action}
-              labelStyle={styles.controlLabel}
-              onPress={primaryAction}
-            />
-          ) : null}
-          {statement ? (
-            <ActionButton
-              label={translate('coreFinance.accounts.statement.detailsLink')}
-              variant="secondary"
-              style={[
-                styles.action,
-                { backgroundColor: theme.colors.surfaces.card }
-              ]}
-              labelStyle={styles.controlLabel}
-              onPress={() => openOperations('completed')}
-            />
-          ) : null}
-        </View>
-        {onPayment && (paid || primaryAction !== onPayment) ? (
-          <CardActionRow
-            icon="card"
-            label={translate('coreFinance.accounts.statement.paymentLink')}
+        {showPayment && onPayment ? (
+          <ActionButton
+            label={translate('coreFinance.accounts.statement.recordPayment')}
+            variant={
+              data?.reason === 'missing_terms' && onEdit
+                ? 'secondary'
+                : 'primary'
+            }
             onPress={onPayment}
           />
         ) : null}
         {statement ? (
-          <>
-            <CardActionRow
-              icon="receipt"
-              label={translate('coreFinance.accounts.statement.breakdown')}
-              expanded={details}
-              onPress={() => setDetails(!details)}
-            />
-            {details ? (
-              <View
-                style={[
-                  styles.breakdown,
-                  { backgroundColor: theme.colors.surfaces.brandSubtle }
-                ]}
-              >
-                <StyledText variant="caption">
-                  {translateDynamic(
-                    'coreFinance.accounts.statement.closingOn',
-                    {
-                      date: formatCalendar(statement.closingDate, {
-                        day: 'numeric',
-                        month: 'long',
-                        year: 'numeric'
-                      })
-                    }
-                  )}
-                </StyledText>
-                <CompletedBreakdown
-                  statement={statement}
-                  currencyCode={currencyCode}
-                  hidden={hidden}
-                />
-                {estimatedAt ? (
-                  <StyledText variant="caption">
-                    {translateDynamic(
-                      'coreFinance.accounts.statement.estimatedAt',
-                      { date: estimatedAt }
-                    )}
-                  </StyledText>
-                ) : null}
-              </View>
-            ) : null}
-          </>
-        ) : null}
-      </StatementBox>
-      <StatementBox
-        testID={
-          statement
-            ? 'credit-card-next-statement'
-            : 'credit-card-next-unavailable'
-        }
-      >
-        <View style={[styles.headingRow, rowDirection]}>
-          <StyledText
-            variant="subtitle"
-            accessibilityRole="header"
-            style={[
-              styles.panelTitle,
-              { textAlign: locale === 'ar' ? 'right' : 'left' }
-            ]}
-          >
-            {translate('coreFinance.accounts.statement.nextTitle')}
-          </StyledText>
-          {statement ? (
-            <StyledText
-              variant="caption"
-              style={{ color: theme.colors.content.secondary }}
-            >
-              {shortDate(statement.nextClosingDate)}
-            </StyledText>
-          ) : null}
-        </View>
-        <StatementRow
-          label={translate('coreFinance.accounts.statement.newPurchases')}
-        >
-          {amount(statement?.newCyclePurchasesMinor ?? null)}
-        </StatementRow>
-        {statement && (hidden || statement.newCycleRefundsMinor > 0) ? (
-          <StatementRow
-            label={translate('coreFinance.accounts.statement.newRefunds')}
-          >
-            {amount(statement.newCycleRefundsMinor)}
-          </StatementRow>
-        ) : null}
-        {statement && (hidden || statement.otherNewCycleDebitsMinor > 0) ? (
-          <StatementRow
-            label={translate('coreFinance.accounts.statement.otherDebits')}
-          >
-            {amount(statement.otherNewCycleDebitsMinor)}
-          </StatementRow>
-        ) : null}
-        {statement ? (
           <CardActionRow
-            icon="transactions"
-            label={translate('coreFinance.accounts.statement.nextOperations')}
-            onPress={() => openOperations('next')}
+            label={translate('coreFinance.accounts.statement.detailsLink')}
+            icon="receipt"
+            onPress={() =>
+              router.push({
+                pathname: '/accounts/[id]/statement',
+                params: { id: accountId }
+              })
+            }
           />
         ) : null}
-      </StatementBox>
+      </View>
+      <View
+        style={[
+          styles.links,
+          border,
+          { backgroundColor: theme.colors.surfaces.card }
+        ]}
+      >
+        {onPayment ? (
+          <CardActionRow
+            testID="credit-card-record-purchase"
+            label={translate('coreFinance.accounts.statement.recordPurchase')}
+            icon="add"
+            onPress={() =>
+              router.push({
+                pathname: '/accounts/[id]/purchase',
+                params: { id: accountId }
+              })
+            }
+          />
+        ) : null}
+        {statement ? (
+          <View style={onPayment && [styles.separator, border]}>
+            <CardActionRow
+              testID="credit-card-next-statement"
+              label={translate('coreFinance.accounts.statement.nextOperations')}
+              icon="calendar"
+              valueLabel={
+                formatCardAmount(
+                  statement.newCyclePurchasesMinor,
+                  currencyCode,
+                  hidden,
+                  locale
+                ).accessibilityLabel
+              }
+              onPress={() =>
+                router.push({
+                  pathname: '/accounts/[id]/statement-operations',
+                  params: { id: accountId, cycle: 'next' }
+                })
+              }
+            >
+              <CardAmount
+                amount={statement.newCyclePurchasesMinor}
+                currencyCode={currencyCode}
+                hidden={hidden}
+              />
+            </CardActionRow>
+          </View>
+        ) : null}
+        <View
+          style={
+            onPayment || statement ? [styles.separator, border] : undefined
+          }
+        >
+          <CardActionRow
+            testID="credit-card-history"
+            label={translate('coreFinance.accounts.statement.allActivity')}
+            icon="transactions"
+            onPress={() =>
+              router.push({
+                pathname: '/accounts/[id]/statement-operations',
+                params: { id: accountId, cycle: 'all' }
+              })
+            }
+          />
+        </View>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  box: {
+  panels: { gap: spacing.md },
+  summary: {
     borderRadius: radius.card,
     borderWidth: 1,
     padding: spacing.md,
-    gap: 2
+    gap: spacing.sm
   },
-  inverse: { color: colorTokens.surface.white },
-  overview: {
-    backgroundColor: colorTokens.teal[900],
-    borderRadius: 20,
-    padding: spacing.lg,
-    overflow: 'hidden',
-    marginBottom: spacing.md,
-    gap: spacing.xs
+  links: {
+    borderRadius: radius.card,
+    borderWidth: 1,
+    paddingHorizontal: spacing.sm,
+    overflow: 'hidden'
   },
-  panels: { gap: spacing.md },
-  progressFill: {
-    backgroundColor: colorTokens.teal[300],
-    height: '100%',
-    borderRadius: radius.pill
-  },
-  privacyAction: {
-    alignSelf: 'flex-start',
-    backgroundColor: colorTokens.teal[900]
-  },
-  progressTrack: {
-    backgroundColor: colorTokens.onboarding.start,
-    borderRadius: radius.pill,
-    height: 5,
-    overflow: 'hidden',
-    marginVertical: spacing.xs
-  },
+  separator: { borderTopWidth: StyleSheet.hairlineWidth },
   ltrRow: { ...layoutDirectionStyle('ltr'), flexDirection: 'row' },
   rtlRow: { ...layoutDirectionStyle('ltr'), flexDirection: 'row-reverse' },
-  headingRow: {
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: spacing.xs
-  },
-  stat: { alignItems: 'baseline', flexWrap: 'wrap', gap: spacing.xs },
-  panelTitle: { fontSize: 16, flexGrow: 1, flexBasis: 150 },
-  badge: {
-    borderRadius: spacing.sm,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2
-  },
-  badgeText: { fontSize: 11, lineHeight: 18 },
-  row: {
-    alignItems: 'baseline',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
-    justifyContent: 'space-between',
-    paddingVertical: spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth
-  },
-  rowLabel: { flexShrink: 1 },
-  actions: { flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm },
-  action: {
-    flexGrow: 1,
-    flexBasis: 120,
-    minHeight: minTouchTarget,
-    paddingVertical: spacing.xs,
-    paddingHorizontal: spacing.sm,
-    borderRadius: spacing.md
-  },
-  controlLabel: { fontSize: 13, lineHeight: 21 },
   disclosure: {
     alignItems: 'center',
     alignSelf: 'stretch',
     minHeight: 64,
-    gap: spacing.md,
+    gap: spacing.sm,
     paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.sm
+    paddingHorizontal: spacing.sm,
+    borderRadius: radius.control
   },
   disclosureLabel: { flex: 1, fontSize: 16, lineHeight: 25 },
-  chevronUp: { transform: [{ rotate: '180deg' }] },
-  stack: { gap: spacing.xs },
-  breakdown: { padding: spacing.sm, borderRadius: spacing.md, gap: spacing.xs }
+  chevronUp: { transform: [{ rotate: '180deg' }] }
 });

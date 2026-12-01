@@ -30,6 +30,7 @@ import { MANUAL_TRANSACTION_DRAFT_ID } from './manual-transaction-draft';
 import { TransactionForm } from './TransactionForm';
 import AddRoute from '../../../app/(tabs)/add';
 import RepaymentRoute from '@app/accounts/[id]/repayment';
+import PurchaseRoute from '@app/accounts/[id]/purchase';
 import { CoreFinanceError } from '@/services/contracts/core-finance-service';
 import { CoreFinanceRepository } from '@/storage/core-finance-repository';
 import { transactionInputSchema } from '@/domain/core-finance';
@@ -1361,6 +1362,82 @@ const repaymentCard = {
   status: 'active' as const
 };
 
+function renderPurchase(card = repaymentCard, categories = fixtureCategories) {
+  const accounts = [...fixtureAccounts, card];
+  jest.mocked(useLocalSearchParams).mockReturnValue({ id: card.id });
+  jest.mocked(coreFinanceService.listAccounts).mockResolvedValue(accounts);
+  jest.mocked(coreFinanceService.listCategories).mockResolvedValue(categories);
+  return renderWithQueryData(<PurchaseRoute />, [
+    [coreFinanceKeys.accounts(false), accounts],
+    [coreFinanceKeys.categories(false), categories]
+  ]);
+}
+
+it('records a categorized expense on the fixed card and opens its receipt after one submission', async () => {
+  jest.mocked(coreFinanceService.createTransaction).mockResolvedValue({
+    value: fixtureTransactions[0], affectedScopes: []
+  });
+  renderPurchase();
+  const cardIdentity = await screen.findByLabelText('Using card, Repayment card');
+  expect(cardIdentity).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Using card, Repayment card' })).toBeNull();
+  expect(screen.queryByTestId('transaction-edit-type-selector')).toBeNull();
+  fireEvent.changeText(screen.getByLabelText('Amount'), '48.75');
+  fireEvent.changeText(screen.getByLabelText('Description'), 'Groceries');
+  fireEvent.press(screen.getByLabelText('Category, Shopping'));
+  await waitFor(() => expect(router.push).toHaveBeenCalled());
+  const categoryRoute = jest.mocked(router.push).mock.calls.at(-1)![0] as unknown as {
+    params: { requestId: string };
+  };
+  act(() => completeCategorySelection(categoryRoute.params.requestId, 'food'));
+  expect(await screen.findByLabelText('Category, Food')).toBeOnTheScreen();
+  const save = screen.getByRole('button', { name: 'Record purchase' });
+  act(() => {
+    fireEvent.press(save);
+    fireEvent.press(save);
+  });
+  await waitFor(() => expect(router.replace).toHaveBeenCalledWith({
+    pathname: '/accounts/[id]/receipt',
+    params: { id: repaymentCard.id, transactionId: fixtureTransactions[0].id }
+  }));
+  expect(coreFinanceService.createTransaction).toHaveBeenCalledTimes(1);
+  expect(coreFinanceService.createTransaction).toHaveBeenCalledWith(
+    expect.objectContaining({
+      type: 'expense', amountMinor: 4875, accountId: repaymentCard.id, currencyCode: 'SAR',
+      categoryId: 'food', destinationAccountId: null, title: 'Groceries'
+    }), expect.any(String)
+  );
+  const draftId = `${MANUAL_TRANSACTION_DRAFT_ID}:card-purchase:${repaymentCard.id}`;
+  expect(coreFinanceService.loadDraft).toHaveBeenCalledWith(draftId);
+  expect(coreFinanceService.saveDraft).toHaveBeenCalledWith(expect.objectContaining({ id: draftId, accountId: repaymentCard.id }));
+  expect(coreFinanceService.discardDraft).toHaveBeenCalledWith(draftId);
+  expect(coreFinanceService.loadDraft).not.toHaveBeenCalledWith(MANUAL_TRANSACTION_DRAFT_ID);
+});
+
+it('keeps the purchase category required when there is no default expense category', async () => {
+  renderPurchase(repaymentCard, []);
+  fireEvent.changeText(await screen.findByLabelText('Amount'), '10');
+  fireEvent.changeText(screen.getByLabelText('Description'), 'Groceries');
+  fireEvent.press(screen.getByRole('button', { name: 'Record purchase' }));
+  expect(await screen.findByText(translate('coreFinance.validation.required'))).toBeOnTheScreen();
+  expect(coreFinanceService.createTransaction).not.toHaveBeenCalled();
+});
+
+it('closes a blank purchase straight to the card without affecting other drafts', async () => {
+  renderPurchase();
+  fireEvent.press(await screen.findByLabelText('Close'));
+  await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith('/accounts/account-card-payment'));
+  expect(coreFinanceService.saveDraft).not.toHaveBeenCalled();
+  expect(coreFinanceService.discardDraft).not.toHaveBeenCalled();
+});
+
+it('disables card purchase for an account that is no longer a credit card', async () => {
+  renderPurchase({ ...repaymentCard, type: 'bank' });
+  expect(await screen.findByText(translate('coreFinance.cardPurchase.unavailable'))).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Record purchase' })).toBeDisabled();
+  expect(coreFinanceService.createTransaction).not.toHaveBeenCalled();
+});
+
 function renderRepayment(accounts = [...fixtureAccounts, repaymentCard], companion?: React.ReactNode) {
   jest.mocked(coreFinanceService.listAccounts).mockResolvedValue(accounts);
   jest.mocked(useLocalSearchParams).mockReturnValue({ id: repaymentCard.id });
@@ -1389,7 +1466,7 @@ it.each([
   expect(coreFinanceService.loadDraft).toHaveBeenCalledWith(MANUAL_TRANSACTION_DRAFT_ID);
 });
 
-it('reviews a card repayment before posting to the fixed card and returns to its detail', async () => {
+it('reviews a card repayment before posting to the fixed card and opens its receipt', async () => {
   jest.mocked(coreFinanceService.createTransaction).mockResolvedValue({
     value: fixtureTransactions[0],
     affectedScopes: []
@@ -1423,7 +1500,10 @@ it('reviews a card repayment before posting to the fixed card and returns to its
     fireEvent.press(confirm);
     fireEvent.press(confirm);
   });
-  await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith('/accounts/account-card-payment'));
+  await waitFor(() => expect(router.replace).toHaveBeenCalledWith({
+    pathname: '/accounts/[id]/receipt',
+    params: { id: repaymentCard.id, transactionId: fixtureTransactions[0].id }
+  }));
   expect(coreFinanceService.createTransaction).toHaveBeenCalledTimes(1);
   expect(coreFinanceService.listCategories).not.toHaveBeenCalled();
   expect(coreFinanceService.createTransaction).toHaveBeenCalledWith(
@@ -1563,7 +1643,10 @@ it('shows the saved timezone date in repayment review and keeps the original ins
     const review = await screen.findByTestId('card-repayment-review');
     expect(within(review).getByText('Aug 2, 2026')).toBeTruthy();
     fireEvent.press(within(review).getByText('Confirm payment'));
-    await waitFor(() => expect(router.dismissTo).toHaveBeenCalled());
+  await waitFor(() => expect(router.replace).toHaveBeenCalledWith({
+    pathname: '/accounts/[id]/receipt',
+    params: { id: repaymentCard.id, transactionId: fixtureTransactions[0].id }
+  }));
     expect(coreFinanceService.createTransaction).toHaveBeenCalledWith(
       expect.objectContaining({ occurredAt }), expect.any(String)
     );
@@ -1620,7 +1703,10 @@ it('retries the exact confirmed card payment when its response was lost', async 
   await screen.findByText(translate('coreFinance.manual.uncertain'));
   expect(screen.getByLabelText('Amount')).toHaveProp('editable', false);
   fireEvent.press(screen.getByLabelText('Save transaction'));
-  await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith('/accounts/account-card-payment'));
+  await waitFor(() => expect(router.replace).toHaveBeenCalledWith({
+    pathname: '/accounts/[id]/receipt',
+    params: { id: repaymentCard.id, transactionId: fixtureTransactions[0].id }
+  }));
   const requests = jest.mocked(coreFinanceService.createTransaction).mock.calls;
   expect(requests).toHaveLength(2);
   expect(requests[1]).toEqual(requests[0]);

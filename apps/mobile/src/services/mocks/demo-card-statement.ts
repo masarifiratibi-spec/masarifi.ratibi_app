@@ -94,35 +94,33 @@ export function withDemoStatement<T extends CoreFinanceService>(
   service: T,
   repository: CoreFinanceRepository
 ): T {
-  let lastSignature = '';
-  let revision = 0;
+  const versions = new Map<string, { signature: string; revision: number }>();
   async function read(id: string) {
-    if (id !== exampleId) throw new CoreFinanceError('offline');
     const account = await service.getAccount(id);
+    if (account.type !== 'credit_card') throw new CoreFinanceError('offline');
     const entries = repository
       .allTransactions()
       .filter((row) => row.accountId === id || row.destinationAccountId === id);
     // Only model the example's purchases and ordinary incoming repayments.
     // Other operations require the authoritative ledger reader.
-    const unsupported =
-      account.type !== 'credit_card' ||
-      account.openingBalanceMinor !== 0 ||
-      entries.some(
-        (row) =>
-          row.status !== 'posted' ||
-          row.deletedAt !== null ||
-          row.feeMinor !== 0 ||
-          row.originalTransactionId !== null ||
-          !(
-            row.type === 'expense' ||
-            (row.type === 'transfer' && row.destinationAccountId === id)
-          )
-      );
+    const unsupported = entries.some(
+      (row) =>
+        row.status !== 'posted' ||
+        row.deletedAt !== null ||
+        row.feeMinor !== 0 ||
+        row.originalTransactionId !== null ||
+        !(
+          row.type === 'expense' ||
+          (row.type === 'transfer' && row.destinationAccountId === id)
+        )
+    );
     const signature = JSON.stringify([account, entries]);
-    if (lastSignature !== signature) {
-      lastSignature = signature;
-      revision = Math.max(Date.now(), revision + 1);
-    }
+    const previous = versions.get(id);
+    const revision =
+      previous?.signature === signature
+        ? previous.revision
+        : Math.max(Date.now(), (previous?.revision ?? 0) + 1);
+    versions.set(id, { signature, revision });
     return {
       account,
       unsupported,
@@ -176,16 +174,16 @@ export function withDemoStatement<T extends CoreFinanceService>(
         };
       }
       const posted = rows.filter((row) => row.occurredAt <= now);
-      const sum = (entries: typeof posted) => {
+      const sum = (entries: typeof posted, opening = 0) => {
         const total = entries.reduce(
           (value, row) => value + BigInt(row.statementSignedMinor),
-          0n
+          BigInt(opening)
         );
         if (!Number.isSafeInteger(Number(total)))
           throw new CoreFinanceError('validation');
         return Number(total);
       };
-      const signed = sum(posted);
+      const signed = sum(posted, account.openingBalanceMinor);
       const debt = Math.max(0, -signed);
       const limit = account.creditLimitMinor;
       const available = limit === null ? null : Math.max(0, limit + signed);
@@ -215,7 +213,10 @@ export function withDemoStatement<T extends CoreFinanceService>(
         };
       const closed = Math.max(
         0,
-        -sum(posted.filter((row) => row.occurredAt < period.cutoff))
+        -sum(
+          posted.filter((row) => row.occurredAt < period.cutoff),
+          account.openingBalanceMinor
+        )
       );
       const next = posted.filter((row) => row.occurredAt >= period.cutoff);
       const repayments = Math.min(
@@ -238,9 +239,13 @@ export function withDemoStatement<T extends CoreFinanceService>(
           periodEndExclusive: new Date(period.cutoff).toISOString(),
           dueDate: period.dueDate,
           signedCarryoverMinor: sum(
-            posted.filter((row) => row.occurredAt < period.start)
+            posted.filter((row) => row.occurredAt < period.start),
+            account.createdAt < period.start ? account.openingBalanceMinor : 0
           ),
-          signedOpeningInPeriodMinor: 0,
+          signedOpeningInPeriodMinor:
+            account.createdAt === period.start
+              ? account.openingBalanceMinor
+              : 0,
           closingDebtMinor: closed,
           repaymentsAppliedMinor: repayments,
           otherCreditsAppliedMinor: 0,

@@ -25,7 +25,10 @@ export default function NewAccountRoute() {
   return (
     <AccountForm
       initialType={selectedType}
-      onBack={() => setSelectedType(null)}
+      directCardCreation={selectedType === 'credit_card'}
+      onBack={() =>
+        params.type === 'credit_card' ? router.back() : setSelectedType(null)
+      }
     />
   );
 }

@@ -415,6 +415,42 @@ it('keeps merge effects visible through the service', async () => {
   ).toBe(false);
 });
 
+it('keeps a new demo card incomplete until a full cycle closes and applies a single subsequent payment', async () => {
+  const clock = jest.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 11, 2, 12));
+  try {
+    const demo = createDemoCoreFinanceService('ar');
+    const template = await demo.getAccount('demo-statement-card');
+    const { value: card } = await demo.createAccount({
+      ...template, name: 'Journey fixture', lastFour: '1234', creditLimitMinor: 600000,
+      openingBalanceMinor: 0, minimumPaymentMinor: null
+    });
+    await expect(demo.getCreditCardStatement(card.id)).resolves.toMatchObject({
+      status: 'incomplete', reason: 'insufficient_history', debtMinor: 0
+    });
+    const category = (await demo.listCategories()).find((item) => item.financialType === 'expense');
+    if (!category) throw new Error('Missing expense fixture');
+    clock.mockReturnValue(Date.UTC(2026, 11, 12, 12));
+    await demo.createTransaction({
+      type: 'expense', title: 'Journey purchase', amountMinor: 25000, currencyCode: 'SAR',
+      accountId: card.id, categoryId: category.id, occurredAt: Date.now()
+    }, 'journey-purchase');
+    clock.mockReturnValue(Date.UTC(2027, 0, 6, 12));
+    await expect(demo.getCreditCardStatement(card.id)).resolves.toMatchObject({
+      status: 'available', statement: { closingDate: '2027-01-05', remainingDueMinor: 25000 }
+    });
+    await demo.createTransaction({
+      type: 'transfer', title: 'Journey payment', amountMinor: 10000, currencyCode: 'SAR',
+      accountId: 'account-default', destinationAccountId: card.id, occurredAt: Date.now()
+    }, 'journey-payment');
+    await expect(demo.getCreditCardStatement(card.id)).resolves.toMatchObject({
+      debtMinor: 15000, estimatedAvailableMinor: 585000,
+      statement: { repaymentsAppliedMinor: 10000, remainingDueMinor: 15000 }
+    });
+  } finally {
+    clock.mockRestore();
+  }
+});
+
 it('shows the example statement from recorded purchases and refreshes after repayment', async () => {
   const demo = createDemoCoreFinanceService('ar');
   const id = 'demo-statement-card';
@@ -453,7 +489,7 @@ it('shows the example statement from recorded purchases and refreshes after repa
     accountId: id, from: first.statement.nextPeriodStartInclusive, asOf: updated.calculatedAt
   });
   expect(page.items.map((row) => row.statementSignedMinor).sort((a, b) => a - b)).toEqual([-80_000, 10_000]);
-  await expect(demo.getCreditCardStatement('demo-account-card')).rejects.toMatchObject({ code: 'offline' });
+  await expect(demo.getCreditCardStatement('demo-account-card')).resolves.toMatchObject({ status: 'unavailable', reason: 'missing_terms' });
   const card = await demo.getAccount(id);
   await demo.updateAccount(id, { ...card, statementDay: null });
   await expect(demo.getCreditCardStatement(id)).resolves.toMatchObject({

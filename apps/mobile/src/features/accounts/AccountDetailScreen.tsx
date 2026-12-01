@@ -1,8 +1,6 @@
-import { normalizeLocalizedNumber } from '@/domain/localized-number';
 import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
 import { hasReadableSnapshot } from '@/services/read-snapshot';
-import { parseUserAmountToMinor as parseAmountToMinor } from '@/domain/user-amount';
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Alert,
   PixelRatio,
@@ -18,9 +16,11 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
-import { FormField } from '@/design-system/components/forms/FormField';
 import { StateView } from '@/design-system/components/feedback/StateView';
-import { BrandedScreenHeader } from '@/design-system/components/navigation/AppNavigation';
+import {
+  AppBar,
+  BrandedScreenHeader
+} from '@/design-system/components/navigation/AppNavigation';
 import {
   iosTextLayoutStyle,
   layoutDirectionStyle,
@@ -34,7 +34,6 @@ import {
   supportsAutomaticTrackingAccountType,
   type Transaction
 } from '@/domain/core-finance';
-import { calculateCreditCardPayoff } from '@/domain/credit-card-payoff';
 import {
   invalidateCoreFinanceScopes,
   useAccount,
@@ -53,32 +52,41 @@ import { formatFinancialDisplayValue } from '@/utils/format-financial-value';
 import { projectAccount } from './account-presentation';
 import {
   CardActionRow,
-  CreditCardOverview,
   CreditCardStatementSection
 } from './CreditCardStatementSection';
 
-export function AccountDetailScreen({ id }: { id: string }) {
+import { CardBankOverview } from './CardBankOverview';
+import { CardPayoffCalculator } from './CardPayoffCalculator';
+import { CardAmount } from './CardAmount';
+
+export type CardPage = 'home' | 'identity' | 'calculator' | 'archive';
+
+export function AccountDetailScreen({
+  id,
+  cardPage = 'home'
+}: {
+  id: string;
+  cardPage?: CardPage;
+}) {
   const client = useQueryClient();
   const [working, setWorking] = useState(false);
   const [actionError, setActionError] = useState<string>();
-  const [payoffBalance, setPayoffBalance] = useState('');
-  const [payoffRate, setPayoffRate] = useState('');
-  const [payoffPayment, setPayoffPayment] = useState('');
-  const [payoffResult, setPayoffResult] = useState<string>();
-  const [cardSettingsOpen, setCardSettingsOpen] = useState(false);
-  const [calculatorOpen, setCalculatorOpen] = useState(false);
-  const scroll = useRef<ScrollView>(null);
-  const settingsTop = useRef(0);
   const account = useAccount(id);
   const statement = useCreditCardStatement(
     id,
-    account.data?.type === 'credit_card'
+    account.data?.type === 'credit_card' &&
+      (cardPage === 'home' || cardPage === 'calculator')
   );
   const balances = useAccountBalances(true);
-  const activity = useTransactions({
-    ...emptyTransactionFilters,
-    accountIds: [id]
-  });
+  const activity = useTransactions(
+    {
+      ...emptyTransactionFilters,
+      accountIds: [id]
+    },
+    Boolean(
+      account.data && account.data.type !== 'credit_card' && cardPage === 'home'
+    )
+  );
   const hideBalances = usePreferenceStore((state) => state.hideBalances);
   const locale = usePreferenceStore((state) => state.locale);
   const direction = usePreferenceStore((state) => state.direction);
@@ -113,7 +121,7 @@ export function AccountDetailScreen({ id }: { id: string }) {
     );
   if (
     (account.isError && !hasReadableSnapshot(account)) ||
-    (balances.isError && !hasReadableSnapshot(balances))
+    (cardPage === 'home' && balances.isError && !hasReadableSnapshot(balances))
   )
     return (
       <StateView
@@ -126,7 +134,10 @@ export function AccountDetailScreen({ id }: { id: string }) {
         }}
       />
     );
-  if (!account.data)
+  if (
+    !account.data ||
+    (cardPage !== 'home' && account.data.type !== 'credit_card')
+  )
     return (
       <StateView
         state="error"
@@ -158,7 +169,25 @@ export function AccountDetailScreen({ id }: { id: string }) {
     value.status === 'archived'
       ? translate('coreFinance.accounts.restore')
       : translate('coreFinance.accounts.archive');
-  const runArchiveAction = () => {
+  const performArchive = async () => {
+    if (working || value.status === 'closed') return;
+    setWorking(true);
+    setActionError(undefined);
+    try {
+      const result =
+        value.status === 'archived'
+          ? await coreFinanceService.restoreAccount(id)
+          : await coreFinanceService.archiveAccount(id);
+      await invalidateCoreFinanceScopes(client, result.affectedScopes);
+      if (value.type === 'credit_card') router.dismissTo('/accounts');
+      else router.replace('/accounts');
+    } catch {
+      setActionError(translate('coreFinance.state.error'));
+    } finally {
+      setWorking(false);
+    }
+  };
+  const runArchiveAction = () =>
     Alert.alert(
       archiveLabel,
       translateDynamic('coreFinance.accounts.archiveConfirmNamed', {
@@ -169,70 +198,10 @@ export function AccountDetailScreen({ id }: { id: string }) {
         {
           text: archiveLabel,
           style: value.status === 'archived' ? 'default' : 'destructive',
-          onPress: () => {
-            void (async () => {
-              setWorking(true);
-              setActionError(undefined);
-              try {
-                const result =
-                  value.status === 'archived'
-                    ? await coreFinanceService.restoreAccount(id)
-                    : await coreFinanceService.archiveAccount(id);
-                await invalidateCoreFinanceScopes(
-                  client,
-                  result.affectedScopes
-                );
-                router.replace('/accounts');
-              } catch {
-                setActionError(translate('coreFinance.state.error'));
-              } finally {
-                setWorking(false);
-              }
-            })();
-          }
+          onPress: () => void performArchive()
         }
       ]
     );
-  };
-  const calculatePayoff = () => {
-    const balanceMinor = parseAmountToMinor(payoffBalance, value.currencyCode);
-    const paymentMinor = parseAmountToMinor(payoffPayment, value.currencyCode);
-    const normalizedRate = normalizeLocalizedNumber(payoffRate).trim();
-    const rate = /^\d+$/.test(normalizedRate) ? Number(normalizedRate) : NaN;
-    if (
-      balanceMinor === null ||
-      balanceMinor < 0 ||
-      paymentMinor === null ||
-      paymentMinor <= 0 ||
-      !Number.isSafeInteger(rate) ||
-      rate < 0 ||
-      rate > 10_000
-    ) {
-      setPayoffResult(translate('coreFinance.validation.invalid'));
-      return;
-    }
-    const input = {
-      balanceMinor: BigInt(balanceMinor),
-      monthlyInterestRateBasisPoints: BigInt(rate),
-      paymentMinor: BigInt(paymentMinor)
-    };
-    try {
-      const result = calculateCreditCardPayoff(input);
-      setPayoffResult(
-        result.status === 'payoff'
-          ? translateDynamic('coreFinance.accounts.payoff.months', {
-              months: result.months
-            })
-          : translate(
-              result.reason === 'payment_not_above_interest'
-                ? 'coreFinance.accounts.payoff.paymentNotAboveInterest'
-                : 'coreFinance.accounts.payoff.monthLimitExceeded'
-            )
-      );
-    } catch {
-      setPayoffResult(translate('coreFinance.state.error'));
-    }
-  };
   const isRtl = direction === 'rtl';
   const recentTransactions = (activity.data?.items ?? []) as Transaction[];
   const trackingLabel = supportsAutomaticTrackingAccountType(value.type)
@@ -243,91 +212,274 @@ export function AccountDetailScreen({ id }: { id: string }) {
       )
     : null;
   const isCreditCard = value.type === 'credit_card';
-  const readableStatement = hasReadableSnapshot(statement)
-    ? statement.data
-    : undefined;
+  const readableStatement =
+    hasReadableSnapshot(statement) && statement.data?.accountId === id
+      ? statement.data
+      : undefined;
   const accountEdit = () => router.push(`/accounts/${id}/edit`);
   const accountIdentity = `${translate(
     `coreFinance.accountType.${value.type}` as never
   )} · ${presentation.identityLine}`;
-  return (
-    <ScrollView
-      ref={scroll}
-      contentContainerStyle={{
-        backgroundColor: theme.colors.surfaces.page,
-        minHeight: '100%'
-      }}
-    >
-      {!isCreditCard ? (
-        <BrandedScreenHeader
-          compact
+  if (isCreditCard) {
+    const goIdentity = () =>
+      router.push({ pathname: '/accounts/[id]/identity', params: { id } });
+    const title =
+      cardPage === 'home'
+        ? translate('coreFinance.accounts.journey.myCard')
+        : cardPage === 'identity'
+          ? translate('coreFinance.accounts.setup.cardBasics')
+          : cardPage === 'calculator'
+            ? translate('coreFinance.accounts.payoff.title')
+            : archiveLabel;
+    const parent =
+      cardPage === 'home'
+        ? '/accounts'
+        : cardPage === 'identity'
+          ? `/accounts/${id}`
+          : `/accounts/${id}/identity`;
+    const signed = readableStatement
+      ? readableStatement.signedConfirmedMinor
+      : presentation.balanceMinor;
+    const rowMoney = (n: number | null) => (
+      <CardAmount
+        amount={n}
+        hidden={hidden}
+        currencyCode={value.currencyCode}
+      />
+    );
+    return (
+      <ScrollView
+        key={id + cardPage}
+        contentContainerStyle={[
+          styles.cardPage,
+          { backgroundColor: theme.colors.surfaces.page }
+        ]}
+      >
+        <AppBar
+          title={title}
           direction={direction}
-          subtitle={accountIdentity}
-          testID="account-detail-masthead"
-          title={value.name}
-          titleTestID="account-detail-masthead-title"
+          onBack={() =>
+            router.dismissTo(parent as `/accounts/${string}` | '/accounts')
+          }
         />
-      ) : null}
-      <View style={[styles.content, isCreditCard && styles.cardContent]}>
-        {isCreditCard ? (
-          <View
-            testID="account-detail-masthead"
-            style={[
-              styles.cardHeader,
-              { flexDirection: isRtl ? 'row-reverse' : 'row' }
-            ]}
-          >
-            <View style={styles.cardIdentity}>
-              <StyledText
-                accessibilityRole="header"
-                testID="account-detail-masthead-title"
-                variant="title"
-                style={[styles.cardName, leadingTextStyle(direction)]}
-              >
-                {value.name}
-              </StyledText>
-              <StyledText
-                variant="caption"
+        <View style={styles.cardContent}>
+          <FinancialRefreshStatus query={account} />
+          {cardPage === 'home' ? (
+            <>
+              <CardBankOverview
+                account={value}
+                statement={readableStatement}
+                projectedBalance={presentation.balanceMinor}
+                hidden={hidden}
+                onIdentity={goIdentity}
+                onTogglePrivacy={
+                  hideBalances ? (hidden ? reveal : reset) : undefined
+                }
+              />
+              <CreditCardStatementSection
+                accountId={id}
+                currencyCode={value.currencyCode}
+                hidden={hidden}
+                query={statement}
+                onEdit={value.status === 'active' ? goIdentity : undefined}
+                onPayment={
+                  value.status === 'active'
+                    ? () =>
+                        router.push({
+                          pathname: '/accounts/[id]/repayment',
+                          params: { id }
+                        })
+                    : undefined
+                }
+              />
+            </>
+          ) : cardPage === 'identity' ? (
+            <>
+              <View
                 style={[
-                  styles.cardSubtitle,
-                  leadingTextStyle(direction),
-                  { color: theme.colors.content.secondary }
+                  styles.creditCardPanel,
+                  {
+                    backgroundColor: theme.colors.surfaces.card,
+                    borderColor: theme.colors.borders.default
+                  }
                 ]}
               >
-                {translate('coreFinance.accountType.credit_card')}
-                {value.lastFour ? ` · \u2066•••• ${value.lastFour}\u2069` : ''}
-              </StyledText>
-            </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ expanded: cardSettingsOpen }}
-              onPress={() => {
-                setCardSettingsOpen(true);
-                scroll.current?.scrollTo({
-                  y: settingsTop.current,
-                  animated: false
-                });
-              }}
+                <TermRow
+                  label={translate('coreFinance.accountType.credit_card')}
+                  value={
+                    value.name +
+                    (value.lastFour
+                      ? ' · \u2066•••• ' + value.lastFour + '\u2069'
+                      : '')
+                  }
+                />
+                <TermRow
+                  label={translate(
+                    'coreFinance.accounts.statement.creditLimit'
+                  )}
+                  value={rowMoney(value.creditLimitMinor)}
+                />
+                <TermRow
+                  label={translate('coreFinance.accounts.setup.statementDay')}
+                  value={String(value.statementDay ?? '—')}
+                />
+                <TermRow
+                  label={translate('coreFinance.accounts.setup.dueDay')}
+                  value={String(value.paymentDueDay ?? '—')}
+                />
+                {value.monthlyInterestRateBasisPoints != null ? (
+                  <TermRow
+                    label={translate(
+                      'coreFinance.accounts.journey.monthlyPercent'
+                    )}
+                    value={
+                      hidden
+                        ? '••••'
+                        : String(value.monthlyInterestRateBasisPoints / 100) +
+                          '%'
+                    }
+                  />
+                ) : null}
+                {value.minimumPaymentMinor != null ? (
+                  <TermRow
+                    label={translate(
+                      'coreFinance.accounts.setup.minimumPayment'
+                    )}
+                    value={rowMoney(value.minimumPaymentMinor)}
+                  />
+                ) : null}
+                {trackingLabel ? (
+                  <StyledText
+                    variant="caption"
+                    style={leadingTextStyle(direction)}
+                  >
+                    {trackingLabel}
+                  </StyledText>
+                ) : null}
+              </View>
+              {value.status !== 'closed' ? (
+                <CardActionRow
+                  icon="edit"
+                  label={translate('coreFinance.accounts.statement.editCard')}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/accounts/[id]/edit',
+                      params: { id, from: 'identity' }
+                    })
+                  }
+                />
+              ) : null}
+              <CardActionRow
+                icon="reports"
+                label={translate('coreFinance.accounts.payoff.title')}
+                onPress={() =>
+                  router.push({
+                    pathname: '/accounts/[id]/calculator',
+                    params: { id }
+                  })
+                }
+              />
+              {value.status !== 'closed' ? (
+                <CardActionRow
+                  icon={value.status === 'archived' ? 'wallet' : 'trash'}
+                  label={archiveLabel}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/accounts/[id]/archive',
+                      params: { id }
+                    })
+                  }
+                />
+              ) : null}
+            </>
+          ) : cardPage === 'calculator' ? (
+            <View
               style={[
-                styles.settingsButton,
+                styles.creditCardPanel,
                 {
                   backgroundColor: theme.colors.surfaces.card,
                   borderColor: theme.colors.borders.default
                 }
               ]}
             >
-              <StyledText
-                variant="subtitle"
-                style={[
-                  styles.settingsLabel,
-                  { color: theme.colors.content.link }
-                ]}
-              >
-                {translate('coreFinance.accounts.statement.headerSettings')}
+              {hidden ? (
+                <>
+                  <StyledText>
+                    {translate(
+                      'coreFinance.accounts.statement.revealForPayoff'
+                    )}
+                  </StyledText>
+                  <ActionButton
+                    label={translate(
+                      'coreFinance.accounts.statement.revealAmounts'
+                    )}
+                    onPress={reveal}
+                  />
+                </>
+              ) : (
+                <CardPayoffCalculator
+                  key={id}
+                  account={value}
+                  debt={signed === null ? null : Math.max(0, -signed)}
+                />
+              )}
+            </View>
+          ) : value.status === 'closed' ? (
+            <StyledText>{translate('coreFinance.accounts.closed')}</StyledText>
+          ) : (
+            <>
+              <StyledText style={leadingTextStyle(direction)}>
+                {translateDynamic(
+                  value.status === 'archived'
+                    ? 'coreFinance.accounts.journey.restoreHint'
+                    : 'coreFinance.accounts.journey.archiveHint',
+                  { name: value.name }
+                )}
               </StyledText>
-            </Pressable>
-          </View>
-        ) : null}
+              <ActionButton
+                label={archiveLabel}
+                variant={
+                  value.status === 'archived' ? 'primary' : 'destructive'
+                }
+                onPress={() => void performArchive()}
+                loading={working}
+              />
+              <ActionButton
+                label={translate('coreFinance.cancel')}
+                variant="secondary"
+                disabled={working}
+                onPress={() =>
+                  router.dismissTo({
+                    pathname: '/accounts/[id]/identity',
+                    params: { id }
+                  })
+                }
+              />
+              {actionError ? (
+                <StyledText accessibilityRole="alert">{actionError}</StyledText>
+              ) : null}
+            </>
+          )}
+        </View>
+      </ScrollView>
+    );
+  }
+  return (
+    <ScrollView
+      contentContainerStyle={{
+        backgroundColor: theme.colors.surfaces.page,
+        minHeight: '100%'
+      }}
+    >
+      <BrandedScreenHeader
+        compact
+        direction={direction}
+        subtitle={accountIdentity}
+        testID="account-detail-masthead"
+        title={value.name}
+        titleTestID="account-detail-masthead-title"
+      />
+      <View style={styles.content}>
         <FinancialRefreshStatus
           query={{
             dataUpdatedAt: Math.min(
@@ -338,246 +490,57 @@ export function AccountDetailScreen({ id }: { id: string }) {
             isError: account.isError || balances.isError
           }}
         />
-        {isCreditCard ? (
-          <>
-            <CreditCardOverview
-              response={readableStatement}
-              projectedBalance={presentation.balanceMinor}
-              currencyCode={value.currencyCode}
-              hidden={hidden}
-              onTogglePrivacy={
-                hideBalances ? (hidden ? reveal : reset) : undefined
-              }
-              configuredLimit={value.creditLimitMinor}
-            />
-            <CreditCardStatementSection
-              accountId={id}
-              currencyCode={value.currencyCode}
-              hidden={hidden}
-              query={statement}
-              onEdit={value.status === 'active' ? accountEdit : undefined}
-              onPayment={
-                value.status === 'active'
-                  ? () =>
-                      router.push({
-                        pathname: '/accounts/[id]/repayment',
-                        params: { id }
-                      })
-                  : undefined
-              }
-            />
-          </>
-        ) : (
-          <View
-            testID="account-detail-hero"
-            accessibilityLabel={[
-              balanceDisplay.accessibilityLabel,
-              trackingLabel
-            ]
-              .filter(Boolean)
-              .join(', ')}
-            style={styles.hero}
-          >
-            <View style={styles.heroOrbit} />
-            <Text
-              style={[
-                styles.heroLabel,
-                {
-                  fontFamily: editorialFontFamilyForLocale(locale, 400),
-                  textAlign: isRtl ? 'right' : 'left',
-                  writingDirection: direction
-                },
-                iosTextLayoutStyle(direction, styles.heroLabel)
-              ]}
-            >
-              {translate('coreFinance.accounts.balanceCurrent')}
-            </Text>
-            <Text
-              testID="financial-pulse-statement"
-              adjustsFontSizeToFit={!largeText}
-              minimumFontScale={0.72}
-              numberOfLines={largeText ? 2 : 1}
-              style={[
-                styles.heroAmount,
-                {
-                  fontFamily: editorialFontFamilyForLocale('en', 700),
-                  textAlign: isRtl ? 'right' : 'left'
-                },
-                iosTextLayoutStyle(direction, styles.heroAmount)
-              ]}
-            >
-              {balanceDisplay.text.replace(/[\u2066\u2069]/g, '')}
-            </Text>
-            <Text
-              style={[
-                styles.heroNote,
-                {
-                  fontFamily: editorialFontFamilyForLocale(locale, 400),
-                  textAlign: isRtl ? 'right' : 'left',
-                  writingDirection: direction
-                },
-                iosTextLayoutStyle(direction, styles.heroNote)
-              ]}
-            >
-              {translate('coreFinance.accounts.balanceCalculated')}
-            </Text>
-          </View>
-        )}
-        {isCreditCard ? (
-          <View
-            onLayout={(event) => {
-              settingsTop.current = event.nativeEvent.layout.y;
-            }}
+        <View
+          testID="account-detail-hero"
+          accessibilityLabel={[balanceDisplay.accessibilityLabel, trackingLabel]
+            .filter(Boolean)
+            .join(', ')}
+          style={styles.hero}
+        >
+          <View style={styles.heroOrbit} />
+          <Text
             style={[
-              styles.creditCardPanel,
+              styles.heroLabel,
               {
-                backgroundColor: theme.colors.surfaces.card,
-                borderColor: theme.colors.borders.default
-              }
+                fontFamily: editorialFontFamilyForLocale(locale, 400),
+                textAlign: isRtl ? 'right' : 'left',
+                writingDirection: direction
+              },
+              iosTextLayoutStyle(direction, styles.heroLabel)
             ]}
           >
-            <CardActionRow
-              icon="settings"
-              label={translate('coreFinance.accounts.statement.settings')}
-              expanded={cardSettingsOpen}
-              onPress={() => setCardSettingsOpen(!cardSettingsOpen)}
-            />
-            {cardSettingsOpen ? (
-              <>
-                {trackingLabel ? (
-                  <StyledText variant="caption">{trackingLabel}</StyledText>
-                ) : null}
-                {value.creditLimitMinor !== null ? (
-                  <TermRow
-                    label={translate(
-                      'coreFinance.accounts.statement.creditLimit'
-                    )}
-                    value={
-                      formatFinancialDisplayValue({
-                        minorUnits: value.creditLimitMinor,
-                        currencyCode: value.currencyCode,
-                        locale,
-                        sign: 'none',
-                        state: hidden ? 'hidden' : 'confirmed'
-                      }).text
-                    }
-                  />
-                ) : null}
-                {value.statementDay !== null ? (
-                  <TermRow
-                    label={translate('coreFinance.accounts.setup.statementDay')}
-                    value={String(value.statementDay)}
-                  />
-                ) : null}
-                {value.paymentDueDay !== null ? (
-                  <TermRow
-                    label={translate('coreFinance.accounts.setup.dueDay')}
-                    value={String(value.paymentDueDay)}
-                  />
-                ) : null}
-                {value.monthlyInterestRateBasisPoints !== null ? (
-                  <TermRow
-                    label={translate(
-                      'coreFinance.accounts.setup.monthlyInterestBasisPoints'
-                    )}
-                    value={String(value.monthlyInterestRateBasisPoints)}
-                  />
-                ) : null}
-                {value.minimumPaymentMinor !== null ? (
-                  <TermRow
-                    label={translate(
-                      'coreFinance.accounts.setup.minimumPayment'
-                    )}
-                    value={
-                      formatFinancialDisplayValue({
-                        minorUnits: value.minimumPaymentMinor,
-                        currencyCode: value.currencyCode,
-                        locale,
-                        sign: 'none',
-                        state: hidden ? 'hidden' : 'confirmed'
-                      }).text
-                    }
-                  />
-                ) : null}
-                {hidden ? (
-                  <StyledText variant="caption">
-                    {translate(
-                      'coreFinance.accounts.statement.revealForPayoff'
-                    )}
-                  </StyledText>
-                ) : (
-                  <>
-                    <CardActionRow
-                      icon="reports"
-                      label={translate('coreFinance.accounts.payoff.title')}
-                      expanded={calculatorOpen}
-                      onPress={() => setCalculatorOpen(!calculatorOpen)}
-                    />
-                    {calculatorOpen ? (
-                      <>
-                        <FormField
-                          label={translate(
-                            'coreFinance.accounts.payoff.balance'
-                          )}
-                          value={payoffBalance}
-                          onChangeText={(text) => {
-                            setPayoffBalance(text);
-                            setPayoffResult(undefined);
-                          }}
-                          variant="amount"
-                        />
-                        <FormField
-                          label={translate(
-                            'coreFinance.accounts.payoff.rateBasisPoints'
-                          )}
-                          value={payoffRate}
-                          onChangeText={(text) => {
-                            setPayoffRate(text);
-                            setPayoffResult(undefined);
-                          }}
-                          helperText={translate(
-                            'coreFinance.accounts.payoff.rateExample'
-                          )}
-                          keyboardType="number-pad"
-                        />
-                        <FormField
-                          label={translate(
-                            'coreFinance.accounts.payoff.payment'
-                          )}
-                          value={payoffPayment}
-                          onChangeText={(text) => {
-                            setPayoffPayment(text);
-                            setPayoffResult(undefined);
-                          }}
-                          variant="amount"
-                        />
-                        <ActionButton
-                          label={translate(
-                            'coreFinance.accounts.payoff.calculate'
-                          )}
-                          variant="secondary"
-                          onPress={calculatePayoff}
-                        />
-                        {payoffResult ? (
-                          <StyledText accessibilityLiveRegion="polite">
-                            {payoffResult}
-                          </StyledText>
-                        ) : null}
-                      </>
-                    ) : null}
-                  </>
-                )}
-                {value.status !== 'closed' ? (
-                  <CardActionRow
-                    icon="edit"
-                    label={translate('coreFinance.accounts.statement.editCard')}
-                    onPress={accountEdit}
-                  />
-                ) : null}
-              </>
-            ) : null}
-          </View>
-        ) : null}
+            {translate('coreFinance.accounts.balanceCurrent')}
+          </Text>
+          <Text
+            testID="financial-pulse-statement"
+            adjustsFontSizeToFit={!largeText}
+            minimumFontScale={0.72}
+            numberOfLines={largeText ? 2 : 1}
+            style={[
+              styles.heroAmount,
+              {
+                fontFamily: editorialFontFamilyForLocale('en', 700),
+                textAlign: isRtl ? 'right' : 'left'
+              },
+              iosTextLayoutStyle(direction, styles.heroAmount)
+            ]}
+          >
+            {balanceDisplay.text.replace(/[\u2066\u2069]/g, '')}
+          </Text>
+          <Text
+            style={[
+              styles.heroNote,
+              {
+                fontFamily: editorialFontFamilyForLocale(locale, 400),
+                textAlign: isRtl ? 'right' : 'left',
+                writingDirection: direction
+              },
+              iosTextLayoutStyle(direction, styles.heroNote)
+            ]}
+          >
+            {translate('coreFinance.accounts.balanceCalculated')}
+          </Text>
+        </View>
         <View
           testID="account-detail-activity-header"
           style={[
@@ -660,8 +623,7 @@ export function AccountDetailScreen({ id }: { id: string }) {
                   hidden={hidden}
                   largeText={largeText}
                   sign={
-                    (Platform.OS === 'ios' || isCreditCard) &&
-                    transaction.type === 'transfer'
+                    Platform.OS === 'ios' && transaction.type === 'transfer'
                       ? transaction.accountId === id
                         ? 'negative'
                         : 'positive'
@@ -683,13 +645,11 @@ export function AccountDetailScreen({ id }: { id: string }) {
         ) : null}
         {value.status !== 'closed' ? (
           <View style={styles.actions}>
-            {!isCreditCard ? (
-              <ReferenceAction
-                label={translate('coreFinance.accounts.edit')}
-                kind="primary"
-                onPress={accountEdit}
-              />
-            ) : null}
+            <ReferenceAction
+              label={translate('coreFinance.accounts.edit')}
+              kind="primary"
+              onPress={accountEdit}
+            />
             <ReferenceAction
               label={translate('coreFinance.action.transfer')}
               kind="secondary"
@@ -772,7 +732,7 @@ function ReferenceAction({
   );
 }
 
-function TermRow({ label, value }: { label: string; value: string }) {
+function TermRow({ label, value }: { label: string; value: React.ReactNode }) {
   const direction = usePreferenceStore((state) => state.direction);
   return (
     <View
@@ -784,7 +744,11 @@ function TermRow({ label, value }: { label: string; value: string }) {
       <StyledText variant="caption" style={leadingTextStyle(direction)}>
         {label}
       </StyledText>
-      <StyledText variant="subtitle">{value}</StyledText>
+      {typeof value === 'string' ? (
+        <StyledText variant="subtitle">{value}</StyledText>
+      ) : (
+        value
+      )}
     </View>
   );
 }
@@ -829,15 +793,8 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     marginTop: 8
   },
-  cardContent: { paddingHorizontal: 16, paddingTop: 12 },
-  cardHeader: {
-    ...layoutDirectionStyle('ltr'),
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    marginBottom: 12
-  },
-  cardIdentity: { flex: 1, gap: 2 },
+  cardPage: { minHeight: '100%', paddingBottom: 32 },
+  cardContent: { paddingHorizontal: 20, gap: 8 },
   termRow: {
     ...layoutDirectionStyle('ltr'),
     alignItems: 'baseline',
@@ -848,18 +805,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.sm
   },
-  cardName: { fontSize: 22, lineHeight: 32 },
-  cardSubtitle: { fontSize: 12, lineHeight: 18 },
-  settingsButton: {
-    minHeight: 44,
-    minWidth: 64,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 12
-  },
-  settingsLabel: { fontSize: 13, lineHeight: 20 },
   creditCardPanel: {
     borderWidth: 1,
     borderRadius: 17,

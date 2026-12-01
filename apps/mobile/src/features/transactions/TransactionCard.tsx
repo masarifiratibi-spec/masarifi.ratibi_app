@@ -31,7 +31,10 @@ export function TransactionCard({
   testIDPrefix,
   transaction,
   financialGroup,
-  sign
+  sign,
+  activityLabel,
+  amountAccessibilityLabel,
+  onPress
 }: {
   accountName?: string;
   category?: Category;
@@ -43,6 +46,9 @@ export function TransactionCard({
   transaction: Transaction;
   financialGroup?: 'expense' | 'income';
   sign?: 'negative' | 'positive';
+  activityLabel?: string;
+  amountAccessibilityLabel?: string;
+  onPress?: () => void;
 }) {
   const theme = useTheme();
   const locale = usePreferenceStore((state) => state.locale);
@@ -60,7 +66,7 @@ export function TransactionCard({
     : accountName;
   const visualKey = transaction.categoryId;
   const categoryVisual = resolveCategoryVisual(visualKey, 'category');
-  const categoryLabel = presentation.categoryName ?? translateDynamic(
+  const categoryLabel = activityLabel ?? presentation.categoryName ?? translateDynamic(
     categoryVisual?.labelKey ??
       (transaction.categoryId
         ? `coreFinance.meaning.${presentation.meaning}`
@@ -82,7 +88,8 @@ export function TransactionCard({
         .filter(Boolean)
         .join(', ')}
       accessibilityRole="button"
-      onPress={() => router.push(`/transactions/${transaction.id}`)}
+      accessibilityValue={amountAccessibilityLabel ? { text: amountAccessibilityLabel } : undefined}
+      onPress={onPress ?? (() => router.push(`/transactions/${transaction.id}`))}
       style={({ pressed }) => [
         styles.card,
         fixedHomeCard && styles.fixedHome,

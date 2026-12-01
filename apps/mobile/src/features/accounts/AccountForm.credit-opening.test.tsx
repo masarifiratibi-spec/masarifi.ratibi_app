@@ -37,6 +37,30 @@ function fill(name: Parameters<typeof translate>[0], value: string) {
   fireEvent.changeText(screen.getByLabelText(translate(name)), value);
 }
 
+it('opens a new card with the used amount entered as debt, independently of its credit limit', async () => {
+  const create = jest
+    .spyOn(coreFinanceService, 'createAccount')
+    .mockResolvedValue({
+      value: { ...fixtureAccounts[3], id: 'isolated-card' },
+      affectedScopes: []
+    });
+  renderWithProviders(
+    <AccountForm initialType="credit_card" directCardCreation />
+  );
+  fill('coreFinance.accounts.name', 'Journey card');
+  fill('coreFinance.accounts.setup.creditLimit', '6000');
+  fill('coreFinance.accounts.usedAtSetup', '250');
+  fireEvent.press(screen.getByText(translate('coreFinance.accounts.create')));
+  await waitFor(() =>
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        openingBalanceMinor: -25000,
+        creditLimitMinor: 600000
+      })
+    )
+  );
+});
+
 it.each([
   ['7000', '10000', -300000],
   ['10000', '10000', 0],

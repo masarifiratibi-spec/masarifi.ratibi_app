@@ -4,7 +4,7 @@ import { StateView } from '@/design-system/components/feedback/StateView';
 import { useAccount } from '@/features/core-finance/core-finance-queries';
 import { translate } from '@/localization/i18n';
 export default function EditAccountRoute() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, from } = useLocalSearchParams<{ id: string; from?: string }>();
   const query = useAccount(id ?? '');
   if (query.isLoading)
     return (
@@ -34,5 +34,8 @@ export default function EditAccountRoute() {
   const { AccountForm } =
     // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires
     require('@/features/accounts/AccountForm') as typeof import('@/features/accounts/AccountForm');
-  return <AccountForm account={query.data} />;
+  const backToCard = query.data.type === 'credit_card' && from === 'identity'
+    ? () => router.dismissTo({pathname:'/accounts/[id]/identity', params:{id}})
+    : undefined;
+  return <AccountForm account={query.data} onBack={backToCard} />;
 }

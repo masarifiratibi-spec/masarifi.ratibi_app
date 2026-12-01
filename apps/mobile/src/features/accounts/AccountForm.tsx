@@ -43,10 +43,12 @@ import { useDraftNavigationGuard } from '@/features/shell/useDraftNavigationGuar
 export function AccountForm({
   account,
   initialType = 'bank',
+  directCardCreation = false,
   onBack
 }: {
   account?: Account;
   initialType?: AccountType;
+  directCardCreation?: boolean;
   onBack?: () => void;
 }) {
   const client = useQueryClient();
@@ -61,6 +63,7 @@ export function AccountForm({
   const t = (key: string) => translateDynamic(key, {}, locale);
 
   const [name, setName] = useState(account?.name ?? '');
+  const [moreCardTerms, setMoreCardTerms] = useState(false);
   const [type, setType] = useState<AccountType>(
     account?.type ?? initialType ?? 'bank'
   );
@@ -210,7 +213,7 @@ export function AccountForm({
     let openingBalanceMinor = account
       ? account.openingBalanceMinor
       : parseAmountToMinor(
-          balance.trim() || (isCreditCard ? '' : '0'),
+          balance.trim() || (isCreditCard && !directCardCreation ? '' : '0'),
           currency
         );
     if (!name.trim()) {
@@ -243,7 +246,9 @@ export function AccountForm({
       }
       if (!isEditing) {
         // Available credit includes the unused limit; only the signed balance is owned.
-        openingBalanceMinor -= creditLimitMinor;
+        openingBalanceMinor = directCardCreation
+          ? -openingBalanceMinor || 0
+          : openingBalanceMinor - creditLimitMinor;
       }
     }
 
@@ -265,6 +270,7 @@ export function AccountForm({
       10_000
     );
     if (isCreditCard && parsedMonthlyInterestRateBasisPoints === undefined) {
+      setMoreCardTerms(true);
       setError(translate('coreFinance.validation.invalid'));
       setErrorField('monthlyInterestRateBasisPoints');
       return;
@@ -278,6 +284,7 @@ export function AccountForm({
       minimumPayment.trim() &&
       (minimumPaymentMinor === null || minimumPaymentMinor <= 0)
     ) {
+      setMoreCardTerms(true);
       setError(translate('coreFinance.validation.invalid'));
       setErrorField('minimumPayment');
       return;
@@ -311,7 +318,12 @@ export function AccountForm({
         ? await coreFinanceService.updateAccount(account.id, input)
         : await coreFinanceService.createAccount(input);
       await invalidateCoreFinanceScopes(client, result.affectedScopes);
-      leaveAfterSave(() => router.dismissTo('/accounts'));
+      leaveAfterSave(() => {
+        if (directCardCreation) router.replace(`/accounts/${result.value.id}`);
+        else if (editingCard)
+          router.dismissTo(`/accounts/${result.value.id}/identity`);
+        else router.dismissTo('/accounts');
+      });
     } catch {
       setError(translate('coreFinance.state.error'));
       setErrorField('form');
@@ -388,7 +400,11 @@ export function AccountForm({
                 ? account?.name
                 : isEditing
                   ? t('coreFinance.accounts.edit')
-                  : t('coreFinance.accounts.step2Of2')}
+                  : t(
+                      directCardCreation
+                        ? 'coreFinance.accountType.credit_card'
+                        : 'coreFinance.accounts.step2Of2'
+                    )}
             </Text>
           </View>
         </View>
@@ -423,9 +439,13 @@ export function AccountForm({
                     ? 'coreFinance.accounts.statement.editCard'
                     : 'coreFinance.accounts.edit'
                 )
-              : t('coreFinance.accounts.setup.introTitle')}
+              : t(
+                  directCardCreation
+                    ? 'coreFinance.accounts.addCreditCard'
+                    : 'coreFinance.accounts.setup.introTitle'
+                )}
           </StyledText>
-          {!editingCard ? (
+          {!editingCard && !directCardCreation ? (
             <StyledText
               style={[
                 styles.subTitle,
@@ -442,7 +462,9 @@ export function AccountForm({
         </View>
 
         {/* Selected Account Type Identity Hero */}
-        {!editingCard ? <AccountTypeHeroCard type={type} /> : null}
+        {!editingCard && !directCardCreation ? (
+          <AccountTypeHeroCard type={type} />
+        ) : null}
 
         {/* Form Fields Container */}
         <View style={styles.formContainer}>
@@ -459,10 +481,20 @@ export function AccountForm({
                   : t('coreFinance.accounts.setup.nameExample.bank')
             }
             errorText={errorField === 'name' ? error : undefined}
-            autoFocus={!isEditing}
+            autoFocus={!isEditing && !directCardCreation}
           />
 
           {/* Currency Row */}
+          {directCardCreation ? (
+            <FormField
+              label={t('coreFinance.accounts.setup.lastFour')}
+              value={lastFour}
+              onChangeText={setLastFour}
+              keyboardType="number-pad"
+              maxLength={4}
+              placeholder={t('common.lastFourPlaceholder')}
+            />
+          ) : null}
           <CurrencyRow
             currencyCode={currency}
             editable={!account}
@@ -474,7 +506,11 @@ export function AccountForm({
             <FormField
               label={
                 isCreditCard
-                  ? t('coreFinance.accounts.setup.availableBalance')
+                  ? t(
+                      directCardCreation
+                        ? 'coreFinance.accounts.usedAtSetup'
+                        : 'coreFinance.accounts.setup.availableBalance'
+                    )
                   : t('coreFinance.accounts.openingBalance')
               }
               placeholder={t('common.zeroPlaceholder')}
@@ -520,31 +556,50 @@ export function AccountForm({
                 keyboardType="number-pad"
                 errorText={errorField === 'paymentDueDay' ? error : undefined}
               />
-              <FormField
-                label={t(
-                  'coreFinance.accounts.setup.monthlyInterestBasisPoints'
-                )}
-                value={monthlyInterestRateBasisPoints}
-                onChangeText={setMonthlyInterestRateBasisPoints}
-                keyboardType="number-pad"
-                errorText={
-                  errorField === 'monthlyInterestRateBasisPoints'
-                    ? error
-                    : undefined
-                }
-              />
-              <FormField
-                label={t('coreFinance.accounts.setup.minimumPayment')}
-                value={minimumPayment}
-                onChangeText={setMinimumPayment}
-                variant="amount"
-                errorText={errorField === 'minimumPayment' ? error : undefined}
-              />
+              {directCardCreation ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: moreCardTerms }}
+                  style={{ minHeight: 48, justifyContent: 'center' }}
+                  onPress={() => setMoreCardTerms(!moreCardTerms)}
+                >
+                  <StyledText variant="subtitle">
+                    {t('planning.savings.optionalDetails')}{' '}
+                    {moreCardTerms ? '⌃' : '⌄'}
+                  </StyledText>
+                </Pressable>
+              ) : null}
+              {!directCardCreation || moreCardTerms ? (
+                <>
+                  <FormField
+                    label={t(
+                      'coreFinance.accounts.setup.monthlyInterestBasisPoints'
+                    )}
+                    value={monthlyInterestRateBasisPoints}
+                    onChangeText={setMonthlyInterestRateBasisPoints}
+                    keyboardType="number-pad"
+                    errorText={
+                      errorField === 'monthlyInterestRateBasisPoints'
+                        ? error
+                        : undefined
+                    }
+                  />
+                  <FormField
+                    label={t('coreFinance.accounts.setup.minimumPayment')}
+                    value={minimumPayment}
+                    onChangeText={setMinimumPayment}
+                    variant="amount"
+                    errorText={
+                      errorField === 'minimumPayment' ? error : undefined
+                    }
+                  />
+                </>
+              ) : null}
             </>
           ) : null}
 
           {/* Bank / Debit / Card Identifier Section */}
-          {!isCash ? (
+          {!isCash && !directCardCreation ? (
             <View style={styles.sectionGroup}>
               <FormField
                 label={t('coreFinance.accounts.setup.lastFour')}
@@ -553,33 +608,38 @@ export function AccountForm({
                 placeholder={t('common.lastFourPlaceholder')}
                 maxLength={4}
               />
-              <CardEducationCard />
+              {!directCardCreation && !editingCard ? (
+                <CardEducationCard />
+              ) : null}
             </View>
           ) : null}
 
           {/* Settings: Make Default Account */}
-          <AccountSettingCard
-            icon="check"
-            iconBg={colorTokens.raw['EBF5EC']}
-            iconFg={colorTokens.raw['1F7A5A']}
-            title={t('coreFinance.accounts.makeDefault')}
-            description={t('coreFinance.accounts.setup.makeDefaultDesc')}
-            value={isDefault}
-            onValueChange={setDefault}
-          />
+          {!directCardCreation || moreCardTerms ? (
+            <>
+              <AccountSettingCard
+                icon="check"
+                iconBg={colorTokens.raw['EBF5EC']}
+                iconFg={colorTokens.raw['1F7A5A']}
+                title={t('coreFinance.accounts.makeDefault')}
+                description={t('coreFinance.accounts.setup.makeDefaultDesc')}
+                value={isDefault}
+                onValueChange={setDefault}
+              />
 
-          {supportsAutomaticTrackingAccountType(type) ? (
-            <AccountSettingCard
-              icon="check"
-              title={t('coreFinance.accounts.automaticTracking')}
-              description={t(
-                'coreFinance.accounts.automaticTrackingDescription'
-              )}
-              value={automaticTrackingEnabled}
-              onValueChange={setAutomaticTrackingEnabled}
-            />
+              {supportsAutomaticTrackingAccountType(type) ? (
+                <AccountSettingCard
+                  icon="check"
+                  title={t('coreFinance.accounts.automaticTracking')}
+                  description={t(
+                    'coreFinance.accounts.automaticTrackingDescription'
+                  )}
+                  value={automaticTrackingEnabled}
+                  onValueChange={setAutomaticTrackingEnabled}
+                />
+              ) : null}
+            </>
           ) : null}
-
           {errorField === 'form' && error ? (
             <Text style={styles.formErrorText}>{error}</Text>
           ) : null}

@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   FlatList,
   useWindowDimensions,
@@ -18,6 +18,7 @@ import {
 } from '@/design-system/direction';
 import { DesignIcon } from '@/design-system/icons';
 import { radius, spacing } from '@/design-system/tokens';
+import { CardAllActivity } from './CardAllActivity';
 import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
 import {
   useAccount,
@@ -49,17 +50,21 @@ type Operation = StatementOperationsPage['items'][number];
 
 export function CardStatementOperationsScreen({
   accountId,
-  cycle
+  cycle: initialCycle,
+  fromStatement = false
 }: {
   accountId: string;
-  cycle: StatementCycle | null;
+  cycle: StatementCycle | 'all' | null;
+  fromStatement?: boolean;
 }) {
+  const [scope, setScope] = useState(initialCycle);
+  const cycle = scope === 'all' ? null : scope;
   const direction = usePreferenceStore((state) => state.direction);
   const locale = usePreferenceStore((state) => state.locale);
   const hideBalances = usePreferenceStore((state) => state.hideBalances);
   const { revealed, reveal, reset } = useSensitiveVisibility();
   const theme = useTheme();
-  const account = useAccount(cycle ? accountId : '');
+  const account = useAccount(scope ? accountId : '');
   const card =
     hasReadableSnapshot(account) &&
     account.data?.type === 'credit_card' &&
@@ -86,7 +91,7 @@ export function CardStatementOperationsScreen({
   const refreshStatement = () => void statement.refetch();
   const loading = Boolean(
     accountId &&
-    cycle &&
+    scope &&
     (account.isLoading ||
       (card && statement.isLoading) ||
       (snapshot && operations.isLoading))
@@ -100,7 +105,7 @@ export function CardStatementOperationsScreen({
     !isAuthoritativeReadDenial(operations.error);
   const canRetryAccount = Boolean(
     accountId &&
-    cycle &&
+    scope &&
     account.isError &&
     !isAuthoritativeReadDenial(account.error)
   );
@@ -109,11 +114,6 @@ export function CardStatementOperationsScreen({
     [account, statement, operations].some(
       (query) => query.fetchStatus === 'paused'
     );
-  const title = translate(
-    cycle === 'next'
-      ? 'coreFinance.accounts.statement.currentCycleActivity'
-      : 'coreFinance.accounts.statement.completedOperations'
-  );
 
   return (
     <View
@@ -123,12 +123,70 @@ export function CardStatementOperationsScreen({
         compact
         direction={direction}
         onBack={() =>
-          router.dismissTo(accountId ? `/accounts/${accountId}` : '/accounts')
+          router.dismissTo(
+            accountId
+              ? fromStatement
+                ? `/accounts/${accountId}/statement`
+                : `/accounts/${accountId}`
+              : '/accounts'
+          )
         }
         subtitle={card?.name}
-        title={title}
+        title={translate('coreFinance.accounts.statement.allActivity')}
       />
-      {snapshot?.statement && usableOperations && cycle ? (
+      {card && scope ? (
+        <View
+          accessibilityRole="tablist"
+          style={[
+            styles.tabs,
+            direction === 'rtl' ? styles.rtlRow : styles.ltrRow
+          ]}
+        >
+          {(
+            [
+              ['all', 'coreFinance.ledger.quick.all'],
+              ['next', 'coreFinance.accounts.statement.tabCurrent'],
+              ['completed', 'coreFinance.accounts.statement.tabCompleted']
+            ] as const
+          ).map(([value, label]) => (
+            <Pressable
+              key={value}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: scope === value }}
+              onPress={() => setScope(value)}
+              style={({ pressed }) => [
+                styles.tab,
+                {
+                  backgroundColor:
+                    scope === value || pressed
+                      ? theme.colors.surfaces.brandSubtle
+                      : theme.colors.surfaces.card,
+                  borderColor:
+                    scope === value
+                      ? theme.colors.content.link
+                      : theme.colors.borders.default
+                }
+              ]}
+            >
+              <StyledText
+                variant="caption"
+                style={{
+                  textAlign: 'center',
+                  color:
+                    scope === value
+                      ? theme.colors.content.link
+                      : theme.colors.content.secondary
+                }}
+              >
+                {translate(label)}
+              </StyledText>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      {scope === 'all' && card ? (
+        <CardAllActivity accountId={card.id} />
+      ) : snapshot?.statement && usableOperations && cycle ? (
         <FlatList
           testID="credit-card-operations-list"
           contentContainerStyle={styles.body}
@@ -364,6 +422,36 @@ function CycleSummary({
           headline
         />
       </View>
+      {!completed
+        ? (
+            [
+              [
+                'coreFinance.accounts.statement.newRefunds',
+                statement.newCycleRefundsMinor
+              ],
+              [
+                'coreFinance.accounts.statement.otherDebits',
+                statement.otherNewCycleDebitsMinor
+              ]
+            ] as const
+          ).map(([label, amount]) =>
+            hidden || amount > 0 ? (
+              <View key={label} style={[styles.dates, row]}>
+                <StyledText
+                  variant="caption"
+                  style={[leading, { color: theme.colors.content.secondary }]}
+                >
+                  {translate(label)}
+                </StyledText>
+                <CardAmount
+                  currencyCode={currencyCode}
+                  hidden={hidden}
+                  amount={amount}
+                />
+              </View>
+            ) : null
+          )
+        : null}
     </View>
   );
 }
@@ -472,6 +560,21 @@ function OperationRow({
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  tabs: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    gap: spacing.xs,
+    alignItems: 'stretch'
+  },
+  tab: {
+    flex: 1,
+    minHeight: 48,
+    paddingVertical: spacing.xs,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: radius.control
+  },
   body: { padding: spacing.lg, paddingBottom: spacing.xxl },
   intro: { gap: spacing.xs },
   summary: { padding: spacing.lg, borderRadius: radius.card },

@@ -105,6 +105,7 @@ type TransactionFormProps = {
   reviewSalaryIncome?: boolean;
   initialAccountId?: string;
   initialDestinationAccountId?: string;
+  purchaseCardId?: string;
   originalTransactionId?: string;
   transaction?: Transaction;
 };
@@ -114,6 +115,12 @@ type TransactionFormContentProps = TransactionFormProps & {
   refundOriginalError?: boolean;
   refundOriginalLoading?: boolean;
   onRefundOriginalRetry?: () => void;
+};
+
+type CardReceiptDestination = {
+  cardId: string;
+  transactionId: string;
+  owner: string | null;
 };
 
 export function TransactionForm(props: TransactionFormProps) {
@@ -156,6 +163,7 @@ function TransactionFormContent({
   reviewSalaryIncome = false,
   initialAccountId = '',
   initialDestinationAccountId = '',
+  purchaseCardId = '',
   originalTransactionId = '',
   transaction,
   refundOriginal = null,
@@ -176,8 +184,11 @@ function TransactionFormContent({
       ? sanitizeReturnRoute(`/accounts/${initialDestinationAccountId}`)
       : null;
   const repaymentCardId = repaymentReturnTo ? initialDestinationAccountId : '';
+  const cardEntryId = repaymentCardId || purchaseCardId;
+  const cardReturnTo =
+    repaymentReturnTo ?? (purchaseCardId ? sanitizeReturnRoute(`/accounts/${purchaseCardId}`) : null);
   const categories = useCategories(false, !repaymentCardId);
-  const savedTimeZone = usePreferenceStore((state) => repaymentCardId ? state.timeZone : undefined);
+  const savedTimeZone = usePreferenceStore((state) => cardEntryId ? state.timeZone : undefined);
   const repaymentTimeZone = useMemo(
     () => validTimeZone(savedTimeZone) ? savedTimeZone : undefined,
     [savedTimeZone]
@@ -185,7 +196,7 @@ function TransactionFormContent({
   const [enteredType, setType] = useState<TransactionType>(
     transaction?.type ?? initialType
   );
-  const type = repaymentCardId ? 'transfer' : enteredType;
+  const type = repaymentCardId ? 'transfer' : purchaseCardId ? 'expense' : enteredType;
   const [amount, setAmount] = useState(
     transaction
       ? minorToMajorAmountText(
@@ -201,7 +212,7 @@ function TransactionFormContent({
   const [enteredDestination, setDestination] = useState(
     transaction?.destinationAccountId ?? ''
   );
-  const destinationAccountId = repaymentCardId || enteredDestination;
+  const destinationAccountId = purchaseCardId ? '' : repaymentCardId || enteredDestination;
   const [categoryId, setCategoryId] = useState(transaction?.categoryId ?? '');
   const [notes, setNotes] = useState(transaction?.notes ?? '');
   const [occurredAt, setOccurredAt] = useState(
@@ -219,7 +230,9 @@ function TransactionFormContent({
     ? `${MANUAL_TRANSACTION_DRAFT_ID}:refund:${refundOriginalId}`
     : repaymentCardId
       ? `${MANUAL_TRANSACTION_DRAFT_ID}:card-repayment:${repaymentCardId}`
-      : MANUAL_TRANSACTION_DRAFT_ID;
+      : purchaseCardId
+        ? `${MANUAL_TRANSACTION_DRAFT_ID}:card-purchase:${purchaseCardId}`
+        : MANUAL_TRANSACTION_DRAFT_ID;
   const refundable = useRemainingRefundableMinor(
     refundOriginalId,
     refundLocked,
@@ -262,7 +275,7 @@ function TransactionFormContent({
   const [operationPending, setOperationPending] = useState(false);
   const [recoveryBlocked, setRecoveryBlocked] = useState(false);
   const draftWrites = useRef<Promise<unknown>>(Promise.resolve());
-  const discardingRepaymentDraft = useRef(false);
+  const discardingCardDraft = useRef(false);
   const owner = useAppShellStore((state) => state.session?.userId ?? null);
   const ownerRef = useRef(owner);
   ownerRef.current = owner;
@@ -276,7 +289,7 @@ function TransactionFormContent({
   const [deleted, setDeleted] = useState(transaction?.status === 'deleted');
   const [draftReady, setDraftReady] = useState(Boolean(transaction));
   const [draftCloseTarget, setDraftCloseTarget] =
-    useState<ShellDestination | null>(null);
+    useState<ShellDestination | CardReceiptDestination | null>(null);
   const [restoredDraft, setRestoredDraft] = useState<{
     owner: string | null;
     id: string;
@@ -311,7 +324,7 @@ function TransactionFormContent({
         id: draftId,
         transactionType: type,
         amountText: amount,
-        accountId: accountId || null,
+        accountId: purchaseCardId || accountId || null,
         destinationAccountId: destinationAccountId || null,
         categoryId: categoryId || defaultCategory?.id || null,
         merchant: title || null,
@@ -337,6 +350,7 @@ function TransactionFormContent({
     },
     [
       accountId,
+      purchaseCardId,
       amount,
       categoryId,
       defaultCategory?.id,
@@ -353,24 +367,24 @@ function TransactionFormContent({
     [persistManualDraft]
   );
   const discard = useCallback(async () => {
-    if (!repaymentCardId) return coreFinanceService.discardDraft(draftId);
+    if (!cardEntryId) return coreFinanceService.discardDraft(draftId);
     const expectedOwner = ownerRef.current;
-    discardingRepaymentDraft.current = true;
+    discardingCardDraft.current = true;
     try {
-      // Finish writes already in flight so a discarded repayment cannot reappear.
+      // Finish writes already in flight so a discarded card draft cannot reappear.
       await draftWrites.current.catch(() => undefined);
       if (expectedOwner !== (useAppShellStore.getState().session?.userId ?? null))
         throw new Error('stale draft owner');
       await coreFinanceService.discardDraft(draftId);
     } catch (caught) {
-      discardingRepaymentDraft.current = false;
+      discardingCardDraft.current = false;
       throw caught;
     }
-  }, [draftId, repaymentCardId]);
+  }, [draftId, cardEntryId]);
   const refundReturnTo = refundDraft
     ? sanitizeReturnRoute(`/transactions/${refundOriginalId}`)
     : null;
-  const draftReturnTo = refundReturnTo ?? repaymentReturnTo;
+  const draftReturnTo = refundReturnTo ?? cardReturnTo;
   const closeDraft = useCallback(() => {
     if (draftReturnTo) setDraftCloseTarget(draftReturnTo);
   }, [draftReturnTo]);
@@ -387,11 +401,19 @@ function TransactionFormContent({
   });
   // Release the draft guard before returning across the tab/root navigator boundary.
   useEffect(() => {
-    if (draftCloseTarget) router.dismissTo(draftCloseTarget);
-  }, [draftCloseTarget]);
+    if (!draftCloseTarget) return;
+    if (typeof draftCloseTarget === 'string') {
+      router.dismissTo(draftCloseTarget);
+    } else if (draftCloseTarget.owner === owner && draftCloseTarget.cardId === cardEntryId) {
+      router.replace({
+        pathname: '/accounts/[id]/receipt',
+        params: { id: draftCloseTarget.cardId, transactionId: draftCloseTarget.transactionId }
+      });
+    }
+  }, [draftCloseTarget, owner, cardEntryId]);
   useFocusEffect(
     useCallback(() => {
-      discardingRepaymentDraft.current = false;
+      discardingCardDraft.current = false;
       setDraftCloseTarget(null);
     }, [])
   );
@@ -420,7 +442,7 @@ function TransactionFormContent({
       draftReady
     ])
   );
-  const sourceAccountId = lockedAccountId || accountId ||
+  const sourceAccountId = purchaseCardId || lockedAccountId || accountId ||
     (repaymentCardId ? undefined : accounts.data?.[0]?.id);
   const resolvedCategoryId =
     type === 'transfer'
@@ -435,13 +457,17 @@ function TransactionFormContent({
   const repaymentCard =
     repaymentCardId && selectedDestination?.type === 'credit_card' &&
     selectedDestination.status === 'active' ? selectedDestination : undefined;
-  const repaymentUnavailable = Boolean(repaymentCardId && !repaymentCard);
   const selectedAccount = accounts.data?.find((item: Account) =>
-    item.id === sourceAccountId && (!repaymentCardId || (
+    item.id === sourceAccountId &&
+    (!purchaseCardId || (item.type === 'credit_card' && item.status === 'active')) &&
+    (!repaymentCardId || (
       item.id !== repaymentCardId && item.status === 'active' &&
       item.currencyCode === repaymentCard?.currencyCode
     ))
   );
+  const entryCard = purchaseCardId ? selectedAccount : repaymentCard;
+  const cardUnavailable = Boolean(cardEntryId && !entryCard);
+  const cardLabel = translate(purchaseCardId ? 'coreFinance.cardPurchase.usingCard' : 'coreFinance.form.destination');
   const selectedCategory = categories.data?.find(
     (item: Category) => item.id === resolvedCategoryId
   );
@@ -491,13 +517,14 @@ function TransactionFormContent({
   const repaymentReviewKey = repaymentCardId
     ? JSON.stringify([fields, selectedCurrencyCode, repaymentTimeZone])
     : null;
-  const repaymentAccountsReadable = !repaymentCardId || hasReadableSnapshot(accounts);
+  const cardAccountsReadable = !cardEntryId || hasReadableSnapshot(accounts);
+  const purchaseCategoriesReadable = !purchaseCardId || hasReadableSnapshot(categories);
   useEffect(() => {
     if (repaymentReview && (
-      !repaymentAccountsReadable || !repaymentCard || !selectedAccount ||
+      !cardAccountsReadable || !repaymentCard || !selectedAccount ||
       repaymentReview !== repaymentReviewKey
     )) setRepaymentReview(null);
-  }, [repaymentReview, repaymentReviewKey, repaymentAccountsReadable, repaymentCard, selectedAccount]);
+  }, [repaymentReview, repaymentReviewKey, cardAccountsReadable, repaymentCard, selectedAccount]);
   const editDirty = Boolean(
     transaction &&
     (type !== transaction.type ||
@@ -560,7 +587,7 @@ function TransactionFormContent({
             if (repaymentCardId && (draft.merchant?.trim() || draft.notes?.trim())) {
               setPaymentDetailsOpen(true);
             }
-            setAccountId(draft.accountId ?? '');
+            setAccountId(purchaseCardId ? '' : (draft.accountId ?? ''));
             setDestination(repaymentCardId ? '' : (draft.destinationAccountId ?? ''));
             setCategoryId(draft.categoryId ?? '');
             setNotes(draft.notes ?? '');
@@ -577,6 +604,8 @@ function TransactionFormContent({
               });
               if (
                 !restored.success ||
+                (purchaseCardId && (restored.data.input.type !== 'expense' ||
+                  restored.data.input.accountId !== purchaseCardId)) ||
                 (repaymentCardId && (
                   restored.data.input.type !== 'transfer' ||
                   restored.data.input.destinationAccountId !== repaymentCardId ||
@@ -621,7 +650,7 @@ function TransactionFormContent({
       return () => {
         current = false;
       };
-    }, [initialType, draftId, transaction, owner, draftLoadAttempt, repaymentCardId])
+    }, [initialType, draftId, transaction, owner, draftLoadAttempt, repaymentCardId, purchaseCardId])
   );
 
   useEffect(() => {
@@ -635,7 +664,7 @@ function TransactionFormContent({
     )
       return;
     const timeout = setTimeout(() => {
-      if (discardingRepaymentDraft.current) return;
+      if (discardingCardDraft.current) return;
       void saveManualDraft().catch(() =>
         setError(translate('coreFinance.state.error'))
       );
@@ -652,7 +681,8 @@ function TransactionFormContent({
     transaction
   ]);
   const save = async (confirmedRepayment?: string) => {
-    if (editSaved || savingRef.current || deleted || recoveryBlocked || !draftReady || !repaymentAccountsReadable) return;
+    if (editSaved || savingRef.current || deleted || recoveryBlocked || !draftReady ||
+      !cardAccountsReadable || !purchaseCategoriesReadable) return;
     savingRef.current = true;
     const expectedOwner = ownerRef.current;
     const expectedTransaction = transactionRef.current;
@@ -682,6 +712,7 @@ function TransactionFormContent({
           !submission.current?.pendingSync
       );
       if (!stillCurrent()) return;
+      const cardTransactionId = cardReturnTo ? submission.current?.transactionId : undefined;
       const salaryIncomeId = reviewSalaryIncome && type === 'income' && !submission.current?.pendingSync
         ? submission.current?.transactionId : undefined;
       if (!transaction) {
@@ -703,8 +734,17 @@ function TransactionFormContent({
       if (transaction && router.canGoBack()) router.back();
       else if (transaction) router.replace('/(tabs)/transactions');
       else leaveAfterSave(() => {
-        if (repaymentReturnTo) setDraftCloseTarget(repaymentReturnTo);
-        else router.replace(salaryIncomeId ? `/salary/receipt/${salaryIncomeId}` : '/(tabs)/transactions');
+        if (cardTransactionId) {
+          setDraftCloseTarget({
+            cardId: cardEntryId,
+            transactionId: cardTransactionId,
+            owner: expectedOwner
+          });
+        } else if (cardReturnTo) {
+          setDraftCloseTarget(cardReturnTo);
+        } else {
+          router.replace(salaryIncomeId ? `/salary/receipt/${salaryIncomeId}` : '/(tabs)/transactions');
+        }
       });
     };
     if (submission.current?.phase === 'saved' || savedEdit.current) {
@@ -768,7 +808,7 @@ function TransactionFormContent({
             selectedAccount.status !== 'active' ||
             selectedAccount.currencyCode !== currencyCode)) ||
         categoryRequired ||
-        repaymentUnavailable ||
+        cardUnavailable ||
         (type === 'transfer' &&
           (!selectedDestination ||
             destinationAccountId === resolvedAccount ||
@@ -939,6 +979,9 @@ function TransactionFormContent({
               submission.current!.operationId
             );
       if (!stillCurrent()) return;
+      if (!transaction && cardEntryId) {
+        client.setQueryData(coreFinanceKeys.transaction(mutation.value.id), mutation.value);
+      }
       if (transaction) {
         savedEdit.current = mutation;
         setOperationPending(true);
@@ -1062,8 +1105,8 @@ function TransactionFormContent({
       />
     );
   if (
-    (accounts.isError && (!accounts.data || !repaymentAccountsReadable)) ||
-    (!repaymentCardId && categories.isError && !categories.data) ||
+    (accounts.isError && (!accounts.data || !cardAccountsReadable)) ||
+    (!repaymentCardId && categories.isError && (!categories.data || !purchaseCategoriesReadable)) ||
     (refundLocked && (refundOriginalError || !refundOriginal)) ||
     (refundLocked && refundable.isError)
   )
@@ -1177,9 +1220,9 @@ function TransactionFormContent({
   };
   const headerSaveLabel = translate(repaymentCardId && !operationPending
     ? 'coreFinance.cardRepayment.review'
-    : 'coreFinance.form.save');
+    : purchaseCardId && !operationPending ? 'coreFinance.cardPurchase.save' : 'coreFinance.form.save');
   const saveDisabled = editSaved || !draftReady || saving || recoveryBlocked || Boolean(transaction && deleted) ||
-    (repaymentUnavailable && !submission.current);
+    (cardUnavailable && !submission.current);
   const repaymentAmount = repaymentReview ? parseManualAmount(amount, selectedCurrencyCode) : null;
   const dateField = (
     <TransactionDateField
@@ -1232,9 +1275,9 @@ function TransactionFormContent({
       />
     </>
   );
-  const avoidPaymentKeyboard = Boolean(repaymentCardId && Platform.OS === 'ios');
+  const avoidPaymentKeyboard = Boolean(cardEntryId && Platform.OS === 'ios');
   const EditorContainer = avoidPaymentKeyboard ? KeyboardAvoidingView : View;
-  const heroForeground = repaymentCardId ? colorTokens.surface.white : theme.colors.content.primary;
+  const heroForeground = cardEntryId ? colorTokens.surface.white : theme.colors.content.primary;
 
   return (
     <EditorContainer
@@ -1253,7 +1296,7 @@ function TransactionFormContent({
         <Pressable
           accessibilityLabel={translate('appShell.navigation.close')}
           accessibilityRole="button"
-          disabled={!draftReady || Boolean(repaymentCardId && saving)}
+          disabled={!draftReady || Boolean(cardEntryId && saving)}
           onPress={transaction ? closeEdit : requestClose}
           style={styles.headerAction}
         >
@@ -1273,11 +1316,11 @@ function TransactionFormContent({
                 type: translate(`coreFinance.type.${type}` as never)
               })
             : translate(
-                repaymentCardId ? 'coreFinance.accounts.statement.recordPayment'
+                purchaseCardId ? 'coreFinance.cardPurchase.title' : repaymentCardId ? 'coreFinance.accounts.statement.recordPayment'
                   : refundDraft ? 'coreFinance.type.refund' : 'appShell.tabs.add'
               )}
         </Text>
-        {repaymentCardId ? (
+        {cardEntryId ? (
           <View style={styles.headerAction} />
         ) : (
           <Pressable
@@ -1307,7 +1350,7 @@ function TransactionFormContent({
             {translate('coreFinance.manual.edited')}
           </Text>
         ) : null}
-        {error || repaymentUnavailable ? (
+        {error || cardUnavailable ? (
           <Text
             accessibilityRole="alert"
             style={{
@@ -1315,7 +1358,7 @@ function TransactionFormContent({
               paddingHorizontal: spacing.lg
             }}
           >
-            {error ?? translate('coreFinance.cardRepayment.unavailable')}
+            {error ?? translate(purchaseCardId ? 'coreFinance.cardPurchase.unavailable' : 'coreFinance.cardRepayment.unavailable')}
           </Text>
         ) : null}
       </View>
@@ -1323,25 +1366,25 @@ function TransactionFormContent({
         contentContainerStyle={styles.editStack}
         keyboardShouldPersistTaps="handled"
       >
-        <View testID="transaction-edit-hero" style={[styles.editHero, repaymentCardId ? styles.repaymentHero : undefined]}>
-          {repaymentCardId ? (
+        <View testID="transaction-edit-hero" style={[styles.editHero, cardEntryId ? styles.repaymentHero : undefined]}>
+          {cardEntryId ? (
             <View
               style={[styles.repaymentIdentity, { flexDirection: direction === 'rtl' ? 'row-reverse' : 'row' }]}
               accessible
-              accessibilityLabel={[translate('coreFinance.form.destination'), repaymentCard?.name].filter(Boolean).join(', ')}
+              accessibilityLabel={[cardLabel, entryCard?.name].filter(Boolean).join(', ')}
             >
               <DesignIcon name="card" label="" decorative size="md" color={colorTokens.teal[100]} />
               <View style={styles.repaymentCardCopy}>
                 <StyledText variant="caption" style={[styles.onTealMuted, leadingTextStyle(direction)]}>
-                  {translate('coreFinance.form.destination')}
+                  {cardLabel}
                 </StyledText>
                 <StyledText variant="subtitle" style={[styles.onTeal, leadingTextStyle(direction)]}>
-                  {repaymentCard?.name ?? '—'}
+                  {entryCard?.name ?? '—'}
                 </StyledText>
               </View>
             </View>
           ) : null}
-          {refundLocked || repaymentCardId ? null : (
+          {refundLocked || cardEntryId ? null : (
             <View
               testID="transaction-edit-type-selector"
               style={[
@@ -1414,14 +1457,14 @@ function TransactionFormContent({
             </View>
           )}
           <View style={styles.amountBlock}>
-            {repaymentCardId ? (
+            {cardEntryId ? (
               <StyledText accessible={false} variant="caption" style={styles.onTealMuted}>
                 {translate('coreFinance.form.amount')}
               </StyledText>
             ) : null}
             <View
               testID="transaction-edit-amount-unit"
-              style={[styles.amountEditor, repaymentCardId ? layoutDirectionStyle('ltr') : undefined]}
+              style={[styles.amountEditor, cardEntryId ? layoutDirectionStyle('ltr') : undefined]}
             >
               <TextInput
                 ref={amountInput}
@@ -1439,8 +1482,8 @@ function TransactionFormContent({
                   setError(undefined);
                 }}
                 placeholder={EMPTY_AMOUNT_PLACEHOLDER}
-                placeholderTextColor={repaymentCardId ? colorTokens.teal[100] : theme.colors.content.muted}
-                secureTextEntry={Boolean(repaymentCardId && hideBalances && !revealed)}
+                placeholderTextColor={cardEntryId ? colorTokens.teal[100] : theme.colors.content.muted}
+                secureTextEntry={Boolean(cardEntryId && hideBalances && !revealed)}
                 selectTextOnFocus
                 style={[
                   styles.amountInput,
@@ -1464,7 +1507,7 @@ function TransactionFormContent({
                   { color: heroForeground }
                 ]}
               >
-                {repaymentCardId ? cardCurrencyUnit(selectedCurrencyCode, locale) : selectedCurrencyCode}
+                {cardEntryId ? cardCurrencyUnit(selectedCurrencyCode, locale) : selectedCurrencyCode}
               </Text>
             </View>
           </View>
@@ -1482,18 +1525,20 @@ function TransactionFormContent({
             onPress={() => void openPicker('category')}
           />
         )}
-        <TransactionPickerCard
-          direction={direction}
-          icon="accounts"
-          label={sourceLabel}
-          title={selectedAccount?.name ?? (repaymentCardId ? translate('coreFinance.home.accountScope.title') : sourceLabel)}
-          opensSheet={Boolean(repaymentCardId)}
-          subtitle={selectedAccount?.currencyCode}
-          disabled={
-            !draftReady || refundLocked || Boolean(transaction && deleted) || repaymentUnavailable
-          }
-          onPress={() => void openPicker('account')}
-        />
+        {!purchaseCardId ? (
+          <TransactionPickerCard
+            direction={direction}
+            icon="accounts"
+            label={sourceLabel}
+            title={selectedAccount?.name ?? (repaymentCardId ? translate('coreFinance.home.accountScope.title') : sourceLabel)}
+            opensSheet={Boolean(repaymentCardId)}
+            subtitle={selectedAccount?.currencyCode}
+            disabled={
+              !draftReady || refundLocked || Boolean(transaction && deleted) || cardUnavailable
+            }
+            onPress={() => void openPicker('account')}
+          />
+        ) : null}
         {type === 'transfer' && !repaymentCardId ? (
           <TransactionPickerCard
             direction={direction}
@@ -1624,7 +1669,7 @@ function TransactionFormContent({
           </>
         ) : null}
       </ScrollView>
-      {repaymentCardId ? (
+      {cardEntryId ? (
         <View style={[styles.repaymentFooter, {
           borderColor: theme.colors.borders.default,
           backgroundColor: theme.colors.surfaces.card

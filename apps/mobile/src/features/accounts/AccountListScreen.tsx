@@ -62,7 +62,8 @@ export function AccountListScreen() {
   const hidden = hideBalances && !revealed;
   const isRtl = direction === 'rtl';
   const { width } = useWindowDimensions();
-  const stackTotal = PixelRatio.getFontScale() >= 1.5 || (width > 0 && width < 350);
+  const stackTotal =
+    PixelRatio.getFontScale() >= 1.5 || (width > 0 && width < 350);
   const balanceByAccount = useMemo(
     () =>
       new Map<string, AccountBalanceProjection>(
@@ -218,9 +219,19 @@ export function AccountListScreen() {
                 >
                   {translate('coreFinance.accounts.totalBalance')}
                 </Text>
-                <View accessible accessibilityLabel={totalBalance} style={styles.totalMoney}>
+                <View
+                  accessible
+                  accessibilityLabel={totalBalance}
+                  style={styles.totalMoney}
+                >
                   {totalBalance.split(/\s+/u).map((part, index) => (
-                    <Text key={index} style={[styles.totalAmount, { color: theme.colors.content.onFinancialHero }]}>
+                    <Text
+                      key={index}
+                      style={[
+                        styles.totalAmount,
+                        { color: theme.colors.content.onFinancialHero }
+                      ]}
+                    >
                       {part}
                     </Text>
                   ))}
@@ -307,6 +318,27 @@ export function AccountListScreen() {
                 </Pressable>
               ) : null}
             </View>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() =>
+                router.push({
+                  pathname: '/accounts/new',
+                  params: { type: 'credit_card' }
+                })
+              }
+              style={{
+                minHeight: 48,
+                justifyContent: 'center',
+                paddingHorizontal: 12
+              }}
+            >
+              <StyledText
+                variant="subtitle"
+                style={{ color: theme.colors.content.link }}
+              >
+                {translate('coreFinance.accounts.addCreditCard')}
+              </StyledText>
+            </Pressable>
           </>
         }
         ListEmptyComponent={
@@ -403,7 +435,13 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     lineHeight: 22
   },
-  totalMoney: { direction: 'ltr', flexDirection: 'row', flexWrap: 'wrap', columnGap: 6, maxWidth: '100%' },
+  totalMoney: {
+    direction: 'ltr',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: 6,
+    maxWidth: '100%'
+  },
   totalAmount: {
     maxWidth: '100%',
     fontSize: 27,
