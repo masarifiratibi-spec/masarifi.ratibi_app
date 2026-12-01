@@ -650,7 +650,8 @@ export function createLiveLedgerService({
       const originalIds = await transactionIds(originalTransactionId, owner);
       const excludedIds = excludedRefundId ? await transactionIds(excludedRefundId, owner) : null;
       const original = await current(originalTransactionId);
-      if (original.type !== 'expense') throw new CoreFinanceError('validation');
+      // An active expense detail can refetch after the transaction changes kind.
+      if (original.type !== 'expense') return 0;
       let refunded = 0;
       let cursor: string | null = null;
       const seen = new Set<string>();

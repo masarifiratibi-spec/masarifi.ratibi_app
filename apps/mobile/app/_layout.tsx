@@ -6,6 +6,7 @@ import React, { useCallback } from 'react';
 import { recordBenchmarkEvent } from '@/services/platform/benchmark-observability';
 import { Stack, usePathname } from 'expo-router';
 
+import { TransactionEditNotice } from '@/features/transactions/TransactionEditNotice';
 import { FontGate } from '@/design-system/typography';
 import { AppPrivacyGate } from '@/features/security/AppPrivacyGate';
 import {
@@ -65,6 +66,7 @@ export default function RootLayout() {
                     <BankSmsNoticeRuntime />
                     <AppUpdateNotice />
                     <RootStack />
+                    <TransactionEditNotice />
                   </RoutePrivacyGate>
                 </VoiceCaptureProvider>
               </AppShellProvider>

@@ -44,6 +44,7 @@ import {
 } from '@/domain/core-finance';
 import { minorToMajorAmountText } from '@/domain/currencies';
 import {
+  coreFinanceKeys,
   invalidateCoreFinanceScopes,
   useAccounts,
   useCategories,
@@ -71,6 +72,7 @@ import {
 import { useTheme } from '@/state/theme-context';
 import { formatMinorAmount } from '@/utils/format-financial-value';
 import { useTransactionDraftGuard } from './useTransactionDraftGuard';
+import { announceTransactionEdit } from './TransactionEditNotice';
 import { AccountPicker } from './AccountPicker';
 import { TransactionDateField } from './TransactionDateField';
 import { TransactionActions } from './TransactionActions';
@@ -575,6 +577,16 @@ function TransactionFormContent({
     const finishSaved = async (scopes: readonly string[]) => {
       if (submission.current) await persistManualDraft();
       if (!stillCurrent()) return;
+      if (transaction && savedEdit.current) {
+        client.setQueryData(coreFinanceKeys.transaction(transaction.id), savedEdit.current.value);
+        void invalidateCoreFinanceScopes(client, scopes).catch(() =>
+          recordManualDiagnostic('refresh', { failed: true })
+        );
+        if (router.canGoBack()) router.back();
+        else router.replace('/(tabs)/transactions');
+        announceTransactionEdit();
+        return;
+      }
       await invalidateCoreFinanceScopes(
         client,
         scopes,
@@ -733,7 +745,9 @@ function TransactionFormContent({
               ? 'coreFinance.manual.note'
               : !validManualDate(occurredAt)
                 ? 'coreFinance.manual.date'
-                : 'coreFinance.validation.required';
+                : transaction && categoryRequired
+                  ? 'coreFinance.manual.category'
+                  : 'coreFinance.validation.required';
       setError(translate(message));
       if (!amountMinor) amountInput.current?.focus();
       else if (!normalizedTitle) titleInput.current?.focus();

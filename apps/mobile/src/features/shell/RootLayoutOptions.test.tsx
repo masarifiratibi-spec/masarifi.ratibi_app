@@ -45,6 +45,7 @@ jest.mock('@/services/platform/read-recovery-network', () => ({
 }));
 
 jest.mock('@/state/FoundationProviders', () => {
+  const { SafeAreaInsetsContext } = jest.requireActual('react-native-safe-area-context');
   const { QueryClient, QueryClientProvider } = jest.requireActual(
     '@tanstack/react-query'
   );
@@ -53,7 +54,9 @@ jest.mock('@/state/FoundationProviders', () => {
   });
   return {
     FoundationProviders: ({ children }: { children: React.ReactNode }) => (
-      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      <SafeAreaInsetsContext.Provider value={{ top: 20, right: 0, bottom: 0, left: 0 }}>
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      </SafeAreaInsetsContext.Provider>
     )
   };
 });

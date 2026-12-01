@@ -993,6 +993,16 @@ it('sends the selected Shopping system key as its existing database UUID', async
   });
 });
 
+it('returns zero when an expense refund query refetches after reclassification to income', async () => {
+  const request = jest.fn(async () => response(detail(
+    summary(transactionId, { kind: 'income' }),
+    [{ ...detail().postings[0], postingRole: 'destination', amountMinor: 1000 }]
+  )));
+  const service = createLiveLedgerService({ baseUrl: 'https://api.test', request });
+  await expect(service.getRemainingRefundableMinor(transactionId)).resolves.toBe(0);
+  expect(request).toHaveBeenCalledTimes(1);
+});
+
 const transactionReclassifications = [
   ['manual', 'income'],
   ['manual', 'expense'],

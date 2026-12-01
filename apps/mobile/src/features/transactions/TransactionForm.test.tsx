@@ -2831,7 +2831,7 @@ it.each([
   }
 );
 
-it('retries refresh after a saved edit without submitting that edit twice', async () => {
+it('leaves the edit screen once when the account refresh is unavailable', async () => {
   const transaction = fixtureTransactions.find(
     (row) => row.type === 'expense'
   )!;
@@ -2848,9 +2848,7 @@ it('retries refresh after a saved edit without submitting that edit twice', asyn
   ]);
   fireEvent.changeText(await screen.findByLabelText('Note'), 'Saved edit');
   fireEvent.press(screen.getByLabelText('Save transaction'));
-  await screen.findByText(translate('coreFinance.manual.savedRefresh'));
-  fireEvent.press(screen.getByLabelText('Try again'));
-  await screen.findByText(translate('coreFinance.manual.savedRefresh'));
+  await waitFor(() => expect(router.back).toHaveBeenCalledTimes(1));
   expect(coreFinanceService.updateTransaction).toHaveBeenCalledTimes(1);
 });
 it('does not reuse a saved receipt after the form changes transaction identity', async () => {
@@ -2990,7 +2988,7 @@ it('waits for durable offline persistence before leaving the edit and tolerates 
     screen.queryByText(translate('coreFinance.validation.invalid'))
   ).toBeNull();
 });
-it('freezes edit fields while a saved receipt awaits refresh and keeps Retry save-only', async () => {
+it('completes a confirmed edit even when the reports refresh fails', async () => {
   const transaction = fixtureTransactions.find(
     (row) => row.type === 'expense'
   )!;
@@ -3019,13 +3017,7 @@ it('freezes edit fields while a saved receipt awaits refresh and keeps Retry sav
     'Known saved note'
   );
   fireEvent.press(screen.getByLabelText('Save transaction'));
-  await screen.findByText(translate('coreFinance.manual.savedRefresh'));
-  expect(screen.getByLabelText('Note')).toHaveProp('editable', false);
-  expect(screen.getByLabelText('Description')).toHaveProp('editable', false);
-  expect(screen.getByLabelText('Save transaction')).not.toBeDisabled();
-  fireEvent.press(screen.getByLabelText('Save transaction'));
-  await waitFor(() =>
-    expect(coreFinanceService.updateTransaction).toHaveBeenCalledTimes(1)
-  );
-  expect(screen.getByDisplayValue('Known saved note')).toBeTruthy();
+  await waitFor(() => expect(router.back).toHaveBeenCalledTimes(1));
+  expect(coreFinanceService.updateTransaction).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText(translate('coreFinance.manual.savedRefresh'))).toBeNull();
 });

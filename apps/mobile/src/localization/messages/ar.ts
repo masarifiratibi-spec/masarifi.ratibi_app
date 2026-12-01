@@ -903,6 +903,7 @@ const ar: MessageCatalog = {
   'coreFinance.manual.offlineCreate': 'دون اتصال: أضف مصروفًا أو إيرادًا فقط.',
   'coreFinance.manual.localCreateEdit':
     'اتصل بالإنترنت لتعديل المعاملة المحفوظة دون اتصال.',
+  'coreFinance.manual.edited': 'تم تعديل المعاملة',
   'coreFinance.manual.savedRefresh':
     'تم الحفظ. أعد المحاولة لتحديث القائمة وإكمال التنظيف.',
   'coreFinance.manual.reconcile':
