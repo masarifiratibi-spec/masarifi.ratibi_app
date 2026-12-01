@@ -8,7 +8,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View
 } from 'react-native';
 import { router } from 'expo-router';
@@ -17,17 +16,13 @@ import { useQueryClient } from '@tanstack/react-query';
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { StateView } from '@/design-system/components/feedback/StateView';
+import { AppBar } from '@/design-system/components/navigation/AppNavigation';
 import {
-  AppBar,
-  BrandedScreenHeader
-} from '@/design-system/components/navigation/AppNavigation';
-import {
-  iosTextLayoutStyle,
   layoutDirectionStyle,
   leadingTextStyle
 } from '@/design-system/direction';
 import { DesignIcon } from '@/design-system/icons';
-import { colorTokens, elevation, spacing } from '@/design-system/tokens';
+import { accountScreenColors, colorTokens, elevation, spacing } from '@/design-system/tokens';
 import { editorialFontFamilyForLocale } from '@/design-system/typography';
 import {
   emptyTransactionFilters,
@@ -48,16 +43,13 @@ import { coreFinanceService } from '@/services/mocks/core-finance-service';
 import { usePreferenceStore } from '@/state/preferences';
 import { useSensitiveVisibility } from '@/state/SensitiveVisibilityProvider';
 import { useTheme } from '@/state/theme-context';
-import { formatFinancialDisplayValue } from '@/utils/format-financial-value';
 import { projectAccount } from './account-presentation';
-import {
-  CardActionRow,
-  CreditCardStatementSection
-} from './CreditCardStatementSection';
+import { CreditCardStatementSection } from './CreditCardStatementSection';
 
 import { CardBankOverview } from './CardBankOverview';
 import { CardPayoffCalculator } from './CardPayoffCalculator';
-import { CardAmount } from './CardAmount';
+import { AccountBankFace } from './AccountBankFace';
+import { CardIdentityDetails } from './CardIdentityDetails';
 
 export type CardPage = 'home' | 'identity' | 'calculator' | 'archive';
 
@@ -91,22 +83,26 @@ export function AccountDetailScreen({
   const locale = usePreferenceStore((state) => state.locale);
   const direction = usePreferenceStore((state) => state.direction);
   const theme = useTheme();
+  const palette = accountScreenColors(theme.colors, theme.mode);
   const { revealed, reveal, reset } = useSensitiveVisibility();
   const largeText = PixelRatio.getFontScale() >= 1.5;
+  const accountBar = (
+    <AppBar
+      direction={direction}
+      variant="leading"
+      title={translate('coreFinance.accounts.detailTitle')}
+      onBack={() => router.dismissTo('/accounts')}
+    />
+  );
   if (account.isLoading)
     return (
       <ScrollView
         contentContainerStyle={{
-          backgroundColor: theme.colors.surfaces.page,
+          backgroundColor: palette.page,
           minHeight: '100%'
         }}
       >
-        <BrandedScreenHeader
-          compact
-          direction={direction}
-          testID="account-detail-masthead"
-          title={translate('appShell.shell.accounts')}
-        />
+        {accountBar}
         <View style={styles.content} accessibilityState={{ busy: true }}>
           <View style={styles.hero}>
             <StyledText variant="caption" style={styles.heroLabel}>
@@ -152,19 +148,6 @@ export function AccountDetailScreen({
   );
   const hidden = hideBalances && !revealed;
   const presentation = projectAccount(value, balance, hidden);
-  const balanceDisplay = formatFinancialDisplayValue({
-    minorUnits:
-      presentation.balanceMinor === null
-        ? undefined
-        : presentation.balanceMinor,
-    currencyCode: value.currencyCode,
-    locale,
-    sign:
-      presentation.balanceMinor !== null && presentation.balanceMinor < 0
-        ? 'negative'
-        : 'none',
-    state: presentation.balanceState
-  });
   const archiveLabel =
     value.status === 'archived'
       ? translate('coreFinance.accounts.restore')
@@ -217,9 +200,6 @@ export function AccountDetailScreen({
       ? statement.data
       : undefined;
   const accountEdit = () => router.push(`/accounts/${id}/edit`);
-  const accountIdentity = `${translate(
-    `coreFinance.accountType.${value.type}` as never
-  )} · ${presentation.identityLine}`;
   if (isCreditCard) {
     const goIdentity = () =>
       router.push({ pathname: '/accounts/[id]/identity', params: { id } });
@@ -240,23 +220,16 @@ export function AccountDetailScreen({
     const signed = readableStatement
       ? readableStatement.signedConfirmedMinor
       : presentation.balanceMinor;
-    const rowMoney = (n: number | null) => (
-      <CardAmount
-        amount={n}
-        detail
-        hidden={hidden}
-        currencyCode={value.currencyCode}
-      />
-    );
     return (
       <ScrollView
         key={id + cardPage}
         contentContainerStyle={[
           styles.cardPage,
-          { backgroundColor: theme.colors.surfaces.page }
+          { backgroundColor: palette.page }
         ]}
       >
         <AppBar
+          variant={cardPage === 'identity' ? 'leading' : 'default'}
           title={title}
           direction={direction}
           onBack={() =>
@@ -295,95 +268,7 @@ export function AccountDetailScreen({
               />
             </>
           ) : cardPage === 'identity' ? (
-            <>
-              <View
-                style={[
-                  styles.identityPanel,
-                  {
-                    backgroundColor: theme.colors.surfaces.card,
-                    borderColor: theme.colors.borders.default
-                  }
-                ]}
-              >
-                <View style={styles.identityHeading}>
-                  <StyledText style={[styles.termLabel, leadingTextStyle(direction)]}>
-                    {translate('coreFinance.accountType.credit_card')}
-                  </StyledText>
-                  <StyledText variant="subtitle" style={[styles.identityName, leadingTextStyle(direction)]}>
-                    {value.name + (value.lastFour ? ' · \u2066•••• ' + value.lastFour + '\u2069' : '')}
-                  </StyledText>
-                </View>
-                <TermRow
-                  label={translate(
-                    'coreFinance.accounts.statement.creditLimit'
-                  )}
-                  value={rowMoney(value.creditLimitMinor)}
-                />
-                <TermRow
-                  label={translate('coreFinance.accounts.setup.statementDay')}
-                  value={String(value.statementDay ?? '—')}
-                />
-                <TermRow
-                  label={translate('coreFinance.accounts.setup.dueDay')}
-                  value={String(value.paymentDueDay ?? '—')}
-                />
-                {value.monthlyInterestRateBasisPoints != null ? (
-                  <TermRow
-                    label={translate(
-                      'coreFinance.accounts.journey.monthlyPercent'
-                    )}
-                    value={
-                      hidden
-                        ? '••••'
-                        : String(value.monthlyInterestRateBasisPoints / 100) +
-                          '%'
-                    }
-                  />
-                ) : null}
-                {value.minimumPaymentMinor != null ? (
-                  <TermRow
-                    label={translate(
-                      'coreFinance.accounts.setup.minimumPayment'
-                    )}
-                    value={rowMoney(value.minimumPaymentMinor)}
-                  />
-                ) : null}
-              </View>
-              {value.status !== 'closed' ? (
-                <CardActionRow
-                  icon="edit"
-                  label={translate('coreFinance.accounts.statement.editCard')}
-                  onPress={() =>
-                    router.push({
-                      pathname: '/accounts/[id]/edit',
-                      params: { id, from: 'identity' }
-                    })
-                  }
-                />
-              ) : null}
-              <CardActionRow
-                icon="reports"
-                label={translate('coreFinance.accounts.payoff.title')}
-                onPress={() =>
-                  router.push({
-                    pathname: '/accounts/[id]/calculator',
-                    params: { id }
-                  })
-                }
-              />
-              {value.status !== 'closed' ? (
-                <CardActionRow
-                  icon={value.status === 'archived' ? 'wallet' : 'trash'}
-                  label={archiveLabel}
-                  onPress={() =>
-                    router.push({
-                      pathname: '/accounts/[id]/archive',
-                      params: { id }
-                    })
-                  }
-                />
-              ) : null}
-            </>
+            <CardIdentityDetails account={value} hidden={hidden} archiveLabel={archiveLabel} />
           ) : cardPage === 'calculator' ? (
             <View
               style={[
@@ -454,18 +339,11 @@ export function AccountDetailScreen({
   return (
     <ScrollView
       contentContainerStyle={{
-        backgroundColor: theme.colors.surfaces.page,
+        backgroundColor: palette.page,
         minHeight: '100%'
       }}
     >
-      <BrandedScreenHeader
-        compact
-        direction={direction}
-        subtitle={accountIdentity}
-        testID="account-detail-masthead"
-        title={value.name}
-        titleTestID="account-detail-masthead-title"
-      />
+      {accountBar}
       <View style={styles.content}>
         <FinancialRefreshStatus
           query={{
@@ -477,57 +355,12 @@ export function AccountDetailScreen({
             isError: account.isError || balances.isError
           }}
         />
-        <View
-          testID="account-detail-hero"
-          accessibilityLabel={[balanceDisplay.accessibilityLabel, trackingLabel]
-            .filter(Boolean)
-            .join(', ')}
-          style={styles.hero}
-        >
-          <View style={styles.heroOrbit} />
-          <Text
-            style={[
-              styles.heroLabel,
-              {
-                fontFamily: editorialFontFamilyForLocale(locale, 400),
-                textAlign: isRtl ? 'right' : 'left',
-                writingDirection: direction
-              },
-              iosTextLayoutStyle(direction, styles.heroLabel)
-            ]}
-          >
-            {translate('coreFinance.accounts.balanceCurrent')}
-          </Text>
-          <Text
-            testID="financial-pulse-statement"
-            adjustsFontSizeToFit={!largeText}
-            minimumFontScale={0.72}
-            numberOfLines={largeText ? 2 : 1}
-            style={[
-              styles.heroAmount,
-              {
-                fontFamily: editorialFontFamilyForLocale('en', 700),
-                textAlign: isRtl ? 'right' : 'left'
-              },
-              iosTextLayoutStyle(direction, styles.heroAmount)
-            ]}
-          >
-            {balanceDisplay.text.replace(/[\u2066\u2069]/g, '')}
-          </Text>
-          <Text
-            style={[
-              styles.heroNote,
-              {
-                fontFamily: editorialFontFamilyForLocale(locale, 400),
-                textAlign: isRtl ? 'right' : 'left',
-                writingDirection: direction
-              },
-              iosTextLayoutStyle(direction, styles.heroNote)
-            ]}
-          >
-            {translate('coreFinance.accounts.balanceCalculated')}
-          </Text>
-        </View>
+        <AccountBankFace
+          account={value}
+          amount={presentation.balanceMinor}
+          hidden={hidden}
+          trackingLabel={trackingLabel}
+        />
         <View
           testID="account-detail-activity-header"
           style={[
@@ -719,30 +552,8 @@ function ReferenceAction({
   );
 }
 
-function TermRow({ label, value }: { label: string; value: React.ReactNode }) {
-  const direction = usePreferenceStore((state) => state.direction);
-  const theme = useTheme();
-  return (
-    <View
-      style={[
-        styles.termRow,
-        { borderColor: theme.colors.borders.subtle },
-        { flexDirection: direction === 'rtl' ? 'row-reverse' : 'row' }
-      ]}
-    >
-      <StyledText style={[styles.termLabel, leadingTextStyle(direction)]}>
-        {label}
-      </StyledText>
-      {typeof value === 'string' ? (
-        <StyledText variant="subtitle" style={styles.termValue}>{value}</StyledText>
-      ) : (
-        value
-      )}
-    </View>
-  );
-}
 const styles = StyleSheet.create({
-  content: { paddingBottom: 34, paddingHorizontal: 18, paddingTop: 16 },
+  content: { paddingBottom: 34, paddingHorizontal: 20, paddingTop: 0 },
   hero: {
     backgroundColor: colorTokens.raw['1C3934'],
     borderRadius: 16,
@@ -755,16 +566,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 14
   },
-  heroOrbit: {
-    borderColor: 'rgba(226, 206, 183, 0.3)',
-    borderRadius: 80,
-    borderWidth: 1,
-    bottom: -82,
-    height: 160,
-    position: 'absolute',
-    right: -56,
-    width: 160
-  },
   heroLabel: { color: colorTokens.raw.CFE0DA, fontSize: 12, lineHeight: 17 },
   heroAmount: {
     color: colorTokens.surface.white,
@@ -776,36 +577,8 @@ const styles = StyleSheet.create({
     marginTop: 6,
     writingDirection: 'ltr'
   },
-  heroNote: {
-    color: colorTokens.raw.E1ECE8,
-    fontSize: 12,
-    lineHeight: 17,
-    marginTop: 8
-  },
   cardPage: { minHeight: '100%', paddingBottom: 32 },
   cardContent: { paddingHorizontal: 20, gap: 8 },
-  identityPanel: {
-    borderWidth: 1,
-    borderRadius: 17,
-    marginTop: 11,
-    paddingHorizontal: 18,
-    paddingBottom: 4
-  },
-  identityHeading: { paddingVertical: 16, gap: 3 },
-  identityName: { fontSize: 21, lineHeight: 31 },
-  termLabel: { fontSize: 16, lineHeight: 25, flexShrink: 1 },
-  termValue: { fontSize: 18, lineHeight: 27, fontVariant: ['tabular-nums'] },
-  termRow: {
-    ...layoutDirectionStyle('ltr'),
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    minHeight: 52,
-    paddingVertical: 11,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    justifyContent: 'space-between',
-    columnGap: 12,
-    rowGap: 3
-  },
   creditCardPanel: {
     borderWidth: 1,
     borderRadius: 17,

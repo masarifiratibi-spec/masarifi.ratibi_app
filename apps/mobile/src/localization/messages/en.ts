@@ -1120,6 +1120,11 @@ const en = {
   'coreFinance.accounts.balanceCalculated':
     'Calculated from the complete history',
   'coreFinance.accounts.balanceUnknown': 'Balance unavailable',
+  'coreFinance.accounts.identity.statement': 'Statement cutoff',
+  'coreFinance.accounts.identity.due': 'Payment due',
+  'coreFinance.accounts.identity.monthlyDay': 'Day {{day}} of each month',
+  'coreFinance.accounts.identity.interest': 'Monthly interest',
+  'coreFinance.accounts.identity.minimum': 'Minimum payment',
   'coreFinance.accounts.detailTitle': 'Account details',
   'coreFinance.accounts.recentActivity': 'Recent activity',
   'coreFinance.accounts.noRecentActivity': 'No recent activity',
@@ -1276,9 +1281,11 @@ const en = {
   'coreFinance.accounts.typeSelect.title': 'What are you adding?',
   'coreFinance.accounts.typeSelect.subtitle':
     'This determines how Masarifi & Ratibi will track the account.',
-  'coreFinance.accounts.typeSelect.bank': 'Debit Card / Bank Account',
+  'coreFinance.accounts.typeSelect.bank': 'Bank Account',
   'coreFinance.accounts.typeSelect.bank.desc':
-    'Regular bank account or debit card for transfers.',
+    'A bank account for deposits and transfers.',
+  'coreFinance.accounts.typeSelect.debit_card': 'Debit Card',
+  'coreFinance.accounts.typeSelect.debit_card.desc': 'A card for purchases paid directly from your balance.',
   'coreFinance.accounts.typeSelect.credit_card': 'Credit Card',
   'coreFinance.accounts.typeSelect.credit_card.desc':
     'Tracks spending against your credit limit.',

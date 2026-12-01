@@ -29,12 +29,16 @@ export function CardActionRow({
   label,
   icon,
   expanded,
+  compact = false,
+  accentColor,
   onPress,
   testID
 }: {
   label: string;
   icon: AppIconName;
   expanded?: boolean;
+  compact?: boolean;
+  accentColor?: string;
   onPress: () => void;
   testID?: string;
 }) {
@@ -49,6 +53,7 @@ export function CardActionRow({
       onPress={onPress}
       style={({ pressed }) => [
         styles.disclosure,
+        compact && styles.compactDisclosure,
         direction === 'rtl' ? styles.rtlRow : styles.ltrRow,
         (pressed || expanded) && {
           backgroundColor: theme.colors.surfaces.brandSubtle
@@ -60,12 +65,12 @@ export function CardActionRow({
         decorative
         label=""
         size="md"
-        color={theme.colors.content.link}
+        color={accentColor ?? theme.colors.content.link}
       />
       <StyledText
         accessible={false}
         variant="subtitle"
-        style={[styles.disclosureLabel, leadingTextStyle(direction)]}
+        style={[styles.disclosureLabel, compact && styles.compactLabel, accentColor ? { color: accentColor } : undefined, leadingTextStyle(direction)]}
       >
         {label}
       </StyledText>
@@ -307,6 +312,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     borderRadius: radius.control
   },
+  compactDisclosure: { minHeight: 49, paddingHorizontal: 0 },
+  compactLabel: { fontSize: 15, lineHeight: 22 },
   disclosureLabel: { flex: 1, fontSize: 16, lineHeight: 25 },
   chevronUp: { transform: [{ rotate: '180deg' }] }
 });

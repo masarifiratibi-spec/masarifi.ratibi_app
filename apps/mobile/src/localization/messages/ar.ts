@@ -1071,6 +1071,11 @@ const ar: MessageCatalog = {
   'coreFinance.accounts.balanceCurrent': 'الرصيد الحالي',
   'coreFinance.accounts.balanceCalculated': 'محسوب من السجل الكامل',
   'coreFinance.accounts.balanceUnknown': 'الرصيد غير متاح',
+  'coreFinance.accounts.identity.statement': 'كشف الحساب',
+  'coreFinance.accounts.identity.due': 'الاستحقاق',
+  'coreFinance.accounts.identity.monthlyDay': 'يوم {{day}} من كل شهر',
+  'coreFinance.accounts.identity.interest': 'الفائدة الشهرية',
+  'coreFinance.accounts.identity.minimum': 'الحد الأدنى للسداد',
   'coreFinance.accounts.detailTitle': 'تفاصيل الحساب',
   'coreFinance.accounts.recentActivity': 'النشاط الأخير',
   'coreFinance.accounts.noRecentActivity': 'لا يوجد نشاط حديث',
@@ -1226,9 +1231,11 @@ const ar: MessageCatalog = {
   'coreFinance.accounts.typeSelect.title': `ما نوع ${glossary.account} الذي تريد إضافته؟`,
   'coreFinance.accounts.typeSelect.subtitle':
     'يحدّد هذا الخيار كيفية متابعة مصاريفي وراتبي للحساب.',
-  'coreFinance.accounts.typeSelect.bank': `${glossary.debitCard} / ${glossary.bankAccount}`,
+  'coreFinance.accounts.typeSelect.bank': glossary.bankAccount,
   'coreFinance.accounts.typeSelect.bank.desc':
-    'بطاقة بنكية أو حساب تُجري منه التحويلات.',
+    'حساب بنكي للإيداع والتحويل.',
+  'coreFinance.accounts.typeSelect.debit_card': glossary.debitCard,
+  'coreFinance.accounts.typeSelect.debit_card.desc': 'بطاقة تُخصم مشترياتك من رصيدها مباشرة.',
   'coreFinance.accounts.typeSelect.credit_card': glossary.creditCard,
   'coreFinance.accounts.typeSelect.credit_card.desc':
     'يتابع الإنفاق مقارنةً بالحد الائتماني.',

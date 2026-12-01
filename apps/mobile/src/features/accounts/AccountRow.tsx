@@ -37,14 +37,12 @@ export function AccountRow({
   selected = false,
   disabled = false,
   groupedPosition,
-  variant,
   onPress
 }: {
   presentation: AccountPresentation;
   selected?: boolean;
   disabled?: boolean;
   groupedPosition?: 'first' | 'middle' | 'last' | 'only';
-  variant?: 'account-list';
   onPress?: () => void;
 }) {
   const theme = useTheme();
@@ -120,7 +118,6 @@ export function AccountRow({
         styles.physicalLtr,
         !groupedPosition && elevation.card,
         groupedPosition && styles.grouped,
-        variant === 'account-list' && styles.accountListCard,
         groupedPosition === 'first' && styles.groupedFirst,
         groupedPosition === 'middle' && styles.groupedMiddle,
         groupedPosition === 'last' && styles.groupedLast,
@@ -247,16 +244,6 @@ export function AccountRow({
           ) : null}
         </View>
       </View>
-
-      {variant === 'account-list' ? (
-        <DesignIcon
-          name="chevronEnd"
-          label={account.name}
-          color={theme.colors.content.link}
-          direction={direction}
-          decorative
-        />
-      ) : null}
 
       {/* END: Balance & Currency Stack (Visually and vertically centered) */}
       <View
@@ -419,14 +406,5 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 0,
     borderTopWidth: 0
   },
-  groupedOnly: { borderRadius: 16 },
-  accountListCard: {
-    borderColor: colorTokens.raw.E2E7E3,
-    borderRadius: 20,
-    borderWidth: 1,
-    marginBottom: 12,
-    minHeight: 84,
-    paddingHorizontal: 12,
-    paddingVertical: 10
-  }
+  groupedOnly: { borderRadius: 16 }
 });

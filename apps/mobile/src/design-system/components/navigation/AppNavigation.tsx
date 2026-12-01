@@ -2,7 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { StyledText } from '@/components/StyledText';
-import { layoutDirectionStyle } from '@/design-system/direction';
+import { layoutDirectionStyle, leadingTextStyle } from '@/design-system/direction';
 import { DesignIcon } from '@/design-system/icons';
 import type { LayoutDirection } from '@/domain/foundation';
 import { translate } from '@/localization/i18n';
@@ -22,12 +22,13 @@ export function AppBar({
   onBack: () => void;
   onOverflow?: () => void;
   direction?: LayoutDirection;
-  variant?: 'default' | 'page';
+  variant?: 'default' | 'page' | 'leading';
 }) {
   const theme = useTheme();
   const backLabel = translate('appShell.navigation.back');
   const moreLabel = translate('designSystem.navigation.moreOptions');
   const page = variant === 'page';
+  const leading = variant === 'leading';
   return (
     <View
       testID="app-bar"
@@ -35,6 +36,7 @@ export function AppBar({
         styles.bar,
         styles.physicalLtr,
         page && styles.pageBar,
+        leading && styles.leadingBar,
         { flexDirection: direction === 'rtl' ? 'row-reverse' : 'row' }
       ]}
     >
@@ -44,6 +46,7 @@ export function AppBar({
         onPress={onBack}
         style={[
           styles.action,
+          leading && styles.leadingBack,
           page && [
             styles.pageBack,
             { backgroundColor: theme.colors.surfaces.brandSubtle }
@@ -59,10 +62,10 @@ export function AppBar({
         />
       </Pressable>
       <StyledText
-        accessible={page}
-        accessibilityRole={page ? 'header' : undefined}
-        variant={page ? 'title' : 'body'}
-        style={[styles.title, { writingDirection: direction }]}
+        accessible={page || leading}
+        accessibilityRole={page || leading ? 'header' : undefined}
+        variant={page || leading ? 'title' : 'body'}
+        style={[styles.title, { writingDirection: direction }, leading && [styles.leadingTitle, leadingTextStyle(direction)]]}
       >
         {title}
       </StyledText>
@@ -80,7 +83,7 @@ export function AppBar({
             decorative
           />
         </Pressable>
-      ) : (
+      ) : leading ? null : (
         <View style={styles.action} />
       )}
     </View>
@@ -239,6 +242,9 @@ const styles = StyleSheet.create({
     gap: 12,
     minHeight: 44
   },
+  leadingBar: { minHeight: 58, paddingHorizontal: 12, gap: 4 },
+  leadingBack: { minWidth: 44 },
+  leadingTitle: { fontSize: 26, lineHeight: 36 },
   pageBar: {
     minHeight: 64,
     paddingHorizontal: 20,

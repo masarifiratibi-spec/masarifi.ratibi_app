@@ -87,7 +87,7 @@ const styles = StyleSheet.create({
   detailUnit: { fontSize: 15, lineHeight: 23 },
   smallAmount: { fontSize: 13, lineHeight: 20 },
   headlineAmount: { fontSize: 28, lineHeight: 39 },
-  heroAmount: { fontSize: 32, lineHeight: 46 },
+  heroAmount: { fontSize: 27, lineHeight: 38 },
   amountWithUnit: { alignItems: 'baseline', gap: spacing.xs, flexShrink: 1 },
   inverse: { color: colorTokens.surface.white },
   ltrRow: { ...layoutDirectionStyle('ltr'), flexDirection: 'row' }

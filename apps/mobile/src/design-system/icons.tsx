@@ -78,6 +78,8 @@ const appIconMap = {
     web: 'notifications'
   },
   edit: { ios: 'pencil', android: 'edit', web: 'edit' },
+  archive: { ios: 'archivebox', android: 'inventory_2', web: 'inventory_2' },
+  calculator: { ios: 'plus.forwardslash.minus', android: 'calculate', web: 'calculate' },
   trash: { ios: 'trash', android: 'delete', web: 'delete' },
   folder: { ios: 'folder', android: 'folder', web: 'folder' },
   add: { ios: 'plus', android: 'add', web: 'add' },

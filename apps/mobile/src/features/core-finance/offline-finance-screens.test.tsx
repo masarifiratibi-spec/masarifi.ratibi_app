@@ -43,9 +43,7 @@ it.each(['en', 'ar'] as const)(
     const detail = renderWithProviders(
       <AccountDetailScreen id={accounts[0].id} />
     );
-    expect(
-      detail.getByTestId('account-detail-masthead-title')
-    ).toHaveTextContent(accounts[0].name);
+    expect(detail.getByText(accounts[0].name)).toBeOnTheScreen();
     expect(detail.queryByText(translate('coreFinance.state.error'))).toBeNull();
     detail.unmount();
     const transaction = await coreFinanceService.getTransaction(

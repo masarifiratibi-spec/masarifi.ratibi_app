@@ -75,7 +75,7 @@ it('shows the account shell before its first record read without editable invent
     <AccountDetailScreen id={fixtureAccounts[0].id} />
   );
   try {
-    expect(view.getByTestId('account-detail-masthead')).toBeOnTheScreen();
+    expect(view.getByTestId('app-bar')).toBeOnTheScreen();
     expect(
       view.queryByText(translate('coreFinance.accounts.missing'))
     ).toBeNull();
@@ -94,11 +94,9 @@ it('shows known account details before its separate balance read finishes', () =
     [coreFinanceKeys.account(account.id), account]
   ]);
   try {
-    expect(view.getByTestId('account-detail-masthead-title')).toHaveTextContent(
-      account.name
-    );
+    expect(view.getByText(account.name)).toBeOnTheScreen();
     expect(view.getByTestId('account-detail-hero')).toBeOnTheScreen();
-    expect(view.getByTestId('financial-pulse-statement')).not.toHaveTextContent(
+    expect(view.getByTestId('account-face-amount')).not.toHaveTextContent(
       '0.00'
     );
   } finally {
@@ -188,20 +186,12 @@ it('shows derived balance and account management actions', () => {
   expect(
     screen.getByText(translate('coreFinance.action.transfer'))
   ).toBeTruthy();
-  expect(screen.getByTestId('account-detail-masthead-title')).toHaveTextContent(
-    account.name
-  );
-  expect(
-    screen.queryByLabelText(translate('appShell.navigation.back'))
-  ).toBeNull();
-  expect(screen.getByTestId('account-detail-masthead')).toHaveStyle({
-    paddingBottom: 8,
-    paddingTop: 8
-  });
+  expect(screen.getByRole('header', { name: translate('coreFinance.accounts.detailTitle') })).toBeOnTheScreen();
+  expect(screen.getAllByText(account.name)).toHaveLength(1);
+  fireEvent.press(screen.getByRole('button', { name: translate('appShell.navigation.back') }));
+  expect(router.dismissTo).toHaveBeenCalledWith('/accounts');
   expect(screen.getByTestId('account-detail-hero')).toHaveStyle({
-    borderRadius: 16,
-    marginBottom: 14,
-    minHeight: 129,
+    borderRadius: 17,
     padding: 20
   });
   expect(screen.queryByTestId('account-detail-metadata')).toBeNull();
@@ -211,8 +201,8 @@ it('shows derived balance and account management actions', () => {
 it('opens card editing and the calculator from the standalone identity screen', () => {
   const card = {...fixtureAccounts[3], status: 'active' as const, statementDay: 5, paymentDueDay: 28};
   renderWithQueryData(<AccountDetailScreen id={card.id} cardPage="identity" />, [[coreFinanceKeys.account(card.id),card]]);
-  expect(screen.getByText('5')).toBeTruthy();
-  expect(screen.getByText('28')).toBeTruthy();
+  expect(screen.getByText(translateDynamic('coreFinance.accounts.identity.monthlyDay', { day: 5 }))).toBeOnTheScreen();
+  expect(screen.getByText(translateDynamic('coreFinance.accounts.identity.monthlyDay', { day: 28 }))).toBeOnTheScreen();
   fireEvent.press(screen.getByRole('button',{name:translate('coreFinance.accounts.statement.editCard')}));
   expect(router.push).toHaveBeenCalledWith({pathname:'/accounts/[id]/edit',params:{id:card.id,from:'identity'}});
   fireEvent.press(screen.getByRole('button',{name:translate('coreFinance.accounts.payoff.title')}));
@@ -221,6 +211,81 @@ it('opens card editing and the calculator from the standalone identity screen', 
   fireEvent.press(screen.getByRole('button',{name:translate('coreFinance.accounts.archive')}));
   expect(router.push).toHaveBeenCalledWith({pathname:'/accounts/[id]/archive',params:{id:card.id}});
   expect(archive).not.toHaveBeenCalled();
+});
+
+it('shows the configured credit limit on the identity face and preserves optional terms', () => {
+  const card = {
+    ...fixtureAccounts[3], creditLimitMinor: 765_432, lastFour: '0012',
+    minimumPaymentMinor: 4_321, monthlyInterestRateBasisPoints: 125
+  };
+  renderWithQueryData(<AccountDetailScreen id={card.id} cardPage="identity" />, [
+    [coreFinanceKeys.account(card.id), card]
+  ]);
+  const face = screen.getByTestId('credit-card-identity-face');
+  expect(face).toHaveTextContent(/7,654\.32/);
+  expect(face).toHaveTextContent(/•••• 0012/);
+  expect(screen.getByText(/1\.25%/)).toBeOnTheScreen();
+  expect(screen.getByLabelText(/43\.21/)).toBeOnTheScreen();
+  expect(screen.getByText(card.name)).toBeOnTheScreen();
+});
+
+it.each(['bank', 'debit_card', 'wallet', 'cash', 'savings', 'other'] as const)(
+  'renders a newly created %s with its real balance and account identity',
+  (type) => {
+    const account = { ...fixtureAccounts[0], id: 'new-account', name: 'My account', institution: null, type, lastFour: type === 'debit_card' ? '0037' : null };
+    renderWithQueryData(<AccountDetailScreen id={account.id} />, [
+      [coreFinanceKeys.account(account.id), account],
+      [coreFinanceKeys.accountBalances(true), [{ accountId: account.id, balanceMinor: 20_019, currencyCode: account.currencyCode }]]
+    ]);
+    const face = screen.getByTestId('account-detail-hero');
+    expect(face).toHaveTextContent(/200\.19/);
+    expect(within(face).getByText(account.name)).toBeOnTheScreen();
+    expect(within(face).getByText(translate(`coreFinance.accountType.${type}`))).toBeOnTheScreen();
+    expect(within(face).queryByText(translate('coreFinance.accounts.setup.creditLimit'))).toBeNull();
+    if (account.lastFour) expect(face).toHaveTextContent(/•••• 0037/);
+    else expect(face).not.toHaveTextContent(/••••/);
+  }
+);
+
+it('masks the confirmed debit balance and announces the hidden amount', () => {
+  usePreferenceStore.setState({ hideBalances: true });
+  const account = { ...fixtureAccounts[0], type: 'debit_card' as const, lastFour: '0093' };
+  renderWithQueryData(<AccountDetailScreen id={account.id} />, [
+    [coreFinanceKeys.account(account.id), account],
+    [coreFinanceKeys.accountBalances(true), [{ accountId: account.id, balanceMinor: 37_219, currencyCode: account.currencyCode }]]
+  ]);
+  expect(screen.queryByText(/372\.19/)).toBeNull();
+  expect(screen.queryByLabelText(/372\.19/)).toBeNull();
+  const face = screen.getByTestId('account-detail-hero');
+  expect(face.props.accessibilityLabel).toContain(translate('designSystem.privacy.hidden'));
+  expect(face).toHaveTextContent(/•••• 0093/);
+});
+
+it('omits unconfigured optional fields on a closed credit card and leaves the calculator reachable', () => {
+  const account = {
+    ...fixtureAccounts[3], status: 'closed' as const, minimumPaymentMinor: null, monthlyInterestRateBasisPoints: null
+  };
+  renderWithQueryData(<AccountDetailScreen id={account.id} cardPage="identity" />, [[coreFinanceKeys.account(account.id), account]]);
+  for (const key of ['minimum', 'interest'] as const) {
+    expect(screen.queryByText(translate(`coreFinance.accounts.identity.${key}`))).toBeNull();
+  }
+  expect(screen.queryByRole('button', { name: translate('coreFinance.accounts.statement.editCard') })).toBeNull();
+  expect(screen.queryByRole('button', { name: translate('coreFinance.accounts.archive') })).toBeNull();
+  expect(screen.getByRole('button', { name: translate('coreFinance.accounts.payoff.title') })).toBeOnTheScreen();
+});
+
+it('hides the credit limit and optional financial terms from the identity face and assistive text', () => {
+  usePreferenceStore.setState({ hideBalances: true });
+  const card = {
+    ...fixtureAccounts[3], creditLimitMinor: 765_432, lastFour: null, minimumPaymentMinor: 4_321, monthlyInterestRateBasisPoints: 125
+  };
+  renderWithQueryData(<AccountDetailScreen id={card.id} cardPage="identity" />, [[coreFinanceKeys.account(card.id), card]]);
+  for (const secret of [/7,654/, /43\.21/, /1\.25%/]) {
+    expect(screen.queryByText(secret)).toBeNull();
+    expect(screen.queryByLabelText(secret)).toBeNull();
+  }
+  expect(screen.getByTestId('credit-card-identity-face')).not.toHaveTextContent(/•••• [0-9]{4}/);
+  expect(screen.getByTestId('credit-card-identity-face').props.accessibilityLabel).toContain(translate('designSystem.privacy.hidden'));
 });
 
 it('cancels archive confirmation back to card identity without a mutation', () => {
@@ -250,8 +315,8 @@ it('keeps the minus sign on a negative account balance', () => {
     ]
   ]);
 
-  expect(screen.getByTestId('financial-pulse-statement')).toHaveTextContent(
-    '-123.45 SAR'
+  expect(screen.getByTestId('account-face-amount')).toHaveTextContent(
+    /-123\.45\s*(?:SAR|ر\.س)/
   );
 });
 

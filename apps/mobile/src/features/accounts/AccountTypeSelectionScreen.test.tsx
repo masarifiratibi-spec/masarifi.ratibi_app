@@ -1,7 +1,9 @@
 import React from 'react';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { translate } from '@/localization/i18n';
+import { coreFinanceService } from '@/services/mocks/core-finance-service';
+import { fixtureAccounts } from '@/test-utils/core-finance-fixtures';
 import { elevation } from '@/design-system/tokens';
 import { renderWithProviders } from '@/test-utils/render';
 import { AccountTypeSelectionScreen } from './AccountTypeSelectionScreen';
@@ -63,6 +65,26 @@ describe('AccountTypeSelectionScreen', () => {
       screen.getByLabelText(translate('common.close'))
     );
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('creates a debit card with its selected type and last four digits', async () => {
+    const create = jest.spyOn(coreFinanceService, 'createAccount').mockResolvedValue({
+      value: { ...fixtureAccounts[0], type: 'debit_card' },
+      affectedScopes: []
+    });
+    try {
+      renderWithProviders(<NewAccountRoute />);
+      fireEvent.press(screen.getByText(translate('coreFinance.accounts.typeSelect.debit_card')));
+      expect(screen.getByText(translate('coreFinance.accounts.typeSelect.debit_card'))).toBeTruthy();
+      fireEvent.changeText(screen.getByLabelText(translate('coreFinance.accounts.name')), 'Daily debit');
+      fireEvent.changeText(screen.getByLabelText(translate('coreFinance.accounts.setup.lastFour')), '1234');
+      fireEvent.press(screen.getByText(translate('coreFinance.accounts.create')));
+      await waitFor(() => expect(create).toHaveBeenCalledWith(expect.objectContaining({
+        type: 'debit_card', lastFour: '1234'
+      })));
+    } finally {
+      create.mockRestore();
+    }
   });
 
   it('navigates from type selection to account form in NewAccountRoute', () => {
