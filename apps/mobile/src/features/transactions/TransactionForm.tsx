@@ -733,7 +733,9 @@ function TransactionFormContent({
               ? 'coreFinance.manual.note'
               : !validManualDate(occurredAt)
                 ? 'coreFinance.manual.date'
-                : 'coreFinance.validation.required';
+                : transaction && categoryRequired
+                  ? 'coreFinance.manual.category'
+                  : 'coreFinance.validation.required';
       setError(translate(message));
       if (!amountMinor) amountInput.current?.focus();
       else if (!normalizedTitle) titleInput.current?.focus();
