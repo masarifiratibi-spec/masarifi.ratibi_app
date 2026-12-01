@@ -8,6 +8,13 @@ description: "Dependency-ordered implementation tasks for SPEC-BE-005"
 **Scope**: Phase 05 / SPEC-BE-005 plus only its temporary SPEC-BE-006 idempotency prerequisite
 **Tests**: Every financial behavior is test-first; gated skips remain explicit and never count as pass
 
+## T1 Addendum Tasks
+
+- [ ] T1-A Review [Step A evidence](../../../../docs/plans/t1-credit-card/acceptance.md) and the [draft contract](contracts/t1-credit-card-statement.draft.yaml). Record the product decision on cutoff, coverage and effective corrections before implementing.
+- [ ] T1-B1 Add a live statement-read integration test beside `test/integration/ledger/ledger-read.integration.spec.ts`. Start with owner, signed amount and an exact cutoff, then cover history, corrections, refunds, payment direction and snapshot consistency under the approved [feature contract](../../../../docs/plans/t1-credit-card/spec.md#testing-decisions).
+- [ ] T1-B2 Make the first case pass in `src/ledger/ledger.controller.ts`, `ledger.service.ts` and `ledger.repository.ts` using existing owner and ledger conventions. Iterate on the test cases using existing transfer and account setup commands. Promote the reviewed draft contract into `contracts/openapi.yaml` together with the runtime route and DTO.
+- [ ] T1-B3 Run ledger integration, contract and source checks against disposable services, inspect a long history query plan, and record the exact candidate evidence before mobile integration.
+
 ## Phase 1: Baseline And Contract Review
 
 - [x] T001 Record the synchronized base revision, user-authorized worktree deviation, preserved primary-checkout changes, dependency install, and fresh baseline `npm run verify` counts in `apps/api/specs/005-transactions-ledger-integrity/evidence/baseline.md`

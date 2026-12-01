@@ -40,6 +40,8 @@ Critical facts:
 
 ## 3. Target read contract
 
+See the ledger package's `contracts/t1-credit-card-statement.draft.yaml` for the Step A review contract. The existing OpenAPI stays authoritative for routes currently served.
+
 Proposed new owner-authenticated route:
 GET /api/v1/accounts/:accountId/credit-card-statement
 
@@ -57,9 +59,11 @@ Available statement fields:
 - closingDebtMinor, repaymentsAppliedMinor, otherCreditsAppliedMinor, remainingDueMinor.
 - nextClosingDate, nextPeriodStartInclusive, newCyclePurchasesMinor, newCycleRefundsMinor, otherNewCycleDebitsMinor.
 - estimationBasis recorded_occurrence_time and allocationPolicy oldest_debt_first.
-- Any opening/carryover used in the explanation must be separately labeled and traceable.
+- `signedCarryoverMinor` is the position before cycle start. `signedOpeningInPeriodMinor` is any opening inside the completed cycle. Keep both separately labeled and traceable without counting an opening twice.
 
 Missing monetary information is null with a reason. Zero means a known computed zero. The screen can still display a known current balance when the statement is unavailable.
+
+The existing ledger wire format uses JSON integers. Keep PostgreSQL bigint exact until safe-range validation, including sums and derived fields.
 
 For drill-down, prefer extending existing transaction filters with a validated server-derived statement-period selector only if required. Reuse current account/time filters when their semantics match. Never add a second transaction-write endpoint. Return/validate a statement calculation token or refresh both the summary and drill-down when the ledger version changes.
 
@@ -73,7 +77,7 @@ For drill-down, prefer extending existing transaction filters with a validated s
 6. Read confirmed effective account effects, including linked originals, through a bounded number of database queries. Reuse existing ledger inclusion rules. Obtain cutoff balance from all effects before cutoff, including opening and carryover.
 7. If account/history coverage does not span the cycle start, mark incomplete. Explicitly stored opening balances are accounting anchors, not purchases. Do not invent a coverage flag from the mere presence of one transaction.
 8. Derive closing debt D=max(0,-balanceAtCutoff). Replay effective post-cutoff credits in deterministic order (occurredAt then stable transaction identity), allocating appliedMinor = min(max(0, creditAmountMinor), remainingDueMinor) to closing debt, then subtracting appliedMinor from remainingDueMinor and keeping any unapplied credit separate. Store allocations by actual kind so repayments and other credits reconcile. Negative new activity does not add to D.
-9. Do not classify positive compensating postings from a revision as repayments. Use effective transaction identity and the established correction chain. A reversed/deleted credit no longer reduces D after recomputation.
+9. Do not classify positive compensating postings from a revision as repayments. A deleted credit no longer reduces D. For an effective reversal of a post-cutoff operation, remove the original from its allocation contribution and exclude the cancelling reversal from credits eligible for allocation. Preserve both effects for balance reconstruction. A reversal after cutoff of an operation before cutoff preserves the closing position and is a separate next-cycle correction. Replay other eligible credits after removing cancelled contributions.
 10. Compute new-cycle activity with the same effective semantics. Refunds linked to previous-cycle purchases are presented as credits to prior debt, not silently subtracted from new-cycle purchases. Keep totals internally reconcilable.
 11. If correction reconstruction cannot be established using existing read semantics, produce incomplete and escalate the exact case to the reviewer. Do not silently fall back to raw postings or raw transaction sums.
 12. Compute current debt/credit/capacity from confirmed effective effects at the same as-of horizon. Existing account summaries include committed postings and may include operations up to five minutes in the future. Do not feed that unadjusted balance into an as-of calculation. Reconstruct the as-of balance through established ledger semantics, keep the existing summary API unchanged, and test the temporary difference. Keep the configured minimum distinct from the estimated due.

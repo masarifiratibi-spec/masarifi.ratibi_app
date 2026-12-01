@@ -6,7 +6,7 @@ Base: ratibi/main at 35b8a44150f8a03f215d7d59f2d5ff4892498f62
 1. Read [spec.md](spec.md) for the feature contract.
 2. Read [execution-guide.md](execution-guide.md) for source locations, task order, golden examples, commands and reviewer gates.
 3. Open [design-reference.html](design-reference.html) for appearance and interactions. Its warning describes prototype limitations.
-4. Start implementation with the copyable prompt at the end of execution-guide.md. Copy [acceptance-template.md](acceptance-template.md) to acceptance.md and record evidence there.
+4. Read the [Step A evidence and decisions](acceptance.md). Record evidence for later stages in that file using the [acceptance template](acceptance-template.md).
 
 Planning artifact only. Implementation, device qualification and production release are tracked independently.
 

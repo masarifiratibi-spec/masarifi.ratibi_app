@@ -7,6 +7,8 @@
 **Spec**: `apps/api/specs/005-transactions-ledger-integrity/spec.md`
 **Input**: Backend feature specification and `docs/Back end/BACKEND_MASTER_PLAN.md`
 
+The proposed [T1 addendum](spec.md#t1-addendum-estimated-credit-card-statement) is a ledger-owned read. Its [Step A evidence](../../../../docs/plans/t1-credit-card/acceptance.md) records the constitution and source checks, proposed history and cutoff conventions, and disposable qualification. The additive route uses the existing authenticated owner boundary and one database snapshot. Keep exact money arithmetic, check aggregates and query plans, record safe errors through existing read instrumentation, and keep private financial contents out of logs. No migration is planned. If evidence shows one is needed, document forward/rollback compatibility and validate it with the existing disposable migration harness before enabling the read. The mobile section can become unavailable independently of the existing account detail on server rollback.
+
 ## Summary
 
 Add one concrete NestJS ledger module backed by private PostgreSQL command

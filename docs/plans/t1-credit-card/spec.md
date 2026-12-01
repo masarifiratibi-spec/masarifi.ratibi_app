@@ -49,7 +49,7 @@ The user approved an account-detail-to-payment acceptance journey, cutoff/refund
 - Introduce an additive authenticated server statement read. Do not compute from the 25 recent summary transactions or three displayed rows.
 - Use confirmed effective ledger state with existing reversal, revision, deletion and restoration semantics. Identify effective incoming transfers before classifying credits as repayments.
 - Use one as-of horizon for all statement-read balances and activity. Existing account summaries can include committed operations timestamped slightly in the future; do not mix that raw balance with an as-of statement. Preserve the existing summary contract and reconcile any difference explicitly in tests.
-- Money uses integer minor units. Preserve decimal-string transport and reject unsafe conversion.
+- Money uses integer minor units. Keep exact PostgreSQL bigint arithmetic and publish safe JSON integers, matching the existing ledger API. Reject values outside the safe integer range before converting.
 - Signed confirmed balance B gives debt max(0,-B) and credit max(0,B). With known limit L, estimated available credit is max(0,L+B). An unknown limit produces unavailable capacity. The prototype's positive 4,000 debt example is incorrect for this ledger.
 - Cutoff is local midnight immediately after the configured closing day. A statement interval starts immediately after the previous closing day and ends at this cutoff, exclusively. Until the closing day finishes, use the previous month's completed statement.
 - Due date is the first configured due day strictly after the closing date. This proposed convention uses recorded occurrence dates, not bank-confirmed posting metadata.
