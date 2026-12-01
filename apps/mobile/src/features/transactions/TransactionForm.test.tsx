@@ -29,6 +29,7 @@ import { renderWithQueryData } from '@/test-utils/render';
 import { MANUAL_TRANSACTION_DRAFT_ID } from './manual-transaction-draft';
 import { TransactionForm } from './TransactionForm';
 import AddRoute from '../../../app/(tabs)/add';
+import RepaymentRoute from '@app/accounts/[id]/repayment';
 import { CoreFinanceError } from '@/services/contracts/core-finance-service';
 import { CoreFinanceRepository } from '@/storage/core-finance-repository';
 import { transactionInputSchema } from '@/domain/core-finance';
@@ -1362,11 +1363,9 @@ const repaymentCard = {
 
 function renderRepayment(accounts = [...fixtureAccounts, repaymentCard], companion?: React.ReactNode) {
   jest.mocked(coreFinanceService.listAccounts).mockResolvedValue(accounts);
-  jest.mocked(useLocalSearchParams).mockReturnValue({
-    type: 'transfer', destinationAccountId: repaymentCard.id, from: `/accounts/${repaymentCard.id}`
-  });
+  jest.mocked(useLocalSearchParams).mockReturnValue({ id: repaymentCard.id });
   return renderWithQueryData(
-    <>{companion}<AddRoute /></>,
+    <>{companion}<RepaymentRoute /></>,
     [
       [coreFinanceKeys.accounts(false), accounts],
       [coreFinanceKeys.accounts(true), accounts],
@@ -1400,6 +1399,14 @@ it('reviews a card repayment before posting to the fixed card and returns to its
   expect(await screen.findByLabelText('To account, Repayment card')).toBeOnTheScreen();
   expect(screen.queryByRole('button', { name: 'To account, Repayment card' })).toBeNull();
   expect(screen.queryByTestId('transaction-edit-type-selector')).toBeNull();
+  const detailsLabel = translate('coreFinance.cardRepayment.optionalDetails');
+  expect(screen.queryByLabelText('Description')).toBeNull();
+  expect(screen.queryByLabelText('Note')).toBeNull();
+  fireEvent.press(screen.getByRole('button', { name: detailsLabel, expanded: false }));
+  fireEvent.changeText(screen.getByLabelText('Description'), 'January payment');
+  fireEvent.changeText(screen.getByLabelText('Note'), 'Statement balance');
+  fireEvent.press(screen.getByRole('button', { name: detailsLabel, expanded: true }));
+  expect(screen.queryByLabelText('Description')).toBeNull();
   fireEvent.press(screen.getByLabelText(`${source}, ${translate('coreFinance.home.accountScope.title')}`));
   expect(screen.queryByText('Travel')).toBeNull();
   expect(screen.queryByText('Old card')).toBeNull();
@@ -1422,7 +1429,8 @@ it('reviews a card repayment before posting to the fixed card and returns to its
   expect(coreFinanceService.createTransaction).toHaveBeenCalledWith(
     expect.objectContaining({
       type: 'transfer', accountId: 'account-wallet', destinationAccountId: repaymentCard.id,
-      amountMinor: 2525, currencyCode: 'SAR', categoryId: null, feeMinor: 0
+      amountMinor: 2525, currencyCode: 'SAR', categoryId: null, feeMinor: 0,
+      title: 'January payment', notes: 'Statement balance'
     }),
     expect.any(String)
   );
@@ -1430,6 +1438,29 @@ it('reviews a card repayment before posting to the fixed card and returns to its
   expect(coreFinanceService.loadDraft).toHaveBeenCalledWith(repaymentDraftId);
   expect(coreFinanceService.loadDraft).not.toHaveBeenCalledWith(MANUAL_TRANSACTION_DRAFT_ID);
   expect(coreFinanceService.discardDraft).toHaveBeenCalledWith(repaymentDraftId);
+});
+
+it('shows saved payment details on restore and reopens an invalid collapsed note', async () => {
+  jest.mocked(coreFinanceService.loadDraft).mockResolvedValue({
+    ...requiredDraft('25', 'Saved description'),
+    id: `${MANUAL_TRANSACTION_DRAFT_ID}:card-repayment:${repaymentCard.id}`,
+    transactionType: 'transfer',
+    accountId: 'account-wallet',
+    destinationAccountId: repaymentCard.id,
+    categoryId: null,
+    notes: 'Saved note'
+  });
+  renderRepayment();
+  const detailsLabel = translate('coreFinance.cardRepayment.optionalDetails');
+  expect(await screen.findByDisplayValue('Saved description')).toBeOnTheScreen();
+  fireEvent.changeText(screen.getByDisplayValue('Saved note'), 'Invalid\u202e');
+  fireEvent.press(screen.getByRole('button', { name: detailsLabel, expanded: true }));
+  fireEvent.press(screen.getByLabelText(translate('coreFinance.cardRepayment.review')));
+  expect(await screen.findByText(translate('coreFinance.manual.note'))).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: detailsLabel, expanded: true })).toBeOnTheScreen();
+  expect(screen.getByLabelText('Note')).toHaveProp('value', 'Invalid\u202e');
+  expect(screen.queryByTestId('card-repayment-review')).toBeNull();
+  expect(coreFinanceService.createTransaction).not.toHaveBeenCalled();
 });
 
 it('drops a stale review on account access denial and requires a new review after recovery', async () => {

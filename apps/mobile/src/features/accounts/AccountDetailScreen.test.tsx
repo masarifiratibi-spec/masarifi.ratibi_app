@@ -611,12 +611,8 @@ it('separates statement debt and upcoming purchases and opens transfer with the 
     })
   );
   expect(router.push).toHaveBeenCalledWith({
-    pathname: '/(tabs)/add',
-    params: {
-      type: 'transfer',
-      destinationAccountId: statement.accountId,
-      from: `/accounts/${statement.accountId}`
-    }
+    pathname: '/accounts/[id]/repayment',
+    params: { id: statement.accountId }
   });
 });
 
@@ -767,6 +763,31 @@ it('pages the recorded operations, labels corrections, and shows the signed post
   expect(router.dismissTo).toHaveBeenCalledWith(
     `/accounts/${statement.accountId}`
   );
+});
+
+it('identifies incoming repayments without labeling outgoing card transfers as repayments', async () => {
+  const statement = statementFixture();
+  const incoming = makeTransaction(20, {
+    type: 'transfer', title: 'From bank', accountId: 'bank',
+    destinationAccountId: statement.accountId
+  });
+  const outgoing = makeTransaction(21, {
+    type: 'transfer', title: 'To bank', accountId: statement.accountId,
+    destinationAccountId: 'bank'
+  });
+  jest.spyOn(coreFinanceService, 'listStatementOperations').mockResolvedValue({
+    items: [
+      { ...incoming, statementSignedMinor: 10000 },
+      { ...outgoing, statementSignedMinor: -10000 }
+    ],
+    nextCursor: null, ledgerVersion: statement.ledgerVersion
+  });
+  renderStatementOperations(statement, 'next');
+  const incomingRow = await screen.findByRole('button', { name: /From bank/ });
+  const repayment = translate('coreFinance.accounts.statement.incomingRepayment');
+  expect(within(incomingRow).getByText(repayment)).toBeOnTheScreen();
+  const outgoingRow = screen.getByRole('button', { name: /To bank/ });
+  expect(within(outgoingRow).getByText(translate('coreFinance.type.transfer'))).toBeOnTheScreen();
 });
 
 it('shows the current cycle window in the card timezone and masks its purchase total', async () => {

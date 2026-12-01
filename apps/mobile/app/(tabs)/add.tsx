@@ -1,5 +1,5 @@
 import React from 'react';
-import { useLocalSearchParams } from 'expo-router';
+import { Redirect, useLocalSearchParams } from 'expo-router';
 
 import type { TransactionType } from '@/domain/core-finance';
 import { sanitizeReturnRoute } from '@/features/shell/navigation-context';
@@ -30,15 +30,23 @@ export default function AddRoute() {
       ? destinationAccountId
       : undefined;
 
+  if (repaymentDestination) {
+    return (
+      <Redirect
+        href={{
+          pathname: '/accounts/[id]/repayment',
+          params: { id: repaymentDestination }
+        }}
+      />
+    );
+  }
   const { TransactionForm } =
     // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires
     require('@/features/transactions/TransactionForm') as typeof import('@/features/transactions/TransactionForm');
 
   return (
     <TransactionForm
-      key={repaymentDestination}
-      initialAccountId={repaymentDestination ? undefined : accountId}
-      initialDestinationAccountId={repaymentDestination}
+      initialAccountId={accountId}
       initialType={initialType}
       reviewSalaryIncome={from === 'salary' && initialType === 'income'}
       originalTransactionId={originalTransactionId}

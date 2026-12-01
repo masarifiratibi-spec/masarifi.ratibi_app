@@ -129,3 +129,17 @@ The prior Redmi run reached the payment review and discarded the draft on الأ
 In the isolated Android QA demo, the current cycle initially contained just the 800 SAR grocery purchase. On 1 December 2026, one 100 SAR repayment was confirmed from مصاريفي to الأهلي. The source balance fell from 9,597.26 to 9,497.26 SAR. Used credit fell from 4,000 to 3,900 SAR, available credit rose from 6,000 to 6,100 SAR, and the closed November statement remainder fell from 3,200 to 3,100 SAR. The purchase total for the next statement stayed at 800 SAR.
 
 After force-stopping and relaunching the QA app, the card showed the same balances. The statement breakdown showed 100 SAR of applied repayments. The current cycle contained exactly one incoming 100 SAR transfer dated 1 December and the original 800 SAR purchase dated 7 November. Empty-form validation blocked review, and canceling an incomplete entry added no payment. The card was left open on the device. The [updated Arabic PDF](functional-review-ar.pdf) includes the before-and-after figures and device screenshots. This completes the on-device Android demo repayment check. Native iPhone and server-backed mobile acceptance remain pending.
+
+### Server and iPhone readiness on 2 December 2026
+
+The staging liveness endpoint returned release `a488f4adbf8f291ea49b09940baf5cdb4fe5f0e7`. That revision's source lacks the T1 statement endpoint. Its public readiness endpoint returned 404, as configured by the staging reverse proxy. The separately verified production endpoint reported another revision. No financial writes were sent to either host.
+
+The compiled T1 API ran locally against an isolated PostgreSQL 17.6 clone and required authentication on the statement route. A development identity provider declined the reserved test phone's country code before signup completed. No server repayment was submitted. Mobile acceptance requires a T1-enabled test server and an authorized test login with recorded history covering a full closed period.
+
+The attached physical device was the Redmi. No signed iOS build for the reviewed T1 revision was found. The existing TestFlight release predates T1. Native iPhone acceptance requires an installable T1 build pointing at the test environment and the card-to-repayment journey on an iPhone.
+
+### Repayment screen navigation on the Redmi
+
+The [original entry screen](screenshots/repayment-before-android.png) opened in the Add tab, leaving the main navigation visible beneath the review button. The card now opens a dedicated repayment screen in the accounts stack. The [updated entry](screenshots/repayment-after-android.png) keeps the amount, funding account and date visible and groups the optional description and note in one expandable row. The [review sheet](screenshots/repayment-review-android.png) stays within the same journey. Incoming transfers to the displayed card are identified as repayments in the cycle list.
+
+Verified the entry and review after a cold start, the optional fields, returning to the card, and discarding the draft on the Redmi QA client. The card retained 3,900 SAR used, 3,100 SAR remaining on the statement, and one previously recorded repayment. No additional payment was confirmed. The nine-suite mobile verification, TypeScript, frontend quality checks and the iOS demo JavaScript export passed.

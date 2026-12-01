@@ -226,6 +226,7 @@ export function CardStatementOperationsScreen({
                   </StyledText>
                 ) : null}
                 <OperationRow
+                  accountId={accountId}
                   currencyCode={snapshot.currencyCode}
                   hidden={hideBalances && !revealed}
                   date={date}
@@ -368,6 +369,7 @@ function CycleSummary({
 }
 
 function OperationRow({
+  accountId,
   transaction,
   currencyCode,
   hidden,
@@ -375,6 +377,7 @@ function OperationRow({
   first,
   last
 }: {
+  accountId: string;
   transaction: Operation;
   currencyCode: string;
   hidden: boolean;
@@ -394,7 +397,12 @@ function OperationRow({
     true
   );
   const stacked = fontScale >= 1.4 || width < 350 || amount.text.length > 20;
-  const kind = translate(`coreFinance.type.${transaction.type}`);
+  const kind = translate(
+    transaction.type === 'transfer' &&
+      transaction.destinationAccountId === accountId
+      ? 'coreFinance.accounts.statement.incomingRepayment'
+      : `coreFinance.type.${transaction.type}`
+  );
   const status =
     transaction.status === 'reversed'
       ? translate('coreFinance.status.reversed')

@@ -20,6 +20,7 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import { StyledText } from '@/components/StyledText';
 import { CardAmount, cardCurrencyUnit } from '@/features/accounts/CardAmount';
+import { CardActionRow } from '@/features/accounts/CreditCardStatementSection';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { StateView } from '@/design-system/components/feedback/StateView';
 import { FormField } from '@/design-system/components/forms/FormField';
@@ -228,6 +229,7 @@ function TransactionFormContent({
   const lockedAccountId = lockedOriginal?.accountId ?? '';
   const lockedCategoryId = lockedOriginal?.categoryId ?? '';
   const [error, setError] = useState<string>();
+  const [paymentDetailsOpen, setPaymentDetailsOpen] = useState(false);
   const [repaymentReview, setRepaymentReview] = useState<string | null>(null);
   const [savedFields, setSavedFields] = useState<string>();
   const fields = JSON.stringify([
@@ -237,6 +239,13 @@ function TransactionFormContent({
   const amountInput = useRef<TextInput>(null);
   const titleInput = useRef<TextInput>(null);
   const noteInput = useRef<TextInput>(null);
+  const pendingDetailFocus = useRef<'title' | 'note' | null>(null);
+  useEffect(() => {
+    if (!paymentDetailsOpen || !pendingDetailFocus.current) return;
+    const input = pendingDetailFocus.current === 'title' ? titleInput : noteInput;
+    pendingDetailFocus.current = null;
+    input.current?.focus();
+  }, [paymentDetailsOpen]);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const submission = useRef<ManualSubmission | null>(null);
@@ -463,6 +472,8 @@ function TransactionFormContent({
     savingRef.current = false;
     setDraftReady(Boolean(transaction));
     setDraftLoadFailed(false);
+    setPaymentDetailsOpen(false);
+    pendingDetailFocus.current = null;
     setRepaymentReview(null);
     skipNextDraftReload.current = false;
     setAmount('');
@@ -546,6 +557,9 @@ function TransactionFormContent({
             setType(draft.transactionType ?? initialType);
             setAmount(draft.amountText);
             setTitle(draft.merchant ?? '');
+            if (repaymentCardId && (draft.merchant?.trim() || draft.notes?.trim())) {
+              setPaymentDetailsOpen(true);
+            }
             setAccountId(draft.accountId ?? '');
             setDestination(repaymentCardId ? '' : (draft.destinationAccountId ?? ''));
             setCategoryId(draft.categoryId ?? '');
@@ -828,8 +842,16 @@ function TransactionFormContent({
                   : 'coreFinance.validation.required';
       setError(translate(message));
       if (!amountMinor) amountInput.current?.focus();
-      else if (!normalizedTitle) titleInput.current?.focus();
-      else if (normalizedNote === undefined) noteInput.current?.focus();
+      else if (!normalizedTitle || normalizedNote === undefined) {
+        const field = !normalizedTitle ? 'title' : 'note';
+        if (repaymentCardId && !paymentDetailsOpen) {
+          pendingDetailFocus.current = field;
+          setPaymentDetailsOpen(true);
+        } else {
+          const input = field === 'title' ? titleInput : noteInput;
+          input.current?.focus();
+        }
+      }
       savingRef.current = false;
       return;
     }
@@ -1169,6 +1191,47 @@ function TransactionFormContent({
       onChange={setOccurredAt}
     />
   );
+  const metadataFields = (
+    <>
+      <FormField
+        inputRef={titleInput}
+        label={translate('coreFinance.form.title')}
+        editable={
+          draftReady &&
+          !saving &&
+          !operationPending &&
+          !recoveryBlocked &&
+          (!transaction || !deleted)
+        }
+        value={title}
+        onChangeText={(value) => {
+          setTitle(value);
+          setError(undefined);
+        }}
+      />
+      <FormField
+        inputRef={noteInput}
+        label={translate('coreFinance.form.note')}
+        editable={
+          draftReady &&
+          !saving &&
+          !operationPending &&
+          !recoveryBlocked &&
+          (!transaction || !deleted)
+        }
+        maxLength={500}
+        multiline
+        numberOfLines={3}
+        placeholder={translate('coreFinance.form.notePlaceholder')}
+        style={styles.noteInput}
+        value={notes}
+        onChangeText={(value) => {
+          setNotes(value);
+          setError(undefined);
+        }}
+      />
+    </>
+  );
   const avoidPaymentKeyboard = Boolean(repaymentCardId && Platform.OS === 'ios');
   const EditorContainer = avoidPaymentKeyboard ? KeyboardAvoidingView : View;
   const heroForeground = repaymentCardId ? colorTokens.surface.white : theme.colors.content.primary;
@@ -1446,43 +1509,22 @@ function TransactionFormContent({
           />
         ) : null}
         {repaymentCardId ? dateField : null}
-        <FormField
-          inputRef={titleInput}
-          label={translate('coreFinance.form.title')}
-          editable={
-            draftReady &&
-            !saving &&
-            !operationPending &&
-            !recoveryBlocked &&
-            (!transaction || !deleted)
-          }
-          value={title}
-          onChangeText={(value) => {
-            setTitle(value);
-            setError(undefined);
-          }}
-        />
-        <FormField
-          inputRef={noteInput}
-          label={translate('coreFinance.form.note')}
-          editable={
-            draftReady &&
-            !saving &&
-            !operationPending &&
-            !recoveryBlocked &&
-            (!transaction || !deleted)
-          }
-          maxLength={500}
-          multiline
-          numberOfLines={3}
-          placeholder={translate('coreFinance.form.notePlaceholder')}
-          style={styles.noteInput}
-          value={notes}
-          onChangeText={(value) => {
-            setNotes(value);
-            setError(undefined);
-          }}
-        />
+        {repaymentCardId ? (
+          <View style={[styles.paymentDetails, {
+            backgroundColor: theme.colors.surfaces.card,
+            borderColor: theme.colors.borders.default
+          }]}>
+            <CardActionRow
+              icon="edit"
+              label={translate('coreFinance.cardRepayment.optionalDetails')}
+              expanded={paymentDetailsOpen}
+              onPress={() => setPaymentDetailsOpen((open) => !open)}
+            />
+            {paymentDetailsOpen ? (
+              <View style={styles.paymentDetailFields}>{metadataFields}</View>
+            ) : null}
+          </View>
+        ) : metadataFields}
         {!repaymentCardId ? dateField : null}
         {refundDraft && lockedOriginal ? (
           <>
@@ -1589,6 +1631,7 @@ function TransactionFormContent({
         }]}>
           <ActionButton
             label={headerSaveLabel}
+            style={styles.repaymentReviewButton}
             disabled={saveDisabled}
             loading={saving}
             onPress={() => {
@@ -1791,10 +1834,23 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
     padding: spacing.lg
   },
+  paymentDetails: {
+    borderRadius: radius.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+    paddingHorizontal: spacing.sm
+  },
+  paymentDetailFields: {
+    gap: spacing.md,
+    paddingHorizontal: spacing.sm,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.lg
+  },
+  repaymentReviewButton: { minHeight: 54 },
   repaymentFooter: {
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm
+    paddingVertical: spacing.md
   },
   repaymentReview: { gap: spacing.md, paddingBottom: spacing.xs },
   editRoot: { flex: 1 },

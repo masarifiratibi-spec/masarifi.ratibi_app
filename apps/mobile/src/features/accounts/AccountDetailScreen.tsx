@@ -360,12 +360,8 @@ export function AccountDetailScreen({ id }: { id: string }) {
                 value.status === 'active'
                   ? () =>
                       router.push({
-                        pathname: '/(tabs)/add',
-                        params: {
-                          type: 'transfer',
-                          destinationAccountId: id,
-                          from: `/accounts/${id}`
-                        }
+                        pathname: '/accounts/[id]/repayment',
+                        params: { id }
                       })
                   : undefined
               }

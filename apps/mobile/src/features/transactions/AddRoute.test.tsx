@@ -9,6 +9,7 @@ const mockParams: {
   from?: string;
   type?: string;
   accountId?: string;
+  destinationAccountId?: string;
   originalTransactionId?: string;
 } = {
   type: 'transfer',
@@ -16,8 +17,10 @@ const mockParams: {
   originalTransactionId: undefined
 };
 const mockTransactionForm = jest.fn((_props: unknown) => null);
+const mockRedirect = jest.fn((_props: unknown) => null);
 
 jest.mock('expo-router', () => ({
+  Redirect: (props: unknown) => mockRedirect(props),
   useLocalSearchParams: () => mockParams
 }));
 
@@ -28,6 +31,7 @@ jest.mock('@/features/transactions/TransactionForm', () => ({
 beforeEach(() => {
   jest.clearAllMocks();
   delete mockParams.from;
+  delete mockParams.destinationAccountId;
   Object.assign(mockParams, {
     type: 'transfer',
     accountId: 'account-1',
@@ -37,6 +41,18 @@ beforeEach(() => {
 
 it('exports the add tab route', () => {
   expect(typeof AddRoute).toBe('function');
+});
+
+it('opens older card payment links in the standalone account screen', () => {
+  Object.assign(mockParams, {
+    destinationAccountId: 'card-1',
+    from: '/accounts/card-1'
+  });
+  renderWithProviders(<AddRoute />);
+  expect(mockRedirect).toHaveBeenCalledWith({
+    href: { pathname: '/accounts/[id]/repayment', params: { id: 'card-1' } }
+  });
+  expect(mockTransactionForm).not.toHaveBeenCalled();
 });
 
 it('renders only the manual transaction form and preserves supported prefills', () => {
