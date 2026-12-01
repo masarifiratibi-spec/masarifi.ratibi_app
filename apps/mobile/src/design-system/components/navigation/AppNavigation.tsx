@@ -15,22 +15,26 @@ export function AppBar({
   title,
   onBack,
   onOverflow,
-  direction = 'ltr'
+  direction = 'ltr',
+  variant = 'default'
 }: {
   title: string;
   onBack: () => void;
   onOverflow?: () => void;
   direction?: LayoutDirection;
+  variant?: 'default' | 'page';
 }) {
   const theme = useTheme();
   const backLabel = translate('appShell.navigation.back');
   const moreLabel = translate('designSystem.navigation.moreOptions');
+  const page = variant === 'page';
   return (
     <View
       testID="app-bar"
       style={[
         styles.bar,
         styles.physicalLtr,
+        page && styles.pageBar,
         { flexDirection: direction === 'rtl' ? 'row-reverse' : 'row' }
       ]}
     >
@@ -38,7 +42,13 @@ export function AppBar({
         accessibilityRole="button"
         accessibilityLabel={backLabel}
         onPress={onBack}
-        style={styles.action}
+        style={[
+          styles.action,
+          page && [
+            styles.pageBack,
+            { backgroundColor: theme.colors.surfaces.brandSubtle }
+          ]
+        ]}
       >
         <DesignIcon
           name="back"
@@ -49,7 +59,9 @@ export function AppBar({
         />
       </Pressable>
       <StyledText
-        accessible={false}
+        accessible={page}
+        accessibilityRole={page ? 'header' : undefined}
+        variant={page ? 'title' : 'body'}
         style={[styles.title, { writingDirection: direction }]}
       >
         {title}
@@ -226,6 +238,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 12,
     minHeight: 44
+  },
+  pageBar: {
+    minHeight: 64,
+    paddingHorizontal: 20,
+    paddingVertical: 6
+  },
+  pageBack: {
+    borderRadius: 24,
+    height: 48,
+    width: 48
   },
   title: {
     flex: 1,

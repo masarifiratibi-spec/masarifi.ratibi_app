@@ -11,7 +11,7 @@ import { router } from 'expo-router';
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { StateView } from '@/design-system/components/feedback/StateView';
-import { BrandedScreenHeader } from '@/design-system/components/navigation/AppNavigation';
+import { AppBar } from '@/design-system/components/navigation/AppNavigation';
 import {
   layoutDirectionStyle,
   leadingTextStyle
@@ -119,8 +119,8 @@ export function CardStatementOperationsScreen({
     <View
       style={[styles.screen, { backgroundColor: theme.colors.surfaces.page }]}
     >
-      <BrandedScreenHeader
-        compact
+      <AppBar
+        variant="page"
         direction={direction}
         onBack={() =>
           router.dismissTo(
@@ -131,7 +131,6 @@ export function CardStatementOperationsScreen({
               : '/accounts'
           )
         }
-        subtitle={card?.name}
         title={translate('coreFinance.accounts.statement.allActivity')}
       />
       {card && scope ? (
