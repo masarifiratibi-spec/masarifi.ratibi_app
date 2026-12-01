@@ -454,10 +454,14 @@ export function AccountDetailScreen({
                 />
               ))
           ) : (
-            <StateView
-              state="empty"
-              title={translate('coreFinance.accounts.noRecentActivity')}
-            />
+            <View testID="account-detail-empty-activity" style={styles.emptyActivity}>
+              <StyledText
+                accessibilityLiveRegion="polite"
+                style={[leadingTextStyle(direction), { color: palette.secondary }]}
+              >
+                {translate('coreFinance.accounts.noRecentActivity')}
+              </StyledText>
+            </View>
           )}
         </View>
         {actionError ? (
@@ -598,6 +602,12 @@ const styles = StyleSheet.create({
   sectionLink: { fontSize: 11, fontWeight: '700', lineHeight: 16 },
   viewAll: { justifyContent: 'center', minHeight: 44 },
   activityCard: { borderRadius: 16, borderWidth: 1, overflow: 'hidden' },
+  emptyActivity: {
+    minHeight: 60,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 14
+  },
   actions: { gap: 8, marginTop: 15 },
   action: {
     alignItems: 'center',

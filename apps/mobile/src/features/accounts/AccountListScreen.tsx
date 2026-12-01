@@ -198,8 +198,8 @@ export function AccountListScreen() {
                     style={[
                       textDirection,
                       {
-                        fontSize: 14,
-                        lineHeight: 21,
+                        fontSize: 15,
+                        lineHeight: 22,
                         includeFontPadding: false,
                         fontFamily: regular,
                         color: theme.colors.content.onFinancialHero
@@ -460,12 +460,12 @@ const styles = StyleSheet.create({
   title: { fontSize: 25, width: '100%' },
   summary: {
     direction: 'ltr',
-    minHeight: 104,
+    minHeight: 118,
     alignItems: 'center',
     justifyContent: 'space-between',
     borderWidth: 1,
     borderRadius: 15,
-    paddingVertical: 11,
+    paddingVertical: 13,
     paddingHorizontal: 15,
     gap: 10
   },

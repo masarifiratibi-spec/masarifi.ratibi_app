@@ -350,6 +350,29 @@ it('keeps closed accounts read-only', () => {
   ).toBeNull();
 });
 
+it.each(['ar', 'en'] as const)('gives the empty activity message room to grow in %s', (locale) => {
+  const previous = currentLocale();
+  changeLocale(locale);
+  const account = { ...fixtureAccounts[0], type: 'debit_card' as const };
+  const rendered = renderWithQueryData(<AccountDetailScreen id={account.id} />, [
+    [coreFinanceKeys.account(account.id), account],
+    [coreFinanceKeys.accountBalances(true), []],
+    [coreFinanceKeys.transactions({ ...emptyTransactionFilters, accountIds: [account.id] }), { items: [], total: 0, nextCursor: null }]
+  ]);
+  try {
+    const row = screen.getByTestId('account-detail-empty-activity');
+    expect(row).toHaveStyle({ minHeight: 60, paddingHorizontal: 16, paddingVertical: 14, justifyContent: 'center' });
+    const message = within(row).getByText(translate('coreFinance.accounts.noRecentActivity'));
+    expect(message).toHaveStyle({ writingDirection: locale === 'ar' ? 'rtl' : 'ltr' });
+    expect(message.props.numberOfLines).toBeUndefined();
+    expect(message.props.allowFontScaling).not.toBe(false);
+    expect(screen.getByRole('button', { name: translate('coreFinance.home.viewAll') })).toBeOnTheScreen();
+  } finally {
+    rendered.unmount();
+    changeLocale(previous);
+  }
+});
+
 it('opens account activity in transaction details', () => {
   const account = fixtureAccounts[0];
   const transaction = fixtureTransactions[0];

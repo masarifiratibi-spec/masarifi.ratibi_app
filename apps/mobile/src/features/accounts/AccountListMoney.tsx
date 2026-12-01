@@ -55,8 +55,8 @@ export function AccountListMoney({
           styles.digits,
           {
             color,
-            fontSize: summary ? 27 : 17,
-            lineHeight: summary ? 37 : 25,
+            fontSize: summary ? 30 : 17,
+            lineHeight: summary ? 41 : 25,
             includeFontPadding: false,
             fontFamily: editorialFontFamilyForLocale(locale, 600)
           }
