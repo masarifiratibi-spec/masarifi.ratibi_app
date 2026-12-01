@@ -323,3 +323,15 @@ reconciliation difference, or scope violation remains.
 - [x] T115 Extend representative Mobile planning import mapping/tests beyond salary to preserve root/dependent stable IDs, versions, lifecycle, exact money, and account/category/transaction links with quarantine per FR-054 and SC-011 (partial)
 - [x] T116 Align the reminder selection contract with the explicit obligation reminder preference actually owned by Phase 07 per FR-047 and plan: contracts/events-jobs (contradicts)
 - [x] T117 Remove the unsupported Admin purpose-check claim from secondary mapping/evidence while retaining the normative `planning.read` read-only boundary per FR-050 (contradicts)
+
+## T2/T3 forecast
+
+- Add local-day opening evidence and the owner-only forecast projection in
+  `supabase/migrations/20261202120000_cycle_forecast_opening.sql`.
+- Extend the opt-in summary in `src/planning/planning.{controller,service,repository}.ts`
+  and keep `contracts/openapi.yaml` aligned with the wire.
+- Verify supported cycle options, owner isolation, posted corrections and refunds,
+  zero-spend coverage, threshold boundaries, historical scope, and old clients via
+  `test/integration/planning/planning.cycle-forecast.integration.spec.ts`.
+- Apply and validate the migration on a disposable database before API integration.
+  Run the planning contract tests and check the ordered migration manifest.

@@ -136,13 +136,14 @@ export function formatDate(timestamp: number, locale: Locale, timeZone?: string)
   }).format(new Date(timestamp));
 }
 
-export function formatDateTime(timestamp: number, locale: Locale): string {
+export function formatDateTime(timestamp: number, locale: Locale, timeZone?: string): string {
   return getDateFormatter(LATIN_NUMERAL_LOCALES[locale], {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
     hour: '2-digit',
-    minute: '2-digit'
+    minute: '2-digit',
+    timeZone
   }).format(new Date(timestamp));
 }
 

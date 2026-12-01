@@ -1,3 +1,4 @@
+import { cycleForecastWireSchema } from '@/services/contracts/cycle-forecast';
 import { registerFinancialProjectionReset } from '@/storage/runtime-user-data-reset';
 import { assertBenchmarkRead } from '@/config/client-runtime';
 import { Platform } from 'react-native';
@@ -6,6 +7,7 @@ import { z } from 'zod';
 import { getCurrencyMinorUnitScale } from '@/domain/currencies';
 import { safeMinorSum } from '@/domain/core-finance';
 import {
+  addLocalDays,
   localDateInTimeZone,
   localDateTimeInstant
 } from '@/domain/financial-period';
@@ -477,6 +479,7 @@ const summarySchema = z
     dataState: z.enum(['ready', 'empty', 'partial', 'stale']),
     ledgerVersion: z.number().int().safe().nonnegative(),
     salary: summarySalarySchema.nullable(),
+    cycleForecast: cycleForecastWireSchema.optional(),
     budgets: z
       .array(
         z
@@ -921,10 +924,19 @@ function salaryCycle(
   const income = parsePlanningMinor(salary.actualIncomeMinor);
   const expenses = parsePlanningMinor(salary.actualExpenseMinor);
   const reserved = parsePlanningMinor(salary.reservedObligationMinor);
-  const remaining = requireSafeMinorSum([income, -expenses, -reserved]);
-  const next = salary.nextExpectedAt
-    ? localDateInTimeZone(Date.parse(salary.nextExpectedAt), timeZone)
+  const wireForecast = summary.cycleForecast;
+  const forecast = wireForecast?.currencyCode === salary.currencyCode
+    ? { ...wireForecast, currencyCode: salary.currencyCode }
     : undefined;
+  const remaining = forecast?.availableMinor ?? requireSafeMinorSum([income, -expenses, -reserved]);
+  const next = forecast?.remainingDays && forecast.remainingDays <= 366
+    ? addLocalDays(
+        localDateInTimeZone(Date.parse(forecast.calculatedAt), timeZone),
+        forecast.remainingDays
+      )
+    : salary.nextExpectedAt
+      ? localDateInTimeZone(Date.parse(salary.nextExpectedAt), timeZone)
+      : undefined;
   const daysRemaining = next ? Math.max(0, daysBetween(today, next)) : 0;
   const value = (minorUnits: number) =>
     available(money(minorUnits, salary.currencyCode));
@@ -960,7 +972,8 @@ function salaryCycle(
       reason: 'insufficient_history'
     },
     salaryState: !next ? 'late' : next < today ? 'overdue' : 'on_time',
-    dataState: summary.dataState
+    dataState: summary.dataState,
+    ...(forecast ? { cycleForecast: forecast } : {})
   };
 }
 
@@ -1277,17 +1290,22 @@ export function createLiveFinancialPlanningService({
       return values;
     });
 
-  const readSummary = (
+  const readSummary = async (
     period: string,
     asOf?: LocalDate,
     context?: ReadContext
-  ) =>
-    send(
-      'GET',
-      `/api/v1/planning/summary?period=${encodeURIComponent(period)}${asOf ? `&asOf=${asOf}` : ''}`,
-      summarySchema,
-      context
-    );
+  ) => {
+    const path = `/api/v1/planning/summary?period=${encodeURIComponent(period)}${asOf ? `&asOf=${asOf}` : ''}`;
+    if (!asOf) return send('GET', path, summarySchema, context);
+    try {
+      return await send('GET', `${path}&includeCycleForecast=true`, summarySchema, context);
+    } catch (error) {
+      // Older servers reject unknown search parameters.
+      if (!(error instanceof HttpError) || error.status !== 400 || error.domainCode !== 'VALIDATION_FAILED')
+        throw error;
+      return send('GET', path, summarySchema, context);
+    }
+  };
 
   const readBudgetDetail = async (id: string): Promise<BudgetDetail> => {
     const owner = await captureLiveClerkOwner();
@@ -1525,7 +1543,7 @@ export function createLiveFinancialPlanningService({
     },
 
     async getSalaryOverview(input, context) {
-      const owner = await offlineOwner(context);
+      const owner = input.cachedOnly ? await captureLiveClerkOwner() : await offlineOwner(context);
       if (owner) {
         const reads = await savedPlanningReads(owner, context);
         assertPlanningCacheReadable(reads, 'salary');

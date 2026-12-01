@@ -1,3 +1,4 @@
+import { referenceCycleForecast } from '@/test-utils/cycle-forecast-fixture';
 import type { FinancialPlanningService } from '@/services/contracts/financial-planning-service';
 import { resolveReportPeriod } from '@/domain/reports';
 import {
@@ -1347,6 +1348,47 @@ describe('live financial-planning service contract', () => {
     await expect(
       service.previewEarlySettlement('70000000-0000-4000-8000-000000000001')
     ).rejects.toMatchObject({ code: 'offline_unavailable' });
+  });
+
+  it.each([true, false])('negotiates the forecast without breaking a legacy salary read (modern %s)', async (modern) => {
+    const summary = {
+      period: '2026-09',
+      dataState: 'ready',
+      ledgerVersion: 41,
+      salary: {
+        id: salaryProfileWireFixture.id,
+        name: 'Employer',
+        currencyCode: 'SAR',
+        expectedMinor: '400000',
+        actualIncomeMinor: '300000',
+        actualExpenseMinor: '60000',
+        reservedObligationMinor: '0',
+        startReceiptId: salaryProfileWireFixture.id,
+        startAt: '2026-09-01T00:00:00.000Z',
+        nextExpectedAt: null
+      },
+      budgets: [],
+      obligations: { payables: [], receivables: [] },
+      savings: []
+    };
+    const request = jest.fn(async (url: string | URL | Request) => {
+      if (String(url).includes('includeCycleForecast=true'))
+        return modern
+          ? response({ ...summary, cycleForecast: referenceCycleForecast })
+          : new Response(JSON.stringify({ code: 'VALIDATION_FAILED' }), { status: 400 });
+      return response(summary);
+    });
+    const service = createLiveFinancialPlanningService({ baseUrl: 'https://api.test', request });
+    const cycle = await service.getSalaryOverview({ today: '2026-09-09', timeZone: 'Asia/Riyadh' });
+    expect(cycle.remaining).toMatchObject({ value: { minorUnits: 240_000 } });
+    expect(cycle.cycleForecast).toEqual(modern ? referenceCycleForecast : undefined);
+    expect(String(request.mock.calls[0][0])).toMatch(/includeCycleForecast=true$/);
+    if (modern) {
+      expect(cycle.daysRemaining).toBe(10);
+      expect(cycle.projectedNextSalaryDate).toBe('2026-09-19');
+    } else {
+      expect(String(request.mock.calls[1][0])).not.toMatch(/includeCycleForecast/);
+    }
   });
 
   it('maps partial salary allocation and exact currency amounts from the owner summary', async () => {

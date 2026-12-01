@@ -299,3 +299,23 @@ Client fields that are derived server-side (`nextExpectedDate`, budget progress,
 paid/remaining counts, savings progress, comparisons) are response fields, not
 duplicated mutable columns. Local drafts and UI conflicts remain Phase 06/client
 state until Phase 14 cutover.
+
+## Salary forecast opening evidence
+
+- `private.cycle_forecast_opening_coverage` contains one immutable-at-runtime
+  boolean singleton key and the first covered instant. It is read by the owner
+  projection to detect a partial migration day.
+- `private.cycle_forecast_opening_changes` stores
+  `(user_id, source, row_id, local_day)` as its primary key, plus the first
+  recorded change time, its owner timezone and an optional before-image.
+  A null image represents creation. The owner/local-day/source index supports
+  opening reads and removal of evidence older than the short overlap on a later
+  owner mutation. The explicit per-entity field list excludes names, notes and
+  other free text. Only the migration role can access either table directly.
+  Source deletes purge evidence for that row, and owner deletion cascades.
+- The owner forecast read function exposes a derived projection and never
+  performs financial writes. It uses the local day and latest matching confirmed
+  salary receipt, integer-safe money arithmetic and the source tables'
+  owner-scoped indexes. It reconstructs opening rows from transactional
+  before-images at midnight, withholds status if historical scope is unresolved,
+  and needs no synthetic backfill before migration.

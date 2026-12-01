@@ -27,9 +27,16 @@ describe('planning summary HTTP contract', () => {
     const owner = runtime.paths['/api/v1/planning/summary']?.get;
     if (!owner) throw new Error('PLANNING_SUMMARY_OPERATION_MISSING');
     expect(owner.parameters).toEqual(
-      expect.arrayContaining([expect.objectContaining({ name: 'period', required: true })]),
+      expect.arrayContaining([
+        expect.objectContaining({ name: 'period', required: true }),
+        expect.objectContaining({ name: 'includeCycleForecast', required: false }),
+      ]),
     );
     expect(owner.responses['200']).toBeDefined();
     expect(JSON.stringify(owner.responses['200'])).toContain('nextDueAmountMinor');
+    expect(JSON.stringify(owner.responses['200'])).toContain('openingThresholdMinor');
+    expect(JSON.stringify(runtime.paths['/api/v1/admin/planning/summary']?.get)).not.toContain(
+      'includeCycleForecast',
+    );
   });
 });

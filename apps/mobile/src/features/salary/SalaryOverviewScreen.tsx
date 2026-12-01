@@ -1,14 +1,14 @@
 import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
 import { StyledText } from '@/components/StyledText';
 import { hasReadableSnapshot } from '@/services/read-snapshot';
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useMonthlySalaryPlan } from '@/features/financial-planning/financial-planning-queries';
 import { readMonthlyPlan, postMonthlyIncome } from './monthly-salary-plan';
 import { invalidateCoreFinanceScopes } from '@/features/core-finance/core-finance-queries';
 import { financialPlanningService } from '@/services/financial-planning-service';
 import { useAppShellStore } from '@/state/app-shell';
-import { PixelRatio, StyleSheet, Text, View } from 'react-native';
+import { AppState, PixelRatio, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import Svg, {
   Circle,
@@ -24,6 +24,8 @@ import { SurfaceCard } from '@/design-system/components/SurfaceCard';
 import { DesignIcon } from '@/design-system/icons';
 import { colorTokens, elevation, spacing } from '@/design-system/tokens';
 import type { Calculation } from '@/domain/financial-planning';
+import { useZonedToday } from '@/features/filters/useZonedToday';
+import { SalaryCycleForecastCard } from './SalaryCycleForecastCard';
 import type { MoneyValue } from '@/domain/core-finance';
 import { localDateInTimeZone } from '@/domain/financial-period';
 import {
@@ -76,8 +78,16 @@ function formatLocalDate(isoDate: string, locale: string): string {
 
 export function SalaryOverviewScreen() {
   const timeZone = usePreferenceStore((state) => state.timeZone);
-  const today = localDateInTimeZone(Date.now(), timeZone);
+  const today = useZonedToday(timeZone);
   const query = useSalaryOverview(today, timeZone);
+  const { refetch: refetchSalary } = query;
+  useEffect(() => {
+    const listener = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && localDateInTimeZone(Date.now(), timeZone) === today)
+        void refetchSalary({ cancelRefetch: false });
+    });
+    return () => listener.remove();
+  }, [refetchSalary, timeZone, today]);
   const profileQuery = useSalaryProfile(Boolean(query.data?.profileId));
   const profile = profileQuery.data;
   const owner = useAppShellStore(state => state.session?.userId ?? null);
@@ -132,12 +142,23 @@ export function SalaryOverviewScreen() {
   const largeText = PixelRatio.getFontScale() >= 1.25;
 
   const cycle = query.data;
-  const data = monthly && cycle ? (plan.data ? { ...cycle, ...plan.data, profileId: profile.id } : undefined) : cycle;
-  const pending = !data && (query.isPending || (monthly && plan.isPending));
+  const forecast = cycle?.cycleForecast;
+  const useConfirmedCycle = Boolean(
+    cycle?.startReceiptId && (forecast?.remainingDays ?? 0) > 0 &&
+      forecast?.unavailableReason !== 'no-current-cycle'
+  );
+  const useMonthlyEstimate = monthly && !useConfirmedCycle && cycle?.dataState !== 'offline';
+  const labelMonthlyEstimate = useMonthlyEstimate && forecast !== undefined;
+  const data = useMonthlyEstimate && cycle
+    ? (plan.data ? { ...cycle, ...plan.data, profileId: profile.id } : undefined)
+    : cycle;
+  const forecastStale = query.isError || query.isFetching || cycle?.dataState === 'offline' || cycle?.dataState === 'stale' ||
+    (forecast !== undefined && localDateInTimeZone(Date.parse(forecast.calculatedAt), timeZone) !== today);
+  const pending = !data && (query.isPending || (useMonthlyEstimate && plan.isPending));
   const needsSetup =
     data !== undefined && data.dataState !== 'offline' && !data.profileId;
   const offlineWithoutProfile = data?.dataState === 'offline' && !data.profileId;
-  const readFailed = !pending && (!hasReadableSnapshot(query) || (monthly && plan.isError && !plan.data) || (offlineWithoutProfile && query.isError));
+  const readFailed = !pending && (!hasReadableSnapshot(query) || (useMonthlyEstimate && plan.isError && !plan.data) || (offlineWithoutProfile && query.isError));
   const retryRead = () => {
     void query.refetch({ cancelRefetch: false });
     if (monthly) void plan.refetch({ cancelRefetch: false });
@@ -192,7 +213,12 @@ export function SalaryOverviewScreen() {
           <SalaryCycleHeader
             direction={direction}
             income={money(data?.income)}
+            incomeLabel={labelMonthlyEstimate ? translate('planning.salary.amount') : undefined}
             remaining={money(data?.remaining)}
+            remainingLabel={
+              useConfirmedCycle ? translate('planning.forecast.available')
+                : labelMonthlyEstimate ? translate('planning.forecast.plannedAvailable') : undefined
+            }
             daily={money(data?.suggestedDaily)}
             daysRemaining={
               !data
@@ -205,6 +231,16 @@ export function SalaryOverviewScreen() {
             }
             largeText={largeText}
           />
+
+          {data?.profileId ? (
+            <SalaryCycleForecastCard
+              forecast={useConfirmedCycle || forecast?.forecastMinor === null ? forecast : undefined}
+              hidden={hideBalances && !revealed}
+              stale={forecastStale}
+              direction={direction}
+              timeZone={timeZone}
+            />
+          ) : null}
 
           {needsSetup ? (
             <Text
@@ -239,7 +275,7 @@ export function SalaryOverviewScreen() {
             nextSalaryDate={nextSalaryDate}
           />
 
-          {monthly && plan.isError ? (
+          {useMonthlyEstimate && plan.isError ? (
             <PlanningState state="error" onRetry={() => { void plan.refetch(); }} />
           ) : null}
           {confirm.isError && !received ? <StyledText accessibilityRole="alert">{translate('planning.state.error')}</StyledText> : null}
@@ -273,21 +309,25 @@ export function SalaryOverviewScreen() {
 function SalaryCycleHeader({
   direction,
   income,
+  incomeLabel = translate('planning.salary.cycleSalary'),
   remaining,
+  remainingLabel,
   daily,
   daysRemaining,
   largeText
 }: {
   direction: 'rtl' | 'ltr';
   income: string;
+  incomeLabel?: string;
   remaining: string;
+  remainingLabel?: string;
   daily: string;
   daysRemaining: string;
   largeText: boolean;
 }) {
   return (
     <View
-      accessibilityLabel={`${translate('planning.salary.yourCycle')}, ${translate('planning.salary.cycleSalary')}, ${income}`}
+      accessibilityLabel={`${translate('planning.salary.yourCycle')}, ${incomeLabel}, ${income}`}
       style={styles.hero}
     >
       <Svg height="100%" style={StyleSheet.absoluteFillObject} width="100%">
@@ -321,7 +361,7 @@ function SalaryCycleHeader({
         </Text>
         <View style={styles.heroAmountBlock}>
           <Text style={[styles.heroLabel, { textAlign: 'left' }]}>
-            {translate('planning.salary.cycleSalary')}
+            {incomeLabel}
           </Text>
           <Text
             adjustsFontSizeToFit
@@ -339,7 +379,7 @@ function SalaryCycleHeader({
         <View style={[styles.summaryStrip, { flexDirection: 'row' }]}>
           <SummaryCell
             icon="wallet"
-            label={translate('planning.salary.remainingMine')}
+            label={remainingLabel ?? translate('planning.salary.remainingMine')}
             value={remaining}
           />
           <SummaryCell

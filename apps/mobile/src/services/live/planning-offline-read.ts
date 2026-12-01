@@ -1,3 +1,4 @@
+import { cycleForecastSchema } from '@/services/contracts/cycle-forecast';
 import { z } from 'zod';
 import {
   daysBetween,
@@ -65,6 +66,7 @@ const amount = calculation(
   })
 );
 export const offlineSalarySchema = z.object({
+  cycleForecast: cycleForecastSchema.optional(),
   profileId: z.string().nullable(),
   startReceiptId: z.string().nullable(),
   startDate: localDate.nullable(),
@@ -168,6 +170,7 @@ export function offlineSalary(
   return {
     ...cycle,
     dataState: 'offline',
+    ...(cycle.cycleForecast ? { cycleForecast: { ...cycle.cycleForecast, status: null } } : {}),
     daysRemaining: cycle.projectedNextSalaryDate
       ? Math.max(0, daysBetween(today, cycle.projectedNextSalaryDate))
       : 0,

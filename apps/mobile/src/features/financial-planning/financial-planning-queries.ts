@@ -15,6 +15,7 @@ import { useAppShellStore } from '@/state/app-shell';
 import { assertReadActive } from '@/services/live/read-context';
 import { hasReadableSnapshot } from '@/services/read-snapshot';
 import { isPlanningOffline } from '@/services/live/planning-offline-read';
+import { HttpError } from '@/services/live/http-client';
 
 async function planningSnapshot(
   client: QueryClient,
@@ -135,6 +136,7 @@ function salaryOverviewOptions(
   return {
     queryKey: financialPlanningKeys.salary(today, timeZone),
     queryFn: async ({ signal }: { signal: AbortSignal }) => {
+      const owner = useAppShellStore.getState().session?.userId ?? null;
       if (
         !financialPlanningService.getPlanningSnapshot ||
         (await isPlanningOffline())
@@ -143,17 +145,31 @@ function salaryOverviewOptions(
           { today, timeZone },
           { signal }
         );
-      const snapshot = await planningSnapshot(
-        client, today, timeZone, financialPlanningKeys.salary(today, timeZone)
-      );
-      assertReadActive(signal);
-      return snapshot.salary;
+      try {
+        const snapshot = await planningSnapshot(
+          client, today, timeZone, financialPlanningKeys.salary(today, timeZone)
+        );
+        assertReadActive(signal);
+        return snapshot.salary;
+      } catch (error) {
+        assertReadActive(signal);
+        if (!(error instanceof HttpError) || !error.failureSource) throw error;
+        const saved = await readForQueryOwner(owner, () => financialPlanningService.getSalaryOverview(
+          { today, timeZone, cachedOnly: true },
+          { signal }
+        ));
+        if (!saved.profileId) throw error;
+        return saved;
+      }
     }
   };
 }
 
 export function useSalaryOverview(today: LocalDate, timeZone: string) {
-  return useQuery(salaryOverviewOptions(useQueryClient(), today, timeZone));
+  return useQuery({
+    ...salaryOverviewOptions(useQueryClient(), today, timeZone),
+    refetchOnMount: 'always'
+  });
 }
 
 function salaryProfileOptions() {

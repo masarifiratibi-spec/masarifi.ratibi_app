@@ -113,3 +113,28 @@ for under SC-015.
 All 56 functional requirements, 18 acceptance scenarios, and 15 success
 criteria have retained local evidence. No external-only gate is represented as
 passing.
+
+## T2/T3 forecast qualification
+
+Candidate branch `codex/t2-t3-cycle-forecast` began from handoff commit
+`4656b71c43c9ab551dc2dd3600d6fb3f9c10290a` above the reviewed main base
+`35b8a44150f8a03f215d7d59f2d5ff4892498f62`.
+
+- The new migration applied transactionally on the dedicated local PostgreSQL
+  17.6 clone. The ordered migration manifest, API typecheck and changed-file
+  ESLint passed.
+- The live owner planning summary forecast suite passed 19 cases, including
+  same-day reservation changes, confirmed refunds, local-midnight recording,
+  stale scope, half-minor rounding, and salary cadence fallbacks. Each fixture
+  and migration coverage override rolled back.
+- The planning summary unit and OpenAPI suites passed seven tests.
+- The forecast pgTAP suite passed 26 assertions covering forced RLS, absence of
+  browser and worker grants, owner reads and absent, mismatched and Admin claims.
+- The full production migration chain, performance load testing and production
+  rollout were outside this local forecast qualification.
+
+The opening evidence rollout gate withholds colour until the first full local
+day after capture starts. The forecast can still show its signed amount. A
+transaction whose evidence is recorded before midnight and committed afterward
+is attributable by recorded event time because this PostgreSQL configuration
+does not retain commit wall-clock times. That boundary was not qualified.

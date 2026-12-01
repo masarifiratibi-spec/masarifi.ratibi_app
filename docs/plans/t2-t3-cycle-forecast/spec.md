@@ -4,7 +4,7 @@
 The daily salary allowance tells a person how much they can spend. It does not answer “what will remain before my next salary if I continue at this pace?” A colour alone cannot explain the result.
 
 ## Solution
-T2 estimates the signed balance of the current salary-cycle budget immediately before the next salary. T3 interprets that same estimate against one day's opening allowance. The amount, status and explanation share one calculation. UI concept and implementation are awaiting review.
+T2 estimates the signed balance of the current salary-cycle budget immediately before the next salary. T3 interprets that same estimate against one day's opening allowance. The amount, status and explanation share one calculation. The owner approved the UI concept and implementation plan on 2 December 2026.
 
 ## User Stories
 1. As a salary user, I want my forecast to exclude savings accumulated before this cycle so I can understand this cycle's budget.
@@ -21,7 +21,7 @@ T2 estimates the signed balance of the current salary-cycle budget immediately b
 
 ## Implementation Decisions
 - Use the current owner's salary-cycle budget, currency and local calendar. Exclude opening savings, the next salary, internal transfers and unconfirmed entries. Align available funds and reserved unpaid commitments with the salary screen for the same cycle and timestamp.
-- Start forecasting after three completed, observed local days in this cycle. Count covered zero-spend days. Missing coverage is unknown. For partial first-day coverage, proposed convention is to count the first full observed day onward.
+- Start forecasting after three completed, observed local days in this cycle. Count covered zero-spend days. Missing coverage is unknown. When the salary is received partway through the first day, begin counting on the following complete local day.
 - Daily pace P = gross eligible discretionary purchases on completed days / number of those days. Paid obligations already budgeted are excluded from this pace and from today's discretionary purchases. Reuse ledger correction/deletion semantics. A real refund is distinct from a voided or corrected purchase.
 - Let N be days through the final day before next salary, including today. Let A be currently available after posted effects and outstanding reservations. Let S be today's gross eligible purchases. Forecast F = A − max(0, P − S) − P × (N − 1). Include only effects visible at the calculation instant. Confirmed refunds enter A exactly once through net ledger effects. Refunds do not reduce P or S.
 - Freeze today's colour threshold H at the start of the owner's local day: opening cycle availability after reservations / N. Use the salary allowance's currency-minor-unit floor, with negative threshold clamped to zero. Explicit zero forecast is yellow, including when H is zero. F < 0 is red; 0 ≤ F < H or F = 0 is yellow; positive F ≥ H is green. Fixed intraday H applies to refunds as well as spending. Threshold resets next local day.
@@ -36,4 +36,4 @@ Use seeded ledger and obligations through the owner-authenticated planning summa
 Implementation before design review, lock-screen widgets, push alerts, a bank-wide cash balance, T1 changes, T4 photo capture/upload, deployment and store release.
 
 ## Further Notes
-The approved rules and numeric examples are binding. Opening reconstruction, receipt-to-cycle mapping, partial-day coverage and rounding proposals need source verification in Step A. Escalate material differences before implementation continues. A screen change requires explicit preview approval.
+The approved rules and numeric examples are binding. Opening reconstruction, receipt-to-cycle mapping and rounding need source verification in Step A. Escalate material differences before implementation continues. A screen change requires explicit preview approval.

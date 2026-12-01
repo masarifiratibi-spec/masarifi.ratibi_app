@@ -1,3 +1,4 @@
+import { referenceCycleForecast } from '@/test-utils/cycle-forecast-fixture';
 import { FinancialPlanningRepository } from '@/storage/financial-planning-repository';
 import { financialPlanningSeed } from '@/test-utils/financial-planning-fixtures';
 import { readRecoveryNetwork } from '@/services/platform/read-recovery-network';
@@ -189,6 +190,7 @@ it('uses the persisted prior-day salary snapshot after reopening in another lang
       data: {
         salary: {
           ...previous,
+          cycleForecast: referenceCycleForecast,
           income: available(money(10000, 'SAR')),
           suggestedDaily: available(money(500, 'SAR'))
         }
@@ -208,6 +210,11 @@ it('uses the persisted prior-day salary snapshot after reopening in another lang
   ).resolves.toMatchObject({
     profileId: previous.profileId,
     dataState: 'offline',
+    cycleForecast: {
+      forecastMinor: referenceCycleForecast.forecastMinor,
+      calculatedAt: referenceCycleForecast.calculatedAt,
+      status: null
+    },
     income: {
       value: { minorUnits: 10000 },
       asOf: mockPlanningReads[0].updatedAt

@@ -1,0 +1,176 @@
+import React from 'react';
+import { fireEvent, waitFor } from '@testing-library/react-native';
+import {
+  available,
+  money,
+  type SalaryCycle
+} from '@/domain/financial-planning';
+import { changeLocale, translate } from '@/localization/i18n';
+import { financialPlanningService as planning } from '@/services/financial-planning-service';
+import { usePreferenceStore } from '@/state/preferences';
+import { referenceCycleForecast } from '@/test-utils/cycle-forecast-fixture';
+import { fixtureSalaryProfile } from '@/test-utils/financial-planning-fixtures';
+import { renderWithProviders } from '@/test-utils/render';
+import { formatMinorAmount } from '@/utils/format-financial-value';
+import * as monthly from './monthly-salary-plan';
+import { SalaryOverviewScreen } from './SalaryOverviewScreen';
+
+const value = (minor: number) => available(money(minor, 'SAR'));
+
+function setup(
+  mode: 'monthly' | 'offline' | 'hidden' | 'unconfirmed' | 'legacy' | 'warmup'
+) {
+  const locale = mode === 'hidden' ? 'ar' : 'en';
+  changeLocale(locale);
+  usePreferenceStore.setState({
+    hideBalances: mode === 'hidden',
+    timeZone: 'Asia/Riyadh'
+  });
+  const frequency = mode === 'hidden' ? 'weekly' : 'monthly';
+  const cycle: SalaryCycle = {
+    profileId: fixtureSalaryProfile.id,
+    startReceiptId: mode === 'unconfirmed' ? null : 'confirmed-receipt',
+    startDate: '2026-09-01',
+    projectedNextSalaryDate: '2026-09-19',
+    daysRemaining: 10,
+    income: value(310_000),
+    expenses: value(70_000),
+    reservedObligations: value(0),
+    remaining: value(240_000),
+    suggestedDaily: value(24_000),
+    previousCycleComparison: {
+      status: 'unavailable',
+      reason: 'insufficient_history'
+    },
+    salaryState: 'on_time',
+    dataState: mode === 'offline' ? 'offline' : 'ready',
+    ...(mode === 'legacy'
+      ? {}
+      : {
+          cycleForecast: {
+            ...referenceCycleForecast,
+            calculatedAt: new Date().toISOString(),
+            ...(mode === 'warmup'
+              ? {
+                  forecastMinor: null,
+                  status: null,
+                  availableMinor: null,
+                  unavailableReason: 'insufficient-history'
+                }
+              : {}),
+            ...(mode === 'unconfirmed'
+              ? {
+                  forecastMinor: null,
+                  status: null,
+                  unavailableReason: 'no-current-cycle'
+                }
+              : {})
+          }
+        })
+  };
+  jest.spyOn(planning, 'getSalaryOverview').mockResolvedValue(cycle);
+  jest
+    .spyOn(planning, 'getSalaryProfile')
+    .mockResolvedValue({ ...fixtureSalaryProfile, frequency });
+  const plan = jest.spyOn(monthly, 'readMonthlyPlan').mockResolvedValue({
+    received: mode !== 'unconfirmed',
+    posted: undefined,
+    expected: '2026-09-01',
+    ambiguous: false,
+    projectedNextSalaryDate: '2026-10-01',
+    daysRemaining: 20,
+    income: value(900_000),
+    expenses: value(10_000),
+    reservedObligations: value(0),
+    remaining: value(890_000),
+    suggestedDaily: value(44_500)
+  });
+  return { plan, view: renderWithProviders(<SalaryOverviewScreen />) };
+}
+
+afterEach(() => jest.restoreAllMocks());
+
+it('keeps confirmed monthly availability and forecast together and shows the 30 SAR reduction', async () => {
+  const { plan, view } = setup('monthly');
+  await waitFor(() => expect(plan).toHaveBeenCalled());
+  expect(
+    await view.findByText(formatMinorAmount(240_000, 'SAR', 'en'))
+  ).toBeOnTheScreen();
+  expect(view.queryByText(formatMinorAmount(890_000, 'SAR', 'en'))).toBeNull();
+  expect(
+    view.getByText(formatMinorAmount(60_000, 'SAR', 'en'))
+  ).toBeOnTheScreen();
+  expect(
+    view.getByLabelText(translate('planning.forecast.status.green'))
+  ).toBeOnTheScreen();
+  fireEvent.press(
+    view.getByRole('button', { name: translate('planning.forecast.details') })
+  );
+  expect(view.getByText(/900\.00/)).toBeOnTheScreen();
+});
+
+it('shows a timestamped offline forecast without a current status or simulation', async () => {
+  const { view } = setup('offline');
+  expect(await view.findByText(/Last estimate/)).toBeOnTheScreen();
+  expect(
+    view.getByText(formatMinorAmount(60_000, 'SAR', 'en'))
+  ).toBeOnTheScreen();
+  expect(
+    view.queryByLabelText(translate('planning.forecast.status.green'))
+  ).toBeNull();
+  fireEvent.press(
+    view.getByRole('button', { name: translate('planning.forecast.details') })
+  );
+  expect(view.queryByText(/900\.00/)).toBeNull();
+});
+
+it('masks forecast details and status on the Arabic weekly route', async () => {
+  const { view } = setup('hidden');
+  expect(
+    await view.findByRole('header', {
+      name: translate('planning.forecast.title')
+    })
+  ).toBeOnTheScreen();
+  expect(view.queryByText(formatMinorAmount(60_000, 'SAR', 'ar'))).toBeNull();
+  expect(
+    view.queryByLabelText(translate('planning.forecast.status.green'))
+  ).toBeNull();
+  expect(
+    view.queryByRole('button', { name: translate('planning.forecast.details') })
+  ).toBeNull();
+});
+
+it.each(['legacy', 'unconfirmed'] as const)(
+  'keeps monthly allowance with %s summary data',
+  async (mode) => {
+    const { view } = setup(mode);
+    expect(
+      await view.findByText(formatMinorAmount(890_000, 'SAR', 'en'))
+    ).toBeOnTheScreen();
+    const reason =
+      mode === 'unconfirmed'
+        ? 'planning.forecast.reason.no-current-cycle'
+        : 'planning.forecast.unavailable';
+    expect(view.getByText(translate(reason))).toBeOnTheScreen();
+    expect(
+      view.queryByLabelText(translate('planning.forecast.status.green'))
+    ).toBeNull();
+  }
+);
+
+it('keeps the confirmed allowance during forecast warmup', async () => {
+  const { plan, view } = setup('warmup');
+  await waitFor(() => expect(plan).toHaveBeenCalled());
+  expect(
+    await view.findByText(
+      translate('planning.forecast.reason.insufficient-history')
+    )
+  ).toBeOnTheScreen();
+  expect(
+    view.getByText(formatMinorAmount(240_000, 'SAR', 'en'))
+  ).toBeOnTheScreen();
+  expect(view.queryByText(formatMinorAmount(890_000, 'SAR', 'en'))).toBeNull();
+  expect(
+    view.queryByLabelText(translate('planning.forecast.status.green'))
+  ).toBeNull();
+});

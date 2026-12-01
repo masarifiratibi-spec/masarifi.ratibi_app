@@ -285,6 +285,7 @@ export interface FinancialPlanningService {
     input: {
       today: LocalDate;
       timeZone?: string;
+      cachedOnly?: boolean;
     },
     context?: ReadContext
   ): Promise<SalaryCycle>;

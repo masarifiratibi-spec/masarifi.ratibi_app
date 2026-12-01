@@ -408,6 +408,7 @@ paths:
       operationId: getPlanningSummary
       parameters:
         - { name: asOf, in: query, required: false, schema: { type: string, format: date }, description: Owner-local date used to select the actual salary receipt cycle; monthly budgets retain the selected period. }
+        - { name: includeCycleForecast, in: query, required: false, schema: { type: boolean }, description: Opt in to the owner-local current-cycle forecast and matching confirmed salary totals. }
         - name: period
           in: query
           required: true
@@ -793,6 +794,7 @@ components:
         dataState: { type: string, enum: [ready, empty, partial, stale] }
         ledgerVersion: { type: integer, minimum: 0 }
         salary: { oneOf: [{ type: object }, { type: 'null' }] }
+        cycleForecast: { $ref: '#/components/schemas/CycleForecast' }
         budgets: { type: array, maxItems: 100, items: { type: object } }
         obligations:
           type: object
@@ -802,6 +804,28 @@ components:
             payables: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/PlanningObligationSummary' } }
             receivables: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/PlanningObligationSummary' } }
         savings: { type: array, maxItems: 100, items: { type: object } }
+    CycleForecast:
+      description: Available only with owner opt-in. An unavailable opening threshold can coexist with a signed forecast.
+      type: object
+      additionalProperties: false
+      required: [unavailableReason, currencyCode, forecastMinor, paceMinor, remainingDays, completedDays, openingThresholdMinor, status, calculatedAt, availableMinor, todaySpendingMinor, paceNumeratorMinor]
+      properties:
+        unavailableReason: { enum: [no-current-cycle, invalid-horizon, insufficient-history, inconsistent-scope, opening-unavailable, null] }
+        currencyCode: { oneOf: [{ $ref: '#/components/schemas/CurrencyCode' }, { type: 'null' }] }
+        forecastMinor: { $ref: '#/components/schemas/ForecastMinor' }
+        paceMinor: { $ref: '#/components/schemas/ForecastMinor' }
+        remainingDays: { type: [integer, 'null'], minimum: 1, maximum: 366 }
+        completedDays: { type: integer, minimum: 0 }
+        openingThresholdMinor: { $ref: '#/components/schemas/ForecastMinor' }
+        status: { enum: [green, yellow, red, null] }
+        calculatedAt: { $ref: '#/components/schemas/DateTime' }
+        availableMinor: { $ref: '#/components/schemas/ForecastMinor' }
+        todaySpendingMinor: { $ref: '#/components/schemas/ForecastMinor' }
+        paceNumeratorMinor: { $ref: '#/components/schemas/ForecastMinor' }
+    ForecastMinor:
+      type: [integer, 'null']
+      minimum: -9007199254740991
+      maximum: 9007199254740991
     PlanningObligationSummary:
       type: object
       additionalProperties: true

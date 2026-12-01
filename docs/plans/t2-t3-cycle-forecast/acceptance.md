@@ -1,6 +1,12 @@
 # Acceptance record · fixtures agreed in review
 
-Status: planned examples, no implementation or device acceptance yet. Amounts below are SAR. Seed separate scenarios with consistent receipt dates, currency, prior spending and reservations. Never combine rows that use different opening paces.
+The owner approved the cases below, including exclusion of a partial receipt day. Amounts are SAR. Each opening pace describes a separate fixture.
+
+## Independent review on 2 December 2026
+
+- A disposable PostgreSQL 17.6 clone on loopback port 55532 passed all 48 existing salary and automatic-receipt integration tests, both on the original main code and on the feature branch after installing the forecast migration.
+- The mobile calculation matched the nine new-cycle, morning, partial-day and refund results used in the independent arithmetic check. A further 2,160 comparisons exercised positive, zero and negative available funds, three to 29 observed days, one to 27 remaining days and capped daily spending reductions.
+- The full mobile frontend quality boundary check passed. Device results are tracked separately. The owner prioritized Android and deferred iPhone testing; both platforms must qualify before merging.
 
 |Scenario|Inputs|Expected forecast|Expected status|
 |---|---|---:|---|
