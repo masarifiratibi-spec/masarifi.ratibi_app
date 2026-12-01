@@ -1601,11 +1601,24 @@ it('uses the card currency unit in Arabic entry and review while retaining exact
     const source = translate('coreFinance.cardRepayment.source');
     const choose = translate('coreFinance.home.accountScope.title');
     const unit = translate('coreFinance.accounts.statement.riyal');
-    const amountField = await screen.findByTestId('transaction-edit-amount-unit');
-    expect(within(amountField).getByText(unit)).toBeTruthy();
+    const amountField = within(await screen.findByTestId('transaction-edit-amount-unit'));
+    const amountLabel = translate('coreFinance.form.amount');
+    const fixedAmountLayout = {
+      width: '100%',
+      minHeight: 64,
+      textAlign: 'center',
+      textAlignVertical: 'center'
+    } as const;
+    expect(amountField.getByText(unit)).toBeOnTheScreen();
+    expect(amountField.getByLabelText(amountLabel)).toHaveProp('placeholder', '0');
+    expect(amountField.getByLabelText(amountLabel)).toHaveStyle(fixedAmountLayout);
+    fireEvent.changeText(amountField.getByLabelText(amountLabel), '0');
+    expect(amountField.getByDisplayValue('0')).toHaveStyle(fixedAmountLayout);
     fireEvent.press(await screen.findByLabelText(`${source}, ${choose}`));
     fireEvent.press(screen.getByLabelText(/Wallet/));
-    fireEvent.changeText(screen.getByLabelText(translate('coreFinance.form.amount')), '25.25');
+    fireEvent.changeText(amountField.getByLabelText(amountLabel), '25.25');
+    expect(amountField.getByDisplayValue('25.25')).toHaveStyle(fixedAmountLayout);
+    expect(amountField.getByText(unit)).toBeOnTheScreen();
     fireEvent.press(screen.getByLabelText(translate('coreFinance.cardRepayment.review')));
     const review = within(await screen.findByTestId('card-repayment-review'));
     expect(review.getByText(unit)).toBeTruthy();

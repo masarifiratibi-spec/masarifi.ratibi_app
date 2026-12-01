@@ -1464,7 +1464,7 @@ function TransactionFormContent({
             ) : null}
             <View
               testID="transaction-edit-amount-unit"
-              style={[styles.amountEditor, cardEntryId ? layoutDirectionStyle('ltr') : undefined]}
+              style={cardEntryId ? styles.cardAmountEditor : styles.amountEditor}
             >
               <TextInput
                 ref={amountInput}
@@ -1486,24 +1486,21 @@ function TransactionFormContent({
                 secureTextEntry={Boolean(cardEntryId && hideBalances && !revealed)}
                 selectTextOnFocus
                 style={[
-                  styles.amountInput,
-                  {
-                    color: heroForeground,
-                    ...(amount === '' || amount === '0'
-                      ? { textAlign: 'center', textAlignVertical: 'center' }
-                      : {}),
-                    ...(Platform.OS === 'ios'
-                      ? {}
-                      : {
-                          width: Math.min(300, Math.max(40, amount.length * 27))
-                        })
+                  cardEntryId ? styles.cardAmountInput : styles.amountInput,
+                  { color: heroForeground },
+                  !cardEntryId && (amount === '' || amount === '0') && {
+                    textAlign: 'center',
+                    textAlignVertical: 'center'
+                  },
+                  !cardEntryId && Platform.OS !== 'ios' && {
+                    width: Math.min(300, Math.max(40, amount.length * 27))
                   }
                 ]}
                 value={amount}
               />
               <Text
                 style={[
-                  styles.currency,
+                  cardEntryId ? styles.cardAmountCurrency : styles.currency,
                   { color: heroForeground }
                 ]}
               >
@@ -1953,6 +1950,29 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     minHeight: 104,
     justifyContent: 'center'
+  },
+  cardAmountEditor: {
+    ...layoutDirectionStyle('ltr'),
+    alignItems: 'center',
+    alignSelf: 'stretch'
+  },
+  cardAmountInput: {
+    // Let native text measurement fit the glyphs at larger text sizes.
+    fontSize: 44,
+    fontWeight: typography.headline.fontWeight,
+    fontVariant: ['tabular-nums'],
+    minHeight: 64,
+    outlineWidth: 0,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    textAlign: 'center',
+    textAlignVertical: 'center',
+    width: '100%',
+    writingDirection: 'ltr'
+  },
+  cardAmountCurrency: {
+    ...typography.subtitle,
+    textAlign: 'center'
   },
   amountEditor: {
     alignItems: 'baseline',
