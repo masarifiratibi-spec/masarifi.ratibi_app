@@ -163,3 +163,16 @@ The physical [November statement](device-journey/statement.png) and its [expande
 The newly created QA card was also archived and restored during management-screen verification. It remained active with 150 SAR used. The confirmation page now includes a separate Cancel action that returns to card details.
 
 After force-stopping and reopening the Android QA app, the new card still showed 150 SAR used and 5,850 SAR available. Its all-activity list still contained exactly two entries dated 2 December. Cancel on the revised archive confirmation returned to the active card identity without archiving it.
+
+### Android server contract review on 2 December 2026
+
+SOL submitted requests from a physical Redmi over USB to the branch API running on loopback against a disposable PostgreSQL 17.6 database. The service used its isolated single-owner QA authentication mode. An established test card had a 6,000 SAR limit. A purchase of 250 SAR one millisecond before the Riyadh cutoff appeared as the only closed-cycle entry. A purchase of 40 SAR at the cutoff entered the next cycle.
+
+| Measured in SAR | Before repayment | After repayment |
+|---|---:|---:|
+| Remaining on the closed statement | 250 | 150 |
+| Total card debt | 290 | 190 |
+| Available credit | 5,710 | 5,810 |
+| Funding account balance | 500 | 400 |
+
+The device retried the same 100 SAR repayment with the original operation key. Both responses returned the same transfer ID and the database contained one confirmed transfer. Nine PostgreSQL integration tests and 228 focused mobile tests passed. The device used its HTTP client for this run. Native screen navigation was verified separately with the Android demo client. A signed-in app journey against a T1-enabled hosted test server and a physical iPhone run remain release checks.
