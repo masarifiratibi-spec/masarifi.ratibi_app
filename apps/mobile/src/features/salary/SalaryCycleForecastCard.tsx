@@ -1,8 +1,12 @@
 import React, { useState } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { Platform, View, StyleSheet } from 'react-native';
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
+import {
+  layoutDirectionStyle,
+  leadingTextStyle
+} from '@/design-system/direction';
 import { radius, spacing } from '@/design-system/tokens';
 import { useTheme } from '@/state/theme-context';
 import {
@@ -42,10 +46,12 @@ export function SalaryCycleForecastCard({
   const [expanded, setExpanded] = useState(false);
   const locale = currentLocale();
   const theme = useTheme();
-  const textStyle = {
-    writingDirection: direction,
-    textAlign: direction === 'rtl' ? 'right' : 'left'
-  } as const;
+  const layoutDirection = layoutDirectionStyle(direction);
+  const textStyle = [
+    leadingTextStyle(direction),
+    // Android mirrors explicit start alignment in RTL, as on the salary hero.
+    Platform.OS === 'android' ? styles.nativeLeadingText : undefined
+  ];
   const timestamp =
     forecast && stale
       ? formatDateTime(Date.parse(forecast.calculatedAt), locale, timeZone)
@@ -66,7 +72,7 @@ export function SalaryCycleForecastCard({
       : null;
 
   return (
-    <SurfaceCard style={styles.card}>
+    <SurfaceCard style={[styles.card, layoutDirection]}>
       <StyledText
         variant="subtitle"
         accessibilityRole="header"
@@ -94,17 +100,12 @@ export function SalaryCycleForecastCard({
           )}
         </StyledText>
       ) : (
-        <StyledText variant="amount" style={textStyle}>
+        <StyledText variant="amount" style={[textStyle, styles.moneyDirection]}>
           {amount(forecastMinor)}
         </StyledText>
       )}
       {!hidden && !stale && forecastMinor !== null && status ? (
-        <View
-          style={[
-            styles.statusRow,
-            { flexDirection: direction === 'rtl' ? 'row-reverse' : 'row' }
-          ]}
-        >
+        <View style={styles.statusRow}>
           <View
             accessible={false}
             importantForAccessibility="no"
@@ -187,7 +188,9 @@ export function SalaryCycleForecastCard({
 const styles = StyleSheet.create({
   card: { gap: spacing.sm },
   details: { gap: spacing.xs },
-  statusRow: { alignItems: 'center', gap: spacing.xs },
+  nativeLeadingText: { textAlign: 'left' },
+  moneyDirection: { writingDirection: 'ltr' },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   statusDot: {
     width: spacing.sm,
     height: spacing.sm,

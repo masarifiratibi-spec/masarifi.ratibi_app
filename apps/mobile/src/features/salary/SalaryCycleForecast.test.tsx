@@ -1,4 +1,10 @@
 import React from 'react';
+import { Platform, StyleSheet } from 'react-native';
+import {
+  nativeRowFlow,
+  nativeTextAlignment,
+  nearestStyledAncestor
+} from '@/test-utils/native-direction';
 import { fireEvent, waitFor } from '@testing-library/react-native';
 import {
   available,
@@ -18,9 +24,16 @@ import { SalaryOverviewScreen } from './SalaryOverviewScreen';
 const value = (minor: number) => available(money(minor, 'SAR'));
 
 function setup(
-  mode: 'monthly' | 'offline' | 'hidden' | 'unconfirmed' | 'legacy' | 'warmup'
+  mode:
+    | 'monthly'
+    | 'offline'
+    | 'hidden'
+    | 'unconfirmed'
+    | 'legacy'
+    | 'warmup'
+    | 'rtl'
 ) {
-  const locale = mode === 'hidden' ? 'ar' : 'en';
+  const locale = mode === 'hidden' || mode === 'rtl' ? 'ar' : 'en';
   changeLocale(locale);
   usePreferenceStore.setState({
     hideBalances: mode === 'hidden',
@@ -174,3 +187,33 @@ it('keeps the confirmed allowance during forecast warmup', async () => {
     view.queryByLabelText(translate('planning.forecast.status.green'))
   ).toBeNull();
 });
+
+it.each(['android', 'ios'] as const)(
+  'anchors the Arabic forecast and status at the leading edge on %s',
+  async (platform) => {
+    const override = jest.replaceProperty(Platform, 'OS', platform);
+    const { view } = setup('rtl');
+    try {
+      const title = await view.findByRole('header', {
+        name: translate('planning.forecast.title')
+      });
+      const amount = view.getByText(formatMinorAmount(60_000, 'SAR', 'ar'));
+      const status = view.getByLabelText(
+        translate('planning.forecast.status.green')
+      );
+      expect(
+        nativeRowFlow(nearestStyledAncestor(status, 'flexDirection'))
+      ).toBe('rtl');
+      for (const element of [title, amount, status]) {
+        if (platform === 'android')
+          expect(StyleSheet.flatten(element.props.style).textAlign).toBe(
+            'left'
+          );
+        else expect(nativeTextAlignment(element)).toBe('right');
+      }
+    } finally {
+      view.unmount();
+      override.restore();
+    }
+  }
+);
