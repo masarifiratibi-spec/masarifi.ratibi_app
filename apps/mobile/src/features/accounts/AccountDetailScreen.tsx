@@ -348,14 +348,6 @@ export function AccountDetailScreen({
                     value={rowMoney(value.minimumPaymentMinor)}
                   />
                 ) : null}
-                {trackingLabel ? (
-                  <StyledText
-                    variant="caption"
-                    style={[styles.trackingNote, leadingTextStyle(direction), { color: theme.colors.content.secondary, borderColor: theme.colors.borders.subtle }]}
-                  >
-                    {trackingLabel}
-                  </StyledText>
-                ) : null}
               </View>
               {value.status !== 'closed' ? (
                 <CardActionRow
@@ -428,13 +420,8 @@ export function AccountDetailScreen({
             <StyledText>{translate('coreFinance.accounts.closed')}</StyledText>
           ) : (
             <>
-              <StyledText style={leadingTextStyle(direction)}>
-                {translateDynamic(
-                  value.status === 'archived'
-                    ? 'coreFinance.accounts.journey.restoreHint'
-                    : 'coreFinance.accounts.journey.archiveHint',
-                  { name: value.name }
-                )}
+              <StyledText variant="subtitle" style={leadingTextStyle(direction)}>
+                {value.name}
               </StyledText>
               <ActionButton
                 label={archiveLabel}
@@ -801,13 +788,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 17,
     marginTop: 11,
-    paddingHorizontal: 18
+    paddingHorizontal: 18,
+    paddingBottom: 4
   },
   identityHeading: { paddingVertical: 16, gap: 3 },
   identityName: { fontSize: 21, lineHeight: 31 },
   termLabel: { fontSize: 16, lineHeight: 25, flexShrink: 1 },
   termValue: { fontSize: 18, lineHeight: 27, fontVariant: ['tabular-nums'] },
-  trackingNote: { fontSize: 14, lineHeight: 22, paddingVertical: 13, borderTopWidth: StyleSheet.hairlineWidth },
   termRow: {
     ...layoutDirectionStyle('ltr'),
     alignItems: 'center',

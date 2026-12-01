@@ -71,9 +71,6 @@ it('shows the closed statement dates in its local calendar, payments, credits an
   ])
     expect(screen.getByLabelText(value)).toBeOnTheScreen();
   expect(
-    screen.getByText(translate('coreFinance.accounts.statement.allocationNote'))
-  ).toBeOnTheScreen();
-  expect(
     screen.queryByText(translate('coreFinance.accounts.statement.carryover'))
   ).toBeNull();
   fireEvent.press(

@@ -4,8 +4,7 @@ import { router } from 'expo-router';
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { StateView } from '@/design-system/components/feedback/StateView';
-import { leadingTextStyle } from '@/design-system/direction';
-import { spacing } from '@/design-system/tokens';
+import { radius, spacing } from '@/design-system/tokens';
 import { emptyTransactionFilters } from '@/domain/core-finance';
 import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
 import { useInfiniteTransactions } from '@/features/core-finance/core-finance-queries';
@@ -26,11 +25,10 @@ export function CardAllActivity({ accountId }: { accountId: string }) {
     ...emptyTransactionFilters,
     accountIds: [accountId]
   });
-  const direction = usePreferenceStore((state) => state.direction);
   const locale = usePreferenceStore((state) => state.locale);
   const hideBalances = usePreferenceStore((state) => state.hideBalances);
   const { revealed, reveal, reset } = useSensitiveVisibility();
-  const { fontScale } = useWindowDimensions();
+  const { fontScale, width } = useWindowDimensions();
   const theme = useTheme();
   if (!hasReadableSnapshot(query)) {
     const denied = isAuthoritativeReadDenial(query.error);
@@ -62,17 +60,9 @@ export function CardAllActivity({ accountId }: { accountId: string }) {
       keyExtractor={(item) => item.id}
       onRefresh={() => void query.refetch()}
       refreshing={query.isRefetching && !query.isFetchingNextPage}
+      ItemSeparatorComponent={() => <View style={styles.separator} />}
       ListHeaderComponent={
         <View style={styles.intro}>
-          <StyledText
-            variant="caption"
-            style={[
-              leadingTextStyle(direction),
-              { color: theme.colors.content.secondary }
-            ]}
-          >
-            {translate('coreFinance.accounts.statement.historyAmounts')}
-          </StyledText>
           <FinancialRefreshStatus query={query} />
           {query.fetchStatus === 'paused' || offlineSnapshot(query.data) ? (
             <StyledText variant="caption" accessibilityLiveRegion="polite">
@@ -108,29 +98,31 @@ export function CardAllActivity({ accountId }: { accountId: string }) {
             ? 'coreFinance.accounts.statement.incomingRepayment'
             : undefined;
         return (
-          <TransactionCard
-            testIDPrefix="account"
-            transaction={item}
-            contained
-            hidden={hidden}
-            largeText={fontScale >= 1.4}
-            activityLabel={transferLabel ? translate(transferLabel) : undefined}
-            amountAccessibilityLabel={
-              formatCardAmount(
-                item.amountMinor,
-                item.currencyCode,
-                hidden,
-                locale
-              ).accessibilityLabel
-            }
-            sign={debit ? 'negative' : credit ? 'positive' : undefined}
-            onPress={() =>
-              router.push({
-                pathname: '/transactions/[id]',
-                params: { id: item.id, origin: 'card-statement' }
-              })
-            }
-          />
+          <View style={[styles.activityCard, { borderColor: theme.colors.borders.default }]}>
+            <TransactionCard
+              testIDPrefix="account"
+              transaction={item}
+              contained
+              hidden={hidden}
+              largeText={fontScale >= 1.4 || width < 350}
+              activityLabel={transferLabel ? translate(transferLabel) : undefined}
+              amountAccessibilityLabel={
+                formatCardAmount(
+                  item.amountMinor,
+                  item.currencyCode,
+                  hidden,
+                  locale
+                ).accessibilityLabel
+              }
+              sign={debit ? 'negative' : credit ? 'positive' : undefined}
+              onPress={() =>
+                router.push({
+                  pathname: '/transactions/[id]',
+                  params: { id: item.id, origin: 'card-statement' }
+                })
+              }
+            />
+          </View>
         );
       }}
       ListFooterComponent={
@@ -147,6 +139,12 @@ export function CardAllActivity({ accountId }: { accountId: string }) {
   );
 }
 const styles = StyleSheet.create({
-  body: { padding: spacing.md, paddingBottom: spacing.xxl, gap: spacing.sm },
+  body: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xxl
+  },
+  separator: { height: spacing.sm },
+  activityCard: { borderWidth: 1, borderRadius: radius.card, overflow: 'hidden' },
   intro: { gap: spacing.xs }
 });

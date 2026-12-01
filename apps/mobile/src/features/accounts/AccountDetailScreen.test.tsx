@@ -688,9 +688,6 @@ it('pages the recorded operations, labels corrections, and shows the signed post
   expect(await screen.findByText(/-7\.25\s+SAR/)).toBeOnTheScreen();
   expect(screen.queryByText(/^\u2066200\.00\s+SAR\u2069$/)).toBeNull();
   expect(
-    screen.getByText(translate('coreFinance.accounts.statement.operationsNote'))
-  ).toBeOnTheScreen();
-  expect(
     screen.getByRole('button', {
       name: new RegExp(translate('coreFinance.status.reversed'))
     })

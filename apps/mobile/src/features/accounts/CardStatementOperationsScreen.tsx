@@ -139,6 +139,7 @@ export function CardStatementOperationsScreen({
           accessibilityRole="tablist"
           style={[
             styles.tabs,
+            { backgroundColor: theme.colors.surfaces.brandSubtle },
             direction === 'rtl' ? styles.rtlRow : styles.ltrRow
           ]}
         >
@@ -158,20 +159,23 @@ export function CardStatementOperationsScreen({
                 styles.tab,
                 {
                   backgroundColor:
-                    scope === value || pressed
-                      ? theme.colors.surfaces.brandSubtle
-                      : theme.colors.surfaces.card,
+                    scope === value
+                      ? theme.colors.surfaces.card
+                      : pressed
+                        ? theme.colors.interactions.quietPressed
+                        : 'transparent',
                   borderColor:
                     scope === value
-                      ? theme.colors.content.link
-                      : theme.colors.borders.default
+                      ? theme.colors.borders.default
+                      : 'transparent'
                 }
               ]}
             >
               <StyledText
-                variant="caption"
+                variant={scope === value ? 'subtitle' : 'body'}
                 style={{
                   textAlign: 'center',
+                  writingDirection: direction,
                   color:
                     scope === value
                       ? theme.colors.content.link
@@ -234,27 +238,14 @@ export function CardStatementOperationsScreen({
             />
           }
           ListFooterComponent={
-            <View style={styles.footer}>
-              {operations.hasNextPage ? (
-                <ActionButton
-                  label={translate(
-                    'coreFinance.accounts.statement.moreOperations'
-                  )}
-                  variant="quiet"
-                  loading={operations.isFetchingNextPage}
-                  onPress={() => void operations.fetchNextPage()}
-                />
-              ) : null}
-              <StyledText
-                variant="caption"
-                style={[
-                  leadingTextStyle(direction),
-                  { color: theme.colors.content.secondary }
-                ]}
-              >
-                {translate('coreFinance.accounts.statement.operationsNote')}
-              </StyledText>
-            </View>
+            operations.hasNextPage ? (
+              <ActionButton
+                label={translate('coreFinance.accounts.statement.moreOperations')}
+                variant="quiet"
+                loading={operations.isFetchingNextPage}
+                onPress={() => void operations.fetchNextPage()}
+              />
+            ) : null
           }
           onRefresh={refreshStatement}
           refreshing={statement.isRefetching}
@@ -541,7 +532,17 @@ function OperationRow({
           </StyledText>
         </View>
         <View style={row}>
-          <StyledText style={styles.amount} variant="subtitle">
+          <StyledText style={[
+              styles.amount,
+              {
+                color: hidden || transaction.statementSignedMinor === 0
+                  ? theme.colors.content.primary
+                  : transaction.statementSignedMinor > 0
+                    ? theme.colors.financial.income
+                    : theme.colors.financial.expense
+              }
+            ]}
+            variant="subtitle">
             {amount.text}
           </StyledText>
         </View>
@@ -561,26 +562,37 @@ function OperationRow({
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   tabs: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    gap: spacing.xs,
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.sm,
+    padding: 3,
+    borderRadius: radius.card,
+    gap: 3,
     alignItems: 'stretch'
   },
   tab: {
     flex: 1,
     minHeight: 48,
     paddingVertical: spacing.xs,
+    paddingHorizontal: 3,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
     borderRadius: radius.control
   },
-  body: { padding: spacing.lg, paddingBottom: spacing.xxl },
+  body: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xxl
+  },
   intro: { gap: spacing.xs },
-  summary: { padding: spacing.lg, borderRadius: radius.card },
+  summary: { padding: spacing.md, borderRadius: radius.card },
   dates: { alignItems: 'center', gap: spacing.sm },
-  metricLabel: { marginTop: spacing.md },
-  dayLabel: { marginTop: spacing.lg, marginBottom: spacing.sm },
+  metricLabel: { marginTop: spacing.sm },
+  dayLabel: {
+    marginTop: spacing.md,
+    marginBottom: spacing.xs,
+    paddingHorizontal: spacing.xs
+  },
   ltrRow: { ...layoutDirectionStyle('ltr'), flexDirection: 'row' },
   rtlRow: { ...layoutDirectionStyle('ltr'), flexDirection: 'row-reverse' },
   operation: {
@@ -590,8 +602,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     gap: spacing.sm,
     minHeight: 76,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm
   },
   first: {
     borderTopLeftRadius: radius.card,
@@ -606,6 +618,5 @@ const styles = StyleSheet.create({
   entry: { flex: 1, gap: spacing.sm },
   inlineEntry: { alignItems: 'center' },
   operationCopy: { flex: 1 },
-  amount: { fontVariant: ['tabular-nums'], writingDirection: 'ltr' },
-  footer: { paddingTop: spacing.lg, gap: spacing.sm }
+  amount: { fontVariant: ['tabular-nums'], writingDirection: 'ltr' }
 });

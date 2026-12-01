@@ -265,12 +265,6 @@ export function CardStatementDetailScreen({
                 variant="caption"
                 style={[leading, { color: theme.colors.content.secondary }]}
               >
-                {translate('coreFinance.accounts.statement.allocationNote')}
-              </StyledText>
-              <StyledText
-                variant="caption"
-                style={[leading, { color: theme.colors.content.secondary }]}
-              >
                 {translateDynamic(
                   'coreFinance.accounts.statement.estimatedAt',
                   {
