@@ -243,6 +243,7 @@ export function AccountDetailScreen({
     const rowMoney = (n: number | null) => (
       <CardAmount
         amount={n}
+        detail
         hidden={hidden}
         currencyCode={value.currencyCode}
       />
@@ -297,22 +298,21 @@ export function AccountDetailScreen({
             <>
               <View
                 style={[
-                  styles.creditCardPanel,
+                  styles.identityPanel,
                   {
                     backgroundColor: theme.colors.surfaces.card,
                     borderColor: theme.colors.borders.default
                   }
                 ]}
               >
-                <TermRow
-                  label={translate('coreFinance.accountType.credit_card')}
-                  value={
-                    value.name +
-                    (value.lastFour
-                      ? ' · \u2066•••• ' + value.lastFour + '\u2069'
-                      : '')
-                  }
-                />
+                <View style={styles.identityHeading}>
+                  <StyledText style={[styles.termLabel, leadingTextStyle(direction)]}>
+                    {translate('coreFinance.accountType.credit_card')}
+                  </StyledText>
+                  <StyledText variant="subtitle" style={[styles.identityName, leadingTextStyle(direction)]}>
+                    {value.name + (value.lastFour ? ' · \u2066•••• ' + value.lastFour + '\u2069' : '')}
+                  </StyledText>
+                </View>
                 <TermRow
                   label={translate(
                     'coreFinance.accounts.statement.creditLimit'
@@ -351,7 +351,7 @@ export function AccountDetailScreen({
                 {trackingLabel ? (
                   <StyledText
                     variant="caption"
-                    style={leadingTextStyle(direction)}
+                    style={[styles.trackingNote, leadingTextStyle(direction), { color: theme.colors.content.secondary, borderColor: theme.colors.borders.subtle }]}
                   >
                     {trackingLabel}
                   </StyledText>
@@ -734,18 +734,20 @@ function ReferenceAction({
 
 function TermRow({ label, value }: { label: string; value: React.ReactNode }) {
   const direction = usePreferenceStore((state) => state.direction);
+  const theme = useTheme();
   return (
     <View
       style={[
         styles.termRow,
+        { borderColor: theme.colors.borders.subtle },
         { flexDirection: direction === 'rtl' ? 'row-reverse' : 'row' }
       ]}
     >
-      <StyledText variant="caption" style={leadingTextStyle(direction)}>
+      <StyledText style={[styles.termLabel, leadingTextStyle(direction)]}>
         {label}
       </StyledText>
       {typeof value === 'string' ? (
-        <StyledText variant="subtitle">{value}</StyledText>
+        <StyledText variant="subtitle" style={styles.termValue}>{value}</StyledText>
       ) : (
         value
       )}
@@ -795,15 +797,27 @@ const styles = StyleSheet.create({
   },
   cardPage: { minHeight: '100%', paddingBottom: 32 },
   cardContent: { paddingHorizontal: 20, gap: 8 },
+  identityPanel: {
+    borderWidth: 1,
+    borderRadius: 17,
+    marginTop: 11,
+    paddingHorizontal: 18
+  },
+  identityHeading: { paddingVertical: 16, gap: 3 },
+  identityName: { fontSize: 21, lineHeight: 31 },
+  termLabel: { fontSize: 16, lineHeight: 25, flexShrink: 1 },
+  termValue: { fontSize: 18, lineHeight: 27, fontVariant: ['tabular-nums'] },
+  trackingNote: { fontSize: 14, lineHeight: 22, paddingVertical: 13, borderTopWidth: StyleSheet.hairlineWidth },
   termRow: {
     ...layoutDirectionStyle('ltr'),
-    alignItems: 'baseline',
+    alignItems: 'center',
     flexWrap: 'wrap',
-    minHeight: 44,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.sm,
+    minHeight: 52,
+    paddingVertical: 11,
+    borderTopWidth: StyleSheet.hairlineWidth,
     justifyContent: 'space-between',
-    gap: spacing.sm
+    columnGap: 12,
+    rowGap: 3
   },
   creditCardPanel: {
     borderWidth: 1,

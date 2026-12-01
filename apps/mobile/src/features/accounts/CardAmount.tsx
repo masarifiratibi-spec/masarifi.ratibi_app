@@ -20,12 +20,14 @@ export function CardAmount({
   currencyCode,
   hidden,
   headline = false,
+  detail = false,
   inverse = false
 }: {
   currencyCode: string;
   hidden: boolean;
   amount: number | null;
   headline?: boolean;
+  detail?: boolean;
   inverse?: boolean;
 }) {
   const locale = usePreferenceStore((state) => state.locale);
@@ -36,6 +38,7 @@ export function CardAmount({
   const numberStyle = [
     styles.amount,
     headline ? styles.headlineAmount : styles.smallAmount,
+    detail && styles.detailAmount,
     inverse && styles.inverse,
     headline && inverse && styles.heroAmount
   ];
@@ -56,7 +59,7 @@ export function CardAmount({
         <StyledText
           accessible={false}
           variant="subtitle"
-          style={[styles.smallAmount, inverse && styles.inverse]}
+          style={[styles.smallAmount, detail && styles.detailUnit, inverse && styles.inverse]}
         >
           {cardCurrencyUnit(currencyCode, locale)}
         </StyledText>
@@ -80,6 +83,8 @@ const styles = StyleSheet.create({
     writingDirection: 'ltr',
     textAlign: 'left'
   },
+  detailAmount: { fontSize: 18, lineHeight: 27 },
+  detailUnit: { fontSize: 15, lineHeight: 23 },
   smallAmount: { fontSize: 13, lineHeight: 20 },
   headlineAmount: { fontSize: 28, lineHeight: 39 },
   heroAmount: { fontSize: 32, lineHeight: 46 },
