@@ -293,11 +293,15 @@ describeLiveDatabase('credit card statement', () => {
         otherNewCycleDebitsMinor: 0,
       },
     });
-    await expect(statement(correctionsCard, new Date('2026-09-08T09:01:00.000Z'))).resolves.toMatchObject({
+    await expect(
+      statement(correctionsCard, new Date('2026-09-08T09:01:00.000Z')),
+    ).resolves.toMatchObject({
       signedConfirmedMinor: -350000,
       refreshAfter: firstVisibleMillisecond,
     });
-    await expect(statement(correctionsCard, new Date(firstVisibleMillisecond))).resolves.toMatchObject({
+    await expect(
+      statement(correctionsCard, new Date(firstVisibleMillisecond)),
+    ).resolves.toMatchObject({
       signedConfirmedMinor: -349900,
       statement: { repaymentsAppliedMinor: 100, remainingDueMinor: 269900 },
     });
