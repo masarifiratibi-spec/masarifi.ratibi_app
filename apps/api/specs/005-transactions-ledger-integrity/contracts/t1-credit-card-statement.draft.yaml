@@ -38,14 +38,18 @@ components:
     StatementResponse:
       type: object
       additionalProperties: false
-      required: [accountId, currencyCode, timeZone, calculatedAt, requestId, status, reason, signedConfirmedMinor, debtMinor, creditBalanceMinor, configuredCreditLimitMinor, estimatedAvailableMinor, overLimitMinor, configuredMinimumPaymentMinor, statement]
+      required: [accountId, currencyCode, timeZone, calculatedAt, ledgerVersion, requestId, status, reason, signedConfirmedMinor, debtMinor, creditBalanceMinor, configuredCreditLimitMinor, estimatedAvailableMinor, overLimitMinor, configuredMinimumPaymentMinor, statement]
       properties:
         accountId: { $ref: './openapi.yaml#/components/schemas/Uuid' }
         currencyCode: { $ref: './openapi.yaml#/components/schemas/CurrencyCode' }
         timeZone: { type: [string, 'null'], description: Owner IANA timezone when valid. }
         calculatedAt: { type: string, format: date-time }
         requestId: { type: string }
-        snapshotToken: { type: string, description: Present only if validated for the new read and any drill-down. }
+        ledgerVersion:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: Owner-wide ledger revision in the same snapshot, with the same version semantics as the ledger transaction page.
         status: { enum: [available, incomplete, unavailable] }
         reason: { enum: [null, missing_terms, invalid_timezone, insufficient_history, unsupported_account_type] }
         signedConfirmedMinor:
@@ -55,7 +59,8 @@ components:
         configuredCreditLimitMinor: { $ref: '#/components/schemas/NullableNonnegativeMinor' }
         estimatedAvailableMinor: { $ref: '#/components/schemas/NullableNonnegativeMinor' }
         overLimitMinor: { $ref: '#/components/schemas/NullableNonnegativeMinor' }
-        configuredMinimumPaymentMinor: { $ref: '#/components/schemas/NullableNonnegativeMinor' }
+        configuredMinimumPaymentMinor:
+          oneOf: [{ $ref: './openapi.yaml#/components/schemas/PositiveMinor' }, { type: 'null' }]
         statement:
           oneOf: [{ $ref: '#/components/schemas/Statement' }, { type: 'null' }]
       allOf:
@@ -64,6 +69,9 @@ components:
             properties:
               reason: { type: 'null' }
               statement: { $ref: '#/components/schemas/Statement' }
+              signedConfirmedMinor: { $ref: './openapi.yaml#/components/schemas/SafeMinor' }
+              debtMinor: { $ref: '#/components/schemas/NonnegativeMinor' }
+              creditBalanceMinor: { $ref: '#/components/schemas/NonnegativeMinor' }
         - if: { properties: { status: { const: incomplete } } }
           then: { properties: { reason: { const: insufficient_history }, statement: { type: 'null' } } }
         - if: { properties: { status: { const: unavailable } } }

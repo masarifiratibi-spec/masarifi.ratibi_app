@@ -8,7 +8,7 @@ Read spec.md first. This document maps that stable specification to the inspecte
 - design-reference.html is a self-contained interaction reference. Open it in a browser. Discard its synthetic transactions, account numbers, simplified payoff formula and in-memory payment logic when implementing.
 - Read root AGENTS.md, both app AGENTS.md files, their .specify/memory/constitution.md, docs/project/release-workflow.md and docs/Back end/BACKEND_MASTER_PLAN.md.
 - Preserve shared main architecture. Use platform guards only where needed. Keep Apple-only assistant consent and existing Android authentication/tracking behavior.
-- Work against disposable services and test accounts. Obtain production release approval separately.
+- Qualify against a disposable PostgreSQL 17 database with the repository schema and required extensions, using test accounts. The [operating runbook](../../operations/selfhost-runbook.md) records the production target as self-hosted PostgreSQL on the VPS. The Supabase CLI and `supabase/migrations` can provide a local test harness and schema history. They are independent of the production hosting target.
 - The API constitution requires an active Spec Kit package. Before backend edits, add the T1 extension to the ledger-owned package with spec.md, plan.md, tasks.md and owner mapping. Inspect apps/api/specs/005-transactions-ledger-integrity first. Cross-reference this feature specification; document reference-account metadata as a dependency.
 - No external patch bundle is an implementation source.
 
@@ -48,7 +48,7 @@ GET /api/v1/accounts/:accountId/credit-card-statement
 Implement it under the ledger controller/service/repository. Use the repository's normal success/error envelope. The following describes required payload semantics, not an instruction to bypass existing DTO conventions.
 
 Common fields:
-- accountId, currencyCode, timeZone, calculatedAt, and a ledger revision/snapshot token if available.
+- accountId, currencyCode, timeZone, calculatedAt and the owner-wide `ledgerVersion` from the same consistent snapshot as the estimate.
 - status available, incomplete or unavailable; stable reason code for missing terms, missing timezone, insufficient history or unsupported account type.
 - signedConfirmedMinor, debtMinor, creditBalanceMinor, all evaluated at calculatedAt from the same effective ledger snapshot.
 - configuredCreditLimitMinor, estimatedAvailableMinor and overLimitMinor, nullable when the limit is unknown.
@@ -65,7 +65,7 @@ Missing monetary information is null with a reason. Zero means a known computed 
 
 The existing ledger wire format uses JSON integers. Keep PostgreSQL bigint exact until safe-range validation, including sums and derived fields.
 
-For drill-down, prefer extending existing transaction filters with a validated server-derived statement-period selector only if required. Reuse current account/time filters when their semantics match. Never add a second transaction-write endpoint. Return/validate a statement calculation token or refresh both the summary and drill-down when the ledger version changes.
+For drill-down, reuse current account filters and add a period selector or an exclusive upper bound where needed. Use the statement's interval and as-of horizon. Compare `ledgerVersion` with the transaction page and refresh both reads on a mismatch. Refresh across cutoff, any known future-effective record becoming effective, or a terms/timezone change even when no ledger write changes the version. A ledger version alone does not freeze a period or the passage of time. Never add a second transaction-write endpoint.
 
 ## 4. Date and accounting algorithm
 
@@ -77,7 +77,7 @@ For drill-down, prefer extending existing transaction filters with a validated s
 6. Read confirmed effective account effects, including linked originals, through a bounded number of database queries. Reuse existing ledger inclusion rules. Obtain cutoff balance from all effects before cutoff, including opening and carryover.
 7. If account/history coverage does not span the cycle start, mark incomplete. Explicitly stored opening balances are accounting anchors, not purchases. Do not invent a coverage flag from the mere presence of one transaction.
 8. Derive closing debt D=max(0,-balanceAtCutoff). Replay effective post-cutoff credits in deterministic order (occurredAt then stable transaction identity), allocating appliedMinor = min(max(0, creditAmountMinor), remainingDueMinor) to closing debt, then subtracting appliedMinor from remainingDueMinor and keeping any unapplied credit separate. Store allocations by actual kind so repayments and other credits reconcile. Negative new activity does not add to D.
-9. Do not classify positive compensating postings from a revision as repayments. A deleted credit no longer reduces D. For an effective reversal of a post-cutoff operation, remove the original from its allocation contribution and exclude the cancelling reversal from credits eligible for allocation. Preserve both effects for balance reconstruction. A reversal after cutoff of an operation before cutoff preserves the closing position and is a separate next-cycle correction. Replay other eligible credits after removing cancelled contributions.
+9. Do not classify positive compensating postings from a revision as repayments. A deleted credit no longer reduces D. For the estimate, a linked refund or reversal becomes effective at the later of its own occurrence and its original's effective occurrence. This prevents a backdated correcting operation from changing the statement before its original exists. For an effective reversal of a post-cutoff operation, remove the original and the cancelling reversal from allocation eligibility, and preserve both balance effects. A reversal after cutoff of an operation before cutoff preserves the closing position and is a separate next-cycle correction. Replay other eligible credits after removing cancelled contributions.
 10. Compute new-cycle activity with the same effective semantics. Refunds linked to previous-cycle purchases are presented as credits to prior debt, not silently subtracted from new-cycle purchases. Keep totals internally reconcilable.
 11. If correction reconstruction cannot be established using existing read semantics, produce incomplete and escalate the exact case to the reviewer. Do not silently fall back to raw postings or raw transaction sums.
 12. Compute current debt/credit/capacity from confirmed effective effects at the same as-of horizon. Existing account summaries include committed postings and may include operations up to five minutes in the future. Do not feed that unadjusted balance into an as-of calculation. Reconstruct the as-of balance through established ledger semantics, keep the existing summary API unchanged, and test the temporary difference. Keep the configured minimum distinct from the estimated due.
