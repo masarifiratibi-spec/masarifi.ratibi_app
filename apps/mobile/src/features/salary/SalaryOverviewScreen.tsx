@@ -552,7 +552,7 @@ function HeroArcs({ direction }: { direction: 'ltr' | 'rtl' }) {
       <Svg width="100%" height="100%" viewBox="0 0 360 220" preserveAspectRatio="xMidYMid slice" style={StyleSheet.absoluteFill}>
         {[40, 62, 86, 112, 140, 170].map((radius, index) => (
           <Circle key={radius} cx={cx} cy={20} r={radius} fill="none"
-            stroke="#FFFFFF" strokeOpacity={0.09 - index * 0.012} strokeWidth={1} />
+            stroke={colorTokens.surface.white} strokeOpacity={0.09 - index * 0.012} strokeWidth={1} />
         ))}
       </Svg>
     </View>
