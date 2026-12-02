@@ -33,8 +33,8 @@ select ok(to_regclass('private.feature_flag_rules_priority_uq') is not null,'fla
 select ok(to_regclass('private.maintenance_status_time_idx') is not null,'maintenance projection is bounded by status and time');
 
 select is((select count(*)::integer from private.scheduled_jobs),
-  54,'the 53 previous jobs and the financial reset cleanup job are inventoried');
-select is((select count(distinct job_key)::integer from private.scheduled_jobs),54,'job ownership keys are unique');
+  55,'the 53 previous jobs, the financial reset cleanup job and the weekly summary job are inventoried');
+select is((select count(distinct job_key)::integer from private.scheduled_jobs),55,'job ownership keys are unique');
 select is((select count(*)::integer from private.scheduled_jobs where job_key='privacy.financial-reset-cleanup'
   and owner_spec=4 and job_type=job_key and enabled and retry_safe and not cancel_safe
   and schedule='{"kind":"interval","everySeconds":15,"timezone":"UTC"}'::jsonb

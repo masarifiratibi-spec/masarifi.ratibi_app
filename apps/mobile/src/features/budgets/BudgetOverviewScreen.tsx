@@ -61,7 +61,12 @@ export function BudgetOverviewScreen({ periodKey, budgetId, alertId }: { periodK
     >
       <FinancialRefreshStatus query={query} />
       {query.isSuccess && budgetId && alertId && !budgets.some(d => d.budget.id === budgetId && d.budget.status === 'active') ?
-        <StyledText>{currentLocale() === 'ar' ? 'التنبيه هذا انتهى' : 'This alert is no longer active'}</StyledText> : null}
+        <SurfaceCard style={{ gap: 4, backgroundColor: theme.colors.surfaces.inset }}>
+          <StyledText variant="subtitle">{translate('planning.budgetAlert.expired')}</StyledText>
+          <StyledText style={{ color: theme.colors.content.secondary }}>
+            {translate('planning.budgetAlert.expiredDetail')}
+          </StyledText>
+        </SurfaceCard> : null}
       {query.isLoading ? (
         <PlanningState state="loading" />
       ) : query.isError && !hasReadableSnapshot(query) ? (

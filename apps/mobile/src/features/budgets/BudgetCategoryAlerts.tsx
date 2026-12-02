@@ -1,28 +1,54 @@
 import React, { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
+import { DesignIcon } from '@/design-system/icons';
+import { minTouchTarget, spacing } from '@/design-system/tokens';
 import {
   getCurrencyMinorUnitScale,
   minorToMajorAmountText
 } from '@/domain/currencies';
-import { currentLocale, translate } from '@/localization/i18n';
+import { currentLocale, translateDynamic } from '@/localization/i18n';
 import { financialPlanningService } from '@/services/financial-planning-service';
-import type { BudgetCategoryAlert } from '@/services/contracts/budget-alerts';
+import type {
+  BudgetAlertData,
+  BudgetCategoryAlert
+} from '@/services/contracts/budget-alerts';
 import type { BudgetDetail } from '@/services/contracts/financial-planning-service';
+import { HttpError } from '@/services/live/http-client';
 import { hasReadableSnapshot } from '@/services/read-snapshot';
 import { useAppShellStore } from '@/state/app-shell';
 import { usePreferenceStore } from '@/state/preferences';
-import { HttpError } from '@/services/live/http-client';
 import { useSensitiveVisibility } from '@/state/SensitiveVisibilityProvider';
 import { useTheme } from '@/state/theme-context';
 import { formatMinorAmount } from '@/utils/format-financial-value';
+
 import { usePlanningMutation } from './budget-queries';
 
+type Item = BudgetAlertData['items'][number];
+type Outcome =
+  | { kind: 'moved'; alert: BudgetCategoryAlert; category: Item; donor: Item }
+  | { kind: 'dismissed' }
+  | { kind: 'changed' }
+  | { kind: 'failed' };
+
+const t = (key: string, values?: Record<string, string | number>) =>
+  translateDynamic(`planning.budgetAlert.${key}`, values);
+
+function percentOf(item: Item): number | null {
+  return item.limit > 0 ? Math.round((item.spent * 100) / item.limit) : null;
+}
+
+/**
+ * Category alert card and category list on the Budgets screen.
+ *
+ * The move effect is visible before the tap, so one tap confirms it. A
+ * notification never moves money by itself; it only opens this card.
+ */
 export function BudgetCategoryAlerts({
   budget,
   focus
@@ -30,27 +56,38 @@ export function BudgetCategoryAlerts({
   budget: BudgetDetail['budget'];
   focus?: string;
 }) {
+  const theme = useTheme();
+  const direction = usePreferenceStore((s) => s.direction);
   const owner = useAppShellStore((s) => s.session?.userId);
   const query = useQuery({
     queryKey: ['planning', 'category-alerts', owner, budget.id],
     queryFn: () => financialPlanningService.getBudgetAlerts!(budget.id)
   });
   const [selected, select] = useState(focus);
-  const [notice, setNotice] = useState('');
-  const [applied, setApplied] = useState<BudgetCategoryAlert>();
-  const ar = currentLocale() === 'ar';
-  const copy = (arabic: string, english: string) => (ar ? arabic : english);
-  const theme = useTheme();
+  const [outcome, setOutcome] = useState<Outcome>();
   const { revealed, reveal } = useSensitiveVisibility();
   const masked = usePreferenceStore((s) => s.hideBalances) && !revealed;
+  const locale = currentLocale();
+  const row: ViewStyle = {
+    direction: 'ltr',
+    flexDirection: direction === 'rtl' ? 'row-reverse' : 'row'
+  };
+  const digits = getCurrencyMinorUnitScale(budget.currencyCode);
+  const scale = 10 ** digits;
+  // Whole amounts read better without ".00"; fractions are kept when present.
+  const wholeFraction =
+    digits > 0 ? new RegExp(`[^0-9]0{${digits}}(?= )`) : null;
+  const plain = (value: number) => {
+    const text = formatMinorAmount(value, budget.currencyCode, locale);
+    return wholeFraction ? text.replace(wholeFraction, '') : text;
+  };
   const money = (value: number) =>
-    masked
-      ? translate('planning.state.hidden')
-      : formatMinorAmount(value, budget.currencyCode, currentLocale());
-  const roundingUnit =
-    10 * 10 ** getCurrencyMinorUnitScale(budget.currencyCode);
+    masked ? `•••• ${budget.currencyCode}` : plain(value);
+  const bare = (value: number) =>
+    masked ? '••••' : plain(value).replace(` ${budget.currencyCode}`, '');
   const approximate = (value: number) =>
-    money(Math.round(value / roundingUnit) * roundingUnit);
+    money(Math.round(value / (10 * scale)) * 10 * scale);
+
   const change = usePlanningMutation(
     ({
       alert,
@@ -59,251 +96,451 @@ export function BudgetCategoryAlerts({
       alert: BudgetCategoryAlert;
       action: 'apply' | 'dismiss';
     }) => {
-      if (useAppShellStore.getState().session?.userId !== owner) {
+      if (useAppShellStore.getState().session?.userId !== owner)
         throw new Error('Budget owner changed');
-      }
-      return financialPlanningService.actOnBudgetAlert!(
-        budget.id,
-        alert,
-        action
-      );
+      return financialPlanningService.actOnBudgetAlert!(budget.id, alert, action);
     },
     {
+      // Offline taps wait for the network and resend with the same operation id.
       networkMode: 'online',
       retry: (attempt, error) =>
-        attempt < 2 &&
-        error instanceof HttpError &&
-        Boolean(error.failureSource)
+        attempt < 2 && error instanceof HttpError && Boolean(error.failureSource)
     }
   );
+
   if (!query.data || !hasReadableSnapshot(query)) {
-    if (query.isError)
-      return (
+    if (!query.isError) return null;
+    return (
+      <SurfaceCard style={styles.card}>
+        <StyledText accessibilityRole="alert">{t('loadError')}</StyledText>
         <ActionButton
           variant="secondary"
-          label={copy(
-            'تعذّر تحميل التصنيفات. حاول مرة ثانية',
-            'Retry category details'
-          )}
+          label={t('retry')}
           onPress={() => void query.refetch()}
         />
-      );
-    return null;
+      </SurfaceCard>
+    );
   }
-  const { items, alerts } = query.data;
+
+  const { items, alerts, salaryDays } = query.data;
   const alert = alerts.find((a) => a.id === selected) ?? alerts[0];
   const category = items.find((i) => i.categoryId === alert?.categoryId);
   const donor = items.find((i) => i.categoryId === alert?.donorId);
-  const name = (item: (typeof items)[number]) => (ar ? item.ar : item.en);
+  const name = (item: Item) => (locale === 'ar' ? item.ar : item.en);
   const busy = change.isPending || query.isFetching || query.isError;
+  const canMove = Boolean(donor && alert?.amount != null && alert.amount > 0);
+
   function act(action: 'apply' | 'dismiss') {
-    if (!alert || busy) return;
-    setNotice('');
-    setApplied(undefined);
+    if (!alert || !category || busy) return;
+    const before = { alert, category, donor };
+    setOutcome(undefined);
     change.mutate(
       { alert, action },
       {
-        onSuccess: () => {
-          if (action === 'apply') setApplied(alert);
-          setNotice(
-            action === 'apply'
-              ? copy(
-                  'تم نقل المخصّص وتحديث الحدود',
-                  'Allocation moved and limits updated'
-                )
-              : copy('تم تجاهل التنبيه', 'Alert dismissed')
-          );
-        },
+        onSuccess: () =>
+          setOutcome(
+            action === 'apply' && before.donor
+              ? {
+                  kind: 'moved',
+                  alert: before.alert,
+                  category: before.category,
+                  donor: before.donor
+                }
+              : { kind: 'dismissed' }
+          ),
         onError: (error) =>
-          setNotice(
-            (error as { status?: number }).status === 409
-              ? copy(
-                  'تغيّرت الأرقام. راجع الاقتراح المحدّث.',
-                  'The figures changed. Review the refreshed suggestion.'
-                )
-              : copy(
-                  'تعذّر تأكيد العملية. حدّث الأرقام قبل المحاولة.',
-                  'Could not confirm the change. Refresh before retrying.'
-                )
-          )
+          setOutcome({
+            kind:
+              (error as { status?: number }).status === 409 ? 'changed' : 'failed'
+          })
       }
     );
   }
+
+  const barColor = (percent: number | null) =>
+    percent === null
+      ? theme.colors.borders.subtle
+      : percent >= 100
+        ? theme.colors.status.danger
+        : percent >= 80
+          ? theme.colors.status.warning
+          : theme.colors.primary;
+
+  // The fill grows from the reading start: right in Arabic, left in English.
+  const bar = (percent: number | null, height = 6) => (
+    <View
+      style={[
+        styles.track,
+        { height, backgroundColor: theme.colors.surfaces.inset, direction: 'ltr' }
+      ]}
+    >
+      <View
+        style={{
+          height,
+          borderRadius: height / 2,
+          width: `${Math.min(100, Math.max(0, percent ?? 0))}%`,
+          alignSelf: direction === 'rtl' ? 'flex-end' : 'flex-start',
+          backgroundColor: barColor(percent)
+        }}
+      />
+    </View>
+  );
+
+  const expired =
+    Boolean(focus) &&
+    !alerts.some((a) => a.id === focus) &&
+    outcome?.kind !== 'moved' &&
+    outcome?.kind !== 'dismissed';
+
   return (
-    <View style={{ gap: 8 }}>
-      {budget.name ? (
-        <StyledText variant="subtitle">{budget.name}</StyledText>
-      ) : null}
-      {notice ? (
-        <StyledText accessibilityRole="alert">{notice}</StyledText>
-      ) : null}
-      {applied &&
-      applied.amount != null &&
-      applied.overrun != null &&
-      !masked ? (
-        <StyledText>
-          {copy(
-            'التجاوز المتوقع بعد النقل حوالي ',
-            'Estimated overspend after the move: '
-          ) + approximate(Math.max(0, applied.overrun - applied.amount))}
-        </StyledText>
-      ) : null}
-      {change.isPending ? (
-        <StyledText accessibilityRole="alert">
-          {copy('جاري تأكيد العملية…', 'Confirming your change…')}
-        </StyledText>
-      ) : null}
-      {focus && !notice && !alerts.some((a) => a.id === focus) ? (
-        <StyledText>
-          {copy('التنبيه هذا انتهى', 'This alert is no longer active')}
-        </StyledText>
-      ) : null}
-      {alert && category ? (
-        <SurfaceCard style={{ gap: 8 }}>
+    <View style={styles.stack}>
+      {outcome?.kind === 'moved' ? (
+        <SurfaceCard
+          accessibilityRole="alert"
+          style={[
+            styles.card,
+            { backgroundColor: theme.colors.surfaces.brandSubtle }
+          ]}
+        >
           <StyledText variant="subtitle">
-            {copy('تنبيه ميزانية ', 'Budget alert · ') + name(category)}
+            {t('movedTitle', {
+              amount: money(outcome.alert.amount ?? 0),
+              donor: name(outcome.donor),
+              category: name(outcome.category)
+            })}
           </StyledText>
           <StyledText>
-            {money(category.spent)} / {money(category.limit)}
-            {' · ' + Math.round((category.spent * 100) / category.limit) + '%'}
+            {t('movedLimit', {
+              category: name(outcome.category),
+              limit: money(outcome.category.limit + (outcome.alert.amount ?? 0))
+            })}
+            {outcome.alert.overrun !== null &&
+            outcome.alert.amount !== null &&
+            !masked
+              ? ' ' +
+                t('movedOverrun', {
+                  amount: approximate(
+                    Math.max(0, outcome.alert.overrun - outcome.alert.amount)
+                  )
+                })
+              : ''}
           </StyledText>
-          <StyledText>
-            {query.data.salaryDays == null
-              ? copy(
-                  'الأيام الباقية على نهاية الفترة: ',
-                  'Days left in the budget period: '
-                ) + alert.daysLeft
-              : copy('الأيام الباقية على الراتب: ', 'Days until payday: ') +
-                query.data.salaryDays}
+          <StyledText
+            variant="caption"
+            style={{ color: theme.colors.content.secondary }}
+          >
+            {t('movedTotals')}
           </StyledText>
-          {alert.overrun !== null && alert.overrun > 0 ? (
-            <StyledText>
-              {copy(
-                'بنفس معدل الصرف، التجاوز المتوقع حوالي ',
-                'At this pace, estimated overspend is '
-              ) + approximate(alert.overrun)}
+        </SurfaceCard>
+      ) : null}
+      {outcome?.kind === 'dismissed' ? (
+        <StyledText
+          accessibilityRole="alert"
+          style={{ color: theme.colors.content.secondary }}
+        >
+          {t('dismissed')}
+        </StyledText>
+      ) : null}
+      {expired ? (
+        <SurfaceCard
+          style={[styles.card, { backgroundColor: theme.colors.surfaces.inset }]}
+        >
+          <StyledText variant="subtitle">{t('expired')}</StyledText>
+          <StyledText style={{ color: theme.colors.content.secondary }}>
+            {t('expiredDetail')}
+          </StyledText>
+        </SurfaceCard>
+      ) : null}
+
+      {alert && category ? (
+        <View
+          testID="budget-category-alert"
+          style={[
+            styles.alertCard,
+            {
+              backgroundColor: theme.colors.surfaces.attention,
+              borderColor: theme.colors.status.warning
+            }
+          ]}
+        >
+          <View style={[styles.heading, row]}>
+            <DesignIcon
+              name="warning"
+              label=""
+              color={theme.colors.status.warning}
+              size="sm"
+              decorative
+            />
+            <StyledText
+              accessibilityRole="header"
+              variant="subtitle"
+              style={[styles.flex, { color: theme.colors.status.warning }]}
+            >
+              {t(alert.threshold >= 100 ? 'titleOver' : 'titleNear', {
+                category: name(category)
+              })}
+            </StyledText>
+          </View>
+
+          <View
+            style={[styles.figures, row]}
+            accessible
+            accessibilityLabel={`${t('categoryRow', {
+              category: name(category),
+              spent: money(category.spent),
+              limit: money(category.limit)
+            })}، ${t('percentLabel', { percent: percentOf(category) ?? 0 })}`}
+          >
+            <StyledText variant="amount" style={styles.ratio}>
+              {`${bare(category.spent)} / ${bare(category.limit)}`}
+            </StyledText>
+            <StyledText
+              style={[styles.bold, { color: barColor(percentOf(category)) }]}
+            >
+              {`${percentOf(category) ?? 0}%`}
+            </StyledText>
+          </View>
+          {bar(percentOf(category), 8)}
+
+          <StyledText style={{ color: theme.colors.content.secondary }}>
+            {[
+              salaryDays == null
+                ? t('daysPeriod', { days: alert.daysLeft })
+                : t('daysSalary', { days: salaryDays }),
+              category.partial
+                ? t('partial')
+                : alert.overrun === null
+                  ? t('shortHistory')
+                  : alert.overrun > 0
+                    ? t('overrun', { amount: approximate(alert.overrun) })
+                    : ''
+            ]
+              .filter(Boolean)
+              .join(' ')}
+          </StyledText>
+
+          {outcome?.kind === 'changed' || outcome?.kind === 'failed' ? (
+            <StyledText
+              accessibilityRole="alert"
+              style={[styles.bold, { color: theme.colors.status.conflict }]}
+            >
+              {t(outcome.kind)}
             </StyledText>
           ) : null}
-          {category.partial ? (
-            <StyledText>
-              {copy('بيانات الصرف غير مكتملة', 'Spending data is incomplete')}
-            </StyledText>
+
+          {canMove && donor && alert.amount !== null ? (
+            <View
+              style={[
+                styles.suggestion,
+                { backgroundColor: theme.colors.surfaces.card }
+              ]}
+            >
+              <StyledText variant="caption" style={styles.bold}>
+                {t('suggestion')}
+              </StyledText>
+              <StyledText>
+                {masked
+                  ? t('moveFromHidden', {
+                      donor: name(donor),
+                      percent: percentOf(donor) ?? 0
+                    })
+                  : t('moveFrom', {
+                      amount: money(alert.amount),
+                      donor: name(donor),
+                      percent: percentOf(donor) ?? 0
+                    })}
+              </StyledText>
+              {masked ? null : (
+                <StyledText
+                  variant="caption"
+                  style={{ color: theme.colors.content.secondary }}
+                >
+                  {t('after', {
+                    category: name(category),
+                    categoryLimit: money(category.limit + alert.amount),
+                    donor: name(donor),
+                    donorLimit: money(donor.limit - alert.amount)
+                  })}
+                  {alert.overrun !== null && alert.amount < alert.overrun
+                    ? ' ' + t('partialCover')
+                    : ''}
+                </StyledText>
+              )}
+            </View>
+          ) : alert.overrun !== null && !category.partial ? (
+            <View
+              style={[
+                styles.suggestion,
+                { backgroundColor: theme.colors.surfaces.card }
+              ]}
+            >
+              <StyledText>{t('noDonor')}</StyledText>
+            </View>
           ) : null}
-          {donor && alert.amount !== null ? (
-            <>
-              <StyledText>
-                {copy('انقل من ', 'Move from ') +
-                  name(donor) +
-                  (' · ' + Math.round((donor.spent * 100) / donor.limit) + '%')}
-              </StyledText>
-              <StyledText>
-                {copy('بعد النقل: ', 'After moving: ') +
-                  name(category) +
-                  ' ' +
-                  money(category.limit + alert.amount) +
-                  ' · ' +
-                  name(donor) +
-                  ' ' +
-                  money(donor.limit - alert.amount)}
-              </StyledText>
+
+          <View style={[styles.actions, row]}>
+            {canMove && alert.amount !== null ? (
               <ActionButton
+                style={styles.action}
                 label={
-                  masked
-                    ? copy(
-                        'اكشف المبالغ لمراجعة النقل',
-                        'Reveal amounts to review the move'
-                      )
-                    : copy('انقل ', 'Move ') + money(alert.amount)
+                  change.isPending
+                    ? t('moving')
+                    : masked
+                      ? t('revealMove')
+                      : t('move', { amount: money(alert.amount) })
                 }
+                loading={change.isPending}
                 disabled={busy}
                 onPress={() => (masked ? reveal() : act('apply'))}
               />
+            ) : (
               <ActionButton
-                variant="quiet"
-                disabled={busy || masked}
-                label={copy('غيّر المبلغ أو المصدر', 'Change amount or source')}
-                onPress={() =>
-                  router.push({
-                    pathname: '/budgets/allocation/[budgetId]',
-                    params: {
-                      budgetId: budget.id,
-                      from: donor.categoryId,
-                      to: category.categoryId,
-                      amount: minorToMajorAmountText(
-                        alert.amount!,
-                        budget.currencyCode
-                      )
-                    }
-                  })
-                }
+                style={styles.action}
+                variant="secondary"
+                label={t('manual')}
+                disabled={busy}
+                onPress={() => router.push(`/budgets/allocation/${budget.id}`)}
               />
-            </>
-          ) : (
-            <>
-              <StyledText>
-                {category.partial
-                  ? copy('تعذّر تقدير النقل', 'No reliable transfer estimate')
-                  : alert.overrun === null
-                    ? copy(
-                        'نحتاج ثلاثة أيام مكتملة لتقدير الصرف',
-                        'Three completed days are needed to estimate spending'
-                      )
-                    : copy(
-                        'ما فيه اقتراح نقل مناسب حاليًا',
-                        'No suitable transfer is available right now'
-                      )}
-              </StyledText>
-              <ActionButton
-                variant="quiet"
-                label={copy('تعديل الميزانية', 'Edit budget')}
-                onPress={() => router.push(`/budgets/edit/${budget.id}`)}
-              />
-            </>
-          )}
-          <ActionButton
-            variant="secondary"
-            disabled={busy}
-            label={copy('تجاهل', 'Dismiss')}
-            onPress={() => act('dismiss')}
-          />
-        </SurfaceCard>
+            )}
+            <ActionButton
+              style={styles.action}
+              variant="secondary"
+              label={t('dismiss')}
+              disabled={busy}
+              onPress={() => act('dismiss')}
+            />
+          </View>
+          {canMove && donor && alert.amount !== null ? (
+            <ActionButton
+              variant="quiet"
+              disabled={busy || masked}
+              label={t('change')}
+              onPress={() =>
+                router.push({
+                  pathname: '/budgets/allocation/[budgetId]',
+                  params: {
+                    budgetId: budget.id,
+                    from: donor.categoryId,
+                    to: category.categoryId,
+                    amount: minorToMajorAmountText(
+                      alert.amount!,
+                      budget.currencyCode
+                    )
+                  }
+                })
+              }
+            />
+          ) : null}
+        </View>
       ) : null}
+
       {alerts
         .filter((a) => a.id !== alert?.id)
         .map((a) => {
           const target = items.find((i) => i.categoryId === a.categoryId);
-          return target ? (
-            <ActionButton
+          if (!target) return null;
+          const label = t('otherReached', {
+            category: name(target),
+            percent: percentOf(target) ?? a.threshold
+          });
+          return (
+            <Pressable
               key={a.id}
-              variant="quiet"
-              label={copy('تنبيه ', 'Alert · ') + name(target)}
-              onPress={() => select(a.id)}
-            />
-          ) : null;
-        })}
-      {items.map((item) => (
-        <View key={item.categoryId} style={{ gap: 4 }}>
-          <StyledText>
-            {name(item)} · {money(item.spent)} / {money(item.limit)}
-          </StyledText>
-          {item.limit > 0 ? (
-            <View
-              style={{
-                height: 5,
-                backgroundColor: theme.colors.borders.subtle
+              accessibilityRole="button"
+              accessibilityLabel={`${label}، ${t('show')}`}
+              onPress={() => {
+                setOutcome(undefined);
+                select(a.id);
               }}
+              style={({ pressed }) => [
+                styles.otherRow,
+                row,
+                {
+                  backgroundColor: pressed
+                    ? theme.colors.interactions.quietPressed
+                    : theme.colors.surfaces.attention
+                }
+              ]}
             >
               <View
-                style={{
-                  height: 5,
-                  width: `${Math.min(100, Math.max(0, (item.spent * 100) / item.limit))}%`,
-                  backgroundColor: theme.colors.primary
-                }}
+                style={[styles.dot, { backgroundColor: theme.colors.status.warning }]}
               />
+              <StyledText style={styles.flex}>{label}</StyledText>
+              <StyledText style={[styles.bold, { color: theme.colors.content.link }]}>
+                {t('show')}
+              </StyledText>
+            </Pressable>
+          );
+        })}
+
+      {items.length ? (
+        <SurfaceCard style={styles.card}>
+          <StyledText
+            variant="caption"
+            style={[styles.bold, { color: theme.colors.content.secondary }]}
+          >
+            {budget.name ? `${t('categories')} · ${budget.name}` : t('categories')}
+          </StyledText>
+          {items.map((item) => (
+            <View
+              key={item.categoryId}
+              style={styles.item}
+              accessible
+              accessibilityLabel={t('categoryRow', {
+                category: name(item),
+                spent: money(item.spent),
+                limit: money(item.limit)
+              })}
+            >
+              <View style={[styles.itemHeader, row]}>
+                <StyledText style={[styles.flex, styles.bold]}>{name(item)}</StyledText>
+                <StyledText
+                  variant="caption"
+                  style={{ color: theme.colors.content.secondary }}
+                >
+                  {`${bare(item.spent)} / ${bare(item.limit)}`}
+                </StyledText>
+              </View>
+              {bar(percentOf(item))}
             </View>
-          ) : null}
-        </View>
-      ))}
+          ))}
+        </SurfaceCard>
+      ) : null}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  stack: { gap: spacing.md },
+  card: { gap: spacing.sm },
+  alertCard: {
+    borderRadius: 16,
+    borderWidth: 1.5,
+    gap: spacing.sm,
+    padding: spacing.md
+  },
+  heading: { alignItems: 'center', gap: spacing.sm },
+  figures: {
+    alignItems: 'baseline',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    justifyContent: 'space-between'
+  },
+  ratio: { fontSize: 22 },
+  track: { borderRadius: 4, overflow: 'hidden', width: '100%' },
+  suggestion: { borderRadius: 12, gap: spacing.xs, padding: spacing.md },
+  actions: { flexWrap: 'wrap', gap: spacing.sm },
+  action: { flexGrow: 1, flexBasis: 140 },
+  otherRow: {
+    alignItems: 'center',
+    borderRadius: 12,
+    gap: spacing.sm,
+    minHeight: minTouchTarget,
+    paddingHorizontal: spacing.md
+  },
+  dot: { borderRadius: 3, height: 6, width: 6 },
+  item: { gap: spacing.xs, paddingVertical: spacing.xs },
+  itemHeader: { alignItems: 'center', gap: spacing.sm },
+  flex: { flex: 1 },
+  bold: { fontWeight: '700' }
+});

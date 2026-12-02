@@ -56,10 +56,13 @@ const ENGAGEMENT_JOBS: readonly EngagementJob[] = [
   'support-attachment.cleanup',
 ];
 
+const BUDGET_ALERT_INTERVAL_MS = 30_000;
+
 @Injectable()
 export class EngagementWorker implements OnModuleDestroy {
   private timer?: NodeJS.Timeout;
   private running = false;
+  private budgetAlertsEvaluatedAt = 0;
   private readonly workerId = `engagement-${String(process.pid)}`;
   // ponytail: process-local circuit; move to shared state only when multiple workers create provider pressure.
   private readonly providerCircuits = new Map<string, { failures: number; openUntil: number }>();
@@ -148,6 +151,14 @@ export class EngagementWorker implements OnModuleDestroy {
 
   private async consumeSources(): Promise<number> {
     const startedAt = performance.now();
+    // The scan covers every active budget, so it runs at most every 30 seconds
+    // instead of on each one-second source tick.
+    if (Date.now() - this.budgetAlertsEvaluatedAt >= BUDGET_ALERT_INTERVAL_MS) {
+      this.budgetAlertsEvaluatedAt = Date.now();
+      await this.repository.evaluateBudgetAlerts?.(
+        this.config.getRequired('MASARIFI_NOTIFICATION_BATCH_SIZE'),
+      );
+    }
     const sources = await this.repository.claimSourceEvents(
       [...ENGAGEMENT_SOURCE_EVENTS].filter((type) => type !== 'balance.changed'),
       this.config.getRequired('MASARIFI_NOTIFICATION_BATCH_SIZE'),

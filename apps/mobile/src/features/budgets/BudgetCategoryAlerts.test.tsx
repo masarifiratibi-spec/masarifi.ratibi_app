@@ -1,5 +1,6 @@
 import React from 'react';
 import { fireEvent, waitFor } from '@testing-library/react-native';
+import { HttpError } from '@/services/live/http-client';
 import { router } from 'expo-router';
 import { changeLocale } from '@/localization/i18n';
 import { financialPlanningService } from '@/services/financial-planning-service';
@@ -64,9 +65,8 @@ it('previews both limits, opens the prefilled editor, and submits the displayed 
     <BudgetCategoryAlerts budget={fixtureBudget} />
   );
   expect(
-    await view.findByText(/After moving: Food 2,100.00.*Shopping 1,300.00/)
-  ).toBeTruthy();
-  fireEvent.press(view.getByText('Change amount or source'));
+    await view.findByText(/After moving: Food 2,100\sSAR · Shopping 1,300\sSAR/)).toBeTruthy();
+  fireEvent.press(view.getByLabelText('Change amount or source'));
   expect(router.push).toHaveBeenCalledWith(
     expect.objectContaining({
       params: {
@@ -78,7 +78,7 @@ it('previews both limits, opens the prefilled editor, and submits the displayed 
     })
   );
   expect(financialPlanningService.actOnBudgetAlert).not.toHaveBeenCalled();
-  fireEvent.press(view.getByText(/Move 300.00/));
+  fireEvent.press(view.getByLabelText('Move 300 SAR'));
   await waitFor(() =>
     expect(financialPlanningService.actOnBudgetAlert).toHaveBeenCalledWith(
       fixtureBudget.id,
@@ -93,11 +93,11 @@ it('reveals masked amounts before allowing a move', async () => {
   const view = renderWithProviders(
     <BudgetCategoryAlerts budget={fixtureBudget} />
   );
-  const review = await view.findByText('Reveal amounts to review the move');
-  expect(view.queryByText(/2,100.00/)).toBeNull();
+  const review = await view.findByLabelText('Show and move');
+  expect(view.queryByText(/2,100/)).toBeNull();
   fireEvent.press(review);
   expect(financialPlanningService.actOnBudgetAlert).not.toHaveBeenCalled();
-  expect(await view.findByText(/Move 300.00/)).toBeTruthy();
+  expect(await view.findByLabelText('Move 300 SAR')).toBeTruthy();
 });
 
 it('keeps dismissal available without a donor', async () => {
@@ -109,9 +109,9 @@ it('keeps dismissal available without a donor', async () => {
     <BudgetCategoryAlerts budget={fixtureBudget} />
   );
   expect(
-    await view.findByText('No suitable transfer is available right now')
+    await view.findByText('No other category has enough room to move this month.')
   ).toBeTruthy();
-  fireEvent.press(view.getByText('Dismiss'));
+  fireEvent.press(view.getByLabelText('Dismiss'));
   await waitFor(() =>
     expect(financialPlanningService.actOnBudgetAlert).toHaveBeenCalledWith(
       fixtureBudget.id,
@@ -119,4 +119,63 @@ it('keeps dismissal available without a donor', async () => {
       'dismiss'
     )
   );
+});
+
+it('shows the poster figures, then the result of the move from the server read', async () => {
+  const view = renderWithProviders(<BudgetCategoryAlerts budget={fixtureBudget} />);
+  expect(await view.findByText('Food budget is running low')).toBeTruthy();
+  expect(view.getAllByText('1,520 / 1,800').length).toBeGreaterThan(0);
+  expect(view.getByText('84%')).toBeTruthy();
+  expect(view.getByText(/12 days left this month\. At this pace you will go over by about 680\sSAR\./)).toBeTruthy();
+  expect(view.getByText('Move 300 SAR from “Shopping”. Only 40% of it is used.')).toBeTruthy();
+  expect(view.getByText(/does not cover all of it/)).toBeTruthy();
+
+  fireEvent.press(view.getByLabelText('Move 300 SAR'));
+  expect(await view.findByText('Moved 300 SAR from Shopping to Food')).toBeTruthy();
+  expect(
+    view.getByText('The Food limit is now 2,100 SAR. At this pace, the expected overspend drops to about 380 SAR.')
+  ).toBeTruthy();
+  expect(view.getByText('Your budget total and recorded spending did not change.')).toBeTruthy();
+});
+
+it('keeps the card and explains a refreshed suggestion when the figures changed', async () => {
+  jest
+    .mocked(financialPlanningService.actOnBudgetAlert!)
+    .mockRejectedValueOnce(Object.assign(new Error('conflict'), { status: 409 }));
+  const view = renderWithProviders(<BudgetCategoryAlerts budget={fixtureBudget} />);
+  fireEvent.press(await view.findByLabelText('Move 300 SAR'));
+  expect(await view.findByText('The figures changed. This is the updated suggestion.')).toBeTruthy();
+  expect(view.queryByText(/^Moved /)).toBeNull();
+  expect(HttpError).toBeDefined();
+});
+
+it('says an opened alert has ended instead of offering a move on it', async () => {
+  jest
+    .mocked(financialPlanningService.getBudgetAlerts!)
+    .mockResolvedValue({ ...data, alerts: [] });
+  const view = renderWithProviders(
+    <BudgetCategoryAlerts budget={fixtureBudget} focus="old-alert" />
+  );
+  expect(await view.findByText('This alert has ended')).toBeTruthy();
+  expect(view.queryByLabelText(/^Move /)).toBeNull();
+  expect(view.getAllByText('1,520 / 1,800').length).toBeGreaterThan(0);
+});
+
+it('offers no automatic move before three completed days', async () => {
+  const early = { ...alert, overrun: null, donorId: null, amount: null };
+  jest
+    .mocked(financialPlanningService.getBudgetAlerts!)
+    .mockResolvedValue({ ...data, alerts: [early] });
+  const view = renderWithProviders(<BudgetCategoryAlerts budget={fixtureBudget} />);
+  expect(await view.findByText(/We need at least 3 days of spending to estimate\./)).toBeTruthy();
+  expect(view.queryByLabelText(/^Move \d/)).toBeNull();
+  expect(view.getByLabelText('Move manually')).toBeTruthy();
+});
+
+it('renders the Arabic card with the poster wording', async () => {
+  changeLocale('ar');
+  const view = renderWithProviders(<BudgetCategoryAlerts budget={fixtureBudget} />);
+  expect(await view.findByText('ميزانية مطاعم قربت تخلص')).toBeTruthy();
+  expect(view.getByText('انقل 300 SAR من «تسوق». مستخدم منه 40٪ بس.')).toBeTruthy();
+  expect(view.getByLabelText('تجاهل')).toBeTruthy();
 });

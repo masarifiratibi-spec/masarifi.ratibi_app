@@ -57,6 +57,9 @@ it.each([1, 10, 100])(
     const dataStatements = statements.filter(
       (sql) => !/^(begin|commit|rollback|set local role|select set_config)/.test(sql),
     );
-    expect(dataStatements).toHaveLength(4);
+    // The budget alert scan is separate, throttled, and does not grow with the batch.
+    const budgetScans = dataStatements.filter((sql) => sql.includes('evaluate_budget_alert_batch'));
+    expect(budgetScans.length).toBeLessThanOrEqual(1);
+    expect(dataStatements.length - budgetScans.length).toBe(4);
   },
 );

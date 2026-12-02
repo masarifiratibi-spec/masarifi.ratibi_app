@@ -268,12 +268,18 @@ export class EngagementRepository {
     )).rows[0]);
   }
 
+  /** Creates budget category alerts for budgets whose spending or limits changed. */
+  async evaluateBudgetAlerts(limit: number): Promise<void> {
+    await this.worker(async (client) => {
+      await client.query('select private.evaluate_budget_alert_batch($1)', [limit]);
+    });
+  }
+
   async claimSourceEvents(
     eventTypes: readonly string[],
     limit: number,
   ): Promise<SourceNotificationClaim[]> {
     return this.worker(async (client) => {
-      await client.query('select private.evaluate_budget_alert_batch($1)', [limit]);
       await client.query('select private.enqueue_credit_card_due_reminders(current_timestamp,$1)', [
         limit,
       ]);

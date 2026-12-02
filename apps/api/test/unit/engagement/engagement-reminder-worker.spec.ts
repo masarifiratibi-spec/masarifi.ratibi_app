@@ -114,3 +114,25 @@ it('ingests one weekly summary per account and Friday, opening the home screen',
   expect(entries[0]?.source.source_event_id).toBe(entries[1]?.source.source_event_id);
   expect(repository.claimNotificationDeliveries).not.toHaveBeenCalled();
 });
+
+it('evaluates budget category alerts at most every 30 seconds while consuming sources', async () => {
+  const repository = {
+    evaluateBudgetAlerts: jest.fn().mockResolvedValue(undefined),
+    claimSourceEvents: jest.fn().mockResolvedValue([]),
+  };
+  const worker = new EngagementWorker(
+    repository as unknown as EngagementRepository,
+    {} as SupportStorage,
+    {} as ClerkClientService,
+    { getRequired: () => 100 } as unknown as PlatformConfigService,
+  );
+  const now = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
+  await worker.runJob('source.consume');
+  await worker.runJob('source.consume');
+  expect(repository.evaluateBudgetAlerts).toHaveBeenCalledTimes(1);
+  now.mockReturnValue(1_030_000);
+  await worker.runJob('source.consume');
+  expect(repository.evaluateBudgetAlerts).toHaveBeenCalledTimes(2);
+  expect(repository.claimSourceEvents).toHaveBeenCalledTimes(3);
+  now.mockRestore();
+});

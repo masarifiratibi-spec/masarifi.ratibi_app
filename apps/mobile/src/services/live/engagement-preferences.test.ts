@@ -239,3 +239,26 @@ it('reports a granted phone whose push registration failed as unavailable', asyn
 
   await expect(live.ensureDeviceRegistration?.()).resolves.toBe('unavailable');
 });
+
+it('shows the email copy on while any important email is still sent, and turns them all off together', async () => {
+  // A new account: the budget email starts off, card due emails start on.
+  const items = [
+    row('planning.budget_category_exceeded.v1', false, 'email'),
+    row('account.credit_card_payment_due', true, 'email')
+  ];
+  const request = jest
+    .fn()
+    .mockResolvedValueOnce(response({ items, version: 2 }))
+    .mockImplementationOnce(async (_url: string, init: RequestInit) =>
+      response({ items: JSON.parse(String(init.body)).items, version: 3 })
+    );
+  const live = service(request);
+
+  const loaded = await live.getPreferences();
+  expect(loaded.emailCopyEnabled).toBe(true);
+
+  await live.savePreferences({ ...loaded, emailCopyEnabled: false }, 2, 'op-6');
+  const emails = savedItems(request).filter((item) => item.channel === 'email');
+  expect(emails.length).toBeGreaterThan(0);
+  expect(emails.every((item) => !item.enabled)).toBe(true);
+});

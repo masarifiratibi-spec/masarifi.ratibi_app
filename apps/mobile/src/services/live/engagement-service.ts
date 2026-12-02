@@ -985,7 +985,9 @@ export function createLiveNotificationService(
         phoneEnabled: pushItems.some((item) => item.enabled),
         categoryEnabled,
         groupEnabled,
-        emailCopyEnabled: rowsEnabled(emailRows, false),
+        // Shown on when any important email is still sent, so the switch never
+        // reads off while emails go out (budget email starts off, others on).
+        emailCopyEnabled: emailRows.some((item) => item.enabled),
         quietHours: firstQuiet
       });
     },

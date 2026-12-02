@@ -189,7 +189,12 @@ begin
   if aid is not null then
     data=private.refresh_budget_alerts(bid);
     select v into alert from jsonb_array_elements(data->'alerts') v where (v->>'id')::uuid=aid;
-    if alert is null or alert->>'revision' is distinct from cmd->>'revision' then raise exception 'VERSION_CONFLICT'; end if;
+    -- A move must match the figures the user saw. A dismissal only needs the
+    -- alert to still be active, so new spending does not block hiding it.
+    if alert is null or (cmd->>'action' is distinct from 'dismiss'
+        and alert->>'revision' is distinct from cmd->>'revision') then
+      raise exception 'VERSION_CONFLICT';
+    end if;
     if cmd->>'action'='dismiss' then
       update private.budget_category_alerts set state='dismissed' where id=aid;
       return jsonb_build_object('id',aid);
