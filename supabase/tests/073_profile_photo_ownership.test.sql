@@ -1,4 +1,5 @@
 begin;
+grant masarifi_migration,masarifi_api to current_user with inherit true,set true;
 create extension if not exists pgtap with schema extensions;
 grant usage on schema extensions to masarifi_api, masarifi_migration;
 set local search_path=public,extensions;
