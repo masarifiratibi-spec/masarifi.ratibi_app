@@ -23,7 +23,7 @@ export function redirectSystemPath({
     const url = new URL(path, 'masarifi://app');
     // Expo's index screen is matched at '/', including legacy launcher links.
     if (
-      ['masarifi:', 'masarifi-dev:', 'masarifi-benchmark:'].includes(
+      ['masarifi:', 'masarifi-dev:', 'masarifi-benchmark:', 'masarifi-testing:'].includes(
         url.protocol
       ) &&
       ((url.hostname === 'index' &&
@@ -34,6 +34,7 @@ export function redirectSystemPath({
       return '/';
     if (
       (url.protocol === 'masarifi:' ||
+        url.protocol === 'masarifi-testing:' ||
         url.protocol === 'masarifi-dev:' ||
         url.protocol === 'masarifi-benchmark:') &&
       ((url.hostname === 'sso-callback' &&
@@ -46,6 +47,7 @@ export function redirectSystemPath({
     // Never render a malformed callback or report its potentially sensitive text.
     if (
       (path.startsWith('masarifi:') ||
+        path.startsWith('masarifi-testing:') ||
         path.startsWith('masarifi-dev:') ||
         path.startsWith('masarifi-benchmark:')) &&
       path.split(/[?#]/u)[0].includes('sso-callback')

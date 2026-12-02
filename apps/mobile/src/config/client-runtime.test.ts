@@ -18,6 +18,52 @@ const devAppLockRuntime = {
 };
 
 describe('Mobile client runtime policy', () => {
+  const testingEnvironment = {
+    EXPO_PUBLIC_CLIENT_MODE: 'live',
+    EXPO_PUBLIC_APP_VARIANT: 'testing',
+    EXPO_PUBLIC_RELEASE_CHANNEL: 'testing',
+    EXPO_PUBLIC_API_URL: 'https://api.testing.masarifiratibi.com',
+    EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY:
+      'pk_test_dHJ1c3R5LXBvc3N1bS04OTYxLmNsZXJrLmFjY291bnRzLmRldiQ'
+  };
+  it('allows optimized testing bundles only with the independent testing identity', () => {
+    expect(resolveClientRuntime(testingEnvironment, 'production').apiUrl).toBe(
+      testingEnvironment.EXPO_PUBLIC_API_URL
+    );
+    for (const key of Object.keys(testingEnvironment)) {
+      expect(() =>
+        resolveClientRuntime(
+          { ...testingEnvironment, [key]: undefined },
+          'production'
+        )
+      ).toThrow();
+      expect(() =>
+        resolveClientRuntime(
+          { ...testingEnvironment, [key]: 'production' },
+          'production'
+        )
+      ).toThrow();
+    }
+    expect(() =>
+      resolveClientRuntime(
+        {
+          ...testingEnvironment,
+          EXPO_PUBLIC_API_URL: 'https://api.masarifiratibi.com'
+        },
+        'production'
+      )
+    ).toThrow();
+    expect(() =>
+      resolveClientRuntime(
+        {
+          ...testingEnvironment,
+          EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY:
+            liveEnvironment.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY
+        },
+        'production'
+      )
+    ).toThrow();
+  });
   it.each([
     { EXPO_PUBLIC_APP_VARIANT: 'performance-qa' },
     { EXPO_PUBLIC_RELEASE_CHANNEL: 'performance-qa' },
@@ -316,6 +362,21 @@ describe('Mobile client runtime policy', () => {
 
 describe('Staging account deletion completion admission', () => {
   const original = { ...process.env };
+  it('keeps testing account deletion on its independently validated API', () => {
+    Object.assign(process.env, {
+      EXPO_PUBLIC_APP_VARIANT: 'testing',
+      EXPO_PUBLIC_RELEASE_CHANNEL: 'testing',
+      EXPO_PUBLIC_CLIENT_MODE: 'live',
+      EXPO_PUBLIC_API_URL: 'https://api.testing.masarifiratibi.com',
+      EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY:
+        'pk_test_dHJ1c3R5LXBvc3N1bS04OTYxLmNsZXJrLmFjY291bnRzLmRldiQ'
+    });
+    expect(accountDeletionCompletionApiUrl()).toBe(
+      'https://api.testing.masarifiratibi.com'
+    );
+    process.env.EXPO_PUBLIC_API_URL = 'https://api.masarifiratibi.com';
+    expect(() => accountDeletionCompletionApiUrl()).toThrow('testing requires');
+  });
   afterEach(() => {
     for (const key of Object.keys(process.env))
       if (!(key in original)) delete process.env[key];

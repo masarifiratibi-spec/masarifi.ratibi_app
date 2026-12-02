@@ -262,6 +262,39 @@ describeLiveDatabase('support recovery', () => {
     expect(overview.unassigned).toBe(26);
   });
 
+  it('claims pending attachments under the worker role without extensions schema access', async () => {
+    const ticket = await call(customer, 'createSupportTicket', {
+      categoryId: category,
+      subject: 'Worker claim regression',
+      message: 'Synthetic attachment',
+    });
+    const attachmentId = randomUUID();
+    await pool.query(
+      "insert into private.support_attachments(id,ticket_id,message_id,storage_ref,filename_safe,content_type,size_bytes,sha256,scan_status) values($1,$2,$3,$4,'testing.txt','text/plain',10,$5,'pending')",
+      [
+        attachmentId,
+        ticket.id,
+        ticket.messages[0]?.id,
+        `support/${ticket.id}/${attachmentId}`,
+        'b'.repeat(64),
+      ],
+    );
+    const permissions = await pool.query<{ allowed: boolean }>(
+      "select has_schema_privilege('masarifi_worker','extensions','USAGE') allowed",
+    );
+    expect(permissions.rows[0]?.allowed).toBe(false);
+    const claims = await repository.claimAttachments('testing-regression', 25);
+    const claim = claims.find((item) => item.id === attachmentId);
+    expect(claim?.claim_token).toMatch(/^[0-9a-f-]{36}$/);
+    expect(claim?.attempt_count).toBe(1);
+    if (!claim) throw new Error('ATTACHMENT_CLAIM_MISSING');
+    expect(await repository.claimAttachments('testing-second-worker', 25)).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: attachmentId })]),
+    );
+    expect(await repository.finishAttachment(attachmentId, randomUUID(), 'clean')).toBe(false);
+    expect(await repository.finishAttachment(attachmentId, claim.claim_token, 'clean')).toBe(true);
+  });
+
   it('downloads only a clean linked attachment with detail permission and audits access before signing', async () => {
     const ticket = await call(customer, 'createSupportTicket', {
       categoryId: category,

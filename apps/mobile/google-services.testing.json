@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "21826298797",
+    "project_id": "masarifi-testing",
+    "storage_bucket": "masarifi-testing.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:21826298797:android:7027d636709ea444733724",
+        "android_client_info": {
+          "package_name": "com.masarifi.mobile.testing"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCFXgp1n3PhqvKgmnXhfCB8ZM0IEL6MdZg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

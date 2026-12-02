@@ -98,6 +98,7 @@ export interface SourceNotificationClaim extends QueryResultRow {
   source_event_id: string;
   source_id: string | null;
   event_type: string;
+  budget_threshold?: string | null;
   user_id: string;
   locale: 'ar' | 'en';
   time_zone: string;
@@ -263,9 +264,15 @@ export class EngagementRepository {
   }
 
   async budgetAlertDelivery(eventId: string, ownerId: string, channel: string) {
-    return this.worker(async client => (await client.query<{ eligible: boolean; body: string | null }>(
-      'select * from private.budget_alert_delivery($1,$2,$3)', [eventId,ownerId,channel],
-    )).rows[0]);
+    return this.worker(
+      async (client) =>
+        (
+          await client.query<{ eligible: boolean; body: string | null }>(
+            'select * from private.budget_alert_delivery($1,$2,$3)',
+            [eventId, ownerId, channel],
+          )
+        ).rows[0],
+    );
   }
 
   /** Creates budget category alerts for budgets whose spending or limits changed. */
@@ -708,7 +715,7 @@ export class EngagementRepository {
             `with due as (select id from private.support_attachments where scan_status in ('pending','failed')
           and next_attempt_at<=clock_timestamp() and (lease_until is null or lease_until<clock_timestamp())
           order by next_attempt_at,id limit $2 for update skip locked)
-         update private.support_attachments a set claim_token=extensions.gen_random_uuid(),claimed_by=$1,
+         update private.support_attachments a set claim_token=pg_catalog.gen_random_uuid(),claimed_by=$1,
           lease_until=clock_timestamp()+interval '60 seconds',attempt_count=attempt_count+1 from due where a.id=due.id
          returning a.id,a.claim_token,a.storage_ref,a.sha256,a.size_bytes,a.content_type,a.attempt_count`,
             [workerId, limit],

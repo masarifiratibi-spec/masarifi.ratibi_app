@@ -109,6 +109,9 @@ export function devPrivacyDeletionApiUrl(): string | null {
 }
 
 export function accountDeletionCompletionApiUrl(): string | null {
+  if (process.env.EXPO_PUBLIC_APP_VARIANT === 'testing') {
+    return resolveClientRuntime().apiUrl;
+  }
   const development = devPrivacyDeletionApiUrl();
   if (development) return development;
   const variant = process.env.EXPO_PUBLIC_APP_VARIANT;
@@ -195,6 +198,24 @@ export function resolveClientRuntime(
   if (exposedSecret) throw new Error('forbidden public secret variable');
 
   const mode = resolveClientMode(environment, nodeEnvironment);
+  const testingVariant = environment.EXPO_PUBLIC_APP_VARIANT === 'testing';
+  const testingApi = 'https://api.testing.masarifiratibi.com';
+  if (
+    (testingVariant ||
+      environment.EXPO_PUBLIC_RELEASE_CHANNEL === 'testing' ||
+      environment.EXPO_PUBLIC_API_URL?.includes(
+        'api.testing.masarifiratibi.com'
+      )) &&
+    (!testingVariant ||
+      environment.EXPO_PUBLIC_RELEASE_CHANNEL !== 'testing' ||
+      environment.EXPO_PUBLIC_API_URL !== testingApi ||
+      environment.EXPO_PUBLIC_CLIENT_MODE !== 'live' ||
+      environment.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY !==
+        'pk_test_dHJ1c3R5LXBvc3N1bS04OTYxLmNsZXJrLmFjY291bnRzLmRldiQ')
+  )
+    throw new Error(
+      'testing requires its isolated API, channel and Clerk instance'
+    );
   const privacyVariant =
     environment.EXPO_PUBLIC_APP_VARIANT === 'staging-development-privacy';
   const privacyApi = 'https://api.staging.masarifiratibi.com/dev-privacy';
@@ -228,7 +249,8 @@ export function resolveClientRuntime(
   if (
     nodeEnvironment === 'production' &&
     !clerkPublishableKey.startsWith('pk_live_') &&
-    !privacyVariant
+    !privacyVariant &&
+    !testingVariant
   )
     throw new Error('production Clerk publishable key must use pk_live');
 

@@ -1,0 +1,92 @@
+{
+  "observedAt": "2026-12-02T20:33:32.436224+00:00",
+  "health": {
+    "api.testing.masarifiratibi.com": "200",
+    "admin.testing.masarifiratibi.com": "307",
+    "api.masarifiratibi.com": "200",
+    "admin.masarifiratibi.com": "307"
+  },
+  "existingNginxFilesUnchanged": true,
+  "testingNetworkMountPortAndCgroupIsolation": true,
+  "services": [
+    {
+      "name": "/masarifi-testing-api",
+      "state": "running",
+      "health": "healthy",
+      "restarts": 0
+    },
+    {
+      "name": "/masarifi-testing-storage",
+      "state": "running",
+      "health": "not-defined",
+      "restarts": 0
+    },
+    {
+      "name": "/masarifi-testing-worker",
+      "state": "running",
+      "health": "not-defined",
+      "restarts": 0
+    },
+    {
+      "name": "/masarifi-testing-clamav",
+      "state": "running",
+      "health": "healthy",
+      "restarts": 0
+    },
+    {
+      "name": "/masarifi-testing-db",
+      "state": "running",
+      "health": "healthy",
+      "restarts": 0
+    },
+    {
+      "name": "/masarifi-testing-admin",
+      "state": "running",
+      "health": "not-defined",
+      "restarts": 0
+    },
+    {
+      "name": "/masarifi-testing-mailpit",
+      "state": "running",
+      "health": "healthy",
+      "restarts": 0
+    }
+  ],
+  "production": [
+    {
+      "name": "/masarifi-production-core-api-20261105-97e66588",
+      "image": "sha256:fce60acbee2681331afcf3d0f563fe1511c360bcb2b1214ae46f8f541d198198",
+      "startedAt": "2026-12-01T05:59:37.5367224Z"
+    },
+    {
+      "name": "/masarifi-production-import-worker-20261105-97e66588",
+      "image": "sha256:a1b07e1c9d52d0e1aa83f831c33e1171940d94c1b5fa06a262dcabc0170f4aa2",
+      "startedAt": "2026-11-30T14:12:23.892462796Z"
+    },
+    {
+      "name": "/masarifi-production-dashboard-api-730c745b",
+      "image": "sha256:fce60acbee2681331afcf3d0f563fe1511c360bcb2b1214ae46f8f541d198198",
+      "startedAt": "2026-11-22T06:49:21.819139347Z"
+    },
+    {
+      "name": "/masarifi-production-dashboard-web-ae2245c1",
+      "image": "sha256:fce60acbee2681331afcf3d0f563fe1511c360bcb2b1214ae46f8f541d198198",
+      "startedAt": "2026-11-22T06:49:22.139906635Z"
+    },
+    {
+      "name": "/masarifi-production-account-delete-worker-756c3df6",
+      "image": "sha256:9e623e7134fb84f0c10b87d470b6321263e5b52ef1ff689346a50dff6794bfdf",
+      "startedAt": "2026-11-21T21:40:39.585896301Z"
+    },
+    {
+      "name": "/masarifi-production-history-retain-20261121",
+      "image": "sha256:a1b07e1c9d52d0e1aa83f831c33e1171940d94c1b5fa06a262dcabc0170f4aa2",
+      "startedAt": "2026-11-21T20:56:57.805741465Z"
+    }
+  ],
+  "memory": "total        used        free      shared  buff/cache   available\nMem:            7935        5448         333         328        2780        2487\nSwap:              0           0           0",
+  "disk": "Filesystem      Size  Used Avail Use% Mounted on\n/dev/sda1        96G   38G   59G  39% /",
+  "resourceLimits": "MemoryCurrent=1506492416\nCPUQuotaPerSecUSec=750ms\nMemoryHigh=2415919104\nMemoryMax=3221225472",
+  "testingCounts": "{\"migrations\" : 213, \"profiles\" : 2, \"ownerBootstrap\" : 1, \"temporaryBootstrapRoles\" : 0}",
+  "webhookCounts": "{\"type\" : \"user.updated\", \"status\" : \"processed\", \"count\" : 2}"
+}

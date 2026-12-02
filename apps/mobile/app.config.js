@@ -7,9 +7,15 @@ const {
   assertNormalBuildComposition
 } = require('./scripts/performance-qa-exclusion.cjs');
 const { iosReleaseProfile } = require('./scripts/ios-release-policy.cjs');
+const {
+  validateTestingBuildEnvironment,
+  testingAppConfig
+} = require('./scripts/testing-build-policy.cjs');
 
 module.exports = ({ config }) => {
   assertNormalBuildComposition(process.env, config);
+  if (validateTestingBuildEnvironment(process.env))
+    return testingAppConfig(config);
   // EAS CLI resolves profile env locally before setting EAS_BUILD_PROFILE.
   const releaseProfile = iosReleaseProfile(process.env);
   const iosAdHoc = releaseProfile === 'ios-ad-hoc';
@@ -36,7 +42,10 @@ module.exports = ({ config }) => {
     };
   }
   if (process.env.EAS_BUILD_PROFILE === 'staging-report-files') {
-    const android = { ...config.android, package: 'com.masarifi.mobile.qa.reports' };
+    const android = {
+      ...config.android,
+      package: 'com.masarifi.mobile.qa.reports'
+    };
     delete android.googleServicesFile;
     return {
       ...config,
@@ -68,12 +77,21 @@ module.exports = ({ config }) => {
     );
   if (!variant) {
     const profile = process.env.EAS_BUILD_PROFILE;
-    const production = profile === 'production' ||
+    const production =
+      profile === 'production' ||
       (!profile && process.env.EXPO_PUBLIC_RELEASE_CHANNEL === 'production');
-    if (production && !iosAdHoc && !iosAppStore && process.env.EAS_BUILD_PLATFORM !== 'ios') {
+    if (
+      production &&
+      !iosAdHoc &&
+      !iosAppStore &&
+      process.env.EAS_BUILD_PLATFORM !== 'ios'
+    ) {
       config = {
         ...config,
-        android: { ...config.android, googleServicesFile: './google-services.production.json' }
+        android: {
+          ...config.android,
+          googleServicesFile: './google-services.production.json'
+        }
       };
     }
     if (

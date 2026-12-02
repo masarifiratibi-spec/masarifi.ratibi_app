@@ -1,0 +1,28 @@
+{
+  "time": "2026-12-02T19:36:01.743364+00:00",
+  "before": "               total        used        free      shared  buff/cache   available\nMem:            7935        5759         787         304        1990        2175\nSwap:              0           0           0\n",
+  "stopped": [
+    "masarifi-isolated-report-qa-api",
+    "masarifi-dashboard-stage-c59239ac",
+    "masarifi-governance-stage-31f4b44a",
+    "masarifi-ops-staging-e512e428",
+    "masarifi-staging-payment-history-f65be899",
+    "masarifi-staging-planning-review-9f650fa5",
+    "masarifi-staging-p0-finance-2026-10-18",
+    "masarifi-dev-voice-repair-api-d7fa3054-5e79-4668-a72d-522950777dff",
+    "masarifi-dev-planning-scope-20261019",
+    "masarifi-social-media-staging-api-bb0f2fe7",
+    "masarifi-account-voice-api-7a18a547",
+    "masarifi-dev-immediate-delete-2764f849",
+    "masarifi-admin-recovery-api-7e3bbef0",
+    "masarifi-dev-sync-readiness-20261019-t04-r18-8937ba09",
+    "masarifi-assistant-reports-api-ledger-scope-20261023-t04-r18-8937ba09"
+  ],
+  "after": "               total        used        free      shared  buff/cache   available\nMem:            7935        4151        2396         302        1988        3783\nSwap:              0           0           0\n",
+  "running": 26,
+  "health": [
+    "200",
+    "200",
+    "307"
+  ]
+}

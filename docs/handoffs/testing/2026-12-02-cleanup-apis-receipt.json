@@ -1,0 +1,16 @@
+{
+  "time": "2026-12-02T19:30:25.177656+00:00",
+  "before": "               total        used        free      shared  buff/cache   available\nMem:            7935        6091         516         304        1931        1844\nSwap:              0           0           0\n",
+  "stopped": [
+    "masarifi-immediate-storage-runtime-upgrade-2026-10-16-api",
+    "masarifi-permanent-dev-api-20261021",
+    "masarifi-staging-api-1"
+  ],
+  "after": "               total        used        free      shared  buff/cache   available\nMem:            7935        5760         846         304        1931        2174\nSwap:              0           0           0\n",
+  "running": 41,
+  "health": [
+    "200",
+    "200",
+    "307"
+  ]
+}

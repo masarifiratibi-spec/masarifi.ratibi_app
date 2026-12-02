@@ -504,6 +504,7 @@ it.each(['absent', 'pending', 'different session', 'different owner'])(
 
 it.each([
   ['masarifi', 'masarifi://sso-callback'],
+  ['masarifi-testing', 'masarifi-testing://sso-callback'],
   ['masarifi-dev', 'masarifi-dev://sso-callback'],
   ['masarifi-dev-privacy', 'masarifi-dev-privacy://sso-callback']
 ])('returns Google authentication to the installed %s app', async (scheme, redirectUrl) => {

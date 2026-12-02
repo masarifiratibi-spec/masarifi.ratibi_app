@@ -8,6 +8,8 @@ import { extractExpoPathFromURL } from 'expo-router/build/fork/extractPathFromUR
 test.each([
   ['masarifi', true],
   ['masarifi', false],
+  ['masarifi-testing', true],
+  ['masarifi-testing', false],
   ['masarifi-dev', true],
   ['masarifi-dev', false]
 ] as const)(
@@ -22,6 +24,7 @@ test.each([
 test.each([
   'masarifi:///sso-callback?code=fixture-only',
   'masarifi-dev:///sso-callback?code=fixture-only',
+  'masarifi-testing:///sso-callback?code=fixture-only',
   '/sso-callback?code=fixture-only'
 ])('sanitizes alternate callback path %s', (path) => {
   expect(redirectSystemPath({ path, initial: false })).toBe('/');
@@ -55,6 +58,8 @@ test.each([
 
 test.each([
   ['masarifi://sso-callback?code=fixture-only', '/'],
+  ['masarifi-testing://sso-callback?code=fixture-only', '/'],
+  ['masarifi-testing://index', '/'],
   ['masarifi-dev://sso-callback?code=fixture-only', '/'],
   ['masarifi-dev://sso-callback?code=%C0%AF', '/'],
   ['masarifi://sso-callback?code=%C0%AF', '/'],

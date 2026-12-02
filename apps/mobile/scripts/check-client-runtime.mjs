@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 import benchmarkPolicy from './benchmark-build-policy.cjs';
 import performanceQaExclusion from './performance-qa-exclusion.cjs';
 import iosReleasePolicy from './ios-release-policy.cjs';
+import testingPolicy from './testing-build-policy.cjs';
 
 const clerkKeyPattern = /^pk_(?:live|test)_[A-Za-z0-9_-]{10,}$/;
 const publicSecretPattern = /^EXPO_PUBLIC_.*(?:API_KEY|SECRET|SERVICE_ROLE)/;
@@ -44,6 +45,7 @@ export function validateClientBuildEnvironment(
   );
   if (exposed)
     throw new Error(`forbidden public secret variable: ${exposed[0]}`);
+  if (testingPolicy.validateTestingBuildEnvironment(environment)) return;
   if (benchmarkPolicy.validateBenchmarkBuildEnvironment(environment)) return;
   const privacyVariant = 'staging-development-privacy';
   const privacyApi = 'https://api.staging.masarifiratibi.com/dev-privacy';
@@ -68,14 +70,23 @@ export function validateClientBuildEnvironment(
       );
     return;
   }
-  if (environment.EAS_BUILD_PROFILE === 'staging-report-files' ||
-      environment.EXPO_PUBLIC_STAGING_REPORT_FILES === 'true') {
-    if (environment.EAS_BUILD_PROFILE !== 'staging-report-files' ||
-        environment.EXPO_PUBLIC_STAGING_REPORT_FILES !== 'true' ||
-        environment.EXPO_PUBLIC_CLIENT_MODE !== 'live' ||
-        !clerkKeyPattern.test(environment.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ?? '') ||
-        environment.EXPO_PUBLIC_API_URL !== 'https://api.staging.masarifiratibi.com/qa-reports')
-      throw new Error('Staging report files require the isolated customer API and staging build profile');
+  if (
+    environment.EAS_BUILD_PROFILE === 'staging-report-files' ||
+    environment.EXPO_PUBLIC_STAGING_REPORT_FILES === 'true'
+  ) {
+    if (
+      environment.EAS_BUILD_PROFILE !== 'staging-report-files' ||
+      environment.EXPO_PUBLIC_STAGING_REPORT_FILES !== 'true' ||
+      environment.EXPO_PUBLIC_CLIENT_MODE !== 'live' ||
+      !clerkKeyPattern.test(
+        environment.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ?? ''
+      ) ||
+      environment.EXPO_PUBLIC_API_URL !==
+        'https://api.staging.masarifiratibi.com/qa-reports'
+    )
+      throw new Error(
+        'Staging report files require the isolated customer API and staging build profile'
+      );
     return;
   }
   if (environment.EAS_BUILD_PROFILE === 'development') {
@@ -120,9 +131,13 @@ export function validateClientBuildEnvironment(
     throw new Error('unknown release build profile');
   if (environment.EXPO_PUBLIC_RELEASE_CHANNEL !== 'production')
     throw new Error('production requires its release channel');
-  if (environment.EAS_BUILD_PLATFORM === 'android' &&
-      environment.EXPO_PUBLIC_VOICE_AUTOMATIC_POSTING !== 'true')
-    throw new Error('Android customer release requires automatic voice posting');
+  if (
+    environment.EAS_BUILD_PLATFORM === 'android' &&
+    environment.EXPO_PUBLIC_VOICE_AUTOMATIC_POSTING !== 'true'
+  )
+    throw new Error(
+      'Android customer release requires automatic voice posting'
+    );
   if (iosAdHoc && identity?.ios?.bundleIdentifier !== 'com.masarifi.mobile')
     throw new Error('iPhone Ad Hoc requires the retained production bundle');
   if (iosAppStore && identity?.ios?.bundleIdentifier !== 'com.masarifi.mobile')

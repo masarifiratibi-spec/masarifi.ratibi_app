@@ -58,6 +58,9 @@ export function resolveAdminRuntime(
     throw new Error("production mocks are forbidden");
 
   const mode = resolveAdminMode(environment, nodeEnvironment);
+  const testing = environment.NEXT_PUBLIC_DEPLOYMENT_ENV === "testing";
+  if (testing && mode !== "live")
+    throw new Error("testing deployment requires live client mode");
   if (mode !== "live")
     return {
       apiUrl: null,
@@ -68,14 +71,23 @@ export function resolveAdminRuntime(
 
   const apiUrl = validHttpsUrl(environment.NEXT_PUBLIC_API_URL);
   if (!apiUrl) throw new Error("live mode requires a valid HTTPS API URL");
+  if (
+    testing &&
+    new URL(apiUrl).origin !== "https://api.testing.masarifiratibi.com"
+  )
+    throw new Error("testing deployment requires its isolated API");
   const clerkPublishableKey = environment.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
   if (!clerkPublishableKey || !clerkKeyPattern.test(clerkPublishableKey))
     throw new Error("live mode requires a valid Clerk publishable key");
   if (
-    nodeEnvironment === "production" &&
-    !clerkPublishableKey.startsWith("pk_live_")
+    (nodeEnvironment === "production" || testing) &&
+    !clerkPublishableKey.startsWith(testing ? "pk_test_" : "pk_live_")
   )
-    throw new Error("production Clerk publishable key must use pk_live");
+    throw new Error(
+      testing
+        ? "testing Clerk publishable key must use pk_test"
+        : "production Clerk publishable key must use pk_live",
+    );
 
   return { apiUrl, billingAvailable: false, clerkPublishableKey, mode };
 }
@@ -102,7 +114,12 @@ function validHttpsUrl(value: string | undefined): string | null {
   if (!value) return null;
   try {
     const url = new URL(value);
-    if (url.protocol !== "https:" || !url.hostname || url.username || url.password)
+    if (
+      url.protocol !== "https:" ||
+      !url.hostname ||
+      url.username ||
+      url.password
+    )
       return null;
     return value.replace(/\/+$/, "");
   } catch {

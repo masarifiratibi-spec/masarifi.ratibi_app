@@ -1,0 +1,7 @@
+[Unit]
+Description=Renew isolated testing private TLS certificates
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/masarifi-testing/renew-private-tls.py
+User=root
+UMask=0077

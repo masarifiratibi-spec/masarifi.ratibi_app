@@ -7,6 +7,9 @@ resolveAdminRuntime();
 validateAdminServerRuntime();
 
 const nextConfig: NextConfig = {
+  ...(process.env.NEXT_PUBLIC_DEPLOYMENT_ENV === "testing"
+    ? { output: "standalone" as const }
+    : {}),
   turbopack: { root: resolve(__dirname, "../..") },
   outputFileTracingRoot: resolve(__dirname, "../.."),
   allowedDevOrigins: ["127.0.0.1"],

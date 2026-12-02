@@ -43,6 +43,7 @@ test('the pre-install CLI enforces release checks from an absolute path containi
     for (const name of [
       'check-client-runtime.mjs',
       'benchmark-build-policy.cjs',
+      'testing-build-policy.cjs',
       'performance-qa-exclusion.cjs',
       'ios-release-policy.cjs'
     ]) {
@@ -323,11 +324,18 @@ test('Android customer releases enforce the selected automatic voice posting pol
   const android = { ...live, EAS_BUILD_PLATFORM: 'android' };
   for (const flag of [undefined, 'false']) {
     assert.throws(
-      () => validateClientBuildEnvironment({ ...android, EXPO_PUBLIC_VOICE_AUTOMATIC_POSTING: flag }),
+      () =>
+        validateClientBuildEnvironment({
+          ...android,
+          EXPO_PUBLIC_VOICE_AUTOMATIC_POSTING: flag
+        }),
       /requires automatic voice posting/
     );
   }
   assert.doesNotThrow(() =>
-    validateClientBuildEnvironment({ ...android, EXPO_PUBLIC_VOICE_AUTOMATIC_POSTING: 'true' })
+    validateClientBuildEnvironment({
+      ...android,
+      EXPO_PUBLIC_VOICE_AUTOMATIC_POSTING: 'true'
+    })
   );
 });
