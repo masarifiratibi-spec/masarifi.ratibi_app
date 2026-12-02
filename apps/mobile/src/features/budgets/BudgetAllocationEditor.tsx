@@ -25,9 +25,9 @@ import { formatMinorAmount } from '@/utils/format-financial-value';
 import { useBudgetById, usePlanningMutation } from './budget-queries';
 
 export function BudgetAllocationEditor({
-  budgetId = ''
+  from, to, initialAmount, budgetId = ''
 }: {
-  budgetId?: string;
+  budgetId?: string; from?: string; to?: string; initialAmount?: string;
 }) {
   const theme = useTheme();
   const budget = useBudgetById(budgetId);
@@ -35,9 +35,9 @@ export function BudgetAllocationEditor({
   const hideBalances = usePreferenceStore((state) => state.hideBalances);
   const { revealed } = useSensitiveVisibility();
   const allocations = budget.data?.categories ?? [];
-  const [fromId, setFromId] = useState('');
-  const [toId, setToId] = useState('');
-  const [amount, setAmount] = useState('');
+  const [fromId, setFromId] = useState(from ?? '');
+  const [toId, setToId] = useState(to ?? '');
+  const [amount, setAmount] = useState(initialAmount ?? '');
   const [preview, setPreview] = useState<BudgetMovePreview>();
   const [previewing, setPreviewing] = useState(false);
   const [error, setError] = useState<string>();
@@ -45,7 +45,7 @@ export function BudgetAllocationEditor({
   const confirm = usePlanningMutation((value: BudgetMovePreview) =>
     financialPlanningService.confirmBudgetMove(
       value.previewId,
-      `budget-move:${budgetId}:${Date.now()}`
+      `budget-move:${budgetId}:${value.previewId}`
     )
   );
   const draftEnabled = Boolean(budget.data);
@@ -55,7 +55,7 @@ export function BudgetAllocationEditor({
     entityId: budgetId || null,
     payload: { fromId, toId, amount },
     meaningful: Boolean(fromId || toId || amount),
-    enabled: draftEnabled,
+    enabled: draftEnabled && !from,
     restore: (payload) => {
       const draft = payload as Partial<{
         fromId: string;
@@ -127,7 +127,7 @@ export function BudgetAllocationEditor({
         <PlanningState state="empty" />
       </PlanningScreen>
     );
-  if (budget.isLoading || categories.isLoading || (draftEnabled && !draftReady))
+  if (budget.isLoading || categories.isLoading || (draftEnabled && !from && !draftReady))
     return (
       <PlanningScreen backgroundColor={theme.colors.surfaces.page} titleKey="planning.budgets.allocation">
         <PlanningState state="loading" />
@@ -178,11 +178,12 @@ export function BudgetAllocationEditor({
           <ActionButton
             label={translate('planning.budget.confirmMove')}
             loading={confirm.isPending}
+            disabled={saved || confirm.isPending}
             onPress={() =>
               confirm.mutate(preview, {
                 onSuccess: () => {
                   setSaved(true);
-                  void discardDraft();
+                  if (!from) void discardDraft();
                 },
                 onError: () => setError(translate('planning.state.error'))
               })

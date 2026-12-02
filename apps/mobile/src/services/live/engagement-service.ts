@@ -635,6 +635,7 @@ function notificationCategory(type: string): NotificationCategory {
     type.startsWith('balance.')
   )
     return 'transaction';
+  if (type === 'planning.budget_category_threshold.v1' || type === 'planning.budget_category_exceeded.v1') return 'budget';
   if (type.startsWith('planning.salary_')) return 'salary';
   if (type.startsWith('planning.obligation_')) return 'obligation';
   if (type.startsWith('planning.savings_')) return 'savings';
@@ -683,6 +684,8 @@ function notificationTarget(
     throw new EngagementApiError('unavailable');
   if (kind === 'settings') return { kind: 'settings', key: 'notifications' };
   if (!id) return null;
+  if (kind === 'budget' && typeof item.dataSafe.budgetId === 'string')
+    return { kind, budgetId: item.dataSafe.budgetId, alertId: id };
   if (kind === 'account') return { kind, accountId: id };
   if (kind === 'transaction') return { kind, transactionId: id };
   if (kind === 'obligation') return { kind, obligationId: id };

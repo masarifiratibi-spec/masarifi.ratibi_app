@@ -2,6 +2,7 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type UseMutationOptions,
   type QueryClient
 } from '@tanstack/react-query';
 
@@ -393,7 +394,7 @@ export function usePlanningMutation<TVariables, TResult>(
   mutationFn: (
     variables: TVariables
   ) => Promise<{ value: TResult; affectedScopes: readonly string[] }>,
-  options?: { networkMode: 'always'; retry: false }
+  options?: Pick<UseMutationOptions, 'networkMode' | 'retry'>
 ) {
   const client = useQueryClient();
   return useMutation({

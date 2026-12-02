@@ -1954,8 +1954,12 @@ describe('live financial-planning service contract', () => {
   it('rechecks the accepted budget version before confirming a local move', async () => {
     let detailReads = 0;
     const request = jest.fn<ReturnType<typeof fetch>, Parameters<typeof fetch>>(
-      async (input) => {
+      async (input, init) => {
         const url = String(input);
+        if (url.endsWith('/moves')) {
+          expect(JSON.parse(String(init?.body))).toMatchObject({expectedVersion: 1});
+          return response({code:'PLANNING_VERSION_CONFLICT'}, 409);
+        }
         if (url.endsWith('/summary')) return response(budgetSummary);
         if (url.includes(`/budgets/${budgetWireFixture.id}`)) {
           detailReads += 1;
@@ -1989,7 +1993,7 @@ describe('live financial-planning service contract', () => {
     });
     await expect(
       service.confirmBudgetMove(preview.previewId, 'budget-move-key')
-    ).rejects.toMatchObject({ code: 'stale_preview' });
+    ).rejects.toMatchObject({ status: 409 });
     expect(
       request.mock.calls.filter(([, init]) => init?.method === 'PUT')
     ).toHaveLength(0);

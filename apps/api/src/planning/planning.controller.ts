@@ -417,6 +417,37 @@ export class PlanningController {
     });
   }
 
+  @Get('api/v1/budgets/:budgetId/category-alerts')
+  @ApiOperation({ operationId: 'getBudgetCategoryAlerts' })
+  @ApiBearerAuth('ClerkBearer')
+  @UseGuards(ClerkAuthGuard)
+  getBudgetAlerts(@Req() request: ClerkPrincipalRequest, @Param('budgetId') budgetId: string) {
+    return this.planning.getBudgetAlerts(this.principal(request), budgetId);
+  }
+
+  @Post('api/v1/budgets/:budgetId/moves')
+  @HttpCode(200)
+  @ApiOperation({ operationId: 'moveBudgetAllocation' })
+  @ApiBearerAuth('ClerkBearer')
+  @UseGuards(ClerkAuthGuard)
+  moveBudget(@Req() request: ClerkPrincipalRequest & { requestId?: string },
+    @Param('budgetId') budgetId: string, @Body() body: unknown, @Headers('idempotency-key') key?: string) {
+    return this.planning.moveBudget(budgetId, { principal: this.principal(request), body,
+      idempotencyKey: this.idempotency(key), requestId: request.requestId ?? 'missing-request-id' });
+  }
+
+  @Post('api/v1/budgets/:budgetId/alerts/:alertId/:action')
+  @HttpCode(200)
+  @ApiOperation({ operationId: 'actOnBudgetAlert' })
+  @ApiBearerAuth('ClerkBearer')
+  @UseGuards(ClerkAuthGuard)
+  actOnBudgetAlert(@Req() request: ClerkPrincipalRequest & { requestId?: string },
+    @Param('budgetId') budgetId: string, @Param('alertId') alertId: string, @Param('action') action: string,
+    @Body() body: unknown, @Headers('idempotency-key') key?: string) {
+    return this.planning.actOnBudgetAlert(budgetId, alertId, action, { principal: this.principal(request), body,
+      idempotencyKey: this.idempotency(key), requestId: request.requestId ?? 'missing-request-id' });
+  }
+
   @Get('api/v1/budgets/:budgetId/summary')
   @ApiOperation({ operationId: 'getBudgetSummary' })
   @ApiBearerAuth('ClerkBearer')

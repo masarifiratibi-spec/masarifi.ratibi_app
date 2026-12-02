@@ -359,6 +359,8 @@ function routeForTarget(target: NotificationTarget | null): string | null {
     return path('/tracking/review', target.reviewId);
   if (target.kind === 'obligation')
     return path('/obligations', target.obligationId);
+  if (target.kind === 'budget' && target.alertId)
+    return '/budgets?budgetId=' + encodeURIComponent(target.budgetId) + '&alertId=' + encodeURIComponent(target.alertId);
   if (target.kind === 'budget')
     return path('/budgets/transactions', target.budgetId);
   if (target.kind === 'salary') return '/salary';

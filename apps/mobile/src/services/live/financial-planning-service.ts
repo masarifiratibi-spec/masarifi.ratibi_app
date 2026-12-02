@@ -1,3 +1,4 @@
+import { budgetAlertsSchema } from '@/services/contracts/budget-alerts';
 import { cycleForecastWireSchema } from '@/services/contracts/cycle-forecast';
 import { registerFinancialProjectionReset } from '@/storage/runtime-user-data-reset';
 import { assertBenchmarkRead } from '@/config/client-runtime';
@@ -189,7 +190,9 @@ const budgetSummarySchema = z
     dataState: z.enum(['complete', 'partial']),
     unavailableReason: z.enum(['missing_rate']).nullable(),
     ledgerVersion: z.number().int().safe().nonnegative(),
-    items: z.array(z.unknown()).max(100),
+    items: z.array(z.object({
+      categoryId: uuid, spentMinor: minor, dataState: z.enum(['complete','partial']),
+    })).max(100),
     requestId
   })
   .strict();
@@ -526,7 +529,7 @@ const mutation = <T extends z.ZodTypeAny>(resource: T) =>
     .strict();
 
 type Preview =
-  | { kind: 'budget'; value: BudgetMovePreview; expectedVersion: number }
+  | { kind: 'budget'; value: BudgetMovePreview; input: Parameters<FinancialPlanningService['previewBudgetMove']>[0]; expectedVersion: number }
   | { kind: 'goal'; input: GoalMovementInput; expectedVersion: number }
   | {
       kind: 'payment';
@@ -1330,6 +1333,10 @@ export function createLiveFinancialPlanningService({
       categories: wire.categories.map((item) =>
         mapBudgetCategory(item, budget.id)
       ),
+      utilization: summary.items.map(item => ({
+        categoryId: categoryIds?.toLocal(item.categoryId) ?? item.categoryId,
+        spentMinor: parsePlanningMinor(item.spentMinor), partial: item.dataState === 'partial',
+      })),
       progress: budgetProgress(budget, summary)
     };
   };
@@ -1799,6 +1806,28 @@ export function createLiveFinancialPlanningService({
 
     getBudgetById: readBudgetDetail,
 
+    async getBudgetAlerts(id) {
+      const owner = await captureLiveClerkOwner();
+      await categoryIds?.prepare();
+      const data = budgetAlertsSchema.parse(await send('GET', '/api/v1/budgets/' + encodeURIComponent(id) + '/category-alerts', z.unknown()));
+      await owner.assertCurrent();
+      const local = (category: string) => categoryIds?.toLocal(category) ?? category;
+      return {
+        salaryDays: data.salaryDays,
+        items: data.items.map(item => ({ ...item, categoryId: local(item.categoryId) })),
+        alerts: data.alerts.map(alert => ({ ...alert, categoryId: local(alert.categoryId), donorId: alert.donorId && local(alert.donorId) })),
+      };
+    },
+
+    async actOnBudgetAlert(id, alert, action) {
+      const path = '/api/v1/budgets/' + encodeURIComponent(id) + '/alerts/' + encodeURIComponent(alert.id) + '/' + action;
+      await send('POST', path, mutation(z.object({ id: uuid })), {
+        operationId: ['budget-alert', alert.id, action].join(':'),
+        body: { revision: alert.revision },
+      });
+      return scopes(alert.id, ['planning.budget','home.summary']);
+    },
+
     async createBudgetDraftFromPrevious(periodKey) {
       assertBenchmarkRead('POST');
       const month = new Date(`${periodKey}-01T00:00:00.000Z`);
@@ -1941,7 +1970,9 @@ export function createLiveFinancialPlanningService({
               }
             : item
       );
-      if (categories.some((item) => item.limitMinor < 0))
+      const source = detail.utilization?.find(row => row.categoryId === input.fromCategoryId);
+      const newLimit = categories.find(row => row.categoryId === input.fromCategoryId)?.limitMinor ?? 0;
+      if (source?.partial || newLimit < Math.max(0, source?.spentMinor ?? 0) || categories.some(item => item.limitMinor < 0))
         throw new FinancialPlanningError('validation');
       const value = {
         previewId: `budget-move-${now()}`,
@@ -1950,6 +1981,7 @@ export function createLiveFinancialPlanningService({
       };
       previews.set(value.previewId, {
         kind: 'budget',
+        input,
         value,
         expectedVersion: detail.budget.version
       });
@@ -1962,35 +1994,20 @@ export function createLiveFinancialPlanningService({
       const preview = previews.get(previewId);
       if (!preview || preview.kind !== 'budget')
         throw new FinancialPlanningError('stale_preview');
-      const current = await readBudgetDetail(preview.value.budgetId);
-      await identity.assertCurrent();
-      if (current.budget.version !== preview.expectedVersion)
-        throw new FinancialPlanningError('stale_preview');
-      await send(
-        'PUT',
-        `/api/v1/budgets/${current.budget.id}/categories`,
-        mutation(categoryMutationSchema),
-        {
-          operationId,
-          identity,
-          body: {
-            expectedVersion: current.budget.version,
-            allocations: preview.value.categories.map((item) => ({
-              categoryId:
-                categoryIds?.toServer(item.categoryId) ?? item.categoryId,
-              limitMinor: String(item.limitMinor),
-              rolloverMinor: '0',
-              alertThresholds: item.alertThresholds,
-              status: item.status
-            }))
-          }
+      const { budgetId, fromCategoryId, toCategoryId, amountMinor } = preview.input;
+      await send('POST', `/api/v1/budgets/${budgetId}/moves`, mutation(z.object({ id: uuid })), {
+        operationId, identity, body: {
+          expectedVersion: preview.expectedVersion,
+          fromCategoryId: categoryIds?.toServer(fromCategoryId) ?? fromCategoryId,
+          toCategoryId: categoryIds?.toServer(toCategoryId) ?? toCategoryId,
+          amountMinor: String(amountMinor)
         }
-      );
+      });
       previews.delete(previewId);
-      return scopes(await readBudgetDetail(current.budget.id), [
+      return scopes(await readBudgetDetail(budgetId), [
         'planning.overview',
         'planning.budget',
-        `planning.budget.${current.budget.id}`,
+        `planning.budget.${budgetId}`,
         'home.summary'
       ]);
     },

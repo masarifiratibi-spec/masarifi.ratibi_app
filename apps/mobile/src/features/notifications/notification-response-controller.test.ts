@@ -121,6 +121,21 @@ describe('notification response controller', () => {
     }
   );
 
+  it('opens the current alert in Budgets after a remote tap, without submitting a move', async () => {
+    const target = { kind: 'budget' as const, budgetId: 'budget-1', alertId: 'alert-1' };
+    const service = targetService({
+      resolveTarget: jest.fn(async () => ({ status: 'exact' as const, target })),
+      revalidateAction: jest.fn(async (_id, action) => ({ status: 'available' as const, action, target }))
+    });
+    const navigate = jest.fn();
+    const controller = createNotificationResponseController({
+      notificationService: service, phoneService: phoneService().phone, navigate, unlock: async () => true
+    });
+    await controller.handle({ notificationId: 'budget-notification', action: 'view' });
+    expect(navigate).toHaveBeenCalledWith('/budgets?budgetId=budget-1&alertId=alert-1');
+    expect(service.executeAction).not.toHaveBeenCalled();
+  });
+
   it('defers a cold remote tap until delayed shell and Clerk readiness, then resolves it once', async () => {
     let becomeReady!: (ready: boolean) => void;
     const ready = new Promise<boolean>((resolve) => {

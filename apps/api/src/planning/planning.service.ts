@@ -3,6 +3,8 @@ import { HttpException, Injectable } from '@nestjs/common';
 import type { ClerkPrincipal } from '../identity/clerk-auth.guard';
 import {
   normalizeBudgetAllocations,
+  normalizeBudgetMove,
+  normalizeAlertRevision,
   normalizeBudgetCreate,
   normalizeBudgetPatch,
   normalizeIdempotencyKey,
@@ -135,6 +137,24 @@ export class PlanningService {
     } catch {
       throw this.validation();
     }
+  }
+
+  getBudgetAlerts(principal: ClerkPrincipal, budgetId: string) {
+    try { budgetId = normalizePlanningId(budgetId); } catch { throw this.validation(); }
+    return this.repository.getBudgetAlerts(principal, budgetId);
+  }
+
+  moveBudget(budgetId: string, input: MutationInput) {
+    return this.mutation('updateBudgetAllocation', 'planning.budget.move', 200, input, () => ({
+      budgetId: normalizePlanningId(budgetId), ...normalizeBudgetMove(input.body),
+    }));
+  }
+
+  actOnBudgetAlert(budgetId: string, alertId: string, action: string, input: MutationInput) {
+    return this.mutation('updateBudgetAllocation', 'planning.budget.alert.' + action, 200, input, () => ({
+      budgetId: normalizePlanningId(budgetId), alertId: normalizePlanningId(alertId),
+      action: normalizeLifecycle(action, ['apply','dismiss']), revision: normalizeAlertRevision(input.body),
+    }));
   }
 
   createBudget(input: MutationInput): Promise<unknown> {

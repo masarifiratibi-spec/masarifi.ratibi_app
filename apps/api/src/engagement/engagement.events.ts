@@ -11,6 +11,7 @@ export const ENGAGEMENT_SOURCE_EVENTS = new Set<string>([
   'ledger.reconciliation_failed',
   'planning.salary_receipt_expected',
   'planning.salary_receipt_received',
+  'planning.budget_category_threshold.v1',
   'planning.obligation_overdue',
   'planning.obligation_completed',
   'planning.savings_goal_completed',

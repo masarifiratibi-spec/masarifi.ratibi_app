@@ -452,6 +452,9 @@ export class PlanningRepository {
     command: Record<string, unknown>,
     operationId: string,
   ): Promise<Record<string, unknown> | undefined> {
+    if (input.operation === 'updateBudgetAllocation')
+      return this.queryJson(client, 'select private.move_budget_allocation($1,$2::jsonb) result',
+        [input.principal.userId, JSON.stringify(command)]);
     if (input.operation === 'replaceBudgetCategories')
       return this.queryJson(
         client,
@@ -673,6 +676,14 @@ export class PlanningRepository {
       categories: categories.map((category) => this.budgetCategory(category)),
       requestId,
     };
+  }
+
+  async getBudgetAlerts(principal: ClerkPrincipal, budgetId: string) {
+    try {
+      const rows = await this.queryOwner<JsonResult>(principal,
+        'select private.read_budget_alerts($1,$2) result', [principal.userId, budgetId]);
+      return rows[0]?.result;
+    } catch (error) { throw mapError(error); }
   }
 
   async getBudgetSummary(

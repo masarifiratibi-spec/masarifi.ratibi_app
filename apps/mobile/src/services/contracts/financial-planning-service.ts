@@ -85,6 +85,7 @@ export interface BudgetDetail {
   budget: Budget;
   categories: CategoryBudget[];
   progress: BudgetProgress;
+  utilization?: {categoryId: string; spentMinor: number; partial: boolean}[];
 }
 
 export interface BudgetMoveInput {
@@ -315,6 +316,8 @@ export interface FinancialPlanningService {
   getBudget(periodKey: string): Promise<BudgetDetail | null>;
   listBudgets(periodKey: string): Promise<BudgetDetail[]>;
   getBudgetById(id: string): Promise<BudgetDetail>;
+  getBudgetAlerts?(id: string): Promise<import('./budget-alerts').BudgetAlertData>;
+  actOnBudgetAlert?(id: string, alert: import('./budget-alerts').BudgetCategoryAlert, action: 'apply' | 'dismiss'): Promise<MutationResult<string>>;
   createBudgetDraftFromPrevious(periodKey: string): Promise<PlanningDraft>;
   saveBudget(
     input: BudgetInput,

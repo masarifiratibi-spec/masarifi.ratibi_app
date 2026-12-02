@@ -438,6 +438,14 @@ export class EngagementWorker implements OnModuleDestroy {
       );
       return;
     }
+    if (claim.event_type === 'planning.budget_category_threshold.v1' && claim.event_id && claim.channel !== 'in_app') {
+      const current = await this.repository.budgetAlertDelivery(claim.event_id, claim.user_id, claim.channel);
+      if (!current?.eligible) {
+        await this.repository.finishNotificationDelivery(claim.id, claim.claim_token, 'suppressed', 'BUDGET_ALERT_INACTIVE');
+        return;
+      }
+      if (current.body) claim = { ...claim, body_safe: current.body };
+    }
     const provider = normalizedProvider(claim);
     let result: ProviderResult;
     if (this.circuitOpen(provider)) result = { status: 'retryable', code: 'PROVIDER_CIRCUIT_OPEN' };
