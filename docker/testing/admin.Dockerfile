@@ -9,6 +9,7 @@ COPY apps/api/src/reports/reports.admin.ts apps/api/src/reports/reports.admin-ty
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     NEXT_PUBLIC_DEPLOYMENT_ENV=testing \
+    NEXT_PUBLIC_DEPLOYMENT_ENVIRONMENT=testing \
     NEXT_PUBLIC_CLIENT_MODE=live \
     NEXT_PUBLIC_ENABLE_MOCKS=false \
     NEXT_PUBLIC_API_URL=https://api.testing.masarifiratibi.com \

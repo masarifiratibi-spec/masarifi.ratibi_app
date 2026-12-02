@@ -86,6 +86,7 @@ const labels = {
     "security-administrator": { ar: "مسؤول الأمن", en: "Security Administrator" },
   } satisfies Record<AdminRole, Record<Locale, string>>,
   environment: {
+    testing: { ar: "testing", en: "Testing" },
     production: { ar: "الإنتاج", en: "Production" },
     staging: { ar: "الاختبار", en: "Staging" },
     development: { ar: "التطوير", en: "Development" },

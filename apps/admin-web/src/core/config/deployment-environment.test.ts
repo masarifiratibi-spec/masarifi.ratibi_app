@@ -2,6 +2,8 @@ import { expect, test } from "vitest";
 import { resolveDeploymentEnvironment } from "./deployment-environment";
 
 test("reports the actual host environment independently of fixture or live mode", () => {
+  expect(resolveDeploymentEnvironment("testing", "preview.example.test")).toBe("testing");
+  expect(resolveDeploymentEnvironment(undefined, "admin.testing.masarifiratibi.com")).toBe("testing");
   expect(
     resolveDeploymentEnvironment(undefined, "staging.masarifiratibi.com"),
   ).toBe("staging");
