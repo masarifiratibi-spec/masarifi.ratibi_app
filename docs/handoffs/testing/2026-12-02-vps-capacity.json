@@ -1,0 +1,39 @@
+{
+  "observed_date": "2026-12-02",
+  "source": "Hostinger hPanel VPS 2006836 usage, latest sample 20:00 Asia/Riyadh",
+  "capacity": {
+    "cpu_cores": 2,
+    "memory_gb": 8,
+    "disk_gb": 100
+  },
+  "usage": {
+    "cpu_percent": 34.55,
+    "memory_gb": 6.31,
+    "disk_gb": 36.17
+  },
+  "last_24h_memory_peak_gb": 6.45,
+  "nominal_unused": {
+    "memory_gb": 1.69,
+    "disk_gb": 63.83
+  },
+  "qualification": "Read-only shell observation confirms 1345-1370 MiB available, no swap. Existing staging compose includes a separate ClamAV service with a 2 GiB memory limit. Full testing stack headroom remains unresolved.",
+  "ssh": "Two port 22 connection attempts timed out before authentication.",
+  "deployment": "No testing resources started on VPS.",
+  "shell_observation": {
+    "source": "Hostinger authenticated web console",
+    "time_utc": "2026-12-02T17:42:53Z",
+    "memory_total_mib": 7935,
+    "memory_available_mib": 1345,
+    "swap_mib": 0,
+    "root_available_gib": 60,
+    "load_average": [
+      1.52,
+      1.46,
+      1.51
+    ],
+    "running_containers": 48,
+    "clamav_rss_mib": 951.9,
+    "postgres_rss_mib": 313.8,
+    "production_dashboard_rss_mib": 142.7
+  }
+}
