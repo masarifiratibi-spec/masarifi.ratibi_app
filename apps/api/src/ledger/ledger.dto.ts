@@ -295,6 +295,8 @@ const KINDS = new Set([
   'adjustment',
 ]);
 const STATUSES = new Set(['draft', 'pending', 'confirmed', 'reversed', 'deleted']);
+// A calendar month at any card cutoff, including a daylight-saving transition.
+const MAX_STATEMENT_PAGE_MS = 32 * 24 * 60 * 60 * 1000;
 
 export interface LedgerReadQuery {
   cursor: string | null;
@@ -306,6 +308,8 @@ export interface LedgerReadQuery {
   source: string | null;
   from: string | null;
   to: string | null;
+  before: string | null;
+  asOf: string | null;
   query: string | null;
 }
 
@@ -360,13 +364,28 @@ export function normalizeLedgerRead(value: unknown): LedgerReadQuery {
     'source',
     'from',
     'to',
+    'before',
+    'asOf',
     'query',
   ]);
   const limitValue = input.limit === undefined ? 25 : Number(input.limit);
   if (!Number.isInteger(limitValue) || limitValue < 1 || limitValue > 100) invalid();
   const from = input.from === undefined ? null : readTimestamp(input.from);
   const to = input.to === undefined ? null : readTimestamp(input.to);
+  const before = input.before === undefined ? null : readTimestamp(input.before);
+  const asOf = input.asOf === undefined ? null : readTimestamp(input.asOf);
+  const accountId = optionalUuid(input.accountId);
   if (from && to && from > to) invalid();
+  if (from && before && from >= before) invalid();
+  if (asOf) {
+    if (accountId === null || from === null) invalid();
+    const end = Math.min(
+      Date.parse(asOf),
+      before === null ? Infinity : Date.parse(before),
+      to === null ? Infinity : Date.parse(to),
+    );
+    if (end - Date.parse(from) > MAX_STATEMENT_PAGE_MS) invalid();
+  }
   if (input.kind !== undefined && (typeof input.kind !== 'string' || !KINDS.has(input.kind)))
     invalid();
   if (
@@ -379,13 +398,15 @@ export function normalizeLedgerRead(value: unknown): LedgerReadQuery {
   return {
     cursor,
     limit: limitValue,
-    accountId: optionalUuid(input.accountId),
+    accountId,
     categoryId: optionalUuid(input.categoryId),
     kind: input.kind ?? null,
     status: input.status ?? null,
     source: optionalReadText(input.source, 64),
     from,
     to,
+    before,
+    asOf,
     query: optionalReadText(input.query, 100),
   };
 }

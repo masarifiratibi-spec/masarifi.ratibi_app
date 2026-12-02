@@ -1,10 +1,6 @@
-import { useScreenPerformance } from '@/features/shell/useScreenPerformance';
 import React, { useMemo, useState } from 'react';
-import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
-import { hasReadableSnapshot } from '@/services/read-snapshot';
+import { router } from 'expo-router';
 import {
-  PixelRatio,
-  Platform,
   Pressable,
   SectionList,
   StyleSheet,
@@ -13,43 +9,48 @@ import {
   useWindowDimensions,
   View
 } from 'react-native';
-import { router } from 'expo-router';
 
-import { StyledText } from '@/components/StyledText';
 import { StateView } from '@/design-system/components/feedback/StateView';
-import { BrandedScreenHeader } from '@/design-system/components/navigation/AppNavigation';
-import { layoutDirectionStyle } from '@/design-system/direction';
 import { DesignIcon } from '@/design-system/icons';
-import { colorTokens } from '@/design-system/tokens';
-import {
-  editorialFontFamilyForLocale,
-  fontFamilyForLocale
-} from '@/design-system/typography';
-import type { Account } from '@/domain/core-finance';
+import { accountScreenColors } from '@/design-system/tokens';
+import { editorialFontFamilyForLocale } from '@/design-system/typography';
+import type { AccountType } from '@/domain/core-finance';
+import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
 import {
   useAccounts,
   useAccountBalances
 } from '@/features/core-finance/core-finance-queries';
+import { useScreenPerformance } from '@/features/shell/useScreenPerformance';
 import { translate } from '@/localization/i18n';
-import type { AccountBalanceProjection } from '@/services/contracts/core-finance-service';
+import {
+  accountsListCopy,
+  accountListStatuses,
+  activeAccountCount,
+  type AccountListStatus
+} from '@/localization/messages/accounts-list';
+import { hasReadableSnapshot } from '@/services/read-snapshot';
 import { usePreferenceStore } from '@/state/preferences';
 import { useSensitiveVisibility } from '@/state/SensitiveVisibilityProvider';
 import { useTheme } from '@/state/theme-context';
-import { AccountRow } from './AccountRow';
-import { formatMinorAmount } from '@/utils/format-financial-value';
-import {
-  projectAccount,
-  type AccountPresentation
-} from './account-presentation';
+import { AccountListMoney } from './AccountListMoney';
+import { AccountListRow } from './AccountListRow';
+import { projectAccount } from './account-presentation';
 
-interface AccountSection {
-  title: string;
-  data: AccountPresentation[];
-}
+const groupOrder: AccountType[] = [
+  'bank',
+  'cash',
+  'credit_card',
+  'debit_card',
+  'wallet',
+  'savings',
+  'other'
+];
 
 export function AccountListScreen() {
   const theme = useTheme();
+  const palette = accountScreenColors(theme.colors, theme.mode);
   const [search, setSearch] = useState('');
+  const [status, setStatus] = useState<AccountListStatus>('active');
   const accounts = useAccounts(true);
   const balances = useAccountBalances(true);
   const hideBalances = usePreferenceStore((state) => state.hideBalances);
@@ -60,75 +61,56 @@ export function AccountListScreen() {
   );
   const { revealed } = useSensitiveVisibility();
   const hidden = hideBalances && !revealed;
-  const isRtl = direction === 'rtl';
-  const { width } = useWindowDimensions();
-  const stackTotal = PixelRatio.getFontScale() >= 1.5 || (width > 0 && width < 350);
-  const balanceByAccount = useMemo(
-    () =>
-      new Map<string, AccountBalanceProjection>(
-        ((balances.data ?? []) as AccountBalanceProjection[]).map((item) => [
-          item.accountId,
-          item
-        ])
-      ),
-    [balances.data]
-  );
-  const projected = useMemo<AccountPresentation[]>(() => {
-    const query = search.trim().toLocaleLowerCase();
-    return ((accounts.data ?? []) as Account[])
-      .filter((item) =>
-        query ? item.name.toLocaleLowerCase().includes(query) : true
-      )
-      .map((item) =>
-        projectAccount(item, balanceByAccount.get(item.id), hidden)
-      );
-  }, [accounts.data, balanceByAccount, hidden, search]);
-  const activeAccounts = projected.filter(
-    ({ account }) =>
-      account.status !== 'archived' && account.status !== 'closed'
-  );
-  const sections = useMemo<AccountSection[]>(
-    () =>
-      [
-        {
-          title: translate('coreFinance.accounts.activeSection', locale),
-          data: projected.filter(
-            ({ account }) =>
-              account.status !== 'archived' && account.status !== 'closed'
-          )
-        },
-        {
-          title: translate('coreFinance.accounts.archivedSection', locale),
-          data: projected.filter(({ account }) => account.status === 'archived')
-        },
-        {
-          title: translate('coreFinance.accounts.closedSection', locale),
-          data: projected.filter(({ account }) => account.status === 'closed')
-        }
-      ].filter((section) => section.data.length),
-    [locale, projected]
-  );
-  const hasOtherCurrencies = activeAccounts.some(
-    ({ account }) => account.currencyCode !== baseCurrencyCode
-  );
-  const totalBalanceMinor = activeAccounts.reduce(
-    (total, { account, balanceMinor }) =>
-      account.currencyCode === baseCurrencyCode
-        ? total + (balanceMinor ?? 0)
-        : total,
-    0
-  );
-  const totalBalance = hidden
-    ? `•••• ${baseCurrencyCode}`
-    : hasReadableSnapshot(accounts) &&
-        hasReadableSnapshot(balances) &&
-        activeAccounts.every(
-          ({ account, balanceMinor }) =>
-            account.currencyCode !== baseCurrencyCode || balanceMinor !== null
-        )
-      ? formatMinorAmount(totalBalanceMinor, baseCurrencyCode, locale)
-      : '—';
+  const rtl = direction === 'rtl';
+  const row = rtl ? 'row-reverse' : 'row';
+  const edge = rtl ? 'flex-end' : 'flex-start';
+  const regular = editorialFontFamilyForLocale(locale, 400);
+  const semibold = editorialFontFamilyForLocale(locale, 600);
+  const textDirection = {
+    writingDirection: direction,
+    textAlign: rtl ? ('right' as const) : ('left' as const)
+  };
+  const { width, fontScale } = useWindowDimensions();
+  const stacked = fontScale >= 1.5 || (width > 0 && width < 350);
+  const copy = accountsListCopy[locale];
 
+  const projected = useMemo(() => {
+    const byId = new Map(
+      (balances.data ?? []).map((item) => [item.accountId, item])
+    );
+    return (accounts.data ?? []).map((account) =>
+      projectAccount(account, byId.get(account.id), hidden)
+    );
+  }, [accounts.data, balances.data, hidden]);
+  const searchTerm = search.trim().toLocaleLowerCase(locale);
+  const sections = useMemo(() => {
+    const visible = projected.filter(
+      ({ account }) =>
+        (account.status ?? 'active') === status &&
+        (account.name.toLocaleLowerCase(locale).includes(searchTerm) ||
+          Boolean(account.lastFour?.includes(searchTerm)))
+    );
+    return groupOrder
+      .map((type) => ({
+        key: type,
+        title: copy.groups[type],
+        data: visible.filter(({ account }) => account.type === type)
+      }))
+      .filter((section) => section.data.length);
+  }, [projected, searchTerm, locale, status, copy]);
+
+  const active = projected.filter(
+    ({ account }) => (account.status ?? 'active') === 'active'
+  );
+  const baseAccounts = active.filter(
+    ({ account }) => account.currencyCode === baseCurrencyCode
+  );
+  const total =
+    hasReadableSnapshot(accounts) &&
+    hasReadableSnapshot(balances) &&
+    baseAccounts.every(({ balanceMinor }) => balanceMinor !== null)
+      ? baseAccounts.reduce((sum, item) => sum + (item.balanceMinor ?? 0), 0)
+      : null;
   const onPerformanceLayout = useScreenPerformance(
     'accounts',
     [accounts, balances],
@@ -142,8 +124,8 @@ export function AccountListScreen() {
     return (
       <StateView
         state="error"
-        title={translate('coreFinance.state.error')}
-        actionLabel={translate('coreFinance.action.retry')}
+        title={translate('coreFinance.state.error', locale)}
+        actionLabel={translate('coreFinance.action.retry', locale)}
         onAction={() => {
           void accounts.refetch();
           void balances.refetch();
@@ -155,14 +137,16 @@ export function AccountListScreen() {
   return (
     <View
       onLayout={onPerformanceLayout}
-      style={[styles.root, { backgroundColor: theme.colors.surfaces.page }]}
+      style={[styles.root, { backgroundColor: palette.page }]}
     >
       <SectionList
         sections={sections}
         keyExtractor={(item) => item.account.id}
+        stickySectionHeadersEnabled={false}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
           styles.content,
-          { backgroundColor: theme.colors.surfaces.page }
+          { backgroundColor: palette.page }
         ]}
         ListHeaderComponent={
           <>
@@ -176,136 +160,195 @@ export function AccountListScreen() {
                 isError: accounts.isError || balances.isError
               }}
             />
-            <View style={styles.fullBleed}>
-              <BrandedScreenHeader
-                compact
-                direction={direction}
-                testID="accounts-screen-masthead"
-                title={translate('appShell.shell.accounts')}
-                titleAlignEnd={direction === 'rtl'}
-              />
+            <View testID="accounts-screen-masthead" style={styles.header}>
+              <Text
+                accessibilityRole="header"
+                style={[
+                  styles.title,
+                  textDirection,
+                  { color: palette.ink, fontFamily: semibold }
+                ]}
+              >
+                {translate('appShell.shell.accounts', locale)}
+              </Text>
             </View>
             <View
               testID="accounts-total-card"
               style={[
-                styles.totalCard,
-                styles.physicalLtr,
+                styles.summary,
                 {
+                  flexDirection: row,
                   backgroundColor: theme.colors.surfaces.financialHero,
-                  alignItems: stackTotal ? 'stretch' : 'center',
-                  flexDirection: stackTotal
-                    ? 'column'
-                    : isRtl
-                      ? 'row-reverse'
-                      : 'row'
+                  borderColor: theme.colors.surfaces.financialHero
                 }
               ]}
             >
-              <View
-                style={[
-                  stackTotal ? undefined : styles.totalCopy,
-                  { alignItems: isRtl ? 'flex-end' : 'flex-start' }
-                ]}
-              >
-                <Text
+              <View style={[styles.summaryCopy, { alignItems: edge }]}>
+                <View
+                  testID="accounts-total-heading"
                   style={[
-                    styles.totalLabel,
+                    styles.summaryHeading,
                     {
-                      color: theme.colors.content.onFinancialHero,
-                      writingDirection: direction
+                      flexDirection: 'column',
+                      alignItems: edge
                     }
                   ]}
                 >
-                  {translate('coreFinance.accounts.totalBalance')}
-                </Text>
-                <View accessible accessibilityLabel={totalBalance} style={styles.totalMoney}>
-                  {totalBalance.split(/\s+/u).map((part, index) => (
-                    <Text key={index} style={[styles.totalAmount, { color: theme.colors.content.onFinancialHero }]}>
-                      {part}
-                    </Text>
-                  ))}
-                </View>
-                {hasOtherCurrencies ? (
                   <Text
                     style={[
-                      styles.totalNote,
+                      textDirection,
                       {
-                        color: theme.colors.content.onFinancialHero,
-                        writingDirection: direction
+                        fontSize: 15,
+                        lineHeight: 22,
+                        includeFontPadding: false,
+                        fontFamily: regular,
+                        color: theme.colors.content.onFinancialHero
                       }
                     ]}
                   >
-                    {translate('coreFinance.accounts.otherCurrenciesExcluded')}
+                    {translate('coreFinance.accounts.totalBalance', locale)}
                   </Text>
-                ) : null}
+                  <AccountListMoney
+                    summary
+                    balanceMinor={total}
+                    currencyCode={baseCurrencyCode}
+                    hidden={hidden}
+                    color={theme.colors.content.onFinancialHero}
+                  />
+                </View>
+                <Text
+                  style={[
+                    textDirection,
+                    {
+                      fontSize: 12.5,
+                      lineHeight: 19,
+                      includeFontPadding: false,
+                      fontFamily: regular,
+                      color: theme.colors.content.onFinancialHero
+                    }
+                  ]}
+                >
+                  {activeAccountCount(
+                    accounts.data === undefined ? undefined : active.length,
+                    locale
+                  )}
+                </Text>
+                {baseAccounts.length < active.length && (
+                  <Text
+                    style={[
+                      textDirection,
+                      {
+                        fontSize: 12,
+                        fontFamily: regular,
+                        color: theme.colors.content.onFinancialHero
+                      }
+                    ]}
+                  >
+                    {translate(
+                      'coreFinance.accounts.otherCurrenciesExcluded',
+                      locale
+                    )}
+                  </Text>
+                )}
               </View>
-              <Text
+              <View
                 style={[
-                  styles.totalCount,
-                  {
-                    color: theme.colors.content.onFinancialHero,
-                    textAlign: stackTotal
-                      ? isRtl
-                        ? 'right'
-                        : 'left'
-                      : isRtl
-                        ? 'left'
-                        : 'right',
-                    writingDirection: direction
-                  }
+                  styles.summaryIcon,
+                  { backgroundColor: theme.colors.horizon.glass }
                 ]}
-              >{`${accounts.data === undefined ? '—' : activeAccounts.length} ${translate('coreFinance.home.accountCount').replace('{{count}} ', '')}`}</Text>
+              >
+                <DesignIcon
+                  name="wallet"
+                  label=""
+                  color={theme.colors.content.onFinancialHero}
+                  size="md"
+                  decorative
+                />
+              </View>
             </View>
             <View
               style={[
                 styles.searchShell,
-                Platform.OS === 'ios' && layoutDirectionStyle('ltr'),
                 {
-                  backgroundColor: theme.colors.surfaces.card,
-                  borderColor: theme.colors.borders.subtle,
-                  direction,
-                  flexDirection: 'row'
+                  flexDirection: row,
+                  borderColor: palette.line,
+                  backgroundColor: theme.colors.surfaces.card
                 }
               ]}
             >
               <DesignIcon
                 name="search"
-                label={translate('coreFinance.accounts.search')}
-                color={theme.colors.content.muted}
+                label=""
+                color={palette.secondary}
+                size="sm"
                 decorative
               />
               <TextInput
                 testID="accounts-list-search"
-                accessibilityLabel={translate('coreFinance.accounts.search')}
-                placeholder={translate('coreFinance.accounts.search')}
-                placeholderTextColor={theme.colors.content.muted}
+                accessibilityLabel={translate(
+                  'coreFinance.accounts.search',
+                  locale
+                )}
+                placeholder={translate('coreFinance.accounts.search', locale)}
+                placeholderTextColor={palette.secondary}
+                returnKeyType="search"
                 value={search}
                 onChangeText={setSearch}
                 style={[
                   styles.search,
-                  {
-                    color: theme.colors.content.primary,
-                    fontFamily: fontFamilyForLocale(locale, 400),
-                    textAlign: isRtl ? 'right' : 'left',
-                    writingDirection: direction
-                  }
+                  textDirection,
+                  { color: palette.ink, fontFamily: regular }
                 ]}
               />
-              {search ? (
+              {search.length > 0 && (
                 <Pressable
-                  accessibilityLabel={translate('common.clearSearch')}
                   accessibilityRole="button"
+                  accessibilityLabel={translate('common.clearSearch', locale)}
                   onPress={() => setSearch('')}
-                  style={styles.clearSearch}
+                  style={styles.clear}
                 >
                   <DesignIcon
                     name="close"
-                    label={translate('common.clearSearch')}
-                    color={theme.colors.content.secondary}
+                    label=""
+                    color={palette.secondary}
+                    size="sm"
                     decorative
                   />
                 </Pressable>
-              ) : null}
+              )}
+            </View>
+            <View
+              accessibilityRole="tablist"
+              style={[
+                styles.tabs,
+                { flexDirection: row, borderColor: palette.line }
+              ]}
+            >
+              {accountListStatuses.map((key) => (
+                <Pressable
+                  key={key}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: status === key }}
+                  onPress={() => setStatus(key)}
+                  style={[
+                    styles.tab,
+                    status === key && {
+                      borderBottomWidth: 2,
+                      borderBottomColor: palette.action
+                    }
+                  ]}
+                >
+                  <Text
+                    style={{
+                      fontFamily: status === key ? semibold : regular,
+                      fontSize: 13.5,
+                      color: status === key ? palette.action : palette.secondary
+                    }}
+                  >
+                    {copy.tabs[key]}
+                  </Text>
+                </Pressable>
+              ))}
             </View>
           </>
         }
@@ -316,148 +359,184 @@ export function AccountListScreen() {
             <StateView
               state="empty"
               title={
-                (accounts.data ?? []).length
-                  ? translate('coreFinance.accounts.noSearchResults')
-                  : translate('coreFinance.accounts.empty')
+                searchTerm
+                  ? translate('coreFinance.accounts.noSearchResults', locale)
+                  : accounts.data?.length || status !== 'active'
+                    ? copy.empty[status]
+                    : translate('coreFinance.accounts.empty', locale)
               }
             />
           )
         }
-        renderItem={({ item }) => (
-          <AccountRow
-            presentation={item}
-            variant="account-list"
-            onPress={() => router.push(`/accounts/${item.account.id}`)}
-          />
-        )}
         renderSectionHeader={({ section }) => (
-          <StyledText
+          <Text
+            accessibilityRole="header"
             style={[
               styles.sectionTitle,
-              {
-                fontFamily: editorialFontFamilyForLocale(locale, 700),
-                textAlign: isRtl ? 'right' : 'left',
-                writingDirection: direction
-              }
+              textDirection,
+              { color: palette.secondary, fontFamily: semibold }
             ]}
           >
             {section.title}
-          </StyledText>
+          </Text>
         )}
-        stickySectionHeadersEnabled={false}
+        renderItem={({ item }) => (
+          <AccountListRow
+            item={item}
+            stacked={stacked}
+            onPress={() => router.push(`/accounts/${item.account.id}`)}
+          />
+        )}
       />
-      <Pressable
-        accessibilityLabel={translate('coreFinance.accounts.add')}
-        accessibilityRole="button"
-        onPress={() => router.push('/accounts/new')}
+      <View
         style={[
-          styles.addButton,
-          { backgroundColor: theme.colors.interactions.primary }
+          styles.actions,
+          {
+            flexDirection: stacked ? 'column' : row,
+            borderColor: palette.line,
+            backgroundColor: palette.page
+          }
         ]}
       >
-        <DesignIcon
-          name="add"
-          label={translate('coreFinance.accounts.add')}
-          color={theme.colors.content.inverse}
-          size="sm"
-          decorative
-        />
-        <StyledText
-          accessible={false}
-          style={[
-            styles.addButtonText,
-            {
-              color: theme.colors.content.inverse,
-              fontFamily: editorialFontFamilyForLocale(locale, 700)
-            }
-          ]}
-        >
-          {translate('coreFinance.accounts.add')}
-        </StyledText>
-      </Pressable>
+        {(['add', 'addCreditCard'] as const).map((key) => {
+          const primary = key === 'add';
+          const label = translate(`coreFinance.accounts.${key}`, locale);
+          const foreground = primary
+            ? theme.colors.content.inverse
+            : palette.action;
+          return (
+            <Pressable
+              key={key}
+              accessibilityRole="button"
+              accessibilityLabel={label}
+              onPress={() =>
+                primary
+                  ? router.push('/accounts/new')
+                  : router.push({
+                      pathname: '/accounts/new',
+                      params: { type: 'credit_card' }
+                    })
+              }
+              style={({ pressed }) => [
+                styles.addButton,
+                !stacked && styles.expand,
+                {
+                  flexDirection: row,
+                  opacity: pressed ? 0.8 : 1,
+                  borderColor: primary ? palette.action : palette.summaryBorder,
+                  backgroundColor: primary
+                    ? palette.action
+                    : theme.colors.surfaces.brandSubtle
+                }
+              ]}
+            >
+              <DesignIcon
+                name="add"
+                label=""
+                size="xs"
+                color={foreground}
+                decorative
+              />
+              <Text
+                style={[
+                  styles.buttonText,
+                  { fontFamily: semibold, color: foreground }
+                ]}
+              >
+                {label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
-  physicalLtr: { ...layoutDirectionStyle('ltr'), writingDirection: 'ltr' },
-  content: {
-    flexGrow: 1,
-    paddingBottom: 98,
-    paddingHorizontal: 18
-  },
-  fullBleed: { marginHorizontal: -18 },
-  totalCard: {
+  root: { flex: 1, direction: 'ltr' },
+  content: { paddingHorizontal: 19, paddingBottom: 24 },
+  header: { minHeight: 54, justifyContent: 'center' },
+  title: { fontSize: 25, width: '100%' },
+  summary: {
+    direction: 'ltr',
+    minHeight: 118,
     alignItems: 'center',
-    borderRadius: 20,
-    gap: 12,
-    marginTop: 8,
-    minHeight: 129,
-    paddingHorizontal: 18,
-    paddingVertical: 16
-  },
-  totalCopy: { flex: 1 },
-  totalLabel: {
-    fontSize: 15,
-    fontWeight: '600',
-    lineHeight: 22
-  },
-  totalMoney: { direction: 'ltr', flexDirection: 'row', flexWrap: 'wrap', columnGap: 6, maxWidth: '100%' },
-  totalAmount: {
-    maxWidth: '100%',
-    fontSize: 27,
-    fontWeight: '700',
-    lineHeight: 36,
-    writingDirection: 'ltr'
-  },
-  totalCount: {
-    fontSize: 12,
-    fontWeight: '600',
-    lineHeight: 18,
-    maxWidth: 96
-  },
-  totalNote: { fontSize: 11, lineHeight: 17, marginTop: 4 },
-  searchShell: {
-    alignItems: 'center',
-    borderRadius: 18,
+    justifyContent: 'space-between',
     borderWidth: 1,
-    marginTop: 14,
-    paddingHorizontal: 14
+    borderRadius: 15,
+    paddingVertical: 13,
+    paddingHorizontal: 15,
+    gap: 10
+  },
+  summaryCopy: { flex: 1, minWidth: 0, gap: 1 },
+  summaryHeading: { direction: 'ltr' },
+  summaryIcon: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: 38,
+    height: 38,
+    borderRadius: 19
+  },
+  searchShell: {
+    direction: 'ltr',
+    marginTop: 12,
+    borderRadius: 11,
+    borderWidth: 1,
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    gap: 8
   },
   search: {
     flex: 1,
-    minHeight: 52,
-    paddingHorizontal: 12
+    minHeight: 44,
+    paddingHorizontal: 0,
+    paddingVertical: 5,
+    fontSize: 13.5
   },
-  clearSearch: {
-    alignItems: 'center',
-    height: 48,
+  clear: {
     justifyContent: 'center',
-    width: 48
+    alignItems: 'center',
+    minWidth: 44,
+    minHeight: 44
+  },
+  tabs: {
+    direction: 'ltr',
+    borderBottomWidth: 1,
+    columnGap: 16,
+    flexWrap: 'wrap'
+  },
+  tab: {
+    minHeight: 44,
+    minWidth: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 2
   },
   sectionTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    lineHeight: 20,
-    marginBottom: 9,
     marginHorizontal: 2,
-    marginTop: 20
+    marginTop: 12,
+    marginBottom: 7,
+    fontSize: 14
+  },
+  actions: {
+    direction: 'ltr',
+    gap: 8,
+    paddingHorizontal: 19,
+    paddingTop: 9,
+    paddingBottom: 12,
+    borderTopWidth: StyleSheet.hairlineWidth
   },
   addButton: {
+    minHeight: 44,
     alignItems: 'center',
-    borderRadius: 14,
-    flexDirection: 'row',
-    gap: 9,
     justifyContent: 'center',
-    bottom: 20,
-    minHeight: 58,
-    marginHorizontal: 18,
-    marginTop: 20,
-    shadowColor: colorTokens.raw['102723'],
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.14,
-    shadowRadius: 9
+    columnGap: 5,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingVertical: 5,
+    paddingHorizontal: 6
   },
-  addButtonText: { fontSize: 14, fontWeight: '700', lineHeight: 20 }
+  expand: { flex: 1 },
+  buttonText: { fontSize: 13.5, textAlign: 'center', flexShrink: 1 }
 });

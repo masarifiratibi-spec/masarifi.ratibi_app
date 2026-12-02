@@ -10,6 +10,7 @@ import {
   type ReadCacheScope,
   type StoredRead
 } from './local-read-cache';
+import { offlineSnapshot } from './read-snapshot';
 
 const key = ['planning', 'salary', '2026-10-29', 'Asia/Riyadh'];
 const tick = async () => {
@@ -408,6 +409,33 @@ it('does not overwrite newer authoritative data with disk hydration', async () =
   expect(client.getQueryData(key)).toEqual({ version: 3 });
   stop();
   client.clear();
+});
+
+it('restores only the current owner card estimate as stale and keeps it after a refresh starts', async () => {
+  const client = new QueryClient();
+  const card = ['core-finance', 'credit-card-statement', 'card', { ownerId: 'a', timeZone: 'Asia/Riyadh' }];
+  const foreign = ['core-finance', 'credit-card-statement', 'card', { ownerId: 'b', timeZone: 'Asia/Riyadh' }];
+  const operations = ['core-finance', 'statement-operations', 'card', { ownerId: 'a' }];
+  const snapshot = { debtMinor: 300_000 };
+  const remove = jest.fn(async () => undefined);
+  const stop = bindLocalReadCache(client, {
+    current: () => ({ ownerId: 'a', locale: 'ar' }),
+    load: async () => [card, foreign, operations].map((key) => ({ key, data: snapshot, updatedAt: 100 })),
+    save: jest.fn(),
+    remove
+  });
+  try {
+    await stop.ready;
+    expect(client.getQueryData(card)).toEqual(snapshot);
+    expect(offlineSnapshot(client.getQueryData(card))).toBe(true);
+    expect(client.getQueryData(foreign)).toBeUndefined();
+    expect(client.getQueryData(operations)).toBeUndefined();
+    await client.invalidateQueries({ queryKey: card });
+    expect(remove).not.toHaveBeenCalled();
+  } finally {
+    stop();
+    client.clear();
+  }
 });
 
 it('restricts persistence to useful read models, excluding credentials, private output links, AI, billing and action previews', () => {

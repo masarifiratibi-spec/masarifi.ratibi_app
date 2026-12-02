@@ -3,47 +3,20 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { layoutDirectionStyle } from '@/design-system/direction';
 import { StyledText } from '@/components/StyledText';
-import { type AppIconName, DesignIcon } from '@/design-system/icons';
+import { DesignIcon } from '@/design-system/icons';
 import { colorTokens, elevation, radius, spacing } from '@/design-system/tokens';
 import type { AccountType } from '@/domain/core-finance';
 import { translateDynamic } from '@/localization/i18n';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 
-export interface AccountTypeOption {
-  type: AccountType;
-  titleKey: string;
-  descKey: string;
-  icon: AppIconName;
-  iconBg: string;
-  iconFg: string;
-}
+import { accountTypeMetadata } from './AccountTypeHeroCard';
 
-export const accountTypeOptions: AccountTypeOption[] = [
-  {
-    type: 'bank',
-    titleKey: 'coreFinance.accounts.typeSelect.bank',
-    descKey: 'coreFinance.accounts.typeSelect.bank.desc',
-    icon: 'wallet',
-    iconBg: colorTokens.raw["EBF5EC"],
-    iconFg: colorTokens.raw["1F7A5A"]
-  },
-  {
-    type: 'credit_card',
-    titleKey: 'coreFinance.accounts.typeSelect.credit_card',
-    descKey: 'coreFinance.accounts.typeSelect.credit_card.desc',
-    icon: 'card',
-    iconBg: colorTokens.raw["EAF4F4"],
-    iconFg: colorTokens.raw["227D72"]
-  },
-  {
-    type: 'cash',
-    titleKey: 'coreFinance.accounts.typeSelect.cash',
-    descKey: 'coreFinance.accounts.typeSelect.cash.desc',
-    icon: 'salary',
-    iconBg: colorTokens.raw["EBF7EE"],
-    iconFg: colorTokens.raw["2E8A57"]
-  }
+export const accountTypeOptions = [
+  accountTypeMetadata.bank,
+  accountTypeMetadata.debit_card,
+  accountTypeMetadata.credit_card,
+  accountTypeMetadata.cash
 ];
 
 export function AccountTypeSelectionScreen({

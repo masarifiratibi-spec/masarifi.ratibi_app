@@ -231,6 +231,7 @@ it('invalidates only the current owner financial reads after a tracking receipt'
   const home = ['core-finance', 'home', 'SAR'];
   const settings = ['settings', 'profile'];
   const categories = ['core-finance', 'categories', false];
+  const statement = ['core-finance', 'credit-card-statement', 'card', { ownerId: 'owner' }];
   const draft = ['planning', 'draft', 'salary'];
   const history = ['reports', 'history'];
   for (const key of [home, settings, categories, draft, history])
@@ -241,14 +242,17 @@ it('invalidates only the current owner financial reads after a tracking receipt'
     </FoundationProviders>
   );
   try {
+    client.setQueryData(statement, { ready: true });
     await act(async () =>
       publishTrackingSave({ ownerId: 'other', transactionIds: ['t'] })
     );
     expect(client.getQueryState(home)?.isInvalidated).toBe(false);
+    expect(client.getQueryState(statement)?.isInvalidated).toBe(false);
     await act(async () =>
       publishTrackingSave({ ownerId: 'owner', transactionIds: ['t'] })
     );
     expect(client.getQueryState(home)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(statement)?.isInvalidated).toBe(true);
     expect(client.getQueryState(history)?.isInvalidated).toBe(true);
     for (const key of [settings, categories, draft])
       expect(client.getQueryState(key)?.isInvalidated).toBe(false);

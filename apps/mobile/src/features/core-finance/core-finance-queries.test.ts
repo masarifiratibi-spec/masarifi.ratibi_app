@@ -60,6 +60,30 @@ it('marks planning snapshots stale after ledger activity without touching drafts
   }
 });
 
+it('refreshes a mounted card statement after a financial mutation and keeps per-owner caches separate', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const key = coreFinanceKeys.creditCardStatement('card', 'owner-a', 'Asia/Riyadh');
+  const otherOwner = coreFinanceKeys.creditCardStatement('card', 'owner-b', 'Asia/Riyadh');
+  const operations = coreFinanceKeys.statementOperations('card', 'owner-a', 'completed', '2026-12-01T00:00:00Z', 1);
+  let remaining = 4_000;
+  client.setQueryData(key, remaining);
+  client.setQueryData(otherOwner, 5_000);
+  client.setQueryData(operations, []);
+  const observer = new QueryObserver(client, { queryKey: key, queryFn: async () => remaining });
+  const stop = observer.subscribe(() => undefined);
+  try {
+    await observer.refetch();
+    remaining = 3_000;
+    await invalidateCoreFinanceScopes(client, ['transactions.list', 'accounts.balances']);
+    expect(client.getQueryData(key)).toBe(3_000);
+    expect(client.getQueryData(otherOwner)).toBe(5_000);
+    expect(client.getQueryState(operations)?.isInvalidated).toBe(true);
+  } finally {
+    stop();
+    client.clear();
+  }
+});
+
 it('creates stable isolated query keys', () => {
   expect(coreFinanceKeys.home('SAR')).toEqual(['core-finance', 'home', 'SAR']);
   const periodFilters = {

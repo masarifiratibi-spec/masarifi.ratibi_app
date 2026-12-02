@@ -414,3 +414,110 @@ it('keeps merge effects visible through the service', async () => {
     )
   ).toBe(false);
 });
+
+it('keeps a new demo card incomplete until a full cycle closes and applies a single subsequent payment', async () => {
+  const clock = jest.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 11, 2, 12));
+  try {
+    const demo = createDemoCoreFinanceService('ar');
+    const template = await demo.getAccount('demo-statement-card');
+    const { value: card } = await demo.createAccount({
+      ...template, name: 'Journey fixture', lastFour: '1234', creditLimitMinor: 600000,
+      openingBalanceMinor: 0, minimumPaymentMinor: null
+    });
+    await expect(demo.getCreditCardStatement(card.id)).resolves.toMatchObject({
+      status: 'incomplete', reason: 'insufficient_history', debtMinor: 0
+    });
+    const category = (await demo.listCategories()).find((item) => item.financialType === 'expense');
+    if (!category) throw new Error('Missing expense fixture');
+    clock.mockReturnValue(Date.UTC(2026, 11, 12, 12));
+    await demo.createTransaction({
+      type: 'expense', title: 'Journey purchase', amountMinor: 25000, currencyCode: 'SAR',
+      accountId: card.id, categoryId: category.id, occurredAt: Date.now()
+    }, 'journey-purchase');
+    clock.mockReturnValue(Date.UTC(2027, 0, 6, 12));
+    await expect(demo.getCreditCardStatement(card.id)).resolves.toMatchObject({
+      status: 'available', statement: { closingDate: '2027-01-05', remainingDueMinor: 25000 }
+    });
+    await demo.createTransaction({
+      type: 'transfer', title: 'Journey payment', amountMinor: 10000, currencyCode: 'SAR',
+      accountId: 'account-default', destinationAccountId: card.id, occurredAt: Date.now()
+    }, 'journey-payment');
+    await expect(demo.getCreditCardStatement(card.id)).resolves.toMatchObject({
+      debtMinor: 15000, estimatedAvailableMinor: 585000,
+      statement: { repaymentsAppliedMinor: 10000, remainingDueMinor: 15000 }
+    });
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+it('shows the example statement from recorded purchases and refreshes after repayment', async () => {
+  const demo = createDemoCoreFinanceService('ar');
+  const id = 'demo-statement-card';
+  const bankBalance = async () => {
+    const accounts = await demo.listAccountBalances();
+    const bank = accounts.find((item) => item.accountId === 'account-default');
+    if (!bank) throw new Error('Missing demo funding account');
+    return bank.balanceMinor;
+  };
+  const bankBefore = await bankBalance();
+  const first = await demo.getCreditCardStatement(id);
+  expect(first).toMatchObject({
+    signedConfirmedMinor: -400_000, estimatedAvailableMinor: 600_000,
+    statement: { closingDebtMinor: 320_000, remainingDueMinor: 320_000, newCyclePurchasesMinor: 80_000 }
+  });
+  if (!first.statement) throw new Error('Missing demo statement');
+  const filter = {
+    accountId: id, from: first.statement.periodStartInclusive,
+    before: first.statement.periodEndExclusive, asOf: first.calculatedAt
+  };
+  expect(await demo.listStatementOperations(filter)).toMatchObject({
+    ledgerVersion: first.ledgerVersion, items: [{ id: 'demo-statement-closed-purchase', statementSignedMinor: -320_000 }]
+  });
+  await demo.createTransaction({
+    type: 'transfer', amountMinor: 100_00, currencyCode: 'SAR',
+    accountId: 'account-default', destinationAccountId: id, title: 'Test payment', occurredAt: Date.now()
+  }, 'demo-reference-repayment');
+  const updated = await demo.getCreditCardStatement(id);
+  expect(updated).toMatchObject({
+    signedConfirmedMinor: -390_000, estimatedAvailableMinor: 610_000,
+    statement: { repaymentsAppliedMinor: 10_000, remainingDueMinor: 310_000, newCyclePurchasesMinor: 80_000 }
+  });
+  expect(await bankBalance()).toBe(bankBefore - 10_000);
+  expect(updated.ledgerVersion).toBeGreaterThan(first.ledgerVersion);
+  const page = await demo.listStatementOperations({
+    accountId: id, from: first.statement.nextPeriodStartInclusive, asOf: updated.calculatedAt
+  });
+  expect(page.items.map((row) => row.statementSignedMinor).sort((a, b) => a - b)).toEqual([-80_000, 10_000]);
+  await expect(demo.getCreditCardStatement('demo-account-card')).resolves.toMatchObject({ status: 'unavailable', reason: 'missing_terms' });
+  const card = await demo.getAccount(id);
+  await demo.updateAccount(id, { ...card, statementDay: null });
+  await expect(demo.getCreditCardStatement(id)).resolves.toMatchObject({
+    status: 'unavailable', reason: 'missing_terms', statement: null,
+    debtMinor: 390_000, estimatedAvailableMinor: 610_000
+  });
+  await expect(service().getCreditCardStatement(id)).rejects.toMatchObject({ code: 'offline' });
+});
+
+it('recalculates both periods after changing the demo card terms', async () => {
+  const clock = jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-01T12:00:00Z'));
+  try {
+    const demo = createDemoCoreFinanceService('ar');
+    const id = 'demo-statement-card';
+    const card = await demo.getAccount(id);
+    await demo.updateAccount(id, { ...card, statementDay: 8, paymentDueDay: 3 });
+    await expect(demo.getCreditCardStatement(id)).resolves.toMatchObject({
+      debtMinor: 400_000,
+      statement: {
+        closingDate: '2026-11-08', dueDate: '2026-12-03', nextClosingDate: '2026-12-08',
+        closingDebtMinor: 400_000, remainingDueMinor: 400_000, newCyclePurchasesMinor: 0
+      }
+    });
+    await demo.updateAccount(id, { ...card, statementDay: 2 });
+    await expect(demo.getCreditCardStatement(id)).resolves.toMatchObject({
+      status: 'incomplete', reason: 'insufficient_history', statement: null, debtMinor: 400_000
+    });
+  } finally {
+    clock.mockRestore();
+  }
+});

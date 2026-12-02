@@ -8,12 +8,21 @@ import { PlatformConfigService } from '../platform/config/platform-config.servic
 import { isStagingPlanningOwner } from '../planning/staging-planning-scope';
 import { LEDGER_METRICS, recordPlatformMetric } from '../platform/observability/platform-metrics';
 import { PlatformLogger } from '../platform/observability/platform-logger';
+import {
+  effectiveCardEffects,
+  mapCreditCardStatement,
+  ownerLedgerVersion,
+  readCreditCardStatement,
+  safeStatementInteger,
+  type StatementRow,
+} from './credit-card-statement';
 import { buildLedgerEvent } from './ledger.events';
 import {
   decodeLedgerCursor,
   encodeLedgerCursor,
   normalizeLedgerRead,
   normalizeTransactionId,
+  type LedgerReadQuery,
 } from './ledger.dto';
 import { hashIdempotencyKey, hashNormalizedCommand } from './idempotency';
 import type { LedgerMutation } from './ledger.service';
@@ -487,6 +496,14 @@ export class LedgerRepository {
         ?.map((token) => `${token}:*`)
         .join(' & ') ?? null;
     if (normalized.query && !tsQuery) throw domainError('VALIDATION_FAILED', 400);
+    if (normalized.asOf)
+      return this.listEffectiveCardTransactions(
+        principal,
+        normalized,
+        cursor?.id ?? null,
+        tsQuery,
+        requestId,
+      );
     return this.observeRead('list_transactions', () =>
       this.customerTransaction(principal, async (client) => {
         const rows = (
@@ -510,6 +527,7 @@ export class LedgerRepository {
           and ($6::text is null or t.source=$6)
           and ($7::timestamptz is null or t.occurred_at >= $7)
           and ($8::timestamptz is null or t.occurred_at <= $8)
+          and ($13::timestamptz is null or t.occurred_at < $13)
           and ($9::text is null or to_tsvector('simple',coalesce(t.title,'')||' '||coalesce(t.merchant,''))
             @@ to_tsquery('simple',$9))
           and ($10::timestamptz is null or (t.occurred_at,t.created_at,t.id)<
@@ -528,6 +546,7 @@ export class LedgerRepository {
               cursor?.occurredAt ?? null,
               cursor?.id ?? null,
               normalized.limit + 1,
+              normalized.before,
             ],
           )
         ).rows;
@@ -540,6 +559,83 @@ export class LedgerRepository {
               ? encodeLedgerCursor({ occurredAt: last.occurred_at.toISOString(), id: last.id })
               : null,
           ledgerVersion: Number(rows[0]?.ledger_version ?? 0),
+          requestId,
+        };
+      }),
+    );
+  }
+
+  private async listEffectiveCardTransactions(
+    principal: LedgerMutation['principal'],
+    query: LedgerReadQuery,
+    cursorId: string | null,
+    tsQuery: string | null,
+    requestId: string,
+  ) {
+    return this.observeRead('list_credit_card_statement_transactions', () =>
+      this.customerTransaction(principal, async (client) => {
+        const { rows } = await client.query<ListRow & { effect_minor: string }>(
+          `with effect_bounds as (
+            select $4::timestamptz from_at,
+              least($3::timestamptz,$5::timestamptz,$6::timestamptz) through_at
+            from public.accounts where id=$2 and user_id=$1 and type='credit_card'
+          ), ${effectiveCardEffects}
+          select page.*, ${ownerLedgerVersion} ledger_version
+          from (select 1) anchor
+          left join lateral (
+            select t.id,t.kind,t.status,t.amount_minor,t.fee_minor,
+              btrim(t.currency_code::text) currency,coalesce(t.category_id,original.category_id) category_id,
+              t.title,t.merchant,t.payment_method,t.note,e.effective_at occurred_at,t.created_at,
+              t.source,t.reverses_transaction_id,t.version,t.deleted_at,t.undo_expires_at,
+              array(select distinct card_id
+                from unnest(private.ledger_account_ids(t.id) || array[$2::uuid]) ids(card_id)
+                order by card_id) account_ids,${projectedAccountRoles},e.delta::text effect_minor
+            from effective_card_effects e join public.transactions t on t.id=e.id
+            left join public.transactions original on t.kind='refund'
+              and original.id=t.reverses_transaction_id and original.user_id=$1
+            where e.effective_at<=$3::timestamptz
+              and ($4::timestamptz is null or e.effective_at>=$4)
+              and ($5::timestamptz is null or e.effective_at<=$5)
+              and ($6::timestamptz is null or e.effective_at<$6)
+              and ($7::uuid is null or coalesce(t.category_id,original.category_id)=$7)
+              and ($8::text is null or t.kind=$8)
+              and ($9::text is null or t.status=$9)
+              and ($10::text is null or t.source=$10)
+              and ($11::text is null or to_tsvector('simple',coalesce(t.title,'')||' '||coalesce(t.merchant,''))
+                @@ to_tsquery('simple',$11))
+              and ($12::uuid is null or (e.effective_at,e.created_at,e.id)<
+                (select c.effective_at,c.created_at,c.id from effective_card_effects c where c.id=$12))
+            order by e.effective_at desc,e.created_at desc,e.id desc limit $13
+          ) page on true order by page.occurred_at desc,page.created_at desc,page.id desc`,
+          [
+            principal.userId,
+            query.accountId,
+            query.asOf,
+            query.from,
+            query.to,
+            query.before,
+            query.categoryId,
+            query.kind,
+            query.status,
+            query.source,
+            tsQuery,
+            cursorId,
+            query.limit + 1,
+          ],
+        );
+        const items = rows.filter((row) => row.id);
+        const page = items.slice(0, query.limit);
+        const last = page.at(-1);
+        return {
+          items: page.map((row) => ({
+            ...this.mapSummary(row, row.account_ids),
+            statementSignedMinor: safeStatementInteger(row.effect_minor),
+          })),
+          nextCursor:
+            items.length > query.limit && last
+              ? encodeLedgerCursor({ occurredAt: last.occurred_at.toISOString(), id: last.id })
+              : null,
+          ledgerVersion: safeStatementInteger(rows[0]?.ledger_version ?? '0'),
           requestId,
         };
       }),
@@ -603,6 +699,8 @@ export class LedgerRepository {
       normalized.status ||
       normalized.source ||
       normalized.query ||
+      normalized.before ||
+      normalized.asOf ||
       normalized.limit !== 25
     )
       throw domainError('VALIDATION_FAILED', 400);
@@ -656,6 +754,28 @@ export class LedgerRepository {
           ledgerVersion: Number(balance.ledger_version),
           requestId,
         };
+      }),
+    );
+  }
+
+  async getCreditCardStatement(
+    principal: LedgerMutation['principal'],
+    accountId: string,
+    requestId = 'missing-request-id',
+    calculatedAt = new Date(),
+  ) {
+    const id = normalizeTransactionId(accountId);
+    return this.observeRead('get_credit_card_statement', () =>
+      this.customerTransaction(principal, async (client) => {
+        const {
+          rows: [row],
+        } = await client.query<StatementRow>(readCreditCardStatement, [
+          principal.userId,
+          id,
+          calculatedAt,
+        ]);
+        if (!row) throw domainError('NOT_FOUND', 404);
+        return mapCreditCardStatement(row, requestId);
       }),
     );
   }

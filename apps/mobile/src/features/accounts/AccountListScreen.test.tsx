@@ -1,12 +1,8 @@
 import React from 'react';
-import { PixelRatio, SectionList, StyleSheet } from 'react-native';
+import { Dimensions, SectionList, StyleSheet } from 'react-native';
 import { fireEvent, screen } from '@testing-library/react-native';
 
-import {
-  colorTokens,
-  darkThemeColors,
-  lightThemeColors
-} from '@/design-system/tokens';
+import { darkThemeColors, lightThemeColors } from '@/design-system/tokens';
 import { coreFinanceKeys } from '@/features/core-finance/core-finance-queries';
 import { changeLocale, translate } from '@/localization/i18n';
 import { usePreferenceStore } from '@/state/preferences';
@@ -76,16 +72,31 @@ it('uses the dark page surface around account cards and section headings', () =>
   }
 });
 
-it('renders active, archived, duplicate, and add-account states', () => {
-  const accounts = [
-    ...fixtureAccounts,
-    {
-      ...fixtureAccounts[0],
-      id: 'closed-account',
-      name: 'Closed account',
-      status: 'closed' as const
-    }
-  ];
+it('groups active accounts by type and switches between archived and closed accounts', () => {
+  changeLocale('en');
+  const closed = {
+    ...fixtureAccounts[0],
+    id: 'closed',
+    name: 'Closed account',
+    status: 'closed' as const
+  };
+  const archived = {
+    ...fixtureAccounts[0],
+    id: 'old',
+    name: 'Archived account',
+    status: 'archived' as const
+  };
+  const primary = { ...fixtureAccounts[0], openingBalanceMinor: 100_00 };
+  const credit = {
+    ...primary,
+    id: 'credit',
+    name: 'Everyday card',
+    type: 'credit_card' as const,
+    openingBalanceMinor: -25_01,
+    isDefault: false,
+    lastFour: '4382'
+  };
+  const accounts = [primary, credit, archived, closed];
   renderWithQueryData(<AccountListScreen />, [
     [coreFinanceKeys.accounts(true), accounts],
     [
@@ -97,43 +108,72 @@ it('renders active, archived, duplicate, and add-account states', () => {
       }))
     ]
   ]);
-  expect(screen.getByText(fixtureAccounts[0].name)).toBeTruthy();
-  expect(screen.getByText(translate('appShell.shell.accounts'))).toHaveStyle({
-    textAlign: 'right',
-    width: '100%'
+
+  expect(
+    screen.getByRole('header', { name: 'Bank accounts' })
+  ).toBeOnTheScreen();
+  expect(
+    screen.getByRole('header', { name: 'Credit cards' })
+  ).toBeOnTheScreen();
+  expect(screen.getByLabelText('74.99 SAR')).toBeOnTheScreen();
+  expect(screen.getByText('2 active accounts')).toBeOnTheScreen();
+  expect(screen.getAllByTestId('account-row')[0]).toHaveStyle({
+    minHeight: 74,
+    borderRadius: 14,
+    marginBottom: 8
   });
   expect(
-    screen.queryByLabelText(translate('appShell.navigation.back'))
-  ).toBeNull();
-  expect(screen.getByText('Closed account')).toBeTruthy();
-  expect(
-    screen.getByText(translate('coreFinance.accounts.archivedSection'))
+    screen.getByTestId('account-type-icon-bank', {
+      includeHiddenElements: true
+    })
   ).toBeTruthy();
   expect(
-    screen.getByText(translate('coreFinance.accounts.closedSection'))
+    screen.getByTestId('account-type-icon-credit_card', {
+      includeHiddenElements: true
+    })
   ).toBeTruthy();
-  expect(screen.getByText(translate('coreFinance.accounts.add'))).toBeTruthy();
-  const rows = screen.getAllByTestId('account-row');
-  expect(rows[0]).toHaveStyle({
-    borderRadius: 20,
-    minHeight: 84
-  });
-  expect(screen.getByTestId('accounts-screen-masthead')).toHaveStyle({
-    backgroundColor: colorTokens.raw['FFFFFF'],
-    flexDirection: 'row-reverse',
-    paddingBottom: 8,
-    paddingHorizontal: 20,
-    paddingTop: 8
-  });
-  expect(screen.queryByTestId('accounts-balance-summary')).toBeNull();
-  expect(screen.getByTestId('accounts-total-card')).toBeTruthy();
-  expect(screen.getByTestId('accounts-list-search')).toBeTruthy();
-  expect(
-    screen.getByText(translate('coreFinance.accounts.activeSection'))
-  ).toBeTruthy();
+  expect(screen.queryByText(closed.name)).toBeNull();
+  expect(screen.queryByText(archived.name)).toBeNull();
+
+  fireEvent.changeText(screen.getByTestId('accounts-list-search'), '4382');
+  expect(screen.queryByText(primary.name)).toBeNull();
+  expect(screen.getByText(credit.name)).toBeOnTheScreen();
+  expect(screen.getByLabelText('74.99 SAR')).toBeOnTheScreen();
+  fireEvent.press(screen.getByLabelText(translate('common.clearSearch')));
+  fireEvent.press(screen.getByRole('tab', { name: 'Archived' }));
+  expect(screen.getByText(archived.name)).toBeOnTheScreen();
+  expect(screen.queryByText(primary.name)).toBeNull();
+  fireEvent.press(screen.getByRole('tab', { name: 'Closed' }));
+  expect(screen.getByText(closed.name)).toBeOnTheScreen();
+  expect(screen.queryByText(archived.name)).toBeNull();
+  expect(screen.getByText('2 active accounts')).toBeOnTheScreen();
+});
+
+it('conceals signed balances in both the row and the total', () => {
+  changeLocale('en');
+  usePreferenceStore.setState({ hideBalances: true });
+  const account = fixtureAccounts[0];
+  const view = renderWithQueryData(<AccountListScreen />, [
+    [coreFinanceKeys.accounts(true), [account]],
+    [
+      coreFinanceKeys.accountBalances(true),
+      [{ accountId: account.id, currencyCode: 'SAR', balanceMinor: -123_45 }]
+    ]
+  ]);
+  try {
+    expect(screen.queryByText(/123.45/)).toBeNull();
+    expect(screen.queryByLabelText(/123.45/)).toBeNull();
+    expect(
+      screen.getByRole('button', { name: /Value hidden/i })
+    ).toBeOnTheScreen();
+  } finally {
+    view.unmount();
+    usePreferenceStore.setState({ hideBalances: false });
+  }
 });
 
 it('aligns account search input for Arabic RTL', () => {
+  changeLocale('ar');
   usePreferenceStore.setState({ direction: 'rtl', locale: 'ar' });
   const rendered = renderWithQueryData(<AccountListScreen />, [
     [coreFinanceKeys.accounts(true), fixtureAccounts],
@@ -180,13 +220,13 @@ it('keeps the total and search controls above the active account cards', () => {
 
   expect(screen.getByTestId('accounts-total-card')).toHaveStyle({
     backgroundColor: lightThemeColors.surfaces.financialHero,
-    borderRadius: 20,
-    minHeight: 129
+    borderRadius: 15,
+    minHeight: 118
   });
   expect(screen.getByText('Total balances')).toBeTruthy();
   expect(screen.getByText('Other currencies are not included')).toBeTruthy();
   expect(screen.getByTestId('accounts-list-search')).toHaveStyle({
-    minHeight: 52
+    minHeight: 44
   });
 });
 
@@ -228,14 +268,17 @@ it('clears account search without manual text deletion', () => {
 });
 
 it('stacks the total card at large text sizes', () => {
-  const fontScale = jest.spyOn(PixelRatio, 'getFontScale').mockReturnValue(2);
+  const original = Dimensions.get('window');
+  const dimensions = jest
+    .spyOn(Dimensions, 'get')
+    .mockReturnValue({ ...original, fontScale: 2 });
   renderWithQueryData(<AccountListScreen />, [
     [coreFinanceKeys.accounts(true), fixtureAccounts],
     [coreFinanceKeys.accountBalances(true), []]
   ]);
 
-  expect(screen.getByTestId('accounts-total-card')).toHaveStyle({
+  expect(screen.getByTestId('accounts-total-heading')).toHaveStyle({
     flexDirection: 'column'
   });
-  fontScale.mockRestore();
+  dimensions.mockRestore();
 });

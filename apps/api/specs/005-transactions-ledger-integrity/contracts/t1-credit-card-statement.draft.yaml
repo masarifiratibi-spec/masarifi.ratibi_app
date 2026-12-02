@@ -1,0 +1,104 @@
+openapi: 3.1.0
+info:
+  title: T1 estimated credit-card statement draft
+  version: 0.1.0-draft
+  description: Proposed additive path for Step A review. Promote into the ledger contract with the implementation.
+paths:
+  /api/v1/accounts/{accountId}/credit-card-statement:
+    get:
+      operationId: getCreditCardStatement
+      security: [{ clerkSession: [] }]
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          schema: { $ref: './openapi.yaml#/components/schemas/Uuid' }
+      responses:
+        '200':
+          description: Statement estimate and current recorded position evaluated at calculatedAt.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StatementResponse' }
+        '400': { $ref: './openapi.yaml#/components/responses/LedgerValidationError' }
+        '401': { $ref: './openapi.yaml#/components/responses/UnauthorizedError' }
+        '403': { $ref: './openapi.yaml#/components/responses/ForbiddenError' }
+        '404': { $ref: './openapi.yaml#/components/responses/NotFoundError' }
+        '429': { $ref: './openapi.yaml#/components/responses/RateError' }
+        '503': { $ref: './openapi.yaml#/components/responses/LedgerUnavailableError' }
+components:
+  securitySchemes:
+    clerkSession: { $ref: './openapi.yaml#/components/securitySchemes/clerkSession' }
+  schemas:
+    NonnegativeMinor:
+      type: integer
+      minimum: 0
+      maximum: 9007199254740991
+    NullableNonnegativeMinor:
+      oneOf: [{ $ref: '#/components/schemas/NonnegativeMinor' }, { type: 'null' }]
+    StatementResponse:
+      type: object
+      additionalProperties: false
+      required: [accountId, currencyCode, timeZone, calculatedAt, ledgerVersion, requestId, status, reason, signedConfirmedMinor, debtMinor, creditBalanceMinor, configuredCreditLimitMinor, estimatedAvailableMinor, overLimitMinor, configuredMinimumPaymentMinor, statement]
+      properties:
+        accountId: { $ref: './openapi.yaml#/components/schemas/Uuid' }
+        currencyCode: { $ref: './openapi.yaml#/components/schemas/CurrencyCode' }
+        timeZone: { type: [string, 'null'], description: Owner IANA timezone when valid. }
+        calculatedAt: { type: string, format: date-time }
+        requestId: { type: string }
+        ledgerVersion:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: Owner-wide ledger revision in the same snapshot, with the same version semantics as the ledger transaction page.
+        status: { enum: [available, incomplete, unavailable] }
+        reason: { enum: [null, missing_terms, invalid_timezone, insufficient_history, unsupported_account_type] }
+        signedConfirmedMinor:
+          oneOf: [{ $ref: './openapi.yaml#/components/schemas/SafeMinor' }, { type: 'null' }]
+        debtMinor: { $ref: '#/components/schemas/NullableNonnegativeMinor' }
+        creditBalanceMinor: { $ref: '#/components/schemas/NullableNonnegativeMinor' }
+        configuredCreditLimitMinor: { $ref: '#/components/schemas/NullableNonnegativeMinor' }
+        estimatedAvailableMinor: { $ref: '#/components/schemas/NullableNonnegativeMinor' }
+        overLimitMinor: { $ref: '#/components/schemas/NullableNonnegativeMinor' }
+        configuredMinimumPaymentMinor:
+          oneOf: [{ $ref: './openapi.yaml#/components/schemas/PositiveMinor' }, { type: 'null' }]
+        statement:
+          oneOf: [{ $ref: '#/components/schemas/Statement' }, { type: 'null' }]
+      allOf:
+        - if: { properties: { status: { const: available } } }
+          then:
+            properties:
+              reason: { type: 'null' }
+              statement: { $ref: '#/components/schemas/Statement' }
+              signedConfirmedMinor: { $ref: './openapi.yaml#/components/schemas/SafeMinor' }
+              debtMinor: { $ref: '#/components/schemas/NonnegativeMinor' }
+              creditBalanceMinor: { $ref: '#/components/schemas/NonnegativeMinor' }
+        - if: { properties: { status: { const: incomplete } } }
+          then: { properties: { reason: { const: insufficient_history }, statement: { type: 'null' } } }
+        - if: { properties: { status: { const: unavailable } } }
+          then: { properties: { reason: { enum: [missing_terms, invalid_timezone, unsupported_account_type] }, statement: { type: 'null' } } }
+    Statement:
+      type: object
+      additionalProperties: false
+      required: [closingDate, periodStartInclusive, periodEndExclusive, dueDate, signedCarryoverMinor, signedOpeningInPeriodMinor, closingDebtMinor, repaymentsAppliedMinor, otherCreditsAppliedMinor, remainingDueMinor, nextClosingDate, nextPeriodStartInclusive, newCyclePurchasesMinor, newCycleRefundsMinor, otherNewCycleDebitsMinor, estimationBasis, allocationPolicy]
+      properties:
+        closingDate: { type: string, format: date }
+        periodStartInclusive: { type: string, format: date-time }
+        periodEndExclusive: { type: string, format: date-time }
+        dueDate: { type: string, format: date }
+        signedCarryoverMinor:
+          $ref: './openapi.yaml#/components/schemas/SafeMinor'
+          description: Effective balance strictly before the period start. Includes any opening before that start.
+        signedOpeningInPeriodMinor:
+          $ref: './openapi.yaml#/components/schemas/SafeMinor'
+          description: Signed opening contributions within the completed period, shown separately from purchases and carryover.
+        closingDebtMinor: { $ref: '#/components/schemas/NonnegativeMinor' }
+        repaymentsAppliedMinor: { $ref: '#/components/schemas/NonnegativeMinor' }
+        otherCreditsAppliedMinor: { $ref: '#/components/schemas/NonnegativeMinor' }
+        remainingDueMinor: { $ref: '#/components/schemas/NonnegativeMinor' }
+        nextClosingDate: { type: string, format: date }
+        nextPeriodStartInclusive: { type: string, format: date-time }
+        newCyclePurchasesMinor: { $ref: '#/components/schemas/NonnegativeMinor' }
+        newCycleRefundsMinor: { $ref: '#/components/schemas/NonnegativeMinor' }
+        otherNewCycleDebitsMinor: { $ref: '#/components/schemas/NonnegativeMinor' }
+        estimationBasis: { const: recorded_occurrence_time }
+        allocationPolicy: { const: oldest_debt_first }

@@ -37,6 +37,24 @@ it('opens the native date picker and preserves the transaction time', () => {
   ]);
 });
 
+it('moves a repayment by the saved timezone calendar and retains its local time', () => {
+  jest.replaceProperty(Platform, 'OS', 'android');
+  jest.mocked(DateTimePickerAndroid.open).mockClear();
+  const onChange = jest.fn();
+  const value = Date.parse('2026-12-05T22:27:03.456Z');
+  renderWithProviders(
+    <TransactionDateField value={value} timeZone="Asia/Riyadh" onChange={onChange} />
+  );
+
+  fireEvent.press(screen.getByLabelText(translate('coreFinance.transaction.date')));
+  const picker = jest.mocked(DateTimePickerAndroid.open).mock.calls[0][0];
+  expect(picker.timeZoneName).toBe('Asia/Riyadh');
+  expect(picker.value.getTime()).toBe(value);
+  const selected = new Date('2026-12-04T21:00:00.000Z'); // December 5 in Riyadh.
+  picker.onChange?.({ type: 'set', nativeEvent: { timestamp: selected.getTime(), utcOffset: 180 } }, selected);
+  expect(onChange).toHaveBeenCalledWith(Date.parse('2026-12-04T22:27:03.456Z'));
+});
+
 it('accepts a caller-provided accessible label', () => {
   jest.replaceProperty(Platform, 'OS', 'android');
   renderWithProviders(

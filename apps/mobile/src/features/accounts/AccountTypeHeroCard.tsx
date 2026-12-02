@@ -47,9 +47,9 @@ export const accountTypeMetadata: Record<string, AccountTypeInfo> = {
   },
   debit_card: {
     type: 'debit_card',
-    titleKey: 'coreFinance.accounts.typeSelect.bank',
-    descKey: 'coreFinance.accounts.typeSelect.bank.desc',
-    icon: 'wallet',
+    titleKey: 'coreFinance.accounts.typeSelect.debit_card',
+    descKey: 'coreFinance.accounts.typeSelect.debit_card.desc',
+    icon: 'card',
     iconBg: colorTokens.raw["EBF5EC"],
     iconFg: colorTokens.raw["1F7A5A"]
   }

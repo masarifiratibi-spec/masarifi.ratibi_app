@@ -273,6 +273,12 @@ export function createLocalCoreFinanceService(
     async getAccount(id) {
       return read(() => repository.requireAccount(id));
     },
+    async getCreditCardStatement() {
+      throw new CoreFinanceError('offline');
+    },
+    async listStatementOperations() {
+      throw new CoreFinanceError('offline');
+    },
     async createAccount(input: AccountInput) {
       return mutate(
         () => repository.saveAccount(accountInputSchema.parse(input)),
@@ -482,6 +488,8 @@ export function createLiveCoreFinanceService(
     'listAccounts',
     'listAccountBalances',
     'getAccount',
+    'getCreditCardStatement',
+    'listStatementOperations',
     'listCategories',
     'getCategoryUsage',
     'listTransactions',

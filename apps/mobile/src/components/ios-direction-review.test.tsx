@@ -156,7 +156,7 @@ describe.each(['ar', 'en'] as const)('iOS %s direction audit', (locale) => {
     ).toBe(edge);
     expect(
       nativeTextAlignment(
-        screen.getByText(translate('coreFinance.accounts.balanceCalculated'))
+        screen.getByText(fixtureAccounts[0].name)
       )
     ).toBe(edge);
   });

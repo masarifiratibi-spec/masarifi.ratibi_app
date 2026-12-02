@@ -126,7 +126,7 @@ export function TransactionActions({
 }: {
   transaction: Transaction;
   onDeletedChange?: (deleted: boolean) => void;
-  variant?: 'full' | 'delete-only';
+  variant?: 'full' | 'delete-only' | 'quiet-delete';
 }) {
   const theme = useTheme();
   const actions = useTransactionActions(transaction, onDeletedChange);
@@ -150,7 +150,12 @@ export function TransactionActions({
         <ActionButton
           label={translate('coreFinance.transaction.delete')}
           loading={actions.working}
-          variant="destructive"
+          variant={variant === 'quiet-delete' ? 'quiet' : 'destructive'}
+          labelStyle={
+            variant === 'quiet-delete'
+              ? { color: theme.colors.status.danger }
+              : undefined
+          }
           onPress={actions.requestDelete}
         />
       ) : null}

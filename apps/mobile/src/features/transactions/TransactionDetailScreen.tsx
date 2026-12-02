@@ -7,15 +7,18 @@ import { router } from 'expo-router';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { StateView } from '@/design-system/components/feedback/StateView';
 import { AmountText } from '@/design-system/components/financial/FinancialPrimitives';
+import { StyledText } from '@/components/StyledText';
+import {
+  leadingTextStyle,
+  layoutDirectionStyle
+} from '@/design-system/direction';
+import { radius, spacing } from '@/design-system/tokens';
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
 import {
   GroupedList,
   NavigationRow
 } from '@/design-system/components/navigation/GroupedList';
-import {
-  type Account,
-  type Category
-} from '@/domain/core-finance';
+import { type Account, type Category } from '@/domain/core-finance';
 import {
   useAccounts,
   useCategories,
@@ -28,7 +31,14 @@ import { usePreferenceStore } from '@/state/preferences';
 import { useSensitiveVisibility } from '@/state/SensitiveVisibilityProvider';
 import { TransactionActions } from './TransactionActions';
 
-export function TransactionDetailScreen({ id }: { id: string }) {
+export function TransactionDetailScreen({
+  id,
+  fromCardStatement = false
+}: {
+  id: string;
+  fromCardStatement?: boolean;
+}) {
+  const direction = usePreferenceStore((state) => state.direction);
   const theme = useTheme();
   const query = useTransaction(id);
   const originalQuery = useTransaction(query.data?.originalTransactionId ?? '');
@@ -83,19 +93,57 @@ export function TransactionDetailScreen({ id }: { id: string }) {
   return (
     <ScrollView contentContainerStyle={styles.stack}>
       <FinancialRefreshStatus query={query} />
-      <SurfaceCard>
-        <View style={styles.stack}>
-          <Text style={[styles.title, { color: theme.colors.textPrimary }]}>
+      {fromCardStatement ? (
+        <View
+          style={[
+            styles.statementTransaction,
+            { backgroundColor: theme.colors.surfaces.brandSubtle }
+          ]}
+        >
+          <StyledText variant="title" style={leadingTextStyle(direction)}>
             {item.title}
-          </Text>
-          <AmountText
-            minorUnits={item.amountMinor}
-            currency={item.currencyCode}
-            meaning={meaning}
-            masked={hideBalances && !revealed}
-          />
+          </StyledText>
+          <StyledText
+            variant="caption"
+            style={[
+              styles.principalLabel,
+              leadingTextStyle(direction),
+              { color: theme.colors.content.secondary }
+            ]}
+          >
+            {translate('coreFinance.form.amount')}
+          </StyledText>
+          <View
+            style={[
+              layoutDirectionStyle('ltr'),
+              { flexDirection: direction === 'rtl' ? 'row-reverse' : 'row' }
+            ]}
+          >
+            <AmountText
+              minorUnits={item.amountMinor}
+              currency={item.currencyCode}
+              meaning={meaning}
+              color={theme.colors.content.primary}
+              masked={hideBalances && !revealed}
+              sign="none"
+            />
+          </View>
         </View>
-      </SurfaceCard>
+      ) : (
+        <SurfaceCard>
+          <View style={styles.stack}>
+            <Text style={[styles.title, { color: theme.colors.textPrimary }]}>
+              {item.title}
+            </Text>
+            <AmountText
+              minorUnits={item.amountMinor}
+              currency={item.currencyCode}
+              meaning={meaning}
+              masked={hideBalances && !revealed}
+            />
+          </View>
+        </SurfaceCard>
+      )}
       <GroupedList label={translate('coreFinance.transaction.details')}>
         <NavigationRow
           label={translate('coreFinance.transaction.type')}
@@ -154,12 +202,17 @@ export function TransactionDetailScreen({ id }: { id: string }) {
         variant="secondary"
         onPress={() => router.push(`/transactions/${id}/edit`)}
       />
-      <TransactionActions transaction={item} variant="delete-only" />
+      <TransactionActions
+        transaction={item}
+        variant={fromCardStatement ? 'quiet-delete' : 'delete-only'}
+      />
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   stack: { gap: 12, padding: 16 },
+  statementTransaction: { borderRadius: radius.card, padding: spacing.lg },
+  principalLabel: { marginTop: spacing.md },
   title: { fontSize: 20, fontWeight: '700' }
 });

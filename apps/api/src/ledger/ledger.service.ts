@@ -117,6 +117,19 @@ export class LedgerService {
     return this.repository.getAccountSummary(principal, accountId, query, requestId);
   }
 
+  async getCreditCardStatement(
+    principal: ClerkPrincipal,
+    accountId: string,
+    requestId: string,
+  ): Promise<unknown> {
+    try {
+      accountId = normalizeTransactionId(accountId);
+    } catch {
+      throw new HttpException({ code: 'VALIDATION_FAILED' }, 400);
+    }
+    return this.repository.getCreditCardStatement(principal, accountId, requestId);
+  }
+
   async createTransaction(input: MutationInput): Promise<unknown> {
     let command;
     try {

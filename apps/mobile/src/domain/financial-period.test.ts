@@ -1,6 +1,12 @@
-import { buildFinancialPeriod } from './financial-period';
+import { buildFinancialPeriod, replaceDateInTimeZone } from './financial-period';
 
 const context = { timeZone: 'Asia/Riyadh', monthStartDay: 1 } as const;
+
+it('preserves the wall clock when a repayment moves across daylight saving', () => {
+  expect(replaceDateInTimeZone(
+    Date.parse('2026-10-31T05:30:01.123Z'), '2026-11-02', 'America/New_York'
+  )).toBe(Date.parse('2026-11-02T06:30:01.123Z'));
+});
 
 describe('financial period boundaries', () => {
   it('keeps inclusive Riyadh and DST day boundaries without iOS formatToParts', () => {

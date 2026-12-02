@@ -75,7 +75,8 @@ describe('message catalog parity', () => {
       'coreFinance.accounts.setup.introTitle': 'تفاصيل الحساب',
       'coreFinance.accounts.setup.educationTitle':
         'لماذا نحتاج آخر أربعة أرقام؟',
-      'coreFinance.accounts.typeSelect.bank': 'بطاقة خصم / حساب بنكي',
+      'coreFinance.accounts.typeSelect.bank': 'حساب بنكي',
+      'coreFinance.accounts.typeSelect.debit_card': 'بطاقة خصم',
       'coreFinance.accounts.typeSelect.credit_card': 'بطاقة ائتمانية',
       'coreFinance.accounts.typeSelect.cash': 'حساب نقدي',
       'coreFinance.accounts.typeSelect.wallet': 'محفظة رقمية'

@@ -7,6 +7,17 @@
 **Spec**: `apps/api/specs/005-transactions-ledger-integrity/spec.md`
 **Input**: Backend feature specification and `docs/Back end/BACKEND_MASTER_PLAN.md`
 
+The proposed [T1 addendum](spec.md#t1-addendum-estimated-credit-card-statement) is a ledger-owned read. Its [Step A evidence](../../../../docs/plans/t1-credit-card/acceptance.md) records the constitution and source checks, proposed history and cutoff conventions, and disposable qualification. The additive route uses the existing authenticated owner boundary and one database snapshot. Keep exact money arithmetic, check aggregates and query plans, record safe errors through existing read instrumentation, and keep private financial contents out of logs. No migration is planned. If evidence shows one is needed, document forward/rollback compatibility and validate it with the existing disposable migration harness before enabling the read. The mobile section can become unavailable independently of the existing account detail on server rollback.
+
+### T1 Constitution Check
+
+| Check | Disposition and owner |
+|---|---|
+| Scope and current client | Step A observed the account summary, live core finance adapter, existing route parameters and transfer command. Ledger owns the new read. Reference, identity and tracking remain dependency owners. The review contract is pending user review. |
+| Financial and access boundary | The Ledger implementer will verify exact safe amounts, effective corrections, current-owner and foreign-owner read behavior, and existing transfer semantics with the approved cases. Require zero failed T1 cases, no live-test skips for the T1 read, and no cross-owner results. Reuse authenticated context and existing error handling. |
+| Compatibility and performance | The Ledger implementer will run ledger integration and OpenAPI/contract tests against disposable services and compare long-history execution plans. Require a bounded query count independent of history size. Apply existing ledger thresholds to existing endpoints if affected. No T1 latency target has been approved. |
+| Release and rollback | Mobile acceptance owns the live journey on both platforms. The release owner qualifies an exact candidate with the project release workflow. A later rollback can remove the additive backend read and use the planned unavailable mobile state. Step A grants no release authorization. |
+
 ## Summary
 
 Add one concrete NestJS ledger module backed by private PostgreSQL command

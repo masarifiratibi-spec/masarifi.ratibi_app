@@ -1625,10 +1625,17 @@ erDiagram
 | `POST /api/v1/transactions/:id/refunds` | key; `{expectedVersion,amountMinor,accountId?,occurredAt,reason}` | linked refund; total cannot exceed refundable amount |
 | `POST /api/v1/transfers` | key; `{sourceAccountId,destinationAccountId,amountMinor,currency,feeMinor?,feeAccountId?,occurredAt,title,note?}` | one transfer transaction, postings, both balances |
 | `GET /api/v1/accounts/:id/summary` | owner; period? | account/balance/recent transactions/ledgerVersion |
+| `GET /api/v1/accounts/:id/credit-card-statement` | owner | estimated card position, completed statement, next-cycle totals and owner `ledgerVersion` |
 
 `TransactionSummary` is `{id,kind,status,amountMinor,currency,accountIds[],
 category?,title,merchant?,paymentMethod?,occurredAt,source,version,deletedAt?}`. Response amount is the
 user-facing absolute amount; signed postings remain internal.
+
+The T1 card statement is a SPEC-BE-005 read composed from the owner profile timezone,
+reference card terms, and effective ledger effects. Statement drill-down uses the
+existing transactions endpoint with `accountId`, `from`, `asOf` and optional exclusive
+`before`. It returns the derived signed effect for the selected card over a bounded
+period. The ordinary transaction list and transfer mutation contracts stay compatible.
 
 #### RPCs, Triggers, Jobs, and Events
 

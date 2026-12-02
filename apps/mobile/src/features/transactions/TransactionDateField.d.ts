@@ -3,6 +3,7 @@ export interface TransactionDateFieldProps {
   disabled?: boolean;
   label?: string;
   maximumDate?: Date;
+  timeZone?: string;
   onChange: (value: number) => void;
 }
 

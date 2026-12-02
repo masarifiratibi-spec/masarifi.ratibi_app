@@ -1190,6 +1190,46 @@ it('prepares a linked operation again after a failed read before any financial r
 const response = (value: unknown, status = 200) =>
   new Response(JSON.stringify(value), { status });
 
+it('reads a card statement for the authenticated owner and rejects another account response', async () => {
+  const snapshot = {
+    accountId, currencyCode: 'SAR', timeZone: 'Asia/Riyadh', calculatedAt: occurredAt,
+    refreshAfter: null, ledgerVersion: 5, requestId: 'statement', status: 'incomplete',
+    reason: 'insufficient_history', signedConfirmedMinor: -400_000,
+    debtMinor: 400_000, creditBalanceMinor: 0, configuredCreditLimitMinor: 1_000_000,
+    estimatedAvailableMinor: 600_000, overLimitMinor: 0, configuredMinimumPaymentMinor: null,
+    statement: null
+  };
+  const request = jest.fn(async (_url, _init) => response(snapshot))
+    .mockResolvedValueOnce(response(snapshot))
+    .mockResolvedValueOnce(response({ ...snapshot, accountId: destinationId }));
+  const service = createLiveLedgerService({ baseUrl: 'https://inert.invalid', request });
+  await expect(service.getCreditCardStatement(accountId)).resolves.toEqual(snapshot);
+  expect(request.mock.calls[0]?.[0]).toBe(`https://inert.invalid/api/v1/accounts/${accountId}/credit-card-statement`);
+  expect(new Headers(request.mock.calls[0]?.[1]?.headers).get('Authorization')).toBe('Bearer owner-token');
+  await expect(service.getCreditCardStatement(accountId)).rejects.toMatchObject({ code: 'contract_mismatch' });
+});
+
+it('reads statement operations at the exact snapshot horizon and maps the server account effect', async () => {
+  const request = jest.fn(async (_url, _init) => response({
+    items: [summary(transactionId, { kind: 'transfer', accountIds: [destinationId, accountId],
+      sourceAccountId: destinationId, destinationAccountId: accountId, categoryId: null,
+      amountMinor: 1_000, statementSignedMinor: 1_000 })],
+    nextCursor: 'next-page', ledgerVersion: 7, requestId: 'statement-operations'
+  }));
+  const service = createLiveLedgerService({ baseUrl: 'https://inert.invalid', request });
+  const from = '2026-09-01T21:00:00.000Z';
+  const before = '2026-10-01T21:00:00.000Z';
+  const asOf = '2026-10-02T21:00:00.000Z';
+  const page = await service.listStatementOperations({ accountId, from, before, asOf }, 'first-page');
+  expect(page).toMatchObject({ ledgerVersion: 7, nextCursor: 'next-page', items: [
+    { id: transactionId, accountId: destinationId, destinationAccountId: accountId, statementSignedMinor: 1_000 }
+  ] });
+  expect(Object.fromEntries(new URL(String(request.mock.calls[0]?.[0])).searchParams)).toEqual({
+    accountId, from, before, asOf, limit: '25', cursor: 'first-page'
+  });
+  expect(request).toHaveBeenCalledTimes(1);
+});
+
 function summary(id = transactionId, patch: Record<string, unknown> = {}) {
   return {
     id,

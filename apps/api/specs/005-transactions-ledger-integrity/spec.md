@@ -816,3 +816,7 @@ headers, never immutable postings or amounts. The command uses the existing
 per-owner ledger serialization, appends one immutable revision/audit/outbox event
 per moved transaction, advances affected account ledger versions once, and
 rolls back the whole merge if any category or evidence precondition fails.
+
+## T1 Addendum: Estimated Credit Card Statement
+
+The T1 source and product decisions are in the [T1 feature spec](../../../../docs/plans/t1-credit-card/spec.md) and [Step A evidence](../../../../docs/plans/t1-credit-card/acceptance.md). This addendum is proposed for review. It extends SPEC-BE-005 with one owner-scoped derived read, including completed-cycle debt, due date, effective applied credits and next-cycle activity. The [draft API contract](contracts/t1-credit-card-statement.draft.yaml) describes the intended response. SPEC-BE-004 supplies the existing account type, terms, currency and creation metadata. SPEC-BE-002 supplies the owner timezone. SPEC-BE-008 supplies import lineage where available. Ledger accounting and route ownership remain with SPEC-BE-005.

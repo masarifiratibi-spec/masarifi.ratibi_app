@@ -736,3 +736,29 @@ it('rejects an offline edit if the initiating owner changes while SQLite opens',
   expect(repo.requireTransaction(original.id)).toEqual(original);
   expect(mockRunAsync).not.toHaveBeenCalled();
 });
+
+it('adds the new example card to an existing demo without replacing its edited records', async () => {
+  const existing = { ...createDemoAccounts()[2], name: 'My edited card' };
+  const extra = { ...existing, id: 'new-demo-card', name: 'Statement example' };
+  const purchase = { ...createDemoTransactions()[4], id: 'new-demo-purchase', accountId: extra.id };
+  const oldEntry = { ...purchase, id: 'existing-purchase', accountId: existing.id, amountMinor: 1234 };
+  mockGetAllAsync.mockImplementation(async (...arguments_: unknown[]) => {
+    const sql = String(arguments_[0]);
+    if (sql.includes('finance_accounts')) return [{ payload: JSON.stringify(existing) }];
+    if (sql.includes('finance_transactions')) return [{ payload: JSON.stringify(oldEntry) }];
+    if (sql.includes('finance_categories')) return createDefaultCategories().map((item) => ({ payload: JSON.stringify(item) }));
+    return [];
+  });
+  const repository = new CoreFinanceRepository({
+    accounts: [existing, extra], transactions: [purchase], categories: createDefaultCategories(),
+    demoAccountAddition: { previousId: existing.id, id: extra.id }
+  });
+  await repository.hydrate();
+  expect(repository.requireAccount(existing.id)).toMatchObject({ name: 'My edited card' });
+  expect(repository.requireTransaction(oldEntry.id)).toEqual(oldEntry);
+  expect(repository.requireAccount(extra.id)).toMatchObject({ name: extra.name });
+  expect(repository.requireTransaction(purchase.id)).toEqual(purchase);
+  expect(mockExecAsync).not.toHaveBeenCalledWith(expect.stringContaining('DELETE FROM'));
+  expect(mockRunAsync.mock.calls.filter(([query]) => String(query).includes('INSERT INTO finance_accounts'))
+    .map((args) => args[1])).toEqual([extra.id]);
+});

@@ -850,3 +850,29 @@ export const typography = {
     fontVariant: ['tabular-nums'] as NonNullable<TextStyle['fontVariant']>
   }
 } as const;
+
+// Account directory and identity pages share the paper and ink of the account face.
+export function accountScreenColors(
+  colors: ThemeColors,
+  mode: 'light' | 'dark'
+) {
+  return mode === 'light'
+    ? {
+        page: '#FCFCF8',
+        ink: '#182F29',
+        secondary: '#51645D',
+        line: '#DCE4DC',
+        summaryBorder: '#CADACC',
+        action: '#174D40',
+        expense: '#8E4033'
+      }
+    : {
+        page: colors.surfaces.page,
+        ink: colors.content.primary,
+        secondary: colors.content.secondary,
+        line: colors.borders.default,
+        summaryBorder: colors.borders.default,
+        action: colors.interactions.primary,
+        expense: colors.financial.expense
+      };
+}
