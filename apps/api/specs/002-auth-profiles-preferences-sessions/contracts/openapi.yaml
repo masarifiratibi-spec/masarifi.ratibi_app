@@ -143,6 +143,26 @@ paths:
           $ref: '#/components/responses/RateLimited'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /api/v1/me/photo:
+    get:
+      operationId: getMyProfilePhoto
+      security: [{ ClerkBearer: [] }]
+      responses:
+        '200': { description: Private owner photo, content: { application/json: { schema: { $ref: '#/components/schemas/ProfilePhoto' } } } }
+    put:
+      operationId: replaceMyProfilePhoto
+      security: [{ ClerkBearer: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ProfilePhotoInput' } } }
+      responses:
+        '200': { description: Normalized photo, content: { application/json: { schema: { $ref: '#/components/schemas/ProfilePhoto' } } } }
+        '400': { description: Invalid or oversized JPEG }
+    delete:
+      operationId: deleteMyProfilePhoto
+      security: [{ ClerkBearer: [] }]
+      responses:
+        '200': { description: Empty owner photo, content: { application/json: { schema: { $ref: '#/components/schemas/ProfilePhoto' } } } }
   /api/v1/me/preferences:
     get:
       operationId: getMyPreferences
@@ -547,6 +567,18 @@ components:
         maxLength: 128
         pattern: '^[A-Za-z0-9._:-]+$'
   schemas:
+    ProfilePhotoInput:
+      type: object
+      additionalProperties: false
+      required: [photo]
+      properties:
+        photo: { type: string, maxLength: 349551, description: JPEG data URI up to 256 KiB of decoded image data }
+    ProfilePhoto:
+      type: object
+      additionalProperties: false
+      required: [photo]
+      properties:
+        photo: { type: string, nullable: true, description: Normalized JPEG data URI or null }
     Profile:
       type: object
       additionalProperties: false

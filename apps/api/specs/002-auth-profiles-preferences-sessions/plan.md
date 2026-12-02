@@ -1,5 +1,9 @@
 # Implementation Plan: Authentication, Profiles, Preferences & Sessions
 
+## T4 photo storage
+
+Use the existing Clerk guard and active-profile transaction. Keep one JPEG in a private owner-scoped RLS table, indexed by the preferences primary key with cascading erasure. Limit the upload route to 352 KiB of JSON and 256 KiB of JPEG input. Decode and re-encode images with a 1024-pixel input dimension limit and a 512-pixel output limit. Return private, uncached responses and keep photo content out of logs and outbox events. Apply the additive migration before deploying an API with the photo routes. Rolling back the API leaves existing photos in place.
+
 **Phase / Spec**: Phase 02 / SPEC-BE-002
 **Branch**: `main`
 **Base Revision**: `4460ea56d6f53760fc6fefbfc35d0cc8c734dd75`

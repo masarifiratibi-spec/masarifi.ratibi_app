@@ -23,6 +23,7 @@ import {
   type ProfileUpdateDto,
 } from './identity.dto';
 import { IdentityRepository, type DeviceRecord, type ProfileRecord } from './identity.repository';
+import { normalizeProfilePhoto, profilePhoto } from './profile-photo';
 
 function domainError(code: string, status: number): HttpException {
   return new HttpException({ code }, status);
@@ -114,6 +115,24 @@ export class IdentityService {
       }
       if (!row) throw domainError('PROFILE_SYNC_UNAVAILABLE', 503);
       return projectProfile(row);
+    } catch (error) {
+      return providerFailure(error);
+    }
+  }
+
+  async getPhoto(principal: ClerkPrincipal) {
+    try {
+      return profilePhoto(await this.repository.getPhoto(principal));
+    } catch (error) {
+      return providerFailure(error);
+    }
+  }
+
+  async replacePhoto(principal: ClerkPrincipal, value: string | null) {
+    const bytes = value === null ? null : await normalizeProfilePhoto(value);
+    try {
+      await this.repository.replacePhoto(principal, bytes);
+      return profilePhoto(bytes);
     } catch (error) {
       return providerFailure(error);
     }

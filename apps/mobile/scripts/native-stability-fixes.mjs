@@ -1,5 +1,6 @@
 import { fileURLToPath, pathToFileURL, URL } from 'node:url';
 import { resolve } from 'node:path';
+import { prepareCameraPermission } from '../plugins/private-camera-permission.mjs';
 import {
   applySqliteCleanupFix,
   verifySqliteCleanupFix
@@ -16,12 +17,14 @@ import {
 const mobileRoot = fileURLToPath(new URL('..', import.meta.url));
 
 export function prepareNativeStabilityFixes(root = mobileRoot) {
+  prepareCameraPermission(root, true);
   applySqliteCleanupFix(resolve(root, 'node_modules/expo-sqlite'));
   applyScreensFabricFix(resolve(root, 'node_modules/react-native-screens'));
   applySymbolFontScaleFix(resolve(root, 'node_modules/expo-symbols'));
 }
 
 export function verifyNativeStabilityFixes(root = mobileRoot) {
+  prepareCameraPermission(root, false);
   verifySqliteCleanupFix(resolve(root, 'node_modules/expo-sqlite'));
   verifyScreensFabricFix(resolve(root, 'node_modules/react-native-screens'));
   verifySymbolFontScaleFix(resolve(root, 'node_modules/expo-symbols'));

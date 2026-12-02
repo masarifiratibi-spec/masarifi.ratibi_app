@@ -78,6 +78,9 @@ const appIconMap = {
     web: 'notifications'
   },
   edit: { ios: 'pencil', android: 'edit', web: 'edit' },
+  photoCamera: { ios: 'camera', android: 'photo_camera', web: 'photo_camera' },
+  photoLibrary: { ios: 'photo.on.rectangle', android: 'photo_library', web: 'photo_library' },
+  refreshPhoto: { ios: 'arrow.clockwise', android: 'refresh', web: 'refresh' },
   archive: { ios: 'archivebox', android: 'inventory_2', web: 'inventory_2' },
   calculator: { ios: 'plus.forwardslash.minus', android: 'calculate', web: 'calculate' },
   trash: { ios: 'trash', android: 'delete', web: 'delete' },

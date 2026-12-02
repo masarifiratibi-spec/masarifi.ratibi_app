@@ -26,6 +26,8 @@ const schemaNames = [
   'SafeError',
   'Profile',
   'ProfileUpdate',
+  'ProfilePhotoInput',
+  'ProfilePhoto',
   'PrivacySettings',
   'Preferences',
   'PreferencesReplace',

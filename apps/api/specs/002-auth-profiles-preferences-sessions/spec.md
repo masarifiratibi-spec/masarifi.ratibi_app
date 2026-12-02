@@ -1,5 +1,9 @@
 # Backend Feature Specification: Authentication, Profiles, Preferences & Sessions
 
+## T4 private profile photo
+
+An active customer can read, replace or remove their own photo through `/api/v1/me/photo`. The photo persists across sessions. A new or cleared profile returns `null`. Other customers cannot choose the owner, read the image or change it. Existing profile payloads retain their shape. The API stores a bounded, normalized JPEG without camera metadata, and owner erasure removes its bytes.
+
 **Phase / Spec**: Phase 02 / SPEC-BE-002 of 014
 **Working Branch**: `main`
 **Feature Directory**: `apps/api/specs/002-auth-profiles-preferences-sessions`

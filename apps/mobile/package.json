@@ -53,6 +53,8 @@
     "expo-dev-client": "~55.0.40",
     "expo-file-system": "~55.0.25",
     "expo-font": "~55.0.8",
+    "expo-image-manipulator": "~55.0.21",
+    "expo-image-picker": "~55.0.24",
     "expo-intent-launcher": "55.0.16",
     "expo-linking": "~55.0.17",
     "expo-local-authentication": "~55.0.18",

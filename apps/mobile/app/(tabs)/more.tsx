@@ -33,6 +33,9 @@ import { AccountDeletionPanel } from '@/features/settings/AccountDeletionPanel';
 import { FinancialResetCard } from '@/features/settings/FinancialResetCard';
 import { SocialMediaFooter } from '@/features/settings/SocialMediaLinks';
 
+import { PhotoAvatar } from '@/features/settings/ProfilePhoto';
+import { useProfilePhoto } from '@/features/settings/profile-photo';
+
 const SHOW_SECURITY_SETTINGS = true;
 const SHOW_NOTIFICATION_PREFERENCES = false;
 
@@ -90,6 +93,7 @@ export default function MoreRoute() {
     }, [client, ownerId, timeZone])
   );
   const profile = useSettingsProfile(Boolean(ownerId));
+  const { query: photo } = useProfilePhoto();
   const userName = resolvePublicDisplayName(
     ownerId ? profile.data?.name : null,
     getLiveClerkDisplayName(ownerId),
@@ -125,11 +129,7 @@ export default function MoreRoute() {
           }
         ]}
       >
-        <View style={styles.avatar}>
-          <StyledText style={styles.avatarText} accessible={false}>
-            {initial}
-          </StyledText>
-        </View>
+        <PhotoAvatar size={44} initial={initial} photo={photo.isError ? undefined : photo.data} />
         <View style={[styles.profileInfo, { alignItems: 'flex-start' }]}>
           <StyledText style={styles.profileName} variant="body">
             {userName}
@@ -402,19 +402,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderWidth: StyleSheet.hairlineWidth,
     gap: spacing.md
-  },
-  avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: colorTokens.raw['103F37'],
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  avatarText: {
-    color: colorTokens.raw['FFFFFF'],
-    fontSize: 18,
-    fontWeight: '700'
   },
   profileInfo: {
     flex: 1

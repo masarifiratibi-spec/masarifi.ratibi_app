@@ -5,6 +5,14 @@
     "version": "0.0.1",
     "orientation": "portrait",
     "scheme": "masarifi",
+    "locales": {
+      "ar": {
+        "ios": {
+          "NSCameraUsageDescription": "اسمح لمصاريفي بالتقاط صورة لملفك الشخصي.",
+          "NSPhotoLibraryUsageDescription": "اسمح لمصاريفي باختيار صورة لملفك الشخصي."
+        }
+      }
+    },
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
     "splash": {
@@ -49,6 +57,14 @@
       "./plugins/with-release-safety.cjs",
       "expo-router",
       "expo-font",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Masarifi to choose a photo for your profile.",
+          "cameraPermission": "Allow Masarifi to take your profile photo.",
+          "microphonePermission": "Allow Masarifi to record a transaction for voice entry."
+        }
+      ],
       [
         "expo-notifications",
         {

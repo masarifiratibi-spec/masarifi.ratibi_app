@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   Headers,
   HttpCode,
   HttpException,
@@ -42,6 +43,7 @@ import {
   ProfileUpdateDto,
 } from './identity.dto';
 import { IdentityService } from './identity.service';
+import { ProfilePhotoDto, ProfilePhotoInputDto } from './profile-photo';
 
 const idempotencyHeader = {
   name: 'Idempotency-Key',
@@ -106,6 +108,34 @@ export class IdentityController {
     @Headers('idempotency-key') idempotencyKey: string | undefined,
   ): Promise<ProfileDto> {
     return this.identity.updateProfile(principal(request), input, idempotencyKey);
+  }
+
+  @Get('photo')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({ operationId: 'getMyProfilePhoto' })
+  @ApiOkResponse({ type: ProfilePhotoDto })
+  getPhoto(@Req() request: ClerkPrincipalRequest): Promise<ProfilePhotoDto> {
+    return this.identity.getPhoto(principal(request));
+  }
+
+  @Put('photo')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({ operationId: 'replaceMyProfilePhoto' })
+  @ApiOkResponse({ type: ProfilePhotoDto })
+  @ApiResponse({ status: 400, type: SafeErrorDto })
+  replacePhoto(
+    @Req() request: ClerkPrincipalRequest,
+    @Body() input: ProfilePhotoInputDto,
+  ): Promise<ProfilePhotoDto> {
+    return this.identity.replacePhoto(principal(request), input.photo);
+  }
+
+  @Delete('photo')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({ operationId: 'deleteMyProfilePhoto' })
+  @ApiOkResponse({ type: ProfilePhotoDto })
+  deletePhoto(@Req() request: ClerkPrincipalRequest): Promise<ProfilePhotoDto> {
+    return this.identity.replacePhoto(principal(request), null);
   }
 
   @Get('preferences')

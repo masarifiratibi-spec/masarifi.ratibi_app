@@ -1,6 +1,7 @@
 import { type ExecutionContext, type INestApplication, type Provider } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import sharp from 'sharp';
 
 import { ClerkAuthGuard } from '../../../src/identity/clerk-auth.guard';
 import type { ClerkPrincipalRequest } from '../../../src/identity/clerk-auth.guard';
@@ -43,6 +44,8 @@ describe('profile and preferences HTTP contract', () => {
     version: profile.version,
   };
   const repository = {
+    getPhoto: jest.fn<Promise<Buffer | null>, unknown[]>(),
+    replacePhoto: jest.fn<Promise<void>, unknown[]>().mockResolvedValue(undefined),
     getProfile: jest.fn().mockResolvedValue(profileRow),
     updateProfile: jest.fn().mockResolvedValue({ ...profileRow, locale: 'en', version: 2 }),
     getPreferences: jest.fn().mockResolvedValue(preferences),
@@ -88,6 +91,56 @@ describe('profile and preferences HTTP contract', () => {
   });
 
   afterAll(async () => app.close());
+
+  it('stores a decoded JPEG without its original metadata and clears the owner photo', async () => {
+    const http = request(app.getHttpServer() as Parameters<typeof request>[0]);
+    const source = await sharp({
+      create: { width: 12, height: 18, channels: 3, background: 'red' },
+    })
+      .withMetadata({ orientation: 6 })
+      .jpeg()
+      .toBuffer();
+    const response = await http
+      .put('/api/v1/me/photo')
+      .send({ photo: 'data:image/jpeg;base64,' + source.toString('base64') })
+      .expect(200);
+    expect(response.headers['cache-control']).toBe('private, no-store');
+    const { photo } = response.body as { photo: string };
+    expect(photo).toMatch(/^data:image\/jpeg;base64,/u);
+    const stored = Buffer.from(photo.slice('data:image/jpeg;base64,'.length), 'base64');
+    const meta = await sharp(stored).metadata();
+    expect(meta).toMatchObject({ format: 'jpeg', width: 18, height: 12 });
+    expect(meta.exif).toBeUndefined();
+    expect(repository.replacePhoto).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'contract_owner' }),
+      stored,
+    );
+    repository.getPhoto.mockResolvedValueOnce(stored).mockResolvedValueOnce(null);
+    await http.get('/api/v1/me/photo').expect(200, { photo });
+    await http.delete('/api/v1/me/photo').expect(200, { photo: null });
+    expect(repository.replacePhoto).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'contract_owner' }),
+      null,
+    );
+    await http.get('/api/v1/me/photo').expect(200, { photo: null });
+  });
+
+  it('rejects fake images, invalid dimensions and supplied owner identifiers', async () => {
+    const http = request(app.getHttpServer() as Parameters<typeof request>[0]);
+    const wide = await sharp({ create: { width: 1025, height: 1, channels: 3, background: 'red' } })
+      .jpeg()
+      .toBuffer();
+    const writes = repository.replacePhoto.mock.calls.length;
+    for (const data of [
+      { photo: 'data:image/jpeg;base64,/9j/2Q==' },
+      { photo: 'https://example.invalid/image.jpg' },
+      { photo: 'data:image/jpeg;base64,' + wide.toString('base64') },
+      { photo: 'data:image/jpeg;base64,/9j/2Q==', userId: 'other' },
+      { photo: null },
+    ])
+      await http.put('/api/v1/me/photo').send(data).expect(400);
+    expect(repository.replacePhoto).toHaveBeenCalledTimes(writes);
+  });
 
   it('returns only the approved masked profile projection', async () => {
     const response = await request(app.getHttpServer() as Parameters<typeof request>[0])

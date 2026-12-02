@@ -30,6 +30,8 @@ import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefresh
 import { AppSheet } from '@/design-system/components/overlays/AppSheet';
 import { TransactionDateField } from '@/features/transactions/TransactionDateField';
 
+import { ProfilePhotoEditor } from './ProfilePhoto';
+
 type ProfileEdits = {
   name?: string;
   email?: string;
@@ -107,11 +109,6 @@ export function ProfileScreen() {
     .trim()
     .charAt(0)
     .toUpperCase();
-  const avatarLabel =
-    profile.data.avatar === 'default'
-      ? translateDynamic('settings.profile.avatar.default')
-      : profile.data.avatar;
-
   const saveBlocked = save.isPending || profile.isError || profile.isFetching;
   const saveFields = (fields: ProfileEdits = {}) => {
     if (saveBlocked) return;
@@ -188,15 +185,7 @@ export function ProfileScreen() {
 
       {/* Profile Hero Presentation */}
       <View style={styles.heroSection}>
-        <View style={styles.avatarCircle}>
-          <StyledText style={styles.avatarInitial} accessible={false}>
-            {initial}
-          </StyledText>
-        </View>
-
-        <StyledText style={styles.avatarSubText} variant="caption">
-          {avatarLabel}
-        </StyledText>
+        <ProfilePhotoEditor initial={initial} />
 
         <View style={styles.activityPill}>
           <StyledText style={styles.activityPillText}>
@@ -528,24 +517,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.xs,
     paddingVertical: spacing.sm
-  },
-  avatarCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: colorTokens.raw['103F37'],
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.xs
-  },
-  avatarInitial: {
-    color: colorTokens.raw['FFFFFF'],
-    fontSize: 32,
-    fontWeight: '700'
-  },
-  avatarSubText: {
-    color: colorTokens.raw['707870'],
-    fontSize: 13
   },
   activityPill: {
     backgroundColor: colorTokens.raw['EBF5EC'],

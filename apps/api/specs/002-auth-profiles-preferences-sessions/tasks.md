@@ -4,6 +4,12 @@ description: "Dependency-ordered implementation tasks for SPEC-BE-002"
 
 # Tasks: Authentication, Profiles, Preferences & Sessions
 
+## T4 delivery
+
+- Add the private photo migration and checksum and verify cross-owner reads, writes, deletes and cascade erasure with `073_profile_photo_ownership.test.sql`.
+- Add the three guarded identity endpoints and the request and response schemas to the identity OpenAPI contract.
+- Exercise the HTTP lifecycle, metadata stripping, oversized dimensions and invalid uploads in `profile-preferences.contract-spec.ts`. Run the OpenAPI drift check and build the API.
+
 **Input**: `apps/api/specs/002-auth-profiles-preferences-sessions/spec.md`,
 `plan.md`, `research.md`, `data-model.md`, `contracts/`, and `quickstart.md`
 **Delivery branch**: `codex/backend-spec-be-002` (explicit final user instruction;

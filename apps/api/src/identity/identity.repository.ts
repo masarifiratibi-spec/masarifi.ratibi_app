@@ -692,6 +692,40 @@ export class IdentityRepository {
     });
   }
 
+  async getPhoto(principal: ClerkPrincipal): Promise<Buffer | null> {
+    return this.withCustomerTransaction(principal, async (client) => {
+      const result = await client.query<{ jpeg: Buffer }>(
+        'select jpeg from private.profile_photos where user_id=$1',
+        [principal.userId],
+      );
+      return result.rows[0]?.jpeg ?? null;
+    });
+  }
+
+  async replacePhoto(principal: ClerkPrincipal, bytes: Buffer | null): Promise<void> {
+    return this.withCustomerTransaction(
+      principal,
+      async (client) => {
+        if (bytes === null) {
+          await client.query('delete from private.profile_photos where user_id=$1', [
+            principal.userId,
+          ]);
+          return;
+        }
+        await client.query(
+          'insert into public.user_preferences (user_id) values ($1) on conflict (user_id) do nothing',
+          [principal.userId],
+        );
+        await client.query(
+          `insert into private.profile_photos (user_id,jpeg) values ($1,$2)
+         on conflict (user_id) do update set jpeg=excluded.jpeg`,
+          [principal.userId, bytes],
+        );
+      },
+      true,
+    );
+  }
+
   async getPreferences(principal: ClerkPrincipal): Promise<PreferencesRecord> {
     return this.withCustomerTransaction(principal, async (client) => {
       const result = await client.query<PreferencesRow>(

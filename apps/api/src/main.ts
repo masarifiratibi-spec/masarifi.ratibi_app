@@ -36,6 +36,7 @@ export async function bootstrapApi(): Promise<INestApplication> {
     ['/webhooks/clerk', '/webhooks/report-delivery'],
     {
       '/api/v1/sync/mutations': syncBodyLimit,
+      '/api/v1/me/photo': 352 * 1024,
       '/api/v1/conflicts/:conflictId': syncBodyLimit,
     },
     { '/api/v1/imports': 6 * 1024 * 1024 },
