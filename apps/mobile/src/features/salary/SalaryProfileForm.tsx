@@ -9,6 +9,7 @@ import { ActionButton } from '@/design-system/components/ActionButton';
 import { FormField } from '@/design-system/components/forms/FormField';
 import { Toggle } from '@/design-system/components/forms/SelectionControls';
 import { DesignIcon } from '@/design-system/icons';
+import { layoutDirectionStyle, leadingTextStyle } from '@/design-system/direction';
 import {
   minTouchTarget,
   radius,
@@ -47,6 +48,7 @@ export function SalaryProfileForm() {
   );
   const [amount, setAmount] = useState('');
   const [salaryDay, setSalaryDay] = useState('1');
+  const [otherDay, setOtherDay] = useState(false);
   const [sourceName, setSourceName] = useState('');
   const [accountId, setAccountId] = useState('');
   const [automaticDetectionEnabled, setAutomaticDetectionEnabled] =
@@ -262,17 +264,33 @@ export function SalaryProfileForm() {
               value={salaryDay}
               valueDirection="ltr"
             >
-              <FormField
-                autoFocus
-                helperText={translate('planning.salary.dayHelper')}
-                keyboardType="number-pad"
-                label={translate('planning.salary.day')}
-                labelPlacement="accessibility-only"
-                onChangeText={setSalaryDay}
-                style={{ textAlign: direction === 'rtl' ? 'right' : 'left' }}
+              <SalaryDayOptions
+                direction={direction}
                 value={salaryDay}
-                variant="amount"
+                other={otherDay || !SALARY_DAY_PRESETS.includes(normalizeLocalizedNumber(salaryDay))}
+                onSelect={(day) => {
+                  setOtherDay(false);
+                  setSalaryDay(day);
+                  setEditingField(null);
+                }}
+                onOther={() => {
+                  setOtherDay(true);
+                  if (SALARY_DAY_PRESETS.includes(normalizeLocalizedNumber(salaryDay))) setSalaryDay('');
+                }}
               />
+              {otherDay || !SALARY_DAY_PRESETS.includes(normalizeLocalizedNumber(salaryDay)) ? (
+                <FormField
+                  autoFocus
+                  helperText={translate('planning.salary.dayHelper')}
+                  keyboardType="number-pad"
+                  label={translate('planning.salary.day')}
+                  labelPlacement="accessibility-only"
+                  onChangeText={setSalaryDay}
+                  style={{ textAlign: direction === 'rtl' ? 'right' : 'left' }}
+                  value={salaryDay}
+                  variant="amount"
+                />
+              ) : null}
             </SalarySettingRow>
             <SalarySettingRow
               direction={direction}
@@ -578,4 +596,65 @@ const styles = StyleSheet.create({
   saveButton: {
     marginTop: spacing.xs
   }
+});
+
+const SALARY_DAY_PRESETS = ['1', '10', '12', '25', '27'];
+
+function SalaryDayOptions({ direction, value, other, onSelect, onOther }: {
+  direction: 'ltr' | 'rtl';
+  value: string;
+  other: boolean;
+  onSelect: (day: string) => void;
+  onOther: () => void;
+}) {
+  const theme = useTheme();
+  const normalized = normalizeLocalizedNumber(value);
+  const chip = (key: string, label: string, selected: boolean, onPress: () => void, accessibilityLabel?: string) => (
+    <Pressable
+      key={key}
+      accessibilityRole="radio"
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityState={{ selected, checked: selected }}
+      onPress={onPress}
+      style={[
+        dayStyles.chip,
+        {
+          backgroundColor: selected ? theme.colors.primary : theme.colors.surfaces.card,
+          borderColor: selected ? theme.colors.primary : theme.colors.borders.default
+        }
+      ]}
+    >
+      <StyledText style={[dayStyles.chipText, { color: selected ? theme.colors.content.inverse : theme.colors.content.primary }]}>
+        {label}
+      </StyledText>
+    </Pressable>
+  );
+  return (
+    <View accessibilityRole="radiogroup" accessibilityLabel={translate('planning.salary.dayOptions')} style={dayStyles.group}>
+      <StyledText variant="caption" style={[leadingTextStyle(direction), Platform.OS === 'android' && dayStyles.androidLeading, { color: theme.colors.content.secondary }]}>
+        {translate('planning.salary.dayOptions')}
+      </StyledText>
+      <View style={[dayStyles.row, layoutDirectionStyle(direction)]}>
+        {SALARY_DAY_PRESETS.map((day) => chip(day, day, !other && normalized === day, () => onSelect(day),
+          `${translate('planning.salary.day')} ${day}`))}
+        {chip('other', translate('planning.salary.dayOther'), other, onOther)}
+      </View>
+    </View>
+  );
+}
+
+const dayStyles = StyleSheet.create({
+  group: { gap: spacing.sm },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  androidLeading: { textAlign: 'left' },
+  chip: {
+    minHeight: minTouchTarget,
+    minWidth: minTouchTarget,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  chipText: { fontWeight: '600', fontVariant: ['tabular-nums'] }
 });

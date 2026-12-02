@@ -11,7 +11,7 @@ import {
   money,
   type SalaryCycle
 } from '@/domain/financial-planning';
-import { changeLocale, translate } from '@/localization/i18n';
+import { changeLocale, translate, translateDynamic } from '@/localization/i18n';
 import { financialPlanningService as planning } from '@/services/financial-planning-service';
 import { usePreferenceStore } from '@/state/preferences';
 import { referenceCycleForecast } from '@/test-utils/cycle-forecast-fixture';
@@ -20,6 +20,7 @@ import { renderWithProviders } from '@/test-utils/render';
 import { formatMinorAmount } from '@/utils/format-financial-value';
 import * as monthly from './monthly-salary-plan';
 import { SalaryOverviewScreen } from './SalaryOverviewScreen';
+import { inlineAmount } from './salary-text';
 
 const value = (minor: number) => available(money(minor, 'SAR'));
 
@@ -31,7 +32,8 @@ function setup(
     | 'unconfirmed'
     | 'legacy'
     | 'warmup'
-    | 'rtl'
+    | 'rtl',
+  details = false
 ) {
   const locale = mode === 'hidden' || mode === 'rtl' ? 'ar' : 'en';
   changeLocale(locale);
@@ -98,7 +100,7 @@ function setup(
     remaining: value(890_000),
     suggestedDaily: value(44_500)
   });
-  return { plan, view: renderWithProviders(<SalaryOverviewScreen />) };
+  return { plan, view: renderWithProviders(<SalaryOverviewScreen details={details} />) };
 }
 
 afterEach(() => jest.restoreAllMocks());
@@ -162,7 +164,8 @@ it('keeps confirmed availability and independently simulates an adjustable reduc
 
 it('shows a timestamped offline forecast without a current status or simulation', async () => {
   const { view } = setup('offline');
-  expect(await view.findByText(/Last estimate/)).toBeOnTheScreen();
+  expect(await view.findByText(/^Last estimate · /)).toBeOnTheScreen();
+  expect(view.getByText("Last estimate")).toBeOnTheScreen();
   expect(
     view.getByText(formatMinorAmount(60_000, 'SAR', 'en'))
   ).toBeOnTheScreen();
@@ -259,3 +262,27 @@ it.each(['android', 'ios'] as const)(
     }
   }
 );
+
+it('shows today’s fixed limit on the main screen and keeps the deposit link in cycle details', async () => {
+  const { view } = setup('monthly');
+  expect(
+    await view.findByText(
+      translateDynamic('planning.salary.todaySpent', {
+        spent: inlineAmount(formatMinorAmount(0, 'SAR', 'en')),
+        limit: inlineAmount(formatMinorAmount(24_000, 'SAR', 'en'))
+      })
+    )
+  ).toBeOnTheScreen();
+  expect(view.queryByText(translate('planning.salary.dailyInsight'))).toBeNull();
+  expect(view.queryByRole('button', { name: /Salary deposit/ })).toBeNull();
+  expect(
+    view.getByRole('button', { name: new RegExp(translate('planning.salary.cycleDetails')) })
+  ).toBeOnTheScreen();
+});
+
+it('lists today’s limit, the live suggestion and the deposit in cycle details', async () => {
+  const { view } = setup('monthly', true);
+  expect(await view.findByText(translate('planning.salary.suggestedFromNow'))).toBeOnTheScreen();
+  expect(view.getByText(translate('planning.forecast.openingThreshold'))).toBeOnTheScreen();
+  expect(view.getByRole('button', { name: /Salary deposit/ })).toBeOnTheScreen();
+});

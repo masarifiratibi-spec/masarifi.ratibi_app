@@ -161,7 +161,7 @@ function SalaryReceiptDetails({ receiptId }: { receiptId: string }) {
   const receipt = useSalaryReceiptReview(receiptId);
   const salary = useSalaryOverview(today, timeZone);
   const transaction = useTransaction(
-    receipt.data?.transactionId ?? (receipt.isLoading ? '' : receiptId)
+    receipt.data?.transactionId ?? (receipt.isFetchedAfterMount && !receipt.data ? receiptId : '')
   );
   const accounts = useAccounts();
   const profile = useSalaryProfile();
@@ -254,7 +254,7 @@ function SalaryReceiptDetails({ receiptId }: { receiptId: string }) {
     <ReceiptScreen onBack={reviewingUndo ? () => setReviewingUndo(false) : undefined}>
       {!receiptId ? (
         <PlanningState state="empty" />
-      ) : receipt.isLoading || salary.isLoading || (!receipt.data && transaction.isLoading) ? (
+      ) : receipt.isLoading || salary.isLoading || (!receipt.data && (!receipt.isFetchedAfterMount || transaction.isLoading)) ? (
         <PlanningState state="loading" />
       ) : receipt.isError || salary.isError || (!receipt.data && transaction.isError) ? (
         <PlanningState

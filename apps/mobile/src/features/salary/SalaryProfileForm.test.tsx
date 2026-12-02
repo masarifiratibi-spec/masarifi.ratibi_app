@@ -95,6 +95,9 @@ function edit(key: MessageKey, value: string) {
   fireEvent.press(
     screen.getByRole('button', { name: new RegExp(translate(key)) })
   );
+  if (key === 'planning.salary.day') {
+    fireEvent.press(screen.getByRole('radio', { name: translate('planning.salary.dayOther') }));
+  }
   const input = screen
     .getAllByLabelText(translate(key))
     .find((node) => typeof node.props.onChangeText === 'function');
@@ -276,3 +279,21 @@ it.each([true, false])(
     ).toBe(!enabled);
   }
 );
+
+it('saves a salary day picked from the quick day buttons', async () => {
+  open();
+  await ready();
+  edit('planning.salary.amount', '1000');
+  fireEvent.press(
+    screen.getByRole('button', { name: new RegExp(translate('planning.salary.day')) })
+  );
+  fireEvent.press(
+    screen.getByRole('radio', { name: `${translate('planning.salary.day')} 12` })
+  );
+  edit('planning.salary.source', 'Audit employer');
+  submit();
+  await screen.findByText(translate('planning.state.saved'));
+  expect(await financialPlanningService.getSalaryProfile()).toEqual(
+    expect.objectContaining({ salaryDay: 12 })
+  );
+});
