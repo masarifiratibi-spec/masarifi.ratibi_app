@@ -188,9 +188,12 @@ function TransactionFormContent({
         : '';
   const refundLocked = type === 'refund' && Boolean(refundOriginalId);
   const refundDraft = !transaction && refundLocked;
+  const salaryDraft = !transaction && reviewSalaryIncome;
   const draftId = refundDraft
     ? `${MANUAL_TRANSACTION_DRAFT_ID}:refund:${refundOriginalId}`
-    : MANUAL_TRANSACTION_DRAFT_ID;
+    : salaryDraft
+      ? `${MANUAL_TRANSACTION_DRAFT_ID}:salary:${initialAccountId}`
+      : MANUAL_TRANSACTION_DRAFT_ID;
   const refundable = useRemainingRefundableMinor(
     refundOriginalId,
     refundLocked,
@@ -1110,7 +1113,8 @@ function TransactionFormContent({
                 type: translate(`coreFinance.type.${type}` as never)
               })
             : translate(
-                refundDraft ? 'coreFinance.type.refund' : 'appShell.tabs.add'
+                salaryDraft ? 'planning.salary.recordIncome' :
+                  refundDraft ? 'coreFinance.type.refund' : 'appShell.tabs.add'
               )}
         </Text>
         <Pressable
@@ -1156,7 +1160,7 @@ function TransactionFormContent({
         keyboardShouldPersistTaps="handled"
       >
         <View testID="transaction-edit-hero" style={styles.editHero}>
-          {refundLocked ? null : (
+          {refundLocked || salaryDraft ? null : (
             <View
               testID="transaction-edit-type-selector"
               style={[

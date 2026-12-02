@@ -1,7 +1,7 @@
 import React from 'react';
 import { Platform } from 'react-native';
 import { router } from 'expo-router';
-import { fireEvent } from '@testing-library/react-native';
+import { fireEvent, waitFor } from '@testing-library/react-native';
 
 import { localDateInTimeZone } from '@/domain/financial-period';
 import { financialPlanningKeys } from '@/features/financial-planning/financial-planning-queries';
@@ -71,11 +71,11 @@ it('offers manual receipt confirmation and readable salary details in dark mode'
     expect(
       await screen.findByText(translate('planning.salary.spent'))
     ).toHaveStyle({ color: dark.colors.content.secondary });
-    fireEvent.press(
-      await screen.findByRole('button', {
-        name: translate('planning.salary.confirmReceipt')
-      })
-    );
+    const receiptButton = () => screen.getByRole('button', {
+      name: translate('planning.salary.confirmReceipt')
+    });
+    await waitFor(() => expect(receiptButton()).toBeEnabled());
+    fireEvent.press(receiptButton());
     expect(push).toHaveBeenCalledWith('/salary/receipt/select');
   } finally {
     screen.unmount();
@@ -167,6 +167,7 @@ it('renders salary overview, setup, and receipt review states', async () => {
     await receipt.findByLabelText(/Confirmed.*transaction-salary-jan/)
   ).toBeTruthy();
   fireEvent.press(receipt.getByText('Undo receipt confirmation'));
+  fireEvent.press(receipt.getByRole('button', { name: translate('planning.salary.unlinkConfirm') }));
   expect((await receipt.findAllByText('Undone')).length).toBeGreaterThan(0);
   receipt.unmount();
 });
@@ -403,6 +404,7 @@ it('shows receipt undo failures instead of leaving an unexplained old receipt', 
         name: translate('planning.salary.undoReceipt')
       })
     );
+    fireEvent.press(screen.getByRole('button', { name: translate('planning.salary.unlinkConfirm') }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
       translate('planning.state.error')
     );
@@ -414,7 +416,7 @@ it('shows receipt undo failures instead of leaving an unexplained old receipt', 
 });
 
 it.each(['ar', 'en'] as const)(
-  'shows zero placeholders until the salary cycle is configured in %s',
+  'offers salary setup without displaying a fake zero balance in %s',
   async (locale) => {
     changeLocale(locale);
     const timeZone = 'Asia/Riyadh';
@@ -431,18 +433,9 @@ it.each(['ar', 'en'] as const)(
         [financialPlanningKeys.salary(today, timeZone), emptyCycle]
       ]);
 
-      expect(
-        overview.getByRole('header', {
-          name: translate('planning.salary.yourCycle')
-        })
-      ).toBeTruthy();
-      expect(
-        overview.getByLabelText(translate('planning.salary.cycleDetails'))
-      ).toBeTruthy();
-      expect(overview.getAllByText('0')).toHaveLength(7);
-      expect(
-        overview.queryByText(translate('planning.salary.emptyTitle'))
-      ).toBeNull();
+      expect(overview.getByRole('header')).toBeOnTheScreen();
+      expect(overview.queryByLabelText(translate('planning.salary.cycleDetails'))).toBeNull();
+      expect(overview.queryByText('0')).toBeNull();
       expect(
         overview.getByText(translate('planning.salary.emptySubtitle'))
       ).toBeTruthy();

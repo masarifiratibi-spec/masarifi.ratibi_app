@@ -8,10 +8,8 @@ import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { FormField } from '@/design-system/components/forms/FormField';
 import { Toggle } from '@/design-system/components/forms/SelectionControls';
-import { SurfaceCard } from '@/design-system/components/SurfaceCard';
-import { DesignIcon, type AppIconName } from '@/design-system/icons';
+import { DesignIcon } from '@/design-system/icons';
 import {
-  colorTokens,
   minTouchTarget,
   radius,
   spacing
@@ -31,6 +29,7 @@ import { hasReadableSnapshot } from '@/services/read-snapshot';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 import { formatMinorAmount } from '@/utils/format-financial-value';
+import { SalaryJourneyTop } from './SalaryJourneyTop';
 import { usePlanningMutation, useSalaryProfile } from './salary-queries';
 
 type EditableField = 'amount' | 'salaryDay' | 'sourceName' | 'account';
@@ -206,6 +205,7 @@ export function SalaryProfileForm() {
       hideHeader
       titleKey="planning.salary.setup"
     >
+      <SalaryJourneyTop onBack={() => router.back()} />
       {(accounts.isError && !hasReadableSnapshot(accounts)) ||
       (profile.isError && !hasReadableSnapshot(profile)) ? (
         <PlanningState
@@ -219,57 +219,25 @@ export function SalaryProfileForm() {
         <PlanningState state="loading" />
       ) : (
         <>
-          <View style={[styles.header, { direction }]}>
-            <Pressable
-              accessibilityLabel={translate('common.back')}
-              accessibilityRole="button"
-              onPress={() => router.back()}
-              style={[styles.backButton, styles.backAtStart]}
-            >
-              <DesignIcon
-                name="back"
-                decorative
-                direction={direction}
-                size="lg"
-              />
-            </Pressable>
+          <View style={[styles.intro, { direction }]}>
             <StyledText
-              accessibilityRole="header"
-              style={styles.title}
-              variant="headline"
+              style={{ color: theme.colors.content.secondary }}
+              variant="caption"
             >
+              {translate('planning.salary.detailsGroup')}
+            </StyledText>
+            <StyledText accessibilityRole="header" variant="headline">
               {translate('planning.salary.setup')}
             </StyledText>
-          </View>
-
-          <View
-            style={[
-              styles.subtitleBand,
-              { backgroundColor: theme.colors.surfaceMuted }
-            ]}
-          >
-            <StyledText
-              style={[
-                styles.subtitle,
-                {
-                  color: theme.colors.content.secondary,
-                  textAlign:
-                    Platform.OS === 'ios' && direction === 'rtl' ? 'right' : 'left',
-                  writingDirection: direction
-                }
-              ]}
-            >
+            <StyledText style={{ color: theme.colors.content.secondary }}>
               {translate('planning.salary.setupSubtitle')}
             </StyledText>
           </View>
 
-          <SurfaceCard style={[styles.profileCard, { direction }]}>
+          <View style={[styles.fields, { direction }]}>
             <SalarySettingRow
               direction={direction}
               expanded={editingField === 'amount'}
-              icon="wallet"
-              iconBackground={colorTokens.raw.E7F3EF}
-              iconColor={colorTokens.financial.income}
               label={translate('planning.salary.amount')}
               onPress={() => toggleField('amount')}
               value={amountDisplay}
@@ -286,13 +254,9 @@ export function SalaryProfileForm() {
                 variant="amount"
               />
             </SalarySettingRow>
-            <RowDivider />
             <SalarySettingRow
               direction={direction}
               expanded={editingField === 'salaryDay'}
-              icon="calendar"
-              iconBackground={colorTokens.raw.EAF2FB}
-              iconColor={colorTokens.financial.transfer}
               label={translate('planning.salary.day')}
               onPress={() => toggleField('salaryDay')}
               value={salaryDay}
@@ -310,13 +274,29 @@ export function SalaryProfileForm() {
                 variant="amount"
               />
             </SalarySettingRow>
-            <RowDivider />
+            <SalarySettingRow
+              direction={direction}
+              expanded={editingField === 'account'}
+              label={translate('planning.salary.account')}
+              onPress={() => toggleField('account')}
+              value={
+                selectedAccount?.name ?? translate('reports.state.unavailable')
+              }
+              valueDirection={direction}
+            >
+              <InlineAccountOptions
+                accounts={accounts.data ?? []}
+                direction={direction}
+                selectedId={selectedAccount?.id}
+                onSelect={(account) => {
+                  setAccountId(account.id);
+                  setEditingField(null);
+                }}
+              />
+            </SalarySettingRow>
             <SalarySettingRow
               direction={direction}
               expanded={editingField === 'sourceName'}
-              icon="work"
-              iconBackground={colorTokens.raw.FFF3E8}
-              iconColor={colorTokens.raw.D97706}
               label={translate('planning.salary.source')}
               onPress={() => toggleField('sourceName')}
               value={sourceName}
@@ -335,45 +315,15 @@ export function SalaryProfileForm() {
                 value={sourceName}
               />
             </SalarySettingRow>
-            <RowDivider />
-            <SalarySettingRow
-              direction={direction}
-              expanded={editingField === 'account'}
-              icon="account"
-              iconBackground={colorTokens.raw.F3EEF9}
-              iconColor={colorTokens.raw['68469C']}
-              label={translate('planning.salary.account')}
-              onPress={() => toggleField('account')}
-              value={
-                selectedAccount?.name ?? translate('reports.state.unavailable')
-              }
-              valueDirection={direction}
+            <View
+              style={[
+                styles.switchRow,
+                {
+                  backgroundColor: theme.colors.surfaceMuted,
+                  borderColor: theme.colors.border
+                }
+              ]}
             >
-              <InlineAccountOptions
-                accounts={accounts.data ?? []}
-                direction={direction}
-                selectedId={selectedAccount?.id}
-                onSelect={(account) => {
-                  setAccountId(account.id);
-                  setEditingField(null);
-                }}
-              />
-            </SalarySettingRow>
-            <RowDivider />
-            <View style={styles.switchRow}>
-              <View
-                style={[
-                  styles.iconBadge,
-                  { backgroundColor: colorTokens.raw.FFF8E7 }
-                ]}
-              >
-                <DesignIcon
-                  name="bolt"
-                  decorative
-                  color={colorTokens.raw.C69214}
-                  size="lg"
-                />
-              </View>
               <View
                 style={[
                   styles.switchCopy,
@@ -415,7 +365,7 @@ export function SalaryProfileForm() {
                 value={automaticDetectionEnabled}
               />
             </View>
-          </SurfaceCard>
+          </View>
 
           {error ? (
             <StyledText
@@ -429,13 +379,7 @@ export function SalaryProfileForm() {
             label={translate('planning.action.save')}
             loading={save.isPending}
             onPress={submit}
-            style={[
-              styles.saveButton,
-              {
-                backgroundColor: colorTokens.raw['00B8A6'],
-                borderColor: colorTokens.raw['00B8A6']
-              }
-            ]}
+            style={styles.saveButton}
           />
           {profile.data?.status === 'active' ? (
             <PlanningArchiveAction kind="salary" id={profile.data.id} version={profile.data.version} name={profile.data.sourceName} />
@@ -457,9 +401,6 @@ export function SalaryProfileForm() {
 function SalarySettingRow({
   direction,
   expanded,
-  icon,
-  iconBackground,
-  iconColor,
   label,
   value,
   valueDirection,
@@ -468,9 +409,6 @@ function SalarySettingRow({
 }: {
   direction: 'ltr' | 'rtl';
   expanded: boolean;
-  icon: AppIconName;
-  iconBackground: string;
-  iconColor: string;
   label: string;
   value: string;
   valueDirection: 'ltr' | 'rtl';
@@ -478,9 +416,17 @@ function SalarySettingRow({
   children: React.ReactNode;
 }) {
   const theme = useTheme();
-  const rtl = direction === 'rtl';
   return (
-    <View>
+    <View style={styles.field}>
+      <StyledText
+        style={{
+          textAlign: Platform.OS === 'ios' && direction === 'rtl' ? 'right' : 'left',
+          writingDirection: direction
+        }}
+        variant="subtitle"
+      >
+        {label}
+      </StyledText>
       <Pressable
         accessibilityLabel={`${label} ${value}`}
         accessibilityRole="button"
@@ -488,43 +434,26 @@ function SalarySettingRow({
         onPress={onPress}
         style={({ pressed }) => [
           styles.settingRow,
-          { direction },
-          expanded && { backgroundColor: colorTokens.teal[50] },
-          pressed && { backgroundColor: theme.colors.surfaceMuted }
+          {
+            backgroundColor: pressed || expanded
+              ? theme.colors.surfaceMuted
+              : theme.colors.surfaces.card,
+            borderColor: expanded ? theme.colors.primary : theme.colors.border,
+            direction
+          }
         ]}
       >
-        <View style={[styles.iconBadge, { backgroundColor: iconBackground }]}>
-          <DesignIcon name={icon} decorative color={iconColor} size="lg" />
-        </View>
-        <View style={styles.rowContent}>
-          <StyledText
-            style={[
-              styles.rowLabel,
-              {
-                textAlign:
-                  Platform.OS === 'ios' && direction === 'rtl' ? 'right' : 'left',
-                writingDirection: direction
-              }
-            ]}
-            variant="subtitle"
-          >
-            {label}
-          </StyledText>
-          <StyledText
-            adjustsFontSizeToFit
-            numberOfLines={1}
-            style={[
-              styles.rowValue,
-              {
-                textAlign: rtl ? 'left' : 'right',
-                writingDirection: valueDirection
-              }
-            ]}
-            variant="subtitle"
-          >
-            {value}
-          </StyledText>
-        </View>
+        <StyledText
+          style={[
+            styles.rowValue,
+            {
+              textAlign: Platform.OS === 'ios' && direction === 'rtl' ? 'right' : 'left',
+              writingDirection: valueDirection
+            }
+          ]}
+        >
+          {value || '—'}
+        </StyledText>
         <DesignIcon
           name="chevronDown"
           decorative
@@ -536,13 +465,6 @@ function SalarySettingRow({
         <View style={[styles.inlineEditor, { direction }]}>{children}</View>
       ) : null}
     </View>
-  );
-}
-
-function RowDivider() {
-  const theme = useTheme();
-  return (
-    <View style={[styles.divider, { backgroundColor: theme.colors.border }]} />
   );
 }
 
@@ -603,7 +525,7 @@ function InlineAccountOptions({
                 <DesignIcon
                   name="checkCircle"
                   decorative
-                  color={colorTokens.raw['00B8A6']}
+                  color={theme.colors.primary}
                 />
               ) : null}
             </Pressable>
@@ -614,67 +536,22 @@ function InlineAccountOptions({
 }
 
 const styles = StyleSheet.create({
-  header: {
-    gap: spacing.md,
-    paddingTop: spacing.sm
-  },
-  title: { alignSelf: 'flex-start' },
-  backButton: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: minTouchTarget,
-    minWidth: minTouchTarget
-  },
-  backAtStart: { alignSelf: 'flex-start' },
-  subtitleBand: {
-    marginHorizontal: -spacing.lg,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md
-  },
-  subtitle: { fontSize: 16, lineHeight: 26 },
-  profileCard: {
-    borderRadius: radius.card,
-    overflow: 'hidden',
-    padding: 0
-  },
+  intro: { gap: spacing.xs },
+  fields: { gap: spacing.md },
+  field: { gap: spacing.xs },
   settingRow: {
     alignItems: 'center',
+    borderRadius: radius.control,
+    borderWidth: 1,
     flexDirection: 'row',
-    gap: spacing.md,
-    minHeight: 82,
+    gap: spacing.sm,
+    minHeight: 48,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm
   },
-  iconBadge: {
-    alignItems: 'center',
-    borderRadius: radius.pill,
-    height: 54,
-    justifyContent: 'center',
-    width: 54
-  },
-  rowContent: {
-    alignItems: 'center',
-    flex: 1,
-    flexDirection: 'row',
-    gap: spacing.md,
-    justifyContent: 'space-between'
-  },
-  rowLabel: { flex: 1, fontSize: 14, lineHeight: 21 },
-  rowValue: {
-    flexShrink: 1,
-    fontSize: 14,
-    lineHeight: 21,
-    maxWidth: '42%'
-  },
+  rowValue: { flex: 1 },
   expandedChevron: { transform: [{ rotate: '180deg' }] },
-  inlineEditor: {
-    backgroundColor: colorTokens.teal[50],
-    borderTopColor: colorTokens.teal[100],
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingBottom: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm
-  },
+  inlineEditor: { paddingHorizontal: spacing.xs },
   accountOption: {
     alignItems: 'center',
     flexDirection: 'row',
@@ -684,15 +561,12 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm
   },
   accountOptionCopy: { gap: spacing.xs },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    marginHorizontal: spacing.md
-  },
   switchRow: {
+    borderRadius: radius.control,
+    borderWidth: 1,
     alignItems: 'center',
     flexDirection: 'row',
     gap: spacing.md,
-    minHeight: 98,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md
   },
@@ -702,8 +576,6 @@ const styles = StyleSheet.create({
   },
   switchLabel: { fontSize: 15, lineHeight: 22 },
   saveButton: {
-    borderRadius: radius.pill,
-    minHeight: 62,
-    marginTop: 'auto'
+    marginTop: spacing.xs
   }
 });

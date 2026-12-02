@@ -103,7 +103,7 @@ function setup(
 
 afterEach(() => jest.restoreAllMocks());
 
-it('keeps confirmed monthly availability and forecast together and shows the 30 SAR reduction', async () => {
+it('keeps confirmed availability and independently simulates an adjustable reduction', async () => {
   const { plan, view } = setup('monthly');
   await waitFor(() => expect(plan).toHaveBeenCalled());
   expect(
@@ -119,7 +119,45 @@ it('keeps confirmed monthly availability and forecast together and shows the 30 
   fireEvent.press(
     view.getByRole('button', { name: translate('planning.forecast.details') })
   );
-  expect(view.getByText(/900\.00/)).toBeOnTheScreen();
+  expect(
+    view.getByRole('header', {
+      name: translate('planning.forecast.calculationTitle')
+    })
+  ).toBeOnTheScreen();
+  fireEvent.press(
+    view.getByRole('button', {
+      name: translate('planning.forecast.tryReduction')
+    })
+  );
+  expect(
+    view.getByText(formatMinorAmount(90_000, 'SAR', 'en'))
+  ).toBeOnTheScreen();
+  const slider = view.getByRole('adjustable', {
+    name: translate('planning.forecast.reduction')
+  });
+  fireEvent(slider, 'accessibilityAction', {
+    nativeEvent: { actionName: 'increment' }
+  });
+  expect(
+    view.getByText(formatMinorAmount(91_000, 'SAR', 'en'))
+  ).toBeOnTheScreen();
+  fireEvent(slider, 'layout', { nativeEvent: { layout: { width: 300 } } });
+  fireEvent(slider, 'responderMove', { nativeEvent: { locationX: 150 } });
+  expect(
+    view.getByText(formatMinorAmount(150_000, 'SAR', 'en'))
+  ).toBeOnTheScreen();
+  fireEvent(slider, 'responderMove', { nativeEvent: { locationX: 350 } });
+  expect(
+    view.getByText(formatMinorAmount(240_000, 'SAR', 'en'))
+  ).toBeOnTheScreen();
+  fireEvent.press(
+    view.getByRole('button', {
+      name: translate('planning.forecast.backToEstimate')
+    })
+  );
+  expect(
+    view.getByText(formatMinorAmount(60_000, 'SAR', 'en'))
+  ).toBeOnTheScreen();
 });
 
 it('shows a timestamped offline forecast without a current status or simulation', async () => {
@@ -134,7 +172,11 @@ it('shows a timestamped offline forecast without a current status or simulation'
   fireEvent.press(
     view.getByRole('button', { name: translate('planning.forecast.details') })
   );
-  expect(view.queryByText(/900\.00/)).toBeNull();
+  expect(
+    view.queryByRole('button', {
+      name: translate('planning.forecast.tryReduction')
+    })
+  ).toBeNull();
 });
 
 it('masks forecast details and status on the Arabic weekly route', async () => {
