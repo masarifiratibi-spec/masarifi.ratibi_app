@@ -2,6 +2,10 @@
 
 The owner approved the cases below, including exclusion of a partial receipt day. Amounts are SAR. Each opening pace describes a separate fixture.
 
+## Authenticated Android qualification
+
+On 2 December 2026 the Redmi reached the branch API at revision `1c883342` in live client mode using a dedicated Clerk development account. Five distinct HTTP 200 planning-summary responses matched the captured screen: green 600 SAR, 100 SAR spent so far today with forecast still 600, two complete days with no forecast or colour, pending refund with a 200 SAR shortfall, and the same confirmed refund with a 100 SAR surplus. The opening threshold stayed at 240 SAR across both refund states. The [device report, original screenshots and response captures](device-qa-live/README.md) document the isolated server and seeded data. iPhone qualification remains outstanding and merge is deferred.
+
 ## Independent review on 2 December 2026
 
 - A disposable PostgreSQL 17.6 clone on loopback port 55532 passed all 48 existing salary and automatic-receipt integration tests, both on the original main code and on the feature branch after installing the forecast migration.

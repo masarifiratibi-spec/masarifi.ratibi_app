@@ -1,0 +1,10 @@
+{"method":"GET","route":"/api/v1/accounts","status":304}
+{"method":"GET","route":"/api/v1/accounts","status":304}
+{"method":"GET","route":"/api/v1/transactions","status":200}
+{"method":"GET","route":"/api/v1/categories","status":304}
+{"method":"GET","route":"/api/v1/categories","status":304}
+{"method":"GET","route":"/api/v1/accounts","status":200}
+{"method":"GET","route":"/api/v1/accounts/:accountId/summary","status":200}
+{"method":"GET","route":"/api/v1/categories","status":304}
+{"method":"GET","route":"/api/v1/transactions","status":200}
+{"method":"GET","route":"/api/v1/categories","status":304}
