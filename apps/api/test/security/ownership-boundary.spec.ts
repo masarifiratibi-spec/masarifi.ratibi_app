@@ -32,6 +32,7 @@ const identityOwned = {
   tables: new Set([
     'public.profiles',
     'public.user_preferences',
+    'private.profile_photos',
     'public.onboarding_progress',
     'public.user_devices',
     'public.push_tokens',
@@ -43,6 +44,9 @@ const identityOwned = {
     'PATCH /api/v1/me',
     'POST /api/v1/me/apple-deletion-grant',
     'GET /api/v1/me/preferences',
+    'GET /api/v1/me/photo',
+    'PUT /api/v1/me/photo',
+    'DELETE /api/v1/me/photo',
     'PUT /api/v1/me/preferences',
     'GET /api/v1/me/onboarding',
     'PUT /api/v1/me/onboarding',
@@ -207,11 +211,12 @@ describe('SPEC-BE-002 ownership boundary', () => {
     expect(new Set(endpoints)).toEqual(identityOwned.endpoints);
   });
 
-  it('owns only the six tables, two functions, one job, and five events in the register', () => {
+  it('owns only the seven tables, two functions, one job, and five events in the register', () => {
     expect(identityOwned.tables).toEqual(
       new Set([
         'public.profiles',
         'public.user_preferences',
+        'private.profile_photos',
         'public.onboarding_progress',
         'public.user_devices',
         'public.push_tokens',
