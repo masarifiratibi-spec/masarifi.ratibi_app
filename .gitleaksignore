@@ -154,3 +154,9 @@ ecfba4d7de40555c122bd3b5e53e7e7fd71f6294:apps/mobile/google-services.json:gcp-ap
 # Same reviewed Clerk publishable value in immutable approved Apple profile snapshots.
 f28b8c76d4c7349bd69f10d9917daa44efb5fe37:scripts/integration/fixtures/approved-ios-build-profiles.json:generic-api-key:14
 f28b8c76d4c7349bd69f10d9917daa44efb5fe37:scripts/integration/fixtures/approved-ios-build-profiles.json:generic-api-key:32
+# Reviewed isolated testing public client configuration only; no private key material.
+# Firebase Android project/app key and matching Clerk pk_test publishable keys.
+92d12223316317455fd1daf235d98b611a62b7b0:apps/mobile/google-services.testing.json:gcp-api-key:18
+92d12223316317455fd1daf235d98b611a62b7b0:apps/mobile/eas.json:generic-api-key:146
+92d12223316317455fd1daf235d98b611a62b7b0:docker/testing/admin.Dockerfile:generic-api-key:15
+
