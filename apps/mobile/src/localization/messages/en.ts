@@ -1836,6 +1836,7 @@ const en = {
   'planning.salary.todayLabel': 'Today',
   'planning.salary.todaySpent': 'Spent {{spent}} of {{limit}}',
   'planning.salary.todayHelp': 'Set at the start of the day and fixed until it ends.',
+  'planning.salary.todayLimitHelp': 'Today’s limit is set at the start of the day and stays fixed until it ends.',
   'planning.salary.todayOver': '{{amount}} over today’s limit',
   'planning.salary.spentToday': 'Spent today',
   'planning.salary.suggestedFromNow': 'Suggested daily from now',

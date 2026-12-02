@@ -1771,6 +1771,7 @@ const ar: MessageCatalog = {
   'planning.salary.todayLabel': 'اليوم',
   'planning.salary.todaySpent': 'صرفت {{spent}} من {{limit}}',
   'planning.salary.todayHelp': 'يتحدد أول اليوم ويبقى ثابت لآخره.',
+  'planning.salary.todayLimitHelp': 'حد اليوم يُحسب في بدايته ويبقى ثابتًا حتى نهايته.',
   'planning.salary.todayOver': 'تعدّيت حد اليوم بـ {{amount}}',
   'planning.salary.spentToday': 'صرفت اليوم',
   'planning.salary.suggestedFromNow': 'المقترح يوميًا من الآن',

@@ -169,15 +169,16 @@ export function SalaryCycleForecastCard({
       <View
         style={[
           styles.tag,
-          simulation
-            ? { borderWidth: 1, borderColor: tint }
-            : { backgroundColor: colors.surfaces.inset }
+          {
+            borderColor: tint,
+            borderStyle: simulation ? 'solid' : 'dashed'
+          }
         ]}
       >
-        <StyledText
-          variant="caption"
-          style={[styles.tagText, { color: simulation ? tint : colors.content.secondary }]}
-        >
+        {simulation ? null : (
+          <View style={[styles.hollowDot, { borderColor: tint }]} />
+        )}
+        <StyledText variant="caption" style={[styles.tagText, { color: tint }]}>
           {translate(
             simulation
               ? 'planning.forecast.simulationTag'
@@ -185,21 +186,6 @@ export function SalaryCycleForecastCard({
           )}
         </StyledText>
       </View>
-    );
-  }
-
-  function footerAction(label: string, onPress: () => void) {
-    return (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        onPress={onPress}
-        style={({ pressed }) => [styles.footerAction, pressed && { backgroundColor: colors.surfaces.inset }]}
-      >
-        <StyledText variant="subtitle" style={[styles.footerText, { color: colors.primary }]}>
-          {label}
-        </StyledText>
-      </Pressable>
     );
   }
 
@@ -700,16 +686,12 @@ export function SalaryCycleForecastCard({
   return (
     <SurfaceCard
       accessibilityLabel={translate('planning.forecast.cardLabel')}
-      style={[styles.card, layoutDirection, { borderColor: colors.borders.subtle }]}
+      style={[
+        styles.card,
+        layoutDirection,
+        { borderColor: tone ? colors.status[tone] : colors.borders.default }
+      ]}
     >
-      {tone && !stale ? (
-        <View
-          pointerEvents="none"
-          accessible={false}
-          importantForAccessibility="no-hide-descendants"
-          style={[styles.stripe, { backgroundColor: colors.status[tone] }]}
-        />
-      ) : null}
       <View style={[styles.spread, layoutDirection]}>
         <StyledText
           variant="subtitle"
@@ -807,13 +789,20 @@ export function SalaryCycleForecastCard({
               {translate('planning.forecast.reason.opening-unavailable')}
             </StyledText>
           ) : null}
-          <View style={[styles.footer, layoutDirection, { borderTopColor: colors.borders.subtle }]}>
-            {footerAction(translate('planning.forecast.details'), () => setStage('details'))}
+          <View style={[styles.actions, layoutDirection]}>
+            <ActionButton
+              label={translate('planning.forecast.details')}
+              variant="quiet"
+              style={styles.action}
+              onPress={() => setStage('details')}
+            />
             {simulationAvailable ? (
-              <>
-                <View style={[styles.footerDivider, { backgroundColor: colors.borders.subtle }]} />
-                {footerAction(translate('planning.forecast.tryReduction'), startSimulation)}
-              </>
+              <ActionButton
+                label={translate('planning.forecast.tryReduction')}
+                variant="quiet"
+                style={styles.action}
+                onPress={startSimulation}
+              />
             ) : null}
           </View>
         </>
@@ -825,26 +814,10 @@ export function SalaryCycleForecastCard({
 const styles = StyleSheet.create({
   card: {
     gap: spacing.md,
-    borderWidth: 1,
-    borderRadius: radius.card,
-    overflow: 'hidden'
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderRadius: radius.card
   },
-  stripe: { position: 'absolute', top: 0, start: 0, end: 0, height: 4 },
-  footer: {
-    flexDirection: 'row',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    marginHorizontal: -16,
-    marginBottom: -16
-  },
-  footerAction: {
-    flex: 1,
-    minHeight: 52,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.sm
-  },
-  footerDivider: { width: StyleSheet.hairlineWidth, alignSelf: 'stretch', marginVertical: spacing.md },
-  footerText: { fontWeight: '600', textAlign: 'center' },
   page: { gap: spacing.lg },
   headGroup: { gap: spacing.sm },
   paper: { paddingVertical: 0, paddingHorizontal: 0, overflow: 'hidden' },
@@ -860,6 +833,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     alignSelf: 'flex-start',
     borderRadius: radius.pill,
+    borderWidth: 1.5,
     flexDirection: 'row',
     gap: spacing.xs,
     minHeight: 26,

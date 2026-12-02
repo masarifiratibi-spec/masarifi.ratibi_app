@@ -10,7 +10,7 @@ import { financialPlanningService } from '@/services/financial-planning-service'
 import { useAppShellStore } from '@/state/app-shell';
 import { AppState, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import Svg, { Ellipse } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { StateView } from '@/design-system/components/feedback/StateView';
@@ -531,14 +531,31 @@ function CycleStrip({ direction, dayLabel, nextLabel, progress, start, end }: {
 }
 
 function HeroArcs({ direction }: { direction: 'ltr' | 'rtl' }) {
+  const { colors } = useTheme();
+  const dark = colors.surfaces.financialHero === colorTokens.teal['950'];
+  const stops = dark
+    ? [colorTokens.teal['950'], colorTokens.teal['900'], colorTokens.teal['800']]
+    : [colorTokens.teal['900'], colorTokens.teal['700'], colorTokens.teal['600']];
+  const cx = direction === 'rtl' ? 50 : 310;
   return (
-    <Svg pointerEvents="none" accessible={false} viewBox="0 0 360 170" preserveAspectRatio="xMidYMid slice"
-      height="100%" width="100%" style={StyleSheet.absoluteFillObject}>
-      {[37, 52, 69, 87, 106, 126, 147, 169].map(radius => (
-        <Ellipse key={radius} cx={direction === 'rtl' ? 0 : 360} cy={0}
-          rx={radius} ry={radius * 0.94} fill="none" stroke={colorTokens.effects.glassBorder} strokeWidth={1} />
-      ))}
-    </Svg>
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} importantForAccessibility="no-hide-descendants">
+      <Svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" style={StyleSheet.absoluteFill}>
+        <Defs>
+          <LinearGradient id="salaryHeroGradient" x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0" stopColor={stops[0]} />
+            <Stop offset="0.62" stopColor={stops[1]} />
+            <Stop offset="1" stopColor={stops[2]} />
+          </LinearGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100" height="100" fill="url(#salaryHeroGradient)" />
+      </Svg>
+      <Svg width="100%" height="100%" viewBox="0 0 360 220" preserveAspectRatio="xMidYMid slice" style={StyleSheet.absoluteFill}>
+        {[40, 62, 86, 112, 140, 170].map((radius, index) => (
+          <Circle key={radius} cx={cx} cy={20} r={radius} fill="none"
+            stroke="#FFFFFF" strokeOpacity={0.09 - index * 0.012} strokeWidth={1} />
+        ))}
+      </Svg>
+    </View>
   );
 }
 
@@ -551,6 +568,38 @@ function ActualTag({ label }: { label: string }) {
   );
 }
 
+/** Large amount with a smaller currency code, as in the design. */
+function HeroAmount({ text, direction }: { text: string; direction: 'ltr' | 'rtl' }) {
+  const match = /^(.*\d)\s+([A-Z]{3})$/u.exec(text);
+  return (
+    <StyledText variant="amount" style={[salaryTextStyle(direction), styles.heroAmount]}>
+      {match ? match[1] : text}
+      {match ? <StyledText style={styles.heroCurrency}>{` ${match[2]}`}</StyledText> : null}
+    </StyledText>
+  );
+}
+
+/** Renders a template sentence with its amounts in bold white. */
+function EmphasisedSentence({ template, values, direction }: {
+  template: string;
+  values: Record<string, string>;
+  direction: 'ltr' | 'rtl';
+}) {
+  const parts = template.split(/(\{\{[a-z]+\}\})/u).filter(Boolean);
+  return (
+    <StyledText style={[salaryTextStyle(direction), styles.heroCaption, styles.shrink]}>
+      {parts.map((part, index) => {
+        const key = /^\{\{([a-z]+)\}\}$/u.exec(part)?.[1];
+        return key && values[key] !== undefined ? (
+          <StyledText key={index} style={styles.heroStrong}>{values[key]}</StyledText>
+        ) : (
+          part
+        );
+      })}
+    </StyledText>
+  );
+}
+
 function ConfirmedHero({ direction, amount, today, daily }: {
   direction: 'ltr' | 'rtl';
   amount: string;
@@ -559,6 +608,7 @@ function ConfirmedHero({ direction, amount, today, daily }: {
 }) {
   const { colors } = useTheme();
   const textStyle = salaryTextStyle(direction);
+  const locale = currentLocale();
   return (
     <View
       style={[styles.hero, { backgroundColor: colors.surfaces.financialHero }]}
@@ -569,24 +619,27 @@ function ConfirmedHero({ direction, amount, today, daily }: {
         <StyledText style={[textStyle, styles.heroCaption]}>{translate('planning.forecast.available')}</StyledText>
         <ActualTag label={translate('planning.salary.actualTag')} />
       </View>
-      <StyledText variant="amount" style={[textStyle, styles.heroAmount]}>{amount}</StyledText>
+      <HeroAmount text={amount} direction={direction} />
+      <StyledText variant="caption" style={[textStyle, styles.heroCaption]}>{overviewCopy[locale].availableBasis}</StyledText>
       <View style={styles.heroDivider} />
       {today ? (
         <View style={styles.today}>
-          <View style={[styles.stripRow, layoutDirectionStyle(direction)]}>
-            <StyledText variant="subtitle" style={[textStyle, styles.heroValue]}>{translate('planning.salary.todayLabel')}</StyledText>
-            <StyledText style={[textStyle, styles.heroCaption]}>
-              {translateDynamic('planning.salary.todaySpent', { spent: today.spent, limit: today.limit })}
-            </StyledText>
+          <View style={[styles.todayRow, layoutDirectionStyle(direction)]}>
+            <StyledText variant="subtitle" style={[textStyle, styles.todayLabel]}>{translate('planning.salary.todayLabel')}</StyledText>
+            <EmphasisedSentence
+              direction={direction}
+              template={translate('planning.salary.todaySpent')}
+              values={{ spent: today.spent, limit: today.limit }}
+            />
           </View>
           <View style={[styles.meter, layoutDirectionStyle(direction)]} importantForAccessibility="no" accessibilityElementsHidden>
             <View style={[styles.meterFill, { width: `${today.fraction * 100}%` }]} />
           </View>
-          {today.over ? (
-            <StyledText variant="caption" style={[textStyle, styles.heroCaption]}>
-              {translateDynamic('planning.salary.todayOver', { amount: today.over })}
-            </StyledText>
-          ) : null}
+          <StyledText variant="caption" style={[textStyle, styles.heroCaption]}>
+            {today.over
+              ? translateDynamic('planning.salary.todayOver', { amount: today.over })
+              : translate('planning.salary.todayLimitHelp')}
+          </StyledText>
         </View>
       ) : (
         <View style={[styles.stripRow, layoutDirectionStyle(direction)]}>
@@ -709,16 +762,20 @@ const styles = StyleSheet.create({
   stripRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
   stripTrack: { height: 6, borderRadius: 4, overflow: 'hidden', flexDirection: 'row' },
   stripFill: { height: '100%', borderRadius: 4 },
-  hero: { borderRadius: 22, gap: spacing.xs, overflow: 'hidden', padding: spacing.xl - 4 },
+  hero: { borderRadius: 22, gap: 6, overflow: 'hidden', paddingVertical: 18, paddingHorizontal: 20 },
   heroCaption: { color: colorTokens.teal[100] },
   heroValue: { color: colorTokens.surface.white, flexShrink: 1 },
-  heroAmount: { color: colorTokens.surface.white, fontSize: 40, lineHeight: 50, fontVariant: ['tabular-nums'] },
-  heroDivider: { height: StyleSheet.hairlineWidth, backgroundColor: colorTokens.effects.glassBorder, marginVertical: spacing.sm },
+  heroAmount: { color: colorTokens.surface.white, fontSize: 40, lineHeight: 48, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  heroCurrency: { color: colorTokens.surface.white, fontSize: 24, fontWeight: '500', opacity: 0.85 },
+  heroStrong: { color: colorTokens.surface.white, fontWeight: '700', fontSize: 16 },
+  todayRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: spacing.sm },
+  todayLabel: { color: colorTokens.surface.white, fontWeight: '600' },
+  heroDivider: { height: 1, backgroundColor: 'rgba(255,255,255,0.14)', marginVertical: spacing.sm },
   actualTag: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, borderRadius: 999, minHeight: 26, paddingHorizontal: spacing.sm + 2, backgroundColor: colorTokens.effects.glassStrong },
   actualDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colorTokens.surface.white },
   actualTagText: { color: colorTokens.surface.white, fontWeight: '600' },
   today: { gap: spacing.sm },
-  meter: { height: 8, borderRadius: 4, backgroundColor: colorTokens.effects.glassStrong, overflow: 'hidden', flexDirection: 'row' },
+  meter: { height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.16)', overflow: 'hidden', flexDirection: 'row' },
   meterFill: { height: '100%', backgroundColor: colorTokens.bronze[300], borderRadius: 4 },
   androidLeading: { textAlign: 'left' },
   daily: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, marginTop: spacing.xs },
