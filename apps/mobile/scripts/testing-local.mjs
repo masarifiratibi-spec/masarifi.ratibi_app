@@ -37,7 +37,11 @@ const env = {
 validateClientBuildEnvironment(env);
 const child = spawn(
   process.execPath,
-  [require.resolve('expo/bin/cli'), ...commands[command]],
+  [
+    ...(command === 'start' ? ['--dns-result-order=ipv4first'] : []),
+    require.resolve('expo/bin/cli'),
+    ...commands[command]
+  ],
   {
     cwd: fileURLToPath(new URL('..', import.meta.url)),
     env,
