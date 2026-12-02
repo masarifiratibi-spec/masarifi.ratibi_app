@@ -1,0 +1,19 @@
+{
+  "receivedAt": "2026-12-02T06:16:17.792Z",
+  "httpStatus": 200,
+  "requestId": "84fa4bc1-e8ed-48f0-8cf2-9911f41f0940",
+  "forecast": {
+    "unavailableReason": null,
+    "calculatedAt": "2026-12-02T09:16:17.770158+03:00",
+    "currencyCode": "SAR",
+    "forecastMinor": 60000,
+    "paceMinor": 18000,
+    "remainingDays": 10,
+    "completedDays": 3,
+    "openingThresholdMinor": 24000,
+    "status": "green",
+    "availableMinor": 240000,
+    "todaySpendingMinor": 0,
+    "paceNumeratorMinor": 54000
+  }
+}

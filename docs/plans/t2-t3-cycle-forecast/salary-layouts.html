@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>مصاريفي · تصاميم دورة الراتب</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#ebeee8;color:#18372e;font:16px/1.6 Tahoma,Arial,sans-serif}main{max-width:1520px;margin:auto;padding:22px}h1,h2,h3,p{margin:0}h1{font-size:26px}h2{font-size:18px}header{display:flex;align-items:end;justify-content:space-between;gap:15px;flex-wrap:wrap;margin-bottom:20px}.tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.tools label{font-size:13px;font-weight:700}select,button{font:inherit;color:inherit}select{background:#fff;border:1px solid #a9b7ac;border-radius:8px;padding:7px}
+#grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px;align-items:start}.choice{margin-bottom:8px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}.choice small{color:#426349}.phone{container-type:inline-size;background:#f8faf5;border:1px solid #c8d3c6;border-radius:22px;overflow:hidden;min-height:620px}.inside{padding:16px}.bar{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #dae1d8;padding:14px 17px;font-weight:700}.bar span{font-size:12px;color:#476254}.label{font-size:.83em;color:#456050}.hero,.panel,.paper{padding:16px;border-radius:15px;margin-bottom:12px;background:white;border:1px solid #d7e0d5}.hero{background:#174936;color:white;border:0}.hero .label{color:#e4eee2}.amount{display:block;font-size:2.1em;line-height:1.25;font-weight:700;margin:6px 0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.unit{font-size:.42em;font-weight:400}.status{display:inline-flex;align-items:center;gap:6px;font-size:.82em;font-weight:bold;color:#194c35;background:#e0f3df;padding:3px 9px;border-radius:6px}.yellow{color:#67420b;background:#ffebc0}.red{color:#852a30;background:#ffe2df}.neutral{color:#45524c;background:#e7ece7}.row{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:7px 0}.row+.row{border-top:1px solid #e3e9e0}.row span{color:#4c6155;font-size:.85em}.row b{font-size:.93em;white-space:normal}.mini{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tile{padding:9px 0}.tile b,.tile span{display:block}.tile span{font-size:.8em;color:#52685b}.section{font-size:.96em;margin:12px 0 5px}.period{font-size:.8em;color:#52685b;margin:0 0 10px}.daily{background:#e6eee2;border-color:#c8dac6}.daily .amount{color:#284b36}.receipt{border-top:2px dashed #b7c6b7;padding-top:12px;margin-top:8px}.line{border-inline-start:2px solid #bccdbb;padding-inline-start:14px;margin-inline-start:5px}.step{position:relative;padding:0 0 15px}.step:before{content:'';position:absolute;inset-inline-start:-20px;top:9px;width:9px;height:9px;border-radius:100%;background:#477a5e}.step:last-child{padding:0}.step:last-child:before{background:#133d2c}details{font-size:.88em;margin-top:8px}summary{cursor:pointer;padding:7px 0;color:#244e37;font-weight:bold;min-height:40px}.hero summary{color:white}.hero details p{color:#e6f2e7}details p{font-size:.95em}.actions{display:flex;justify-content:space-between;gap:6px;align-items:center;border-top:1px solid #d5ded2;padding-top:8px;font-size:.83em;color:#405d49}.actions summary{font-weight:normal}.small{font-size:.85em;color:#506454}.empty{font-size:1.12em;line-height:1.55}.solo #grid{grid-template-columns:minmax(0,var(--w,390px));justify-content:center}.big .inside,.big .bar{font-size:21px}
+@container(max-width:300px){.inside{padding:10px}.row{flex-wrap:wrap;gap:3px 7px}.mini{grid-template-columns:1fr}.actions{flex-wrap:wrap}}
+@media(max-width:1100px){#grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:640px){main{padding:12px}#grid{grid-template-columns:minmax(0,1fr)}.phone{min-height:0}header{align-items:start}.choice{margin-top:6px}}
+</style>
+<main><header><div><h1>دورة الراتب</h1><p>مقارنة أربعة تصاميم لشاشة الراتب</p></div><div class="tools">
+<label>التصميم <select id="design"><option value="all">الأربعة معًا</option><option value="0">١ · نظرة واحدة</option><option value="1">٢ · المتاح اليوم</option><option value="2">٣ · تفاصيل الحساب</option><option value="3">٤ · مسار الدورة</option></select></label>
+<label>الحالة <select id="state"><option>بداية اليوم</option><option>بعد صرف ١٠٠</option><option>استرداد معلّق</option><option>استرداد مؤكّد</option><option>سجل يومين</option></select></label>
+<label>العرض <select id="width"><option value="390">عادي</option><option value="320">موبايل صغير</option></select></label>
+<label><input id="large" type="checkbox"> تكبير الخط</label></div></header><div id="grid"></div></main>
+<script>
+const cases=[
+ {income:2940,spent:540,available:2400,daily:240,pace:180,forecast:600,left:180},
+ {income:2940,spent:640,available:2300,daily:230,pace:180,forecast:600,left:80},
+ {income:3180,spent:780,available:2400,daily:240,pace:260,forecast:-200,left:260},
+ {income:3180,spent:480,available:2700,daily:270,pace:260,forecast:100,left:260},
+ {income:2760,spent:360,available:2400,daily:240,pace:null,forecast:null,left:null}
+];
+const names=['نظرة واحدة','المتاح اليوم','تفاصيل الحساب','مسار الدورة'];
+const nums=['١','٢','٣','٤'];
+const money=n=>'<bdi dir="ltr">'+new Intl.NumberFormat('en-US').format(n)+'</bdi> <small>ر.س</small>';
+const val=n=>'<strong class="amount"><bdi dir="ltr">'+new Intl.NumberFormat('en-US').format(n)+'</bdi> <span class="unit">ر.س</span></strong>';
+const row=(a,b)=>'<div class="row"><span>'+a+'</span><b>'+b+'</b></div>';
+const tile=(a,b)=>'<div class="tile"><span>'+a+'</span><b>'+b+'</b></div>';
+function render(){
+ const c=cases[state.selectedIndex], f=c.forecast, warm=f===null;
+ const status=warm?'':f<0?'<span class="status red">! عجز متوقّع</span>':f<240?'<span class="status yellow">△ الهامش قليل</span>':'<span class="status">✓ ماشي على الخطة</span>';
+ const prediction='<div class="label">المتوقع قبل الراتب القادم</div>'+(warm?'<strong class="amount empty">بانتظار اكتمال ٣ أيام</strong><p>اكتمل يومان من دورة الراتب.</p>':val(f))+status;
+ const explanation=warm?'':'<details><summary>كيف حُسب التوقّع؟</summary><p>متوسط الصرف '+money(c.pace)+' خلال ٣ أيام مكتملة. نقدّر '+money(c.left)+' لبقية اليوم، ثم ٩ أيام بمتوسط '+money(c.pace)+'. هامش الحالة عند بداية اليوم '+money(240)+'.</p></details>';
+ const basic=row('المتاح لباقي الدورة',money(c.available))+row('المقترح اليومي',money(c.daily));
+ const cycle=row('دخل الدورة',money(c.income))+row('صافي المصروف',money(c.spent))+row('محجوز للالتزامات',money(0));
+ const footer='<div class="actions"><span>✓ تم استلام الراتب</span><details><summary>إعدادات الراتب</summary><p>موعد الراتب القادم ١٢ ديسمبر</p></details></div>';
+ const budget='<div class="panel"><div class="mini">'+tile('المتاح للدورة',money(c.available))+tile('المقترح اليومي',money(c.daily))+'</div></div>';
+ const details='<details class="panel"><summary>تفاصيل الدورة</summary>'+cycle+'</details>';
+ const templates=[
+ '<section class="hero">'+prediction+explanation+'</section>'+budget+details,
+ '<section class="panel daily"><div class="label">المقترح اليومي</div>'+val(c.daily)+row('المتاح للدورة',money(c.available))+'</section><section class="panel">'+prediction+explanation+'</section>'+details,
+ '<section class="paper"><h3 class="section">حساب الدورة</h3>'+cycle+basic+(!warm?row('الصرف المتوقع حتى الراتب',money(c.available-f)):'')+'<div class="receipt">'+prediction+'</div>'+explanation+'</section>',
+ '<section class="paper"><div class="line"><div class="step"><div class="label">عند استلام الراتب</div><b>دخل الدورة · '+money(c.income)+'</b></div><div class="step"><div class="label">اليوم · ٢ ديسمبر</div>'+basic+'</div><div class="step"><div class="label">١٢ ديسمبر</div>'+prediction+explanation+'</div></div></section>'+details
+ ];
+ const narrow=width.value==='320';document.body.classList.toggle('big',large.checked);
+ document.body.classList.toggle('solo',design.value!=='all');document.body.style.setProperty('--w',width.value+'px');
+ grid.innerHTML=templates.map((t,i)=>(design.value==='all'||+design.value===i)?'<article style="width:100%;max-width:'+(narrow?'320px':'100%')+';margin-inline:auto"><div class="choice"><h2>'+nums[i]+' · '+names[i]+'</h2>'+(i===0?'<small>الترشيح</small>':'')+'</div><div class="phone"><div class="bar">دورة الراتب <span>باقي ١٠ أيام</span></div><div class="inside"><p class="period">الراتب القادم · ١٢ ديسمبر</p>'+t+footer+'</div></div></article>':'').join('');
+}
+const design=document.querySelector('#design'),state=document.querySelector('#state'),width=document.querySelector('#width'),large=document.querySelector('#large'),grid=document.querySelector('#grid');
+document.querySelectorAll('select,input').forEach(el=>el.addEventListener('change',render));render();
+</script></html>

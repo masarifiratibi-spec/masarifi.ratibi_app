@@ -6,6 +6,10 @@ import {
   useSalaryOverview
 } from './financial-planning-queries';
 import { financialPlanningService } from '@/services/financial-planning-service';
+import { HttpError } from '@/services/live/http-client';
+import { deriveSalaryCycle } from '@/domain/financial-planning';
+import { fixtureSalaryProfile } from '@/test-utils/financial-planning-fixtures';
+import { referenceCycleForecast } from '@/test-utils/cycle-forecast-fixture';
 import { createLiveFinancialPlanningService } from '@/services/live/financial-planning-service';
 import {
   registerLiveClerkBridge,
@@ -96,6 +100,36 @@ it('shares one summary across salary and two currency projections', async () => 
       value: { currencyCode: 'USD', minorUnits: 0 }
     });
     expect(request).toHaveBeenCalledTimes(1);
+  } finally {
+    view.unmount();
+    client.clear();
+  }
+});
+
+
+it('uses the saved owner salary forecast after a transport failure without a native offline probe', async () => {
+  const today = '2026-10-17';
+  const timeZone = 'Asia/Riyadh';
+  const cachedSalary = {
+    ...deriveSalaryCycle({ profile: fixtureSalaryProfile, receipts: [], transactions: [], today, timeZone }),
+    dataState: 'offline',
+    cycleForecast: { ...referenceCycleForecast, status: null }
+  };
+  const summary = jest.fn().mockRejectedValue(new HttpError('provider_unavailable', 0, undefined, undefined, 'network'));
+  const saved = jest.fn().mockResolvedValue(cachedSalary);
+  Object.assign(financialPlanningService, {
+    getPlanningSnapshot: summary,
+    getSalaryOverview: saved
+  });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = renderHook(() => useSalaryOverview(today, timeZone), {
+    wrapper: ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    )
+  });
+  try {
+    await waitFor(() => expect(view.result.current.data).toEqual(cachedSalary));
+    expect(saved).toHaveBeenCalledWith({ today, timeZone, cachedOnly: true }, expect.any(Object));
   } finally {
     view.unmount();
     client.clear();

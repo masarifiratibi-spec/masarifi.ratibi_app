@@ -274,3 +274,33 @@ results remain explicit pending because push is prohibited.
 | Violation | Why Required | Approved By | Follow-up |
 |---|---|---|---|
 | None | N/A | N/A | N/A |
+
+## T2/T3 forecast implementation
+
+The owner opt-in runs in a repeatable-read snapshot, retains legacy response shape
+otherwise, and uses a common SQL projection for both live and midnight inputs.
+`private.read_cycle_forecast` is the only new API-executable function. It checks
+active owner identity and denies elevated Admin actors. The result is bounded to
+one cycle with at most 366 remaining days, a 370-day receipt lookup, existing
+owner/occurred-at ledger and planning indexes and exact numeric intermediates.
+No forecast payload or journal values belong in application logs.
+
+Migration `20261202120000_cycle_forecast_opening.sql` creates two SPEC-BE-007
+private evidence tables and captures only monetary and scope fields required to
+reconstruct opening state. Row triggers on ledger and planning inputs write
+before-images within the existing source transaction. They preserve ledger source
+ownership and command behavior. Direct API and worker access to evidence is denied;
+the history follows source removal during reset or erasure. A singleton start
+stamp guards rollout: no opening colour on the rollout day without complete evidence.
+Deploy the additive migration before the new API. Roll back the API independently;
+retain the opening history and roll forward if the migration requires correction.
+
+Cross-artifact check covers date and currency scope, actual receipt basis,
+first partial day, reason codes and callable boundaries in the spec, OpenAPI
+operation, mobile mapping and fixture plan.
+
+The journal orders source changes by the database event time recorded inside each
+write transaction. Existing PostgreSQL settings do not expose historical commit
+wall-clock time. A source write that records a change before local midnight but
+commits after midnight can therefore be attributed to the previous day once
+visible. This narrow interval is outside the qualified opening evidence.

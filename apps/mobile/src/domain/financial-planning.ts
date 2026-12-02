@@ -1,3 +1,4 @@
+import type { CycleForecast } from './cycle-forecast';
 import { z } from 'zod';
 import { resolveEffectiveTimeZone } from './effective-time-zone';
 
@@ -75,6 +76,7 @@ export interface SalaryReceiptLink extends RecordMetadata {
 }
 
 export interface SalaryCycle {
+  cycleForecast?: CycleForecast;
   profileId: string | null;
   startReceiptId: string | null;
   startDate: LocalDate | null;

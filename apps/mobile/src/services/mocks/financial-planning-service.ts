@@ -1,3 +1,4 @@
+import { deriveDemoSalaryOverview } from './demo-cycle-forecast';
 import { Platform } from 'react-native';
 import { getCurrencyMinorUnitScale } from '@/domain/currencies';
 import {
@@ -81,6 +82,7 @@ export function createMockFinancialPlanningService(
     now?: () => number;
     registerForReset?: boolean;
     providerKind?: CapabilityProviderKind;
+    useDemoForecast?: boolean;
   } = {}
 ): CapabilityProviderHandle<FinancialPlanningService> {
   let hydration: Promise<void> | null = null;
@@ -133,13 +135,17 @@ export function createMockFinancialPlanningService(
       await ensureReady();
       const transactions = await readTransactions();
       const timeZone = resolvePlanningTimeZone(input.timeZone);
-      const salary = deriveSalaryCycle({
-        profile: repository.activeSalaryProfile(),
+      const profile = repository.activeSalaryProfile();
+      const salaryInputs = {
+        profile,
         receipts: repository.listSalaryReceipts(),
         transactions,
         today: input.today,
         timeZone
-      });
+      };
+      const salary = profile && options.useDemoForecast
+        ? deriveDemoSalaryOverview({ ...salaryInputs, profile, repository, asOf: now() })
+        : deriveSalaryCycle(salaryInputs);
       const budget = repository
         .listBudgets()
         .filter((item) => item.status !== 'deleted')
@@ -198,6 +204,10 @@ export function createMockFinancialPlanningService(
       const profile = repository.activeSalaryProfile();
       const receipts = repository.listSalaryReceipts();
       const transactions = await readTransactions();
+      if (profile && options.useDemoForecast) {
+        return deriveDemoSalaryOverview({ repository, profile, receipts, transactions,
+          today: input.today, asOf: now(), timeZone });
+      }
       let obligationsReserved = 0;
       if (profile) {
         const obligations = repository.listObligations();
@@ -910,7 +920,7 @@ export function createProductionFinancialPlanningService(
           5_000
         )
       ).items,
-    { registerForReset: true, providerKind: 'live' }
+    { registerForReset: true, providerKind: 'live', useDemoForecast: demoMode }
   );
 }
 

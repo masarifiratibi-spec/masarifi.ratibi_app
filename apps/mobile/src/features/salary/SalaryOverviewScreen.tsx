@@ -1,31 +1,28 @@
 import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
 import { StyledText } from '@/components/StyledText';
 import { hasReadableSnapshot } from '@/services/read-snapshot';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useMonthlySalaryPlan } from '@/features/financial-planning/financial-planning-queries';
 import { readMonthlyPlan, postMonthlyIncome } from './monthly-salary-plan';
 import { invalidateCoreFinanceScopes } from '@/features/core-finance/core-finance-queries';
 import { financialPlanningService } from '@/services/financial-planning-service';
 import { useAppShellStore } from '@/state/app-shell';
-import { PixelRatio, StyleSheet, Text, View } from 'react-native';
+import { AppState, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import Svg, {
-  Circle,
-  Defs,
-  LinearGradient,
-  Rect,
-  Stop
-} from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { StateView } from '@/design-system/components/feedback/StateView';
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
 import { DesignIcon } from '@/design-system/icons';
-import { colorTokens, elevation, spacing } from '@/design-system/tokens';
+import { colorTokens, spacing } from '@/design-system/tokens';
 import type { Calculation } from '@/domain/financial-planning';
+import { useZonedToday } from '@/features/filters/useZonedToday';
+import { SalaryCycleForecastCard, type SalaryForecastStage } from './SalaryCycleForecastCard';
+import { layoutDirectionStyle, leadingTextStyle } from '@/design-system/direction';
 import type { MoneyValue } from '@/domain/core-finance';
-import { localDateInTimeZone } from '@/domain/financial-period';
+import { addLocalDays, localDateInTimeZone } from '@/domain/financial-period';
 import {
   PlanningScreen,
   PlanningState,
@@ -41,6 +38,7 @@ import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 import { formatMinorAmount } from '@/utils/format-financial-value';
 import { useSalaryOverview, useSalaryProfile } from './salary-queries';
+import { dayCount, inlineAmount } from './salary-text';
 
 /* ─── Helpers ─────────────────────────────────────────────────────────── */
 
@@ -72,12 +70,37 @@ function formatLocalDate(isoDate: string, locale: string): string {
   }).format(date);
 }
 
+function formatCycleDates(start: string, end: string, locale: string): string {
+  const formatter = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-u-nu-latn' : 'en-US', {
+    month: 'long',
+    day: 'numeric'
+  });
+  const startDate = new Date(`${start}T00:00:00`);
+  const endDate = new Date(`${end}T00:00:00`);
+  return typeof formatter.formatRange === 'function'
+    ? formatter.formatRange(startDate, endDate)
+    : [formatter.format(startDate), formatter.format(endDate)].join(' – ');
+}
+
+function openReceipt(receiptId: string) {
+  router.push({ pathname: '/salary/receipt/[receiptId]', params: { receiptId } });
+}
+
 /* ─── Screen ──────────────────────────────────────────────────────────── */
 
-export function SalaryOverviewScreen() {
+export function SalaryOverviewScreen({ details = false }: { details?: boolean } = {}) {
+  const [forecastStage, setForecastStage] = useState<SalaryForecastStage>('summary');
   const timeZone = usePreferenceStore((state) => state.timeZone);
-  const today = localDateInTimeZone(Date.now(), timeZone);
+  const today = useZonedToday(timeZone);
   const query = useSalaryOverview(today, timeZone);
+  const { refetch: refetchSalary } = query;
+  useEffect(() => {
+    const listener = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && localDateInTimeZone(Date.now(), timeZone) === today)
+        void refetchSalary({ cancelRefetch: false });
+    });
+    return () => listener.remove();
+  }, [refetchSalary, timeZone, today]);
   const profileQuery = useSalaryProfile(Boolean(query.data?.profileId));
   const profile = profileQuery.data;
   const owner = useAppShellStore(state => state.session?.userId ?? null);
@@ -105,63 +128,162 @@ export function SalaryOverviewScreen() {
       const income = existing ?? result?.value;
       if ((useAppShellStore.getState().session?.userId ?? null) !== owner) return;
       if (income?.syncStatus === 'pending') throw new Error('Income pending sync');
+      let receiptId: string | undefined;
       if (income && fresh.data.expected) {
         const linked = await financialPlanningService.getSalaryReceiptReview(income.id);
         if (!linked || linked.status === 'undone') {
-          await financialPlanningService.confirmSalaryReceipt({
+          const confirmation = await financialPlanningService.confirmSalaryReceipt({
             salaryProfileId: profile.id, transactionId: income.id, expectedOccurrenceDate: fresh.data.expected,
             receivedDate: localDateInTimeZone(income.occurredAt, timeZone), timeZone
           }, `salary-confirm:${profile.id}:${fresh.data.expected}`);
+          receiptId = confirmation.value.receipt.id;
+        } else {
+          receiptId = linked.id;
         }
       }
-      return result;
+      return { result, receiptId };
     },
-    onSuccess: async result => {
+    onSuccess: async outcome => {
       if ((useAppShellStore.getState().session?.userId ?? null) !== owner) return;
-      if (result) await invalidateCoreFinanceScopes(client, result.affectedScopes);
+      if (outcome?.result) await invalidateCoreFinanceScopes(client, outcome.result.affectedScopes);
       await Promise.all([plan.refetch(), query.refetch()]);
+      if (outcome?.receiptId && (useAppShellStore.getState().session?.userId ?? null) === owner) {
+        openReceipt(outcome.receiptId);
+      }
     },
     onError: () => { void plan.refetch(); }
   });
   const hideBalances = usePreferenceStore((state) => state.hideBalances);
-  const { revealed } = useSensitiveVisibility();
+  const { revealed, reveal, reset } = useSensitiveVisibility();
+  const toggleHideBalances = usePreferenceStore((state) => state.toggleHideBalances);
   const theme = useTheme();
   const storedDirection = usePreferenceStore((state) => state.direction);
   const locale = currentLocale();
   const direction = locale === 'ar' ? 'rtl' : storedDirection;
-  const largeText = PixelRatio.getFontScale() >= 1.25;
+  const hidden = hideBalances && !revealed;
 
   const cycle = query.data;
-  const data = monthly && cycle ? (plan.data ? { ...cycle, ...plan.data, profileId: profile.id } : undefined) : cycle;
-  const pending = !data && (query.isPending || (monthly && plan.isPending));
+  const forecast = cycle?.cycleForecast;
+  const useConfirmedCycle = Boolean(
+    cycle?.startReceiptId && (forecast?.remainingDays ?? 0) > 0 &&
+      forecast?.unavailableReason !== 'no-current-cycle'
+  );
+  const useMonthlyEstimate = monthly && !useConfirmedCycle && cycle?.dataState !== 'offline';
+  const labelMonthlyEstimate = useMonthlyEstimate && forecast !== undefined;
+  const data = useMonthlyEstimate && cycle
+    ? (plan.data ? { ...cycle, ...plan.data, profileId: profile.id } : undefined)
+    : cycle;
+  const forecastStale = query.isError || cycle?.dataState === 'offline' || cycle?.dataState === 'stale' ||
+    (forecast !== undefined && localDateInTimeZone(Date.parse(forecast.calculatedAt), timeZone) !== today);
+  const pending = !data && (query.isPending || (useMonthlyEstimate && plan.isPending));
   const needsSetup =
     data !== undefined && data.dataState !== 'offline' && !data.profileId;
   const offlineWithoutProfile = data?.dataState === 'offline' && !data.profileId;
-  const readFailed = !pending && (!hasReadableSnapshot(query) || (monthly && plan.isError && !plan.data) || (offlineWithoutProfile && query.isError));
+  const readFailed = !pending && (!hasReadableSnapshot(query) || (useMonthlyEstimate && plan.isError && !plan.data) || (offlineWithoutProfile && query.isError));
   const retryRead = () => {
     void query.refetch({ cancelRefetch: false });
     if (monthly) void plan.refetch({ cancelRefetch: false });
   };
   const money = (calc?: Calculation<MoneyValue>) =>
-    calc === undefined
-      ? '—'
-      : needsSetup
-        ? '0'
-        : formatMoney(calc, hideBalances, revealed);
+    calc ? formatMoney(calc, hideBalances, revealed) : '—';
+  const minorMoney = (minor: number, currencyCode: string) =>
+    hidden ? translate('planning.state.hidden') : formatMinorAmount(minor, currencyCode, locale);
   const nextSalaryDate = !data
     ? '—'
-    : needsSetup
-      ? '0'
-      : data.projectedNextSalaryDate
-        ? formatLocalDate(data.projectedNextSalaryDate, locale)
-        : translate('planning.conflict.valueUnavailable');
+    : data.projectedNextSalaryDate
+      ? formatLocalDate(data.projectedNextSalaryDate, locale)
+      : translate('planning.conflict.valueUnavailable');
+  const cycleDates = data?.startDate && data.projectedNextSalaryDate && data.startDate < data.projectedNextSalaryDate
+    ? formatCycleDates(data.startDate, addLocalDays(data.projectedNextSalaryDate, -1), locale)
+    : undefined;
+  const cycleLength = data?.startDate && data.projectedNextSalaryDate
+    ? daysBetween(data.startDate, data.projectedNextSalaryDate)
+    : null;
+  const cycleDay = cycleLength && data
+    ? Math.min(cycleLength, Math.max(1, cycleLength - data.daysRemaining + 1))
+    : null;
+  const rail = !hidden && useConfirmedCycle && data?.remaining.status === 'available' &&
+    data.income.status === 'available' && data.income.value.minorUnits > 0
+    ? Math.max(0, Math.min(1, data.remaining.value.minorUnits / data.income.value.minorUnits))
+    : null;
+  const forecastForDisplay = useConfirmedCycle || forecast?.forecastMinor === null ? forecast : undefined;
+  const showForecastStage = forecastStage !== 'summary' && !hidden &&
+    forecastForDisplay?.forecastMinor != null;
+  const forecastView = data?.profileId ? (
+    <SalaryCycleForecastCard
+      forecast={forecastForDisplay}
+      hidden={hidden}
+      stale={forecastStale}
+      direction={direction}
+      timeZone={timeZone}
+      stage={forecastStage}
+      onStageChange={setForecastStage}
+    />
+  ) : null;
+  const today_ = useConfirmedCycle && forecast && forecast.openingThresholdMinor !== null &&
+    forecast.todaySpendingMinor !== null && !forecastStale
+    ? {
+        spent: forecast.todaySpendingMinor,
+        limit: forecast.openingThresholdMinor,
+        currencyCode: forecast.currencyCode
+      }
+    : null;
+  const receiptId = data?.startReceiptId;
+  const settingsRow = (
+    <SalaryLink
+      direction={direction}
+      icon="settings"
+      label={translate('planning.salary.editSettings')}
+      subtitle={translate('planning.salary.settingsSubtitle')}
+      onPress={() => router.push('/salary/profile')}
+    />
+  );
+  const showReceiptConfirmation = data?.profileId && (!data.startReceiptId || !useConfirmedCycle);
+  const title = translate(details ? 'planning.salary.cycleDetails' : 'planning.salary.yourCycle');
+  const strip = useConfirmedCycle && data ? (
+    <CycleStrip
+      direction={direction}
+      dayLabel={details
+        ? (cycleDates ?? '—')
+        : cycleDay && cycleLength
+          ? translateDynamic('planning.salary.dayOfCycle', { day: cycleDay, total: cycleLength })
+          : (cycleDates ?? '—')}
+      nextLabel={translateDynamic('planning.salary.nextSalaryIn', {
+        date: data.projectedNextSalaryDate ? formatShortDate(data.projectedNextSalaryDate, locale) : nextSalaryDate,
+        days: dayCount(data.daysRemaining)
+      })}
+      progress={cycleDay && cycleLength ? (cycleDay - 1) / cycleLength : null}
+    />
+  ) : null;
 
   return (
     <PlanningScreen
-      titleKey="planning.salary.title"
+      key={showForecastStage ? 'forecast' : 'overview'}
+      titleKey={details ? 'planning.salary.cycleDetails' : 'planning.salary.title'}
       backgroundColor={theme.colors.surfaces.page}
       hideHeader
     >
+      {!showForecastStage ? (
+            <View style={[styles.row, styles.top, layoutDirectionStyle(direction)]}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={translate('common.back')}
+                onPress={() => router.canGoBack() ? router.back() : router.replace(details ? '/salary' : '/home')}
+                style={styles.topControl}
+              >
+                <DesignIcon name="back" direction={direction} decorative />
+              </Pressable>
+              <StyledText variant="subtitle">{translate(details ? 'planning.salary.cycleDetails' : 'planning.salary.title')}</StyledText>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={hidden ? overviewCopy[locale].showBalances : translate('a11y.hideBalances')}
+                style={styles.topControl}
+                onPress={hidden ? reveal : hideBalances ? reset : toggleHideBalances}
+              >
+                <DesignIcon name={hidden ? 'eyeSlash' : 'eye'} decorative />
+              </Pressable>
+            </View>
+          ) : null}
       {readFailed ? (
         <PlanningState state="error" onRetry={retryRead} />
       ) : offlineWithoutProfile ? (
@@ -172,7 +294,7 @@ export function SalaryOverviewScreen() {
           onAction={retryRead}
         />
       ) : (
-        <View style={styles.screenStack} accessibilityState={{ busy: pending }}>
+        <View style={[styles.screenStack, layoutDirectionStyle(direction)]} accessibilityState={{ busy: pending }}>
           {query.isError ? (
             <>
               <FinancialRefreshStatus query={query} />
@@ -185,476 +307,486 @@ export function SalaryOverviewScreen() {
             </>
           ) : null}
           {data?.dataState === 'offline' ? (
-            <StyledText variant="caption" accessibilityLiveRegion="polite">
-              {translate('planning.state.offlineRead')}
-            </StyledText>
+            <View style={[styles.banner, { backgroundColor: theme.colors.iconBadges.warning.background }]}>
+              <DesignIcon name="warning" size="xs" color={theme.colors.status.warning} decorative />
+              <StyledText variant="caption" accessibilityLiveRegion="polite" style={[salaryTextStyle(direction), styles.shrink, { color: theme.colors.status.warning }]}>
+                {translate('planning.state.offlineRead')}
+              </StyledText>
+            </View>
           ) : null}
-          <SalaryCycleHeader
-            direction={direction}
-            income={money(data?.income)}
-            remaining={money(data?.remaining)}
-            daily={money(data?.suggestedDaily)}
-            daysRemaining={
-              !data
-                ? '—'
-                : needsSetup
-                  ? '0'
-                  : translateDynamic('planning.salary.daysRemaining', {
-                      count: data.daysRemaining
-                    })
-            }
-            largeText={largeText}
-          />
-
-          {needsSetup ? (
-            <Text
-              style={[
-                styles.setupHint,
-                {
-                  color: theme.colors.content.secondary,
-                  writingDirection: direction
-                }
-              ]}
-            >
-              {translate('planning.salary.emptySubtitle')}
-            </Text>
-          ) : null}
-
-          <Text
-            style={[
-              styles.detailsTitle,
-              {
-                color: theme.colors.content.primary,
-                textAlign: 'left'
-              }
-            ]}
-          >
-            {translate('planning.salary.cycleDetails')}
-          </Text>
-
-          <SalaryDetailsCard
-            direction={direction}
-            spent={money(data?.expenses)}
-            reserved={money(data?.reservedObligations)}
-            nextSalaryDate={nextSalaryDate}
-          />
-
-          {monthly && plan.isError ? (
-            <PlanningState state="error" onRetry={() => { void plan.refetch(); }} />
-          ) : null}
-          {confirm.isError && !received ? <StyledText accessibilityRole="alert">{translate('planning.state.error')}</StyledText> : null}
-          <View style={[styles.salaryActions, { flexDirection: direction === 'rtl' ? 'row-reverse' : 'row' }]}>
-            {data?.profileId ? (
-              <ActionButton
-                label={translate(received ? 'planning.salary.received' : 'planning.salary.confirmReceipt')}
-                disabled={!profile || profileQuery.isError || (monthly && (received || !plan.data || plan.isError || profileQuery.isError || query.isError || data.dataState === 'offline'))}
-                loading={confirm.isPending}
-                onPress={() => monthly ? confirm.mutate() : router.push('/salary/receipt/select')}
-                variant="secondary"
-                style={styles.actionHalf}
+          {showForecastStage ? forecastView : needsSetup ? (
+            <>
+              <SalaryHeading title={overviewCopy[locale].setupHeading} direction={direction} />
+              <StyledText style={salaryTextStyle(direction)}>{translate('planning.salary.emptySubtitle')}</StyledText>
+              <SetupPreview direction={direction} />
+              <ActionButton label={translate('planning.salary.setup')} onPress={() => router.push('/salary/profile')} />
+            </>
+          ) : useConfirmedCycle && data && details ? (
+            <>
+              {strip}
+              <StyledText variant="caption" style={[salaryTextStyle(direction), styles.sectionTitle, { color: theme.colors.content.secondary }]}>
+                {translate('planning.salary.availableSource')}
+              </StyledText>
+              <SurfaceCard accessibilityLabel={translate('planning.salary.cycleDetails')} style={styles.groupCard}>
+                <DetailRow label={translate('planning.salary.cycleSalary')} value={money(data.income)} direction={direction} />
+                <DetailRow label={`− ${translate('planning.salary.spent')}`} value={money(data.expenses)} direction={direction} />
+                <DetailRow label={`− ${translate('planning.salary.reservedForObligations')}`} note={translate('planning.salary.reservedNote')} value={money(data.reservedObligations)} direction={direction} />
+                <DetailRow label={`= ${translate('planning.forecast.available')}`} value={money(data.remaining)} direction={direction} strong last />
+              </SurfaceCard>
+              <StyledText variant="caption" style={[salaryTextStyle(direction), styles.sectionTitle, { color: theme.colors.content.secondary }]}>
+                {translate('planning.salary.todayLabel')}
+              </StyledText>
+              <SurfaceCard style={styles.groupCard}>
+                {today_ ? (
+                  <>
+                    <DetailRow label={translate('planning.forecast.openingThreshold')} note={translate('planning.salary.todayHelp')} value={minorMoney(today_.limit, today_.currencyCode)} direction={direction} />
+                    <DetailRow label={translate('planning.salary.spentToday')} value={minorMoney(today_.spent, today_.currencyCode)} direction={direction} />
+                  </>
+                ) : null}
+                <DetailRow label={translate('planning.salary.suggestedFromNow')} note={translate('planning.salary.suggestedFromNowNote')} value={money(data.suggestedDaily)} direction={direction} last />
+              </SurfaceCard>
+              <View style={[styles.links, { backgroundColor: theme.colors.surfaces.card, borderColor: theme.colors.borders.subtle }]}>
+                {receiptId ? (
+                  <SalaryLink
+                    direction={direction}
+                    icon="receipt"
+                    label={overviewCopy[locale].receipt}
+                    subtitle={money(data.income)}
+                    onPress={() => openReceipt(receiptId)}
+                  />
+                ) : null}
+                {settingsRow}
+              </View>
+            </>
+          ) : useConfirmedCycle && data ? (
+            <>
+              {strip}
+              <ConfirmedHero
+                direction={direction}
+                amount={money(data.remaining)}
+                today={today_ ? {
+                  spent: inlineAmount(minorMoney(today_.spent, today_.currencyCode)),
+                  limit: inlineAmount(minorMoney(today_.limit, today_.currencyCode)),
+                  fraction: hidden || today_.limit <= 0 ? 0 : Math.min(1, today_.spent / today_.limit),
+                  over: !hidden && today_.spent > today_.limit
+                    ? inlineAmount(formatMinorAmount(today_.spent - today_.limit, today_.currencyCode, locale))
+                    : null
+                } : null}
+                daily={money(data.suggestedDaily)}
               />
-            ) : null}
-            <ActionButton
-              disabled={!data || confirm.isPending}
-              label={translate(needsSetup ? 'planning.salary.setup' : 'planning.salary.editSettings')}
-              onPress={() => router.push('/salary/profile')}
-              style={[styles.primaryAction, styles.actionHalf]}
-              labelStyle={styles.primaryActionLabel}
-            />
-          </View>
+              {forecastView}
+              <View style={[styles.links, { backgroundColor: theme.colors.surfaces.card, borderColor: theme.colors.borders.subtle }]}>
+                <SalaryLink
+                  direction={direction}
+                  icon="receipt"
+                  label={translate('planning.salary.cycleDetails')}
+                  subtitle={translate('planning.salary.cycleDetailsSubtitle')}
+                  onPress={() => router.push('/salary/details')}
+                />
+                {settingsRow}
+              </View>
+            </>
+          ) : (
+            <>
+              <SalaryHeading
+                title={title}
+                direction={direction}
+                eyebrow={details ? undefined : formatLocalDate(today, locale)}
+                period={cycleDates}
+              />
+              {data && !details ? (
+                <StyledText variant="subtitle" style={salaryTextStyle(direction)}>
+                  {overviewCopy[locale].awaiting}
+                </StyledText>
+              ) : null}
+              <SalaryHero
+                direction={direction}
+                label={labelMonthlyEstimate ? translate('planning.forecast.plannedAvailable')
+                  : translate('planning.salary.remainingMine')}
+                amount={money(data?.remaining)}
+                rail={details ? null : rail}
+                daily={details ? undefined : money(data?.suggestedDaily)}
+              />
+              {forecastView}
+              <SurfaceCard accessibilityLabel={translate('planning.salary.cycleDetails')} style={styles.groupCard}>
+                <DetailRow label={translate('planning.salary.cycleSalary')} value={money(data?.income)} direction={direction} />
+                <DetailRow label={translate('planning.salary.spent')} value={money(data?.expenses)} direction={direction} />
+                <DetailRow label={translate('planning.salary.reservedForObligations')} value={money(data?.reservedObligations)} direction={direction} />
+                <DetailRow label={translate('planning.salary.nextSalaryMine')} value={nextSalaryDate} direction={direction} last />
+              </SurfaceCard>
+              {!details && !data ? <StyledText>{translate('planning.salary.cycleDetails')}</StyledText> : null}
+              {useMonthlyEstimate && plan.isError ? (
+                <PlanningState state="error" onRetry={() => { void plan.refetch(); }} />
+              ) : null}
+              {confirm.isError && !received ? (
+                <StyledText accessibilityRole="alert">{translate('planning.state.error')}</StyledText>
+              ) : null}
+              {showReceiptConfirmation ? (
+                <ActionButton
+                  label={translate(received ? 'planning.salary.received' : 'planning.salary.confirmReceipt')}
+                  disabled={!profile || profileQuery.isError || data.dataState === 'offline' ||
+                    (monthly && (received || !plan.data || plan.isError || query.isError))}
+                  loading={confirm.isPending}
+                  onPress={() => monthly ? confirm.mutate() : router.push('/salary/receipt/select')}
+                />
+              ) : null}
+              {data ? (
+                <View style={[styles.links, { backgroundColor: theme.colors.surfaces.card, borderColor: theme.colors.borders.subtle }]}>
+                  {receiptId && details ? (
+                    <SalaryLink
+                      direction={direction}
+                      icon="receipt"
+                      label={overviewCopy[locale].receipt}
+                      onPress={() => openReceipt(receiptId)}
+                    />
+                  ) : null}
+                  {settingsRow}
+                </View>
+              ) : null}
+            </>
+          )}
         </View>
       )}
     </PlanningScreen>
   );
 }
 
-/* ─── Redesigned overview ─────────────────────────────────────────────── */
+const overviewCopy = {
+  ar: {
+    setupHeading: 'خطّط من راتب إلى راتب',
+    showBalances: 'إظهار الأرصدة',
+    awaiting: 'بانتظار الراتب',
+    receipt: 'إيداع الراتب',
+    availableBasis: 'بعد المصروفات والالتزامات المحجوزة'
+  },
+  en: {
+    setupHeading: 'Plan from payday to payday',
+    showBalances: 'Show balances',
+    awaiting: 'Waiting for your salary',
+    receipt: 'Salary deposit',
+    availableBasis: 'After expenses and reserved bills'
+  }
+} as const;
 
-function SalaryCycleHeader({
-  direction,
-  income,
-  remaining,
-  daily,
-  daysRemaining,
-  largeText
-}: {
-  direction: 'rtl' | 'ltr';
-  income: string;
-  remaining: string;
-  daily: string;
-  daysRemaining: string;
-  largeText: boolean;
+function daysBetween(start: string, end: string): number {
+  return Math.round((Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86_400_000);
+}
+
+function formatShortDate(isoDate: string, locale: string): string {
+  return new Intl.DateTimeFormat(locale === 'ar' ? 'ar-u-nu-latn' : 'en-US-u-nu-latn', {
+    month: 'long',
+    day: 'numeric'
+  }).format(new Date(`${isoDate}T00:00:00`));
+}
+
+function salaryTextStyle(direction: 'ltr' | 'rtl') {
+  return [leadingTextStyle(direction), Platform.OS === 'android' && styles.androidLeading];
+}
+
+function SalaryHeading({ title, direction, eyebrow, period }: {
+  title: string;
+  direction: 'ltr' | 'rtl';
+  eyebrow?: string;
+  period?: string;
 }) {
+  const textStyle = salaryTextStyle(direction);
   return (
-    <View
-      accessibilityLabel={`${translate('planning.salary.yourCycle')}, ${translate('planning.salary.cycleSalary')}, ${income}`}
-      style={styles.hero}
-    >
-      <Svg height="100%" style={StyleSheet.absoluteFillObject} width="100%">
+    <View style={styles.head}>
+      {eyebrow ? <StyledText variant="caption" style={textStyle}>{eyebrow}</StyledText> : null}
+      <StyledText variant="title" style={textStyle} accessibilityRole="header">{title}</StyledText>
+      {period ? <StyledText variant="caption" style={textStyle}>{period}</StyledText> : null}
+    </View>
+  );
+}
+
+function CycleStrip({ direction, dayLabel, nextLabel, progress, start, end }: {
+  direction: 'ltr' | 'rtl';
+  dayLabel: string;
+  nextLabel: string;
+  progress: number | null;
+  start?: string;
+  end?: string;
+}) {
+  const { colors } = useTheme();
+  const textStyle = salaryTextStyle(direction);
+  return (
+    <View style={styles.strip} accessibilityLabel={`${dayLabel}. ${nextLabel}`} accessible>
+      <View style={[styles.stripRow, layoutDirectionStyle(direction)]}>
+        <StyledText variant="subtitle" style={textStyle}>{dayLabel}</StyledText>
+        <StyledText variant="caption" style={[textStyle, { color: colors.content.secondary }]}>{nextLabel}</StyledText>
+      </View>
+      {progress !== null ? (
+        <View style={[styles.stripTrack, layoutDirectionStyle(direction), { backgroundColor: colors.borders.default }]}>
+          <View style={[styles.stripFill, { width: `${Math.round(progress * 100)}%`, backgroundColor: colors.primary }]} />
+        </View>
+      ) : null}
+      {start && end ? (
+        <View style={[styles.stripRow, layoutDirectionStyle(direction)]}>
+          <StyledText variant="caption" style={{ color: colors.content.muted }}>{start}</StyledText>
+          <StyledText variant="caption" style={{ color: colors.content.muted }}>{end}</StyledText>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function HeroArcs({ direction }: { direction: 'ltr' | 'rtl' }) {
+  const { colors } = useTheme();
+  const dark = colors.surfaces.financialHero === colorTokens.teal['950'];
+  const stops = dark
+    ? [colorTokens.teal['950'], colorTokens.teal['900'], colorTokens.teal['800']]
+    : [colorTokens.teal['900'], colorTokens.teal['700'], colorTokens.teal['600']];
+  const cx = direction === 'rtl' ? 50 : 310;
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} importantForAccessibility="no-hide-descendants">
+      <Svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" style={StyleSheet.absoluteFill}>
         <Defs>
-          <LinearGradient id="salaryHero" x1="0" x2="1" y1="0" y2="1">
-            <Stop offset="0" stopColor={colorTokens.teal[700]} />
-            <Stop offset="0.48" stopColor={colorTokens.raw['00B8A6']} />
-            <Stop offset="1" stopColor={colorTokens.teal[900]} />
+          <LinearGradient id="salaryHeroGradient" x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0" stopColor={stops[0]} />
+            <Stop offset="0.62" stopColor={stops[1]} />
+            <Stop offset="1" stopColor={stops[2]} />
           </LinearGradient>
         </Defs>
-        <Rect fill="url(#salaryHero)" height="100%" width="100%" />
-        <Circle
-          cx={direction === 'rtl' ? '6%' : '94%'}
-          cy="0"
-          fill={colorTokens.effects.glassStrong}
-          r="150"
-        />
-        <Circle
-          cx={direction === 'rtl' ? '85%' : '15%'}
-          cy="86%"
-          fill={colorTokens.effects.glass}
-          r="130"
-        />
+        <Rect x="0" y="0" width="100" height="100" fill="url(#salaryHeroGradient)" />
       </Svg>
-      <View style={styles.heroContent}>
-        <Text
-          accessibilityRole="header"
-          style={[styles.heroTitle, { textAlign: 'left' }]}
-        >
-          {translate('planning.salary.yourCycle')}
-        </Text>
-        <View style={styles.heroAmountBlock}>
-          <Text style={[styles.heroLabel, { textAlign: 'left' }]}>
-            {translate('planning.salary.cycleSalary')}
-          </Text>
-          <Text
-            adjustsFontSizeToFit
-            minimumFontScale={0.66}
-            numberOfLines={1}
-            style={[
-              styles.heroAmount,
-              largeText ? styles.heroAmountLargeText : undefined,
-              { textAlign: 'left' }
-            ]}
-          >
-            {income}
-          </Text>
-        </View>
-        <View style={[styles.summaryStrip, { flexDirection: 'row' }]}>
-          <SummaryCell
-            icon="wallet"
-            label={translate('planning.salary.remainingMine')}
-            value={remaining}
-          />
-          <SummaryCell
-            dividerStart
-            dividerEnd
-            icon="card"
-            label={translate('planning.salary.dailyInsight')}
-            value={daily}
-          />
-          <SummaryCell
-            icon="calendar"
-            label={translate('planning.salary.daysUntilSalary')}
-            value={daysRemaining}
-          />
-        </View>
-      </View>
+      <Svg width="100%" height="100%" viewBox="0 0 360 220" preserveAspectRatio="xMidYMid slice" style={StyleSheet.absoluteFill}>
+        {[40, 62, 86, 112, 140, 170].map((radius, index) => (
+          <Circle key={radius} cx={cx} cy={20} r={radius} fill="none"
+            stroke="#FFFFFF" strokeOpacity={0.09 - index * 0.012} strokeWidth={1} />
+        ))}
+      </Svg>
     </View>
   );
 }
 
-function SummaryCell({
-  icon,
-  label,
-  value,
-  dividerStart = false,
-  dividerEnd = false
-}: {
-  icon: 'wallet' | 'card' | 'calendar';
-  label: string;
-  value: string;
-  dividerStart?: boolean;
-  dividerEnd?: boolean;
+function ActualTag({ label }: { label: string }) {
+  return (
+    <View style={styles.actualTag}>
+      <View style={styles.actualDot} />
+      <StyledText variant="caption" style={styles.actualTagText}>{label}</StyledText>
+    </View>
+  );
+}
+
+/** Large amount with a smaller currency code, as in the design. */
+function HeroAmount({ text, direction }: { text: string; direction: 'ltr' | 'rtl' }) {
+  const match = /^(.*\d)\s+([A-Z]{3})$/u.exec(text);
+  return (
+    <StyledText variant="amount" style={[salaryTextStyle(direction), styles.heroAmount]}>
+      {match ? match[1] : text}
+      {match ? <StyledText style={styles.heroCurrency}>{` ${match[2]}`}</StyledText> : null}
+    </StyledText>
+  );
+}
+
+/** Renders a template sentence with its amounts in bold white. */
+function EmphasisedSentence({ template, values, direction }: {
+  template: string;
+  values: Record<string, string>;
+  direction: 'ltr' | 'rtl';
 }) {
+  const parts = template.split(/(\{\{[a-z]+\}\})/u).filter(Boolean);
+  return (
+    <StyledText style={[salaryTextStyle(direction), styles.heroCaption, styles.shrink]}>
+      {parts.map((part, index) => {
+        const key = /^\{\{([a-z]+)\}\}$/u.exec(part)?.[1];
+        return key && values[key] !== undefined ? (
+          <StyledText key={index} style={styles.heroStrong}>{values[key]}</StyledText>
+        ) : (
+          part
+        );
+      })}
+    </StyledText>
+  );
+}
+
+function ConfirmedHero({ direction, amount, today, daily }: {
+  direction: 'ltr' | 'rtl';
+  amount: string;
+  today: { spent: string; limit: string; fraction: number; over: string | null } | null;
+  daily: string;
+}) {
+  const { colors } = useTheme();
+  const textStyle = salaryTextStyle(direction);
+  const locale = currentLocale();
   return (
     <View
-      accessibilityLabel={`${label}, ${value}`}
-      style={[
-        styles.summaryCell,
-        dividerStart ? styles.summaryDividerStart : undefined,
-        dividerEnd ? styles.summaryDividerEnd : undefined
-      ]}
+      style={[styles.hero, { backgroundColor: colors.surfaces.financialHero }]}
+      accessibilityLabel={`${translate('planning.forecast.available')}, ${translate('planning.salary.actualTag')}`}
     >
-      <DesignIcon name={icon} color={colorTokens.surface.white} decorative />
-      <Text
-        adjustsFontSizeToFit
-        minimumFontScale={0.68}
-        numberOfLines={1}
-        style={styles.summaryValue}
-      >
-        {value}
-      </Text>
-      <Text numberOfLines={2} style={styles.summaryLabel}>
-        {label}
-      </Text>
+      <HeroArcs direction={direction} />
+      <View style={[styles.stripRow, layoutDirectionStyle(direction)]}>
+        <StyledText style={[textStyle, styles.heroCaption]}>{translate('planning.forecast.available')}</StyledText>
+        <ActualTag label={translate('planning.salary.actualTag')} />
+      </View>
+      <HeroAmount text={amount} direction={direction} />
+      <StyledText variant="caption" style={[textStyle, styles.heroCaption]}>{overviewCopy[locale].availableBasis}</StyledText>
+      <View style={styles.heroDivider} />
+      {today ? (
+        <View style={styles.today}>
+          <View style={[styles.todayRow, layoutDirectionStyle(direction)]}>
+            <StyledText variant="subtitle" style={[textStyle, styles.todayLabel]}>{translate('planning.salary.todayLabel')}</StyledText>
+            <EmphasisedSentence
+              direction={direction}
+              template={translate('planning.salary.todaySpent')}
+              values={{ spent: today.spent, limit: today.limit }}
+            />
+          </View>
+          <View style={[styles.meter, layoutDirectionStyle(direction)]} importantForAccessibility="no" accessibilityElementsHidden>
+            <View style={[styles.meterFill, { width: `${today.fraction * 100}%` }]} />
+          </View>
+          <StyledText variant="caption" style={[textStyle, styles.heroCaption]}>
+            {today.over
+              ? translateDynamic('planning.salary.todayOver', { amount: today.over })
+              : translate('planning.salary.todayLimitHelp')}
+          </StyledText>
+        </View>
+      ) : (
+        <View style={[styles.stripRow, layoutDirectionStyle(direction)]}>
+          <StyledText style={[textStyle, styles.heroCaption]}>{translate('planning.salary.dailyInsight')}</StyledText>
+          <StyledText variant="subtitle" style={styles.heroValue}>{daily}</StyledText>
+        </View>
+      )}
     </View>
   );
 }
 
-function SalaryDetailsCard({
-  direction,
-  spent,
-  reserved,
-  nextSalaryDate
-}: {
-  direction: 'rtl' | 'ltr';
-  spent: string;
-  reserved: string;
-  nextSalaryDate: string;
-}) {
+function SetupPreview({ direction }: { direction: 'ltr' | 'rtl' }) {
+  const { colors } = useTheme();
+  const textStyle = salaryTextStyle(direction);
+  const items = [
+    ['planning.salary.setupQuestionNow', 'planning.forecast.available'],
+    ['planning.salary.setupQuestionToday', 'planning.salary.todayHelpShort'],
+    ['planning.salary.setupQuestionEnd', 'planning.salary.setupQuestionEndNote']
+  ] as const;
   return (
-    <SurfaceCard
-      accessibilityLabel={translate('planning.salary.cycleDetails')}
-      style={styles.detailsCard}
-    >
-      <DetailRow
-        direction={direction}
-        dotColor={colorTokens.raw.EF5350}
-        label={translate('planning.salary.spent')}
-        value={spent}
-        valueDirection="ltr"
-      />
-      <DetailRow
-        direction={direction}
-        dotColor={colorTokens.raw['42A5F5']}
-        label={translate('planning.salary.reservedForObligations')}
-        value={reserved}
-        valueDirection="ltr"
-      />
-      <DetailRow
-        direction={direction}
-        dotColor={colorTokens.raw.A7F3D0}
-        label={translate('planning.salary.nextSalaryMine')}
-        last
-        value={nextSalaryDate}
-      />
-    </SurfaceCard>
+    <View style={[styles.hero, { backgroundColor: colors.surfaces.financialHero, gap: spacing.md }]}>
+      <HeroArcs direction={direction} />
+      <StyledText variant="subtitle" style={[textStyle, styles.heroValue]}>{translate('planning.salary.setupPreviewTitle')}</StyledText>
+      {items.map(([question, note]) => (
+        <View key={question} style={styles.head}>
+          <StyledText style={[textStyle, styles.heroValue]}>{translate(question)}</StyledText>
+          <StyledText variant="caption" style={[textStyle, styles.heroCaption]}>{translate(note)}</StyledText>
+        </View>
+      ))}
+    </View>
   );
 }
 
-function DetailRow({
-  direction,
-  label,
-  value,
-  dotColor,
-  valueDirection,
-  last = false
-}: {
+function SalaryHero({ label, amount, daily, direction, rail }: {
+  label: string;
+  amount: string;
+  daily?: string;
   direction: 'rtl' | 'ltr';
+  rail: number | null;
+}) {
+  const textStyle = salaryTextStyle(direction);
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.hero, { backgroundColor: colors.surfaces.financialHero }]}>
+      <HeroArcs direction={direction} />
+      <StyledText style={[textStyle, styles.heroCaption]}>{label}</StyledText>
+      <StyledText variant="amount" style={[textStyle, styles.heroAmount]}>{amount}</StyledText>
+      {rail !== null ? (
+        <View style={styles.meter} importantForAccessibility="no" accessibilityElementsHidden>
+          <View style={[styles.meterFill, { width: `${rail * 100}%` }]} />
+        </View>
+      ) : null}
+      {daily ? (
+        <View style={styles.daily}>
+          <StyledText variant="caption" style={[textStyle, styles.heroCaption]}>{translate('planning.salary.dailyInsight')}</StyledText>
+          <StyledText variant="caption" style={styles.heroValue}>{daily}</StyledText>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function DetailRow({ label, value, direction, last, note, strong }: {
   label: string;
   value: string;
-  dotColor: string;
-  valueDirection?: 'ltr' | 'rtl';
+  direction: 'rtl' | 'ltr';
   last?: boolean;
+  note?: string;
+  strong?: boolean;
 }) {
-  const theme = useTheme();
+  const { colors } = useTheme();
   return (
-    <View
-      style={[
-        styles.detailRow,
-        { flexDirection: 'row' },
-        last ? undefined : styles.detailRowBorder
-      ]}
-    >
-      <View style={[styles.detailLabelGroup, { flexDirection: 'row' }]}>
-        <View style={[styles.detailDot, { backgroundColor: dotColor }]} />
-        <Text
-          numberOfLines={2}
-          style={[
-            styles.detailLabel,
-            { color: theme.colors.content.secondary }
-          ]}
-        >
-          {label}
-        </Text>
+    <View style={[
+      styles.row, styles.detailRow,
+      strong && { backgroundColor: colors.surfaces.inset },
+      !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.borders.subtle }
+    ]}>
+      <View style={styles.rowLabel}>
+        <StyledText style={[salaryTextStyle(direction), { color: strong ? colors.content.primary : colors.content.secondary }]}>{label}</StyledText>
+        {note ? <StyledText variant="caption" style={[salaryTextStyle(direction), { color: colors.content.muted }]}>{note}</StyledText> : null}
       </View>
-      <Text
-        adjustsFontSizeToFit
-        minimumFontScale={0.72}
-        numberOfLines={1}
-        style={[
-          styles.detailValue,
-          {
-            color: theme.colors.content.primary,
-            textAlign: direction === 'rtl' ? 'left' : 'right',
-            writingDirection: valueDirection
-          }
-        ]}
-      >
-        {value}
-      </Text>
+      <StyledText variant="subtitle" style={styles.rowValue}>{value}</StyledText>
     </View>
   );
 }
 
-/* ─── Styles ──────────────────────────────────────────────────────────── */
+function SalaryLink({ label, subtitle, icon, direction, onPress }: {
+  label: string;
+  subtitle?: string;
+  icon?: 'receipt' | 'settings';
+  direction: 'rtl' | 'ltr';
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={subtitle ? `${label}, ${subtitle}` : label} onPress={onPress}
+      style={[styles.row, styles.linkRow, { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.borders.subtle }]}>
+      {icon ? (
+        <View style={[styles.linkIcon, { backgroundColor: colors.surfaces.brandSubtle }]}>
+          <DesignIcon name={icon} color={colors.primary} size="sm" decorative />
+        </View>
+      ) : null}
+      <View style={styles.rowLabel}>
+        <StyledText style={[salaryTextStyle(direction), styles.linkTitle]}>{label}</StyledText>
+        {subtitle ? <StyledText variant="caption" style={[salaryTextStyle(direction), { color: colors.content.muted }]}>{subtitle}</StyledText> : null}
+      </View>
+      <DesignIcon name="chevronEnd" direction={direction} color={colors.content.secondary} decorative />
+    </Pressable>
+  );
+}
 
 const styles = StyleSheet.create({
-  setupHint: {
-    fontSize: 14,
-    lineHeight: 22
-  },
-  screenStack: {
-    gap: spacing.xl
-  },
-  hero: {
-    borderBottomLeftRadius: 32,
-    borderBottomRightRadius: 32,
-    marginHorizontal: -spacing.lg,
-    marginTop: -spacing.lg,
-    minHeight: 336,
-    overflow: 'hidden'
-  },
-  heroContent: {
-    flex: 1,
-    justifyContent: 'space-between',
-    paddingBottom: spacing.xxl,
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.xxl
-  },
-  heroTitle: {
-    color: colorTokens.surface.white,
-    fontSize: 28,
-    fontWeight: '700',
-    lineHeight: 36,
-    width: '100%'
-  },
-  heroAmountBlock: {
-    gap: spacing.sm
-  },
-  heroLabel: {
-    color: colorTokens.teal[50],
-    fontSize: 18,
-    fontWeight: '500',
-    lineHeight: 26,
-    width: '100%'
-  },
-  heroAmount: {
-    color: colorTokens.surface.white,
-    fontSize: 46,
-    fontVariant: ['tabular-nums'],
-    fontWeight: '800',
-    lineHeight: 54,
-    width: '100%',
-    writingDirection: 'ltr'
-  },
-  heroAmountLargeText: {
-    fontSize: 38,
-    lineHeight: 46
-  },
-  summaryStrip: {
-    alignItems: 'stretch',
-    backgroundColor: colorTokens.effects.glassStrong,
-    borderColor: colorTokens.effects.glassBorder,
-    borderRadius: 22,
-    borderWidth: 1,
-    minHeight: 108,
-    overflow: 'hidden'
-  },
-  summaryCell: {
-    alignItems: 'center',
-    flex: 1,
-    gap: spacing.xs,
-    justifyContent: 'center',
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.md
-  },
-  summaryDividerStart: {
-    borderStartColor: colorTokens.effects.glassBorder,
-    borderStartWidth: 1
-  },
-  summaryDividerEnd: {
-    borderEndColor: colorTokens.effects.glassBorder,
-    borderEndWidth: 1
-  },
-  summaryValue: {
-    color: colorTokens.surface.white,
-    fontSize: 16,
-    fontVariant: ['tabular-nums'],
-    fontWeight: '700',
-    lineHeight: 22,
-    textAlign: 'center',
-    writingDirection: 'ltr'
-  },
-  summaryLabel: {
-    color: colorTokens.teal[50],
-    fontSize: 12,
-    fontWeight: '500',
-    lineHeight: 17,
-    textAlign: 'center'
-  },
-  detailsTitle: {
-    fontSize: 26,
-    fontWeight: '800',
-    lineHeight: 34,
-    marginTop: spacing.md,
-    width: '100%'
-  },
-  detailsCard: {
-    ...elevation.raised,
-    borderColor: 'transparent',
-    borderRadius: 18,
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.md
-  },
-  detailRow: {
-    alignItems: 'center',
-    gap: spacing.md,
-    justifyContent: 'space-between',
-    minHeight: 70
-  },
-  detailRowBorder: {
-    borderBottomColor: colorTokens.neutral.warmBorder,
-    borderBottomWidth: 1
-  },
-  detailLabelGroup: {
-    alignItems: 'center',
-    flexShrink: 1,
-    gap: spacing.md
-  },
-  detailDot: {
-    borderRadius: 5,
-    height: 10,
-    width: 10
-  },
-  detailLabel: {
-    flexShrink: 1,
-    fontSize: 18,
-    lineHeight: 26
-  },
-  detailValue: {
-    flexShrink: 0,
-    fontSize: 19,
-    fontVariant: ['tabular-nums'],
-    fontWeight: '700',
-    lineHeight: 27,
-    maxWidth: '46%'
-  },
-  salaryActions: { gap: spacing.sm, alignItems: 'stretch' },
-  actionHalf: { flex: 1 },
-  primaryAction: {
-    backgroundColor: colorTokens.raw['00B8A6'],
-    borderColor: colorTokens.raw['00B8A6'],
-    borderRadius: 18,
-    minHeight: 64
-  },
-  primaryActionLabel: {
-    color: colorTokens.surface.white,
-    fontSize: 18,
-    fontWeight: '700',
-    lineHeight: 26
-  },
-  sectionLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    lineHeight: 20,
-    marginBottom: spacing.xs
-  }
+  screenStack: { gap: spacing.md + 2 },
+  head: { gap: spacing.xs },
+  top: { marginBottom: spacing.xs },
+  topControl: { minHeight: 48, minWidth: 48, justifyContent: 'center', alignItems: 'center' },
+  banner: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderRadius: 14, padding: spacing.md },
+  shrink: { flexShrink: 1 },
+  strip: { gap: spacing.sm },
+  stripRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
+  stripTrack: { height: 6, borderRadius: 4, overflow: 'hidden', flexDirection: 'row' },
+  stripFill: { height: '100%', borderRadius: 4 },
+  hero: { borderRadius: 22, gap: 6, overflow: 'hidden', paddingVertical: 18, paddingHorizontal: 20 },
+  heroCaption: { color: colorTokens.teal[100] },
+  heroValue: { color: colorTokens.surface.white, flexShrink: 1 },
+  heroAmount: { color: colorTokens.surface.white, fontSize: 40, lineHeight: 48, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  heroCurrency: { color: colorTokens.surface.white, fontSize: 24, fontWeight: '500', opacity: 0.85 },
+  heroStrong: { color: colorTokens.surface.white, fontWeight: '700', fontSize: 16 },
+  todayRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: spacing.sm },
+  todayLabel: { color: colorTokens.surface.white, fontWeight: '600' },
+  heroDivider: { height: 1, backgroundColor: 'rgba(255,255,255,0.14)', marginVertical: spacing.sm },
+  actualTag: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, borderRadius: 999, minHeight: 26, paddingHorizontal: spacing.sm + 2, backgroundColor: colorTokens.effects.glassStrong },
+  actualDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colorTokens.surface.white },
+  actualTagText: { color: colorTokens.surface.white, fontWeight: '600' },
+  today: { gap: spacing.sm },
+  meter: { height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.16)', overflow: 'hidden', flexDirection: 'row' },
+  meterFill: { height: '100%', backgroundColor: colorTokens.bronze[300], borderRadius: 4 },
+  androidLeading: { textAlign: 'left' },
+  daily: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, marginTop: spacing.xs },
+  sectionTitle: { fontWeight: '600', marginBottom: -spacing.xs },
+  groupCard: { paddingVertical: 0, paddingHorizontal: 0, overflow: 'hidden' },
+  links: { borderRadius: 20, borderWidth: 1, overflow: 'hidden' },
+  row: { minHeight: 48, gap: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  detailRow: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+  linkRow: { minHeight: 64, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+  linkIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  linkTitle: { fontWeight: '600' },
+  rowLabel: { flex: 1, flexShrink: 1, gap: 2 },
+  rowValue: { flexShrink: 1, fontSize: 15, lineHeight: 21, fontVariant: ['tabular-nums'] }
 });

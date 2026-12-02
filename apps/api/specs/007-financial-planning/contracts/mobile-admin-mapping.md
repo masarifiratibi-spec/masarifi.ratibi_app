@@ -122,3 +122,15 @@ acknowledgement/retention.
 - Values outside the current Mobile safe-integer range are rejected by the
   dormant adapter with an explicit compatibility error.
 - Active Mobile provider selection and Admin mutation surface remain unchanged.
+
+### T2/T3 forecast fields
+
+Owner requests that send `includeCycleForecast=true` receive the additive
+`cycleForecast` object. Supply the current owner-local `asOf` and its calendar
+month in `period`. Do not use a previously cached result as current status.
+`paceNumeratorMinor / completedDays` is the exact daily pace for simulation;
+`paceMinor` is its rounded display value. Details for a valid confirmed cycle
+use the returned salary totals and date. No active salary profile has null
+currency and forecast; missing opening evidence has null threshold and status.
+Clients that receive an unknown-parameter validation error retry without the
+opt-in and keep the legacy planning experience.

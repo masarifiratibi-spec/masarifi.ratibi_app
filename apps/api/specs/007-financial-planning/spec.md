@@ -527,3 +527,24 @@ summary staleness, and reminder-intent backlog.
 - Redis, microservices, Prisma, Supabase Edge Functions, new queue frameworks,
   arbitrary recurrence DSLs, or speculative caches.
 - Phase 14 activation of live Mobile/Admin providers.
+
+## T2/T3 salary cycle forecast
+
+FR-007-FORECAST. An owner can opt into a current salary-cycle forecast at
+`GET /api/v1/planning/summary?period=YYYY-MM&asOf=YYYY-MM-DD&includeCycleForecast=true`.
+The owner-local cycle follows the actual linked and confirmed receipt across salary
+frequencies. The legacy monthly estimated plan may still be displayed while awaiting
+confirmation. The opening funds, posted purchases, confirmed refunds and unpaid
+payable schedule are derived from this same scope. The forecast begins after three
+fully observed local days and uses gross discretionary purchase pace, counting
+observed zero-activity days and excluding the first partial day. Reversals, voids,
+deleted transactions, internal transfers and unconfirmed money do not contribute.
+
+Calculate expected spending exactly as a rational, round the total once half up,
+and subtract from currently available minor units. Fix the colour threshold at
+owner-local midnight by flooring opening availability divided by opening days left,
+clamped to zero. A negative forecast is red. Zero and positive values below the
+threshold are yellow. Positive values at or above it are green. Incomplete opening
+evidence suppresses colour. Historical dates, missing or expired cycles and
+inconsistent scope suppress the amount. Old callers retain the previous contract
+when the opt-in is absent.

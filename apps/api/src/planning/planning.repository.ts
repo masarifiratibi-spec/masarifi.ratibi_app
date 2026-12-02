@@ -31,6 +31,13 @@ interface Claim extends QueryResultRow {
 interface JsonResult extends QueryResultRow {
   result: Record<string, unknown>;
 }
+interface CycleForecastProjection extends QueryResultRow {
+  result: {
+    forecast: Record<string, unknown>;
+    salary: Record<string, unknown> | null;
+  };
+}
+
 interface SalaryProfileRow extends QueryResultRow {
   id: string;
   name: string;
@@ -1004,10 +1011,16 @@ export class PlanningRepository {
 
   async getPlanningSummary(
     principal: ClerkPrincipal,
-    period: { key: string; start: string; end: string; asOf?: string },
+    period: {
+      key: string;
+      start: string;
+      end: string;
+      asOf?: string;
+      includeCycleForecast?: boolean;
+    },
     requestId: string,
   ): Promise<Record<string, unknown>> {
-    return this.withApiTransaction(principal, async (client) => {
+    const read = async (client: PoolClient) => {
       const salary =
         (
           await client.query<PlanningSalarySummaryRow>(
@@ -1053,6 +1066,14 @@ export class PlanningRepository {
             [principal.userId, period.asOf ?? period.end],
           )
         ).rows[0] ?? null;
+      const cycleProjection = period.includeCycleForecast
+        ? (
+            await client.query<CycleForecastProjection>(
+              'select private.read_cycle_forecast($1,$2::date,$3::date,$4::date) result',
+              [principal.userId, period.asOf ?? null, period.start, period.end],
+            )
+          ).rows[0]?.result
+        : undefined;
       const budgets = (
         await client.query<PlanningBudgetSummaryRow>(
           `select b.id,b.name,b.currency_code,b.total_minor,coalesce(sum(u.spent_minor),0)::bigint spent_minor,
@@ -1126,6 +1147,7 @@ export class PlanningRepository {
       });
       return {
         period: period.key,
+        ...(cycleProjection === undefined ? {} : { cycleForecast: cycleProjection.forecast }),
         dataState: partial ? 'partial' : empty ? 'empty' : 'ready',
         ledgerVersion,
         salary: salary
@@ -1140,6 +1162,7 @@ export class PlanningRepository {
               nextExpectedAt: salary.next_expected_at?.toISOString() ?? null,
               startReceiptId: salary.start_receipt_id ?? null,
               startAt: salary.start_at?.toISOString() ?? null,
+              ...cycleProjection?.salary,
             }
           : null,
         budgets: budgets.slice(0, 100).map((budget) => ({
@@ -1173,7 +1196,8 @@ export class PlanningRepository {
         savings: savings.slice(0, 100).map((goal) => this.savingsGoal(goal)),
         requestId,
       };
-    });
+    };
+    return this.withApiTransaction(principal, read, period.includeCycleForecast);
   }
 
   async getAdminPlanningSummary(
@@ -1273,8 +1297,9 @@ export class PlanningRepository {
   withApiTransaction<T>(
     principal: ClerkPrincipal,
     action: (client: PoolClient) => Promise<T>,
+    consistentSnapshot = false,
   ): Promise<T> {
-    return this.transaction('masarifi_api', principal, action);
+    return this.transaction('masarifi_api', principal, action, consistentSnapshot);
   }
 
   withWorkerTransaction<T>(action: (client: PoolClient) => Promise<T>): Promise<T> {
@@ -1296,9 +1321,10 @@ export class PlanningRepository {
     role: 'masarifi_api' | 'masarifi_worker',
     principal: ClerkPrincipal | null,
     action: (client: PoolClient) => Promise<T>,
+    consistentSnapshot = false,
   ): Promise<T> {
     return this.pool.withClient(async (client) => {
-      await client.query('begin');
+      await client.query(consistentSnapshot ? 'begin isolation level repeatable read' : 'begin');
       try {
         if (principal)
           await client.query("select set_config('request.jwt.claims',$1,true)", [

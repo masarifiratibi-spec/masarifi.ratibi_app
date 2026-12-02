@@ -33,6 +33,7 @@ export class PlanningController {
   @Get('api/v1/planning/summary')
   @ApiOperation({ operationId: 'getPlanningSummary' })
   @ApiQuery({ name: 'asOf', required: false, schema: { type: 'string', format: 'date' } })
+  @ApiQuery({ name: 'includeCycleForecast', required: false, schema: { type: 'boolean' } })
   @ApiQuery({
     name: 'period',
     required: true,
@@ -55,6 +56,47 @@ export class PlanningController {
         dataState: { type: 'string', enum: ['ready', 'empty', 'partial', 'stale'] },
         ledgerVersion: { type: 'integer', minimum: 0 },
         salary: { type: 'object', nullable: true },
+        cycleForecast: {
+          type: 'object',
+          required: [
+            'unavailableReason',
+            'calculatedAt',
+            'currencyCode',
+            'forecastMinor',
+            'paceMinor',
+            'remainingDays',
+            'completedDays',
+            'openingThresholdMinor',
+            'status',
+            'availableMinor',
+            'todaySpendingMinor',
+            'paceNumeratorMinor',
+          ],
+          properties: {
+            unavailableReason: {
+              type: 'string',
+              nullable: true,
+              enum: [
+                'no-current-cycle',
+                'invalid-horizon',
+                'insufficient-history',
+                'inconsistent-scope',
+                'opening-unavailable',
+              ],
+            },
+            calculatedAt: { type: 'string', format: 'date-time' },
+            currencyCode: { type: 'string', nullable: true },
+            forecastMinor: { type: 'integer', format: 'int64', nullable: true },
+            paceMinor: { type: 'integer', format: 'int64', nullable: true, minimum: 0 },
+            remainingDays: { type: 'integer', nullable: true, minimum: 1 },
+            completedDays: { type: 'integer', minimum: 0 },
+            openingThresholdMinor: { type: 'integer', format: 'int64', nullable: true, minimum: 0 },
+            status: { type: 'string', nullable: true, enum: ['green', 'yellow', 'red'] },
+            availableMinor: { type: 'integer', format: 'int64', nullable: true },
+            todaySpendingMinor: { type: 'integer', format: 'int64', nullable: true, minimum: 0 },
+            paceNumeratorMinor: { type: 'integer', format: 'int64', nullable: true, minimum: 0 },
+          },
+        },
         budgets: { type: 'array', maxItems: 100, items: { type: 'object' } },
         obligations: {
           type: 'object',

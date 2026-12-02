@@ -1,6 +1,7 @@
 import { FinancialPlanningError } from '@/domain/financial-planning';
 import { resolveReportPeriod } from '@/domain/reports';
 import { Platform } from 'react-native';
+import { coreFinanceService, createProductionCoreFinanceService } from './core-finance-service';
 import {
   createProductionFinancialPlanningService,
   createSeededFinancialPlanningService
@@ -81,6 +82,9 @@ it('keeps current demo salary dates isolated from stale native persistence', asy
   try {
     process.env.EXPO_PUBLIC_DEMO_MODE = '1';
     process.env.NODE_ENV = 'development';
+    // The module-level ledger was created before this test set the demo clock and mode.
+    const demoLedger = createProductionCoreFinanceService();
+    jest.spyOn(coreFinanceService, 'listTransactions').mockImplementation(demoLedger.listTransactions);
     const cycle = await createProductionFinancialPlanningService().getSalaryOverview(
       { today: '2026-08-24', timeZone: 'Asia/Riyadh' }
     );

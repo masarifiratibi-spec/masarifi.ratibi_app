@@ -167,7 +167,7 @@ it.each(['salary', 'obligations'] as const)(
       ).toBeNull();
       expect(
         kind === 'salary'
-          ? view.getByText(translate('planning.salary.cycleDetails'))
+          ? view.getByLabelText(translate('planning.salary.cycleDetails'))
           : view.getByTestId('obligations-hero')
       ).toBeOnTheScreen();
       await act(async () => {

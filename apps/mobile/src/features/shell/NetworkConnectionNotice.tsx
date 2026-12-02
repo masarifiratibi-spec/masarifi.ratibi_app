@@ -119,7 +119,14 @@ export function NetworkConnectionNotice() {
       try {
         const connected = await readRecoveryNetwork.isOnline();
         if (disposed || !active || startedAt !== revision) return;
-        if (!connected && online !== false) setVisible(true);
+        if (!connected && online !== false) {
+          setVisible(true);
+          void client.refetchQueries({
+            type: 'active',
+            predicate: (query) =>
+              query.queryKey[0] === 'planning' && query.queryKey[1] === 'salary' && query.queryKey.length === 4
+          }, { cancelRefetch: false }).catch(() => undefined);
+        }
         if (connected) {
           setVisible(false);
           if (online === false) recoverReads();

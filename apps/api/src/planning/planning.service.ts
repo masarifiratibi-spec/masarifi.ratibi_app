@@ -455,7 +455,16 @@ export class PlanningService {
     try {
       if (!query || typeof query !== 'object' || Array.isArray(query)) throw new Error();
       const input = query as Record<string, unknown>;
-      if (Object.keys(input).some((key) => !['period', 'asOf'].includes(key))) throw new Error();
+      if (
+        Object.keys(input).some((key) => !['period', 'asOf', 'includeCycleForecast'].includes(key))
+      )
+        throw new Error();
+      if (
+        input.includeCycleForecast !== undefined &&
+        input.includeCycleForecast !== 'true' &&
+        input.includeCycleForecast !== 'false'
+      )
+        throw new Error();
       const period = normalizePlanningPeriod(input.period);
       return this.repository.getPlanningSummary(
         principal,
@@ -463,6 +472,7 @@ export class PlanningService {
           key: String(input.period),
           ...period,
           ...(input.asOf === undefined ? {} : { asOf: normalizePlanningDate(input.asOf) }),
+          ...(input.includeCycleForecast === 'true' ? { includeCycleForecast: true } : {}),
         },
         requestId,
       );
