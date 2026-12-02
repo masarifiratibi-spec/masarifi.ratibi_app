@@ -115,10 +115,11 @@ export class AssistantNotificationsRepository {
     return result as unknown as NotificationEvent;
   }
 
-  async getNotificationPreferences(): Promise<NotificationPreferences> {
+  // Live accounts keep device-only choices per account; demo mode keeps the legacy singleton.
+  async getNotificationPreferences(ownerId?: string | null): Promise<NotificationPreferences> {
     const row = await (await openDatabase()).getFirstAsync<PayloadRow>(
       'SELECT payload FROM notification_preferences WHERE id = ?',
-      'singleton'
+      notificationPreferencesRowId(ownerId)
     );
     if (!row) throw new Error('not_found');
     const value = JSON.parse(row.payload) as Record<string, unknown>;
@@ -133,9 +134,9 @@ export class AssistantNotificationsRepository {
     });
   }
 
-  async saveNotificationPreferences(input: NotificationPreferences, expectedVersion: number | null): Promise<NotificationPreferences> {
+  async saveNotificationPreferences(input: NotificationPreferences, expectedVersion: number | null, ownerId?: string | null): Promise<NotificationPreferences> {
     const value = notificationPreferencesSchema.parse(input);
-    await saveVersionedSingleton('notification_preferences', value, expectedVersion, value.updatedAt);
+    await saveVersionedSingleton('notification_preferences', value, expectedVersion, value.updatedAt, undefined, notificationPreferencesRowId(ownerId));
     return value;
   }
 
@@ -266,14 +267,18 @@ export class AssistantNotificationsRepository {
   }
 }
 
-async function saveVersionedSingleton<T extends { version: number }>(table: 'notification_preferences' | 'assistant_consent', value: T, expectedVersion: number | null, updatedAt: number, status?: string): Promise<void> {
+function notificationPreferencesRowId(ownerId?: string | null): string {
+  return ownerId ? `account:${ownerId}` : 'singleton';
+}
+
+async function saveVersionedSingleton<T extends { version: number }>(table: 'notification_preferences' | 'assistant_consent', value: T, expectedVersion: number | null, updatedAt: number, status?: string, id = 'singleton'): Promise<void> {
   const database = await openDatabase();
   await runExclusiveDatabaseTransaction(database, async (transaction) => {
-    const row = await transaction.getFirstAsync<PayloadRow>(`SELECT payload FROM ${table} WHERE id = ?`, 'singleton');
+    const row = await transaction.getFirstAsync<PayloadRow>(`SELECT payload FROM ${table} WHERE id = ?`, id);
     checkVersion(row ? (JSON.parse(row.payload) as T).version : null, expectedVersion, value.version);
     const columns = status === undefined ? 'id, payload, updated_at' : 'id, payload, status, updated_at';
     const update = status === undefined ? 'payload = excluded.payload, updated_at = excluded.updated_at' : 'payload = excluded.payload, status = excluded.status, updated_at = excluded.updated_at';
-    const values = status === undefined ? ['singleton', JSON.stringify(value), updatedAt] : ['singleton', JSON.stringify(value), status, updatedAt];
+    const values = status === undefined ? [id, JSON.stringify(value), updatedAt] : [id, JSON.stringify(value), status, updatedAt];
     await transaction.runAsync(`INSERT INTO ${table} (${columns}) VALUES (${values.map(() => '?').join(', ')}) ON CONFLICT(id) DO UPDATE SET ${update}`, ...values);
   });
 }

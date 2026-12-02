@@ -59,3 +59,58 @@ it('ingests daily reminder candidates without dispatching a provider', async () 
   ]);
   expect(repository.claimNotificationDeliveries).not.toHaveBeenCalled();
 });
+
+it('ingests one weekly summary per account and Friday, opening the home screen', async () => {
+  const candidate = {
+    userId: 'user-1',
+    locale: 'ar',
+    timeZone: 'Asia/Riyadh',
+    weekEnd: '2026-12-04',
+    evaluatedAt: '2026-12-04T07:30:00.000Z',
+    expiresAt: '2026-12-05T21:00:00.000Z',
+  };
+  const repository = {
+    listWeeklySummaryCandidates: jest.fn().mockResolvedValue([candidate, candidate]),
+    loadSourceTemplatesBatch: jest.fn().mockImplementation(async (sources: unknown[]) =>
+      sources.map(() => [
+        {
+          id: 'template-weekly',
+          key: 'report.weekly_summary.v1',
+          locale: 'ar',
+          channel: 'push',
+          template_version: 1,
+          subject: 'ملخص أسبوعك جاهز',
+          body: 'افتح مصاريفي وشوف وين راحت مصاريفك هالأسبوع.',
+          enabled: true,
+          quiet_hours: {},
+        },
+      ]),
+    ),
+    createNotificationsFromSources: jest.fn().mockResolvedValue(true),
+    claimNotificationDeliveries: jest.fn(),
+  };
+  const worker = new EngagementWorker(
+    repository as unknown as EngagementRepository,
+    {} as SupportStorage,
+    {} as ClerkClientService,
+    { getRequired: () => 100 } as unknown as PlatformConfigService,
+  );
+
+  await expect(worker.runJob('notification.weekly_summary.evaluate')).resolves.toBe(2);
+
+  const [entries] = repository.createNotificationsFromSources.mock.calls[0] as [
+    { source: { source_event_id: string } }[],
+  ];
+  expect(entries[0]?.source).toEqual(
+    expect.objectContaining({
+      event_type: 'report.weekly_summary.v1',
+      target_kind: 'home',
+      cycle_baseline: '2026-12-04',
+      expires_at: '2026-12-05T21:00:00.000Z',
+    }),
+  );
+  // The same account and Friday always map to the same source event, so a
+  // repeated run cannot create a second notification.
+  expect(entries[0]?.source.source_event_id).toBe(entries[1]?.source.source_event_id);
+  expect(repository.claimNotificationDeliveries).not.toHaveBeenCalled();
+});

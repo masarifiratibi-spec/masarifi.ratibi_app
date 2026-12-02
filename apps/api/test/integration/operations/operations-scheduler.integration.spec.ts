@@ -5,6 +5,9 @@ describe('operations scheduler integration', () => {
   it('registers daily reminder evaluation as a governed job', () => {
     expect(GOVERNED_JOB_KEYS).toContain('notification.reminders.evaluate');
   });
+  it('registers the Friday weekly summary as a governed job', () => {
+    expect(GOVERNED_JOB_KEYS).toContain('notification.weekly_summary.evaluate');
+  });
   it('dispatches one authoritative claim when workers poll concurrently', async () => {
     let available = true;
     const completions: unknown[][] = [];

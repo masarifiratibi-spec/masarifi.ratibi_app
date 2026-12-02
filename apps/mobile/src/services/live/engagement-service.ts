@@ -12,6 +12,12 @@ import {
   type NotificationPreferences
 } from '@/domain/notifications';
 import {
+  emailCopyEventTypes,
+  notificationGroupEventTypes,
+  notificationGroupForEventType,
+  notificationGroupSchema
+} from '@/domain/notification-groups';
+import {
   supportDraftSchema,
   supportSubmissionContentSchema,
   supportFeedbackSchema,
@@ -666,6 +672,64 @@ function notificationCategory(type: string): NotificationCategory {
   throw new EngagementApiError('unavailable');
 }
 
+// Preference rows can name event types this build does not know yet, for
+// example a template published after the installed release. They must not
+// fail the whole screen; save passes such rows back unchanged.
+function preferenceCategory(type: string): NotificationCategory | null {
+  try {
+    return notificationCategory(type);
+  } catch {
+    return null;
+  }
+}
+
+type PreferenceRow = z.infer<typeof preferenceApiSchema>;
+
+function rowsEnabled(rows: readonly PreferenceRow[], fallback: boolean) {
+  return rows.length === 0 ? fallback : rows.every((item) => item.enabled);
+}
+
+// One row per channel and event type, keeping server order and appending the
+// group and email rows this account does not have yet.
+function preferenceRowsToSave(
+  raw: readonly PreferenceRow[],
+  input: Pick<
+    NotificationPreferences,
+    'categoryEnabled' | 'groupEnabled' | 'emailCopyEnabled' | 'quietHours'
+  >
+) {
+  const pushEnabled = (eventType: string, current: boolean) => {
+    const group = notificationGroupForEventType(eventType);
+    if (group) return input.groupEnabled[group];
+    const category = preferenceCategory(eventType);
+    return category ? (input.categoryEnabled[category] ?? current) : current;
+  };
+  const rows = raw.map((item) => ({
+    channel: item.channel,
+    eventType: item.eventType,
+    enabled:
+      item.channel === 'push'
+        ? pushEnabled(item.eventType, item.enabled)
+        : item.channel === 'email' && emailCopyEventTypes.includes(item.eventType)
+          ? input.emailCopyEnabled
+          : item.enabled,
+    quietHours: input.quietHours,
+    version: item.version
+  }));
+  const present = new Set(rows.map((item) => `${item.channel}:${item.eventType}`));
+  const add = (channel: 'push' | 'email', eventType: string, enabled: boolean) => {
+    if (present.has(`${channel}:${eventType}`)) return;
+    present.add(`${channel}:${eventType}`);
+    rows.push({ channel, eventType, enabled, quietHours: input.quietHours, version: 1 });
+  };
+  for (const group of notificationGroupSchema.options)
+    for (const eventType of notificationGroupEventTypes[group])
+      add('push', eventType, input.groupEnabled[group]);
+  for (const eventType of emailCopyEventTypes)
+    add('email', eventType, input.emailCopyEnabled);
+  return rows;
+}
+
 function notificationTarget(
   item: z.infer<typeof notificationApiSchema>
 ): NotificationEvent['target'] {
@@ -752,9 +816,10 @@ export function createLiveNotificationService(
     (rawPreferences = preferenceMatrixApiSchema.parse(
       await api.getPreferences()
     ));
+  const localOwner = () => useAppShellStore.getState().session?.userId ?? null;
   const loadLocalPreferences = async (): Promise<NotificationPreferences> => {
     try {
-      const local = await preferences.getNotificationPreferences();
+      const local = await preferences.getNotificationPreferences(localOwner());
       localPreferenceVersion = local.version;
       return local;
     } catch (error) {
@@ -762,6 +827,27 @@ export function createLiveNotificationService(
         throw error;
       localPreferenceVersion = null;
       return createNotificationPreferences(Date.now());
+    }
+  };
+  // The server version is authoritative for the matrix. The local row only
+  // keeps device-only choices and counts its own versions, so a first save on a
+  // fresh device does not fail after the server already accepted it.
+  const saveLocalCopy = async (value: NotificationPreferences) => {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const expected = localPreferenceVersion;
+      try {
+        await preferences.saveNotificationPreferences(
+          { ...value, version: (expected ?? 0) + 1 },
+          expected,
+          localOwner()
+        );
+        localPreferenceVersion = (expected ?? 0) + 1;
+        return;
+      } catch (error) {
+        if (!(error instanceof Error) || error.message !== 'conflict' || attempt > 0)
+          throw error;
+        await loadLocalPreferences();
+      }
     }
   };
   const performServerAction: NotificationService['executeAction'] = async (
@@ -871,48 +957,69 @@ export function createLiveNotificationService(
       const categoryEnabled = { ...local.categoryEnabled };
       for (const category of notificationCategorySchema.options) {
         const matching = pushItems.filter(
-          (item) => notificationCategory(item.eventType) === category
+          (item) =>
+            notificationGroupForEventType(item.eventType) === null &&
+            preferenceCategory(item.eventType) === category
         );
         if (matching.length > 0)
           categoryEnabled[category] = matching.every((item) => item.enabled);
       }
+      const groupEnabled = { ...local.groupEnabled };
+      for (const group of notificationGroupSchema.options)
+        groupEnabled[group] = rowsEnabled(
+          pushItems.filter((item) =>
+            notificationGroupEventTypes[group].includes(item.eventType)
+          ),
+          groupEnabled[group]
+        );
+      const emailRows = raw.items.filter(
+        (item) =>
+          item.channel === 'email' && emailCopyEventTypes.includes(item.eventType)
+      );
       return notificationPreferencesSchema.parse({
         ...local,
         version: raw.version,
         phoneEnabled: pushItems.some((item) => item.enabled),
         categoryEnabled,
+        groupEnabled,
+        emailCopyEnabled: rowsEnabled(emailRows, false),
         quietHours: firstQuiet
       });
     },
     async savePreferences(input, expectedVersion, operationId) {
       const raw = rawPreferences ?? (await loadPreferences());
-      const items = raw.items.map((item) => ({
-        ...item,
-        enabled:
-          item.channel === 'push'
-            ? input.phoneEnabled &&
-              input.categoryEnabled[notificationCategory(item.eventType)]
-            : item.enabled,
-        quietHours: input.quietHours
-      }));
+      const items = preferenceRowsToSave(raw.items, input);
       const savedRemote = preferenceMatrixApiSchema.parse(
         await api.savePreferences(items, expectedVersion, operationId)
       );
       rawPreferences = savedRemote;
       const value = notificationPreferencesSchema.parse({
         ...input,
+        phoneEnabled: savedRemote.items.some(
+          (item) => item.channel === 'push' && item.enabled
+        ),
         version: savedRemote.version,
         updatedAt: Date.now()
       });
-      await preferences.saveNotificationPreferences(
-        value,
-        localPreferenceVersion
-      );
-      localPreferenceVersion = value.version;
+      await saveLocalCopy(value);
       return { value, affectedScopes: ['notifications.preferences'] };
     },
     async refreshPermission() {
       return phone.getPermission();
+    },
+    async ensureDeviceRegistration() {
+      // Benchmark builds never write; report the OS state only.
+      if (isBenchmarkReadOnly()) return phone.getPermission();
+      const owner = await capturePushRegistrationOwner(apiOptions.token);
+      const permission = await phone.getPermission();
+      if (permission !== 'granted') return permission;
+      if (!(await owner.isCurrent())) return 'unavailable';
+      return registerPermittedPushDevice(
+        createEngagementApi({ ...apiOptions, token: owner.token }),
+        phone,
+        pushRegistration,
+        owner.isCurrent
+      );
     },
     async requestPermissionAfterEducation() {
       const owner = await capturePushRegistrationOwner(apiOptions.token);

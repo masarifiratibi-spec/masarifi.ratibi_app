@@ -13,7 +13,7 @@ import {
 } from '../platform/meta/android-update-policy';
 import { parseAudience } from './campaign.service';
 import { evaluateDelivery, type QuietHours } from './notification.policy';
-import type { ReminderCandidate } from './engagement.reminders';
+import type { ReminderCandidate, WeeklySummaryCandidate } from './engagement.reminders';
 import {
   readSupportWorkload,
   SUPPORT_ADMIN_REFERENCE,
@@ -339,6 +339,27 @@ export class EngagementRepository {
         baselineAt: row.baseline_at,
         evaluatedAt: row.evaluated_at,
         inactiveDays: row.inactive_days,
+      }));
+    });
+  }
+
+  async listWeeklySummaryCandidates(limit: number): Promise<WeeklySummaryCandidate[]> {
+    return this.worker(async (client) => {
+      const result = await client.query<{
+        user_id: string;
+        locale: 'ar' | 'en';
+        time_zone: string;
+        week_end: string;
+        evaluated_at: string;
+        expires_at: string;
+      }>('select * from private.list_weekly_summary_candidates(current_timestamp,$1)', [limit]);
+      return result.rows.map((row) => ({
+        userId: row.user_id,
+        locale: row.locale,
+        timeZone: row.time_zone,
+        weekEnd: row.week_end,
+        evaluatedAt: row.evaluated_at,
+        expiresAt: row.expires_at,
       }));
     });
   }

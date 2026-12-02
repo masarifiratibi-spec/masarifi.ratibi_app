@@ -37,7 +37,7 @@ import { PhotoAvatar } from '@/features/settings/ProfilePhoto';
 import { useProfilePhoto } from '@/features/settings/profile-photo';
 
 const SHOW_SECURITY_SETTINGS = true;
-const SHOW_NOTIFICATION_PREFERENCES = false;
+const SHOW_NOTIFICATION_PREFERENCES = true;
 
 export default function MoreRoute() {
   const loggingOut = useRef(false);

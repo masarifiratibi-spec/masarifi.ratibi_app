@@ -150,6 +150,13 @@ export interface NotificationService {
   ): Promise<MutationResult<NotificationPreferences>>;
   refreshPermission(): Promise<NotificationPermissionState>;
   requestPermissionAfterEducation(): Promise<NotificationPermissionState>;
+  /**
+   * Confirms this phone is registered for push on the signed-in account.
+   * Returns 'granted' when registered, the OS permission when not granted,
+   * and 'unavailable' when the permission is granted but registration failed.
+   * Services without server push may omit it.
+   */
+  ensureDeviceRegistration?(): Promise<NotificationPermissionState>;
   resolveTarget(id: string): Promise<NotificationTargetResolution>;
   revalidateAction(
     id: string,

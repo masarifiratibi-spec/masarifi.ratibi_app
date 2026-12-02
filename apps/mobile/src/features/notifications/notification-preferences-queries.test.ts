@@ -8,6 +8,7 @@ import { phoneNotificationService } from '@/services/platform/phone-notification
 
 import {
   notificationPreferenceKeys,
+  readDeviceNotificationStatus,
   useNotificationPermission,
   useOpenNotificationSettings,
   useNotificationPreferences,
@@ -135,3 +136,32 @@ function queryHarness() {
   const wrapper = ({ children }: PropsWithChildren) => React.createElement(QueryClientProvider, { client }, children);
   return { client, wrapper };
 }
+
+
+describe('this phone status', () => {
+  const service = assistantNotificationsService as {
+    ensureDeviceRegistration?: () => Promise<string>;
+  };
+  afterEach(() => {
+    delete service.ensureDeviceRegistration;
+  });
+
+  it.each([
+    ['unavailable', undefined, 'unsupported'],
+    ['not_requested', undefined, 'not_requested'],
+    ['permanently_denied', undefined, 'permanently_denied'],
+    ['granted', 'granted', 'registered'],
+    ['granted', 'unavailable', 'registration_failed'],
+    ['granted', 'throws', 'registration_failed']
+  ] as const)('maps OS %s and registration %s to %s', async (permission, registration, expected) => {
+    jest.spyOn(phoneNotificationService, 'getPermission').mockResolvedValue(permission);
+    const ensure = jest.fn(async () => {
+      if (registration === 'throws') throw new Error('network');
+      return registration ?? 'granted';
+    });
+    service.ensureDeviceRegistration = ensure;
+
+    await expect(readDeviceNotificationStatus()).resolves.toBe(expected);
+    expect(ensure).toHaveBeenCalledTimes(permission === 'granted' ? 1 : 0);
+  });
+});

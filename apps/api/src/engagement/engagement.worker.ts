@@ -12,7 +12,7 @@ import {
 } from '../platform/meta/android-update-policy';
 import { createTlsMailTransport } from '../reports/reports.smtp';
 import { ENGAGEMENT_SOURCE_EVENTS } from './engagement.events';
-import { reminderSource } from './engagement.reminders';
+import { reminderSource, weeklySummarySource } from './engagement.reminders';
 import { EngagementObservability } from './engagement.observability';
 import {
   EngagementRepository,
@@ -44,7 +44,8 @@ export type EngagementJob =
   | 'notification.campaign.expand'
   | 'support-attachment.scan'
   | 'support-attachment.cleanup'
-  | 'notification.reminders.evaluate';
+  | 'notification.reminders.evaluate'
+  | 'notification.weekly_summary.evaluate';
 
 const ENGAGEMENT_JOBS: readonly EngagementJob[] = [
   'source.consume',
@@ -93,6 +94,7 @@ export class EngagementWorker implements OnModuleDestroy {
   runJob(job: string): Promise<number> {
     if (job === 'tracking.confirmation.prepare') return this.prepareTrackingConfirmations();
     if (job === 'notification.reminders.evaluate') return this.evaluateReminders();
+    if (job === 'notification.weekly_summary.evaluate') return this.evaluateWeeklySummaries();
     if (!(ENGAGEMENT_JOBS as readonly string[]).includes(job))
       return Promise.reject(new Error('ENGAGEMENT_JOB_UNKNOWN'));
     if (job === 'source.consume') return this.consumeSources();
@@ -123,6 +125,14 @@ export class EngagementWorker implements OnModuleDestroy {
       this.config.getRequired('MASARIFI_NOTIFICATION_BATCH_SIZE'),
     );
     await this.ingestBatch(candidates.map(reminderSource));
+    return candidates.length;
+  }
+
+  private async evaluateWeeklySummaries(): Promise<number> {
+    const candidates = await this.repository.listWeeklySummaryCandidates(
+      this.config.getRequired('MASARIFI_NOTIFICATION_BATCH_SIZE'),
+    );
+    await this.ingestBatch(candidates.map(weeklySummarySource));
     return candidates.length;
   }
 

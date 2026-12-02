@@ -35,6 +35,7 @@ export const ENGAGEMENT_JOB_NAMES = new Set([
   'notification.expire',
   'support-attachment.scan',
   'notification.reminders.evaluate',
+  'notification.weekly_summary.evaluate',
 ] as const);
 
 export const ENGAGEMENT_EVENT_NAMES = new Set([

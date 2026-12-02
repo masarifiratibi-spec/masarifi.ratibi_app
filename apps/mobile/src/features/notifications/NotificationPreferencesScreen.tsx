@@ -1,81 +1,52 @@
-import React, { useEffect, useState } from 'react';
-import { AppState, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
 
 import {
-  notificationCategorySchema,
-  type NotificationPreferencesInput
-} from '@/domain/notifications';
+  notificationGroupReadiness,
+  notificationGroupSchema
+} from '@/domain/notification-groups';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
 import { StateView } from '@/design-system/components/feedback/StateView';
-import { ChipSelector } from '@/design-system/components/forms/ChipControls';
-import { FormField } from '@/design-system/components/forms/FormField';
 import { SwitchRow } from '@/design-system/components/forms/SelectionControls';
-import { useTheme } from '@/state/theme-context';
+import { AppBar } from '@/design-system/components/navigation/AppNavigation';
+import { NavigationRow } from '@/design-system/components/navigation/GroupedList';
 import { translateDynamic } from '@/localization/i18n';
+import { usePreferenceStore } from '@/state/preferences';
+import { useTheme } from '@/state/theme-context';
 
-import {
-  useNotificationPreferences,
-  useNotificationPermission,
-  useOpenNotificationSettings,
-  useRequestNotificationPermission,
-  useSaveNotificationPreferences
-} from './notification-preferences-queries';
-
-const dayKeys = [
-  'sunday',
-  'monday',
-  'tuesday',
-  'wednesday',
-  'thursday',
-  'friday',
-  'saturday'
-];
+import { DeviceNotificationStatusCard } from './DeviceNotificationStatusCard';
+import { useDeviceNotificationStatus } from './notification-preferences-queries';
+import { useNotificationPreferenceEditor } from './use-notification-preference-editor';
 
 export function NotificationPreferencesScreen() {
   const theme = useTheme();
-  const preferences = useNotificationPreferences();
-  const permission = useNotificationPermission();
-  const save = useSaveNotificationPreferences();
-  const request = useRequestNotificationPermission();
-  const openSettings = useOpenNotificationSettings();
-  const [input, setInput] = useState<NotificationPreferencesInput | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const refetchPermission = permission.refetch;
+  const direction = usePreferenceStore((state) => state.direction);
+  const editor = useNotificationPreferenceEditor();
+  const device = useDeviceNotificationStatus();
+  const { preferences, value } = editor;
 
-  useEffect(() => {
-    if (!preferences.data) return;
-    setInput({
-      phoneEnabled: preferences.data.phoneEnabled,
-      categoryEnabled: preferences.data.categoryEnabled,
-      quietHours: preferences.data.quietHours,
-      dailySummary: preferences.data.dailySummary,
-      weeklySummary: preferences.data.weeklySummary,
-      hideAmountsOnLockScreen: preferences.data.hideAmountsOnLockScreen,
-      permissionState: preferences.data.permissionState
-    });
-  }, [preferences.data]);
-
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void refetchPermission();
-    });
-    return () => subscription.remove();
-  }, [refetchPermission]);
-
-  const pendingFrame = (
-    <ScrollView contentContainerStyle={styles.stack}>
-      <Text style={[styles.title, { color: theme.colors.textPrimary }]}>
-        {t('notifications.preferences.title')}
-      </Text>
-      <View accessibilityState={{ busy: true }} />
-    </ScrollView>
+  const back = () =>
+    router.canGoBack() ? router.back() : router.replace('/(tabs)/more');
+  const frame = (children: React.ReactNode) => (
+    <View style={[styles.screen, { backgroundColor: theme.colors.surfaces.page }]}>
+      <AppBar
+        variant="page"
+        direction={direction}
+        title={t('appShell.shell.notifications')}
+        onBack={back}
+      />
+      {children}
+    </View>
   );
-  if (preferences.isLoading || preferences.isPending) return pendingFrame;
-  if (preferences.isError || !preferences.data) {
+
+  if (preferences.isLoading || preferences.isPending)
+    return frame(<View accessibilityState={{ busy: true }} />);
+  if (preferences.isError || !value) {
     const offline =
       (preferences.error as { code?: string } | null)?.code === 'offline';
-    return (
+    return frame(
       <StateView
         state={offline ? 'offline' : 'error'}
         title={t(
@@ -88,148 +59,115 @@ export function NotificationPreferencesScreen() {
       />
     );
   }
-  if (!input) {
-    return pendingFrame;
-  }
 
-  const update = (patch: Partial<NotificationPreferencesInput>) =>
-    setInput((current) => (current ? { ...current, ...patch } : current));
-  const saveInput = () => {
-    setError(null);
-    save.mutate(
-      {
-        input,
-        expectedVersion: preferences.data.version,
-        operationId: `save-notification-preferences-${Date.now()}`
-      },
-      { onError: () => setError(t('notifications.preferences.saveError')) }
-    );
-  };
-  const quietDayLabels = dayKeys.map(
-    (day) =>
-      `${t('notifications.preferences.quietPrefix')} ${t(`notifications.preferences.day.${day}`)}`
-  );
-  const permissionState = permission.data ?? 'unavailable';
-  const changePhonePermission = () => {
-    if (permissionState === 'not_requested') {
-      request.mutate();
-      return;
-    }
-    openSettings.mutate();
-  };
+  const quiet = value.quietHours;
+  const waitingForPhone =
+    device.data !== undefined &&
+    device.data !== 'registered' &&
+    device.data !== 'unsupported';
 
-  return (
+  return frame(
     <ScrollView contentContainerStyle={styles.stack}>
-      <Text style={[styles.title, { color: theme.colors.textPrimary }]}>
-        {t('notifications.preferences.title')}
-      </Text>
-      <SwitchRow
-        label={t('notifications.preferences.phone')}
-        value={permissionState === 'granted'}
-        onValueChange={changePhonePermission}
-      />
+      <DeviceNotificationStatusCard />
 
-      <Section title={t('notifications.preferences.categories')}>
-        {notificationCategorySchema.options.map((category) => (
+      <SurfaceCard style={styles.section}>
+        <Text
+          accessibilityRole="header"
+          style={[styles.heading, { color: theme.colors.textPrimary }]}
+        >
+          {t('notifications.groups.title')}
+        </Text>
+        {notificationGroupSchema.options.map((group) => (
           <SwitchRow
-            key={category}
-            label={t(`notifications.preferences.category.${category}`)}
-            value={input.categoryEnabled[category] ?? false}
+            key={group}
+            label={t(`notifications.groups.${group}.label`)}
+            subtext={
+              notificationGroupReadiness[group] === 'upcoming'
+                ? `${t(`notifications.groups.${group}.description`)} · ${t('notifications.groups.upcoming')}`
+                : t(`notifications.groups.${group}.description`)
+            }
+            value={value.groupEnabled[group]}
             onValueChange={(enabled) =>
-              update({
-                categoryEnabled: {
-                  ...input.categoryEnabled,
-                  [category]: enabled
-                }
-              })
+              editor.toggle({ kind: 'group', key: group }, enabled)
             }
           />
         ))}
-      </Section>
+        {waitingForPhone ? (
+          <Text style={[styles.caption, { color: theme.colors.textSecondary }]}>
+            {t('notifications.groups.waitingPermission')}
+          </Text>
+        ) : null}
+      </SurfaceCard>
 
-      <Section title={t('notifications.preferences.quietHours')}>
+      <SurfaceCard style={styles.section}>
         <SwitchRow
-          label={t('notifications.preferences.quietHours')}
-          value={input.quietHours.enabled}
-          onValueChange={(enabled) =>
-            update({ quietHours: { ...input.quietHours, enabled } })
-          }
+          label={t('notifications.email.label')}
+          subtext={t('notifications.email.description')}
+          value={value.emailCopyEnabled}
+          onValueChange={(enabled) => editor.toggle({ kind: 'email' }, enabled)}
         />
-        <FormField
-          label={t('notifications.preferences.quietStart')}
-          value={input.quietHours.start}
-          onChangeText={(start) =>
-            update({ quietHours: { ...input.quietHours, start } })
-          }
-        />
-        <FormField
-          label={t('notifications.preferences.quietEnd')}
-          value={input.quietHours.end}
-          onChangeText={(end) =>
-            update({ quietHours: { ...input.quietHours, end } })
-          }
-        />
-        <FormField
-          label={t('notifications.preferences.quietTimezone')}
-          value={input.quietHours.timeZone}
-          onChangeText={(timeZone) =>
-            update({ quietHours: { ...input.quietHours, timeZone } })
-          }
-        />
-        <ChipSelector
-          options={quietDayLabels}
-          selected={input.quietHours.weekdays.map(
-            (weekday) => quietDayLabels[weekday]
-          )}
-          onToggle={(label) => {
-            const weekday = quietDayLabels.indexOf(label);
-            update({
-              quietHours: {
-                ...input.quietHours,
-                weekdays: input.quietHours.weekdays.includes(weekday)
-                  ? input.quietHours.weekdays.filter(
-                      (value) => value !== weekday
-                    )
-                  : [...input.quietHours.weekdays, weekday].sort()
-              }
-            });
-          }}
-        />
-      </Section>
+      </SurfaceCard>
 
-      {error ? (
-        <Text
-          accessibilityRole="alert"
-          style={{ color: theme.colors.status.danger }}
-        >
-          {error}
-        </Text>
-      ) : null}
-      <ActionButton
-        label={t('notifications.preferences.save')}
-        loading={save.isPending}
-        onPress={saveInput}
-      />
+      <SurfaceCard style={styles.section}>
+        <NavigationRow
+          label={t('notifications.preferences.quietRow')}
+          value={
+            quiet.enabled
+              ? translateDynamic('notifications.preferences.quietRange', {
+                  start: quiet.start,
+                  end: quiet.end
+                })
+              : t('notifications.preferences.quietOff')
+          }
+          onPress={() => router.push('/notifications/quiet-hours')}
+        />
+        <NavigationRow
+          label={t('notifications.preferences.otherRow')}
+          description={t('notifications.preferences.otherDescription')}
+          onPress={() => router.push('/notifications/other')}
+        />
+      </SurfaceCard>
+
+      <SwitchSaveError editor={editor} />
+
+      <Text style={[styles.caption, { color: theme.colors.textSecondary }]}>
+        {t('notifications.preferences.inAppNote')}
+      </Text>
     </ScrollView>
   );
 }
 
-function Section({
-  title,
-  children
+export function SwitchSaveError({
+  editor
 }: {
-  title: string;
-  children: React.ReactNode;
+  editor: Pick<
+    ReturnType<typeof useNotificationPreferenceEditor>,
+    'failedSwitch' | 'retry'
+  >;
 }) {
   const theme = useTheme();
+  if (!editor.failedSwitch) return null;
   return (
-    <SurfaceCard style={styles.section}>
-      <Text style={[styles.heading, { color: theme.colors.textPrimary }]}>
-        {title}
+    <View style={styles.error}>
+      <Text accessibilityRole="alert" style={{ color: theme.colors.status.danger }}>
+        {translateDynamic('notifications.preferences.switchSaveError', {
+          label: switchLabel(editor.failedSwitch)
+        })}
       </Text>
-      {children}
-    </SurfaceCard>
+      <ActionButton
+        label={t('notifications.preferences.switchRetry')}
+        variant="secondary"
+        onPress={editor.retry}
+      />
+    </View>
   );
+}
+
+export function switchLabel(id: string) {
+  if (id === 'email') return t('notifications.email.label');
+  if (id.startsWith('group:'))
+    return t(`notifications.groups.${id.slice(6)}.label`);
+  return t(`notifications.preferences.category.${id.slice(9)}`);
 }
 
 function t(key: string) {
@@ -237,19 +175,10 @@ function t(key: string) {
 }
 
 const styles = StyleSheet.create({
-  stack: {
-    gap: 16,
-    padding: 16
-  },
-  section: {
-    gap: 8
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: '700'
-  },
-  heading: {
-    fontSize: 18,
-    fontWeight: '700'
-  }
+  screen: { flex: 1 },
+  stack: { gap: 16, padding: 16, paddingBottom: 32 },
+  section: { gap: 4 },
+  heading: { fontSize: 18, fontWeight: '700', marginBottom: 4 },
+  caption: { fontSize: 13, lineHeight: 20 },
+  error: { gap: 8 }
 });

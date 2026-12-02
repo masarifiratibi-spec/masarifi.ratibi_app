@@ -72,6 +72,7 @@ export const GOVERNED_JOB_KEYS = Object.freeze([
   'notification.expire',
   'notification.campaign.expand',
   'notification.reminders.evaluate',
+  'notification.weekly_summary.evaluate',
   'support-attachment.scan',
   'support-attachment.cleanup',
   ...OPERATIONS_JOB_KEYS,

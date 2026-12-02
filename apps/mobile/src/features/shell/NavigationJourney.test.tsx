@@ -586,13 +586,15 @@ describe('navigation journey', () => {
   });
 
   it.each(['en', 'ar'] as const)(
-    'opens Security Settings from More while notification preferences stay hidden (%s)',
+    'opens notification preferences and Security Settings from More (%s)',
     (locale) => {
       changeLocale(locale);
       renderWithProviders(<MoreRoute />);
-      expect(
-        screen.queryByLabelText(translate('appShell.shell.notifications'))
-      ).toBeNull();
+      const notificationsLink = screen.getByRole('link', {
+        name: translate('appShell.shell.notifications')
+      });
+      fireEvent.press(notificationsLink);
+      expect(router.push).toHaveBeenCalledWith('/notifications/preferences');
       const securityLink = screen.getByRole('link', {
         name: translate('appShell.shell.security')
       });

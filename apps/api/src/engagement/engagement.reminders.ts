@@ -33,6 +33,32 @@ export function reminderSource(candidate: ReminderCandidate): SourceNotification
   };
 }
 
+export interface WeeklySummaryCandidate {
+  userId: string;
+  locale: 'ar' | 'en';
+  timeZone: string;
+  /** The account's local Friday, YYYY-MM-DD. One summary per account and Friday. */
+  weekEnd: string;
+  evaluatedAt: string;
+  expiresAt: string;
+}
+
+export function weeklySummarySource(candidate: WeeklySummaryCandidate): SourceNotificationClaim {
+  const eventType = 'report.weekly_summary.v1';
+  return {
+    source_event_id: stableUuid(`${candidate.userId}:${eventType}:${candidate.weekEnd}`),
+    source_id: null,
+    event_type: eventType,
+    user_id: candidate.userId,
+    locale: candidate.locale,
+    time_zone: candidate.timeZone,
+    occurred_at: candidate.evaluatedAt,
+    expires_at: candidate.expiresAt,
+    target_kind: 'home',
+    cycle_baseline: candidate.weekEnd,
+  };
+}
+
 function stableUuid(value: string): string {
   const bytes = createHash('sha256').update(value).digest().subarray(0, 16);
   bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x50;

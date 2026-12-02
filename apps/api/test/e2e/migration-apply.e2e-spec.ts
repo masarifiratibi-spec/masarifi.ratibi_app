@@ -454,6 +454,7 @@ describeLiveDatabase('migration application', () => {
       'list_voice_batch_recovery',
       'list_voice_category_preferences',
       'list_voice_finalization_events',
+      'list_weekly_summary_candidates',
       'lock_account_erasure_objects',
       'lock_tracking_installation',
       'lookup_idempotency_key',

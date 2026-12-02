@@ -19,6 +19,8 @@ export const shellDestinations = [
   '/notifications',
   '/app-update',
   '/notifications/preferences',
+  '/notifications/quiet-hours',
+  '/notifications/other',
   '/subscriptions',
   '/subscriptions/checkout',
   '/profile',

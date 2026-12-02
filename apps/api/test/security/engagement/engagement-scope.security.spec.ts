@@ -23,6 +23,7 @@ describe('Phase 11 ownership boundary', () => {
       'notification.expire',
       'support-attachment.scan',
       'notification.reminders.evaluate',
+      'notification.weekly_summary.evaluate',
     ]);
     expect(ENGAGEMENT_JOB_NAMES.has('content.publish.schedule' as never)).toBe(false);
   });
