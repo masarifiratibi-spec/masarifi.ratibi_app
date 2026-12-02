@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { NotificationGroup } from '@/domain/notification-groups';
+import { useAppShellStore } from '@/state/app-shell';
 import type {
   NotificationCategory,
   NotificationPreferences,
@@ -19,6 +20,16 @@ export type PreferenceSwitch =
   | { kind: 'email' };
 
 type Pending = ReadonlyMap<string, boolean>;
+
+function currentEditorIdentity() {
+  const state = useAppShellStore.getState();
+  return JSON.stringify([
+    state.session?.userId,
+    state.session?.issuedAt,
+    state.session?.status,
+    state.logoutQuiescingOwnerId
+  ]);
+}
 
 export const PREFERENCE_SAVE_DELAY_MS = 600;
 
@@ -54,7 +65,8 @@ export function applyPendingSwitches(
 
 function withoutSent(current: Pending, sent: Pending): Map<string, boolean> {
   const next = new Map(current);
-  for (const [id, enabled] of sent) if (next.get(id) === enabled) next.delete(id);
+  for (const [id, enabled] of sent)
+    if (next.get(id) === enabled) next.delete(id);
   return next;
 }
 
@@ -72,8 +84,12 @@ export function useNotificationPreferenceEditor() {
   const preferences = useNotificationPreferences();
   const save = useSaveNotificationPreferences();
   const [pending, setPending] = useState<Pending>(new Map());
-  const [failed, setFailed] = useState<{ last: string; entries: Pending } | null>(null);
+  const [failed, setFailed] = useState<{
+    last: string;
+    entries: Pending;
+  } | null>(null);
   const pendingRef = useRef<Pending>(pending);
+  const pendingIdentity = useRef(currentEditorIdentity());
   const dataRef = useRef(preferences.data);
   const refetchRef = useRef(preferences.refetch);
   const saveRef = useRef(save.mutateAsync);
@@ -93,33 +109,46 @@ export function useNotificationPreferenceEditor() {
   const flush = useCallback(async (): Promise<void> => {
     timer.current = null;
     if (saving.current) return;
+    if (pendingIdentity.current !== currentEditorIdentity()) {
+      updatePending(new Map());
+      return;
+    }
     const sent = pendingRef.current;
+    const sentIdentity = pendingIdentity.current;
     if (sent.size === 0) return;
     saving.current = true;
     try {
       let base = dataRef.current;
       for (let attempt = 0; ; attempt += 1) {
+        if (sentIdentity !== currentEditorIdentity())
+          throw new Error('session_changed');
         if (!base) throw new Error('unavailable');
         try {
-          await saveRef.current({
+          const saved = await saveRef.current({
             input: applyPendingSwitches(preferenceInput(base), sent),
             expectedVersion: base.version,
             operationId: `notification-preferences:${Date.now()}:${attempt}`
           });
+          if (sentIdentity !== currentEditorIdentity())
+            throw new Error('session_changed');
+          dataRef.current = saved.value;
           break;
         } catch (error) {
           if (!isConflict(error) || attempt > 0) throw error;
           base = (await refetchRef.current()).data;
         }
       }
-      updatePending(withoutSent(pendingRef.current, sent));
+      if (pendingIdentity.current === sentIdentity)
+        updatePending(withoutSent(pendingRef.current, sent));
     } catch {
+      if (pendingIdentity.current !== sentIdentity) return;
       updatePending(withoutSent(pendingRef.current, sent));
       const last = [...sent.keys()].pop() ?? '';
-      if (mounted.current) setFailed({ last, entries: sent });
+      if (mounted.current && sentIdentity === currentEditorIdentity())
+        setFailed({ last, entries: sent });
     } finally {
       saving.current = false;
-      if (pendingRef.current.size > 0 && mounted.current) scheduleRef.current();
+      if (pendingRef.current.size > 0) scheduleRef.current();
     }
   }, [updatePending]);
 
@@ -144,6 +173,8 @@ export function useNotificationPreferenceEditor() {
     (target: PreferenceSwitch, enabled: boolean) => {
       setFailed(null);
       const next = new Map(pendingRef.current);
+      if (pendingIdentity.current !== currentEditorIdentity()) next.clear();
+      pendingIdentity.current = currentEditorIdentity();
       next.set(switchId(target), enabled);
       updatePending(next);
       scheduleRef.current();

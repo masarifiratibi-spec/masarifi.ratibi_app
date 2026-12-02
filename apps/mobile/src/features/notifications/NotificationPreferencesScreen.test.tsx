@@ -5,13 +5,18 @@ import { router } from 'expo-router';
 import { createNotificationPreferences } from '@/domain/notifications';
 import { renderWithProviders } from '@/test-utils/render';
 import { changeLocale, translate } from '@/localization/i18n';
+import { useAppShellStore } from '@/state/app-shell';
 
 import { NotificationPreferencesScreen } from './NotificationPreferencesScreen';
 import { NotificationOtherPreferencesScreen } from './NotificationOtherPreferencesScreen';
 import { PREFERENCE_SAVE_DELAY_MS } from './use-notification-preference-editor';
 
 const mockPreferences = jest.fn();
-const mockSave = { mutateAsync: jest.fn(), mutate: jest.fn(), isPending: false };
+const mockSave = {
+  mutateAsync: jest.fn(),
+  mutate: jest.fn(),
+  isPending: false
+};
 const mockRequest = { mutate: jest.fn(), isPending: false };
 const mockOpenSettings = { mutate: jest.fn(), isPending: false };
 const mockDeviceRefetch = jest.fn();
@@ -67,7 +72,10 @@ beforeEach(() => {
   mockDevice = 'registered';
   changeLocale('en');
   loaded();
-  mockSave.mutateAsync.mockResolvedValue({ value: preferences, affectedScopes: [] });
+  mockSave.mutateAsync.mockResolvedValue({
+    value: preferences,
+    affectedScopes: []
+  });
 });
 
 afterEach(() => {
@@ -83,6 +91,66 @@ async function waitForSave() {
     jest.advanceTimersByTime(PREFERENCE_SAVE_DELAY_MS);
   });
 }
+
+it('drains later switches after leaving during an in-flight save', async () => {
+  let finish!: (result: {
+    value: typeof preferences;
+    affectedScopes: string[];
+  }) => void;
+  mockSave.mutateAsync.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      })
+  );
+  const view = renderWithProviders(<NotificationPreferencesScreen />);
+  fireEvent.press(screen.getByRole('switch', { name: /^Budget alerts/ }));
+  await waitForSave();
+  fireEvent.press(screen.getByRole('switch', { name: /^Weekly summary/ }));
+  view.unmount();
+  await act(async () => {
+    finish({
+      value: {
+        ...preferences,
+        version: 8,
+        groupEnabled: { ...preferences.groupEnabled, budget: false }
+      },
+      affectedScopes: []
+    });
+  });
+  await waitForSave();
+  expect(mockSave.mutateAsync).toHaveBeenCalledTimes(2);
+  expect(mockSave.mutateAsync).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      expectedVersion: 8,
+      input: expect.objectContaining({
+        groupEnabled: expect.objectContaining({
+          budget: false,
+          weekly_summary: false
+        })
+      })
+    })
+  );
+});
+
+it('discards queued edits when the account changes before the delay ends', async () => {
+  const originalSession = useAppShellStore.getState().session;
+  useAppShellStore.setState({
+    session: { status: 'authenticated', userId: 'owner-a' } as never
+  });
+  try {
+    const view = renderWithProviders(<NotificationPreferencesScreen />);
+    fireEvent.press(screen.getByRole('switch', { name: /^Budget alerts/ }));
+    useAppShellStore.setState({
+      session: { status: 'authenticated', userId: 'owner-b' } as never
+    });
+    view.unmount();
+    await waitForSave();
+    expect(mockSave.mutateAsync).not.toHaveBeenCalled();
+  } finally {
+    useAppShellStore.setState({ session: originalSession });
+  }
+});
 
 it('shows the four choices, the email copy and the rows to quiet hours and other notifications', () => {
   renderWithProviders(<NotificationPreferencesScreen />);
@@ -128,7 +196,12 @@ it('turns a choice back on after everything was off', async () => {
   loaded({
     ...preferences,
     phoneEnabled: false,
-    groupEnabled: { budget: false, installments: false, card_due: false, weekly_summary: false }
+    groupEnabled: {
+      budget: false,
+      installments: false,
+      card_due: false,
+      weekly_summary: false
+    }
   });
   renderWithProviders(<NotificationPreferencesScreen />);
 
@@ -138,14 +211,21 @@ it('turns a choice back on after everything was off', async () => {
   expect(mockSave.mutateAsync).toHaveBeenCalledWith(
     expect.objectContaining({
       input: expect.objectContaining({
-        groupEnabled: { budget: true, installments: false, card_due: false, weekly_summary: false }
+        groupEnabled: {
+          budget: true,
+          installments: false,
+          card_due: false,
+          weekly_summary: false
+        }
       })
     })
   );
 });
 
 it('reverts a switch when its save fails and offers to try again', async () => {
-  mockSave.mutateAsync.mockRejectedValueOnce(Object.assign(new Error('offline'), { code: 'offline' }));
+  mockSave.mutateAsync.mockRejectedValueOnce(
+    Object.assign(new Error('offline'), { code: 'offline' })
+  );
   renderWithProviders(<NotificationPreferencesScreen />);
 
   fireEvent.press(screen.getByRole('switch', { name: /^Weekly summary/ }));
@@ -167,7 +247,9 @@ it('re-reads the server once after a version conflict and applies the same switc
   const refetch = jest.fn().mockResolvedValue({ data: fresh });
   loaded(preferences, refetch);
   mockSave.mutateAsync
-    .mockRejectedValueOnce(Object.assign(new Error('conflict'), { code: 'conflict' }))
+    .mockRejectedValueOnce(
+      Object.assign(new Error('conflict'), { code: 'conflict' })
+    )
     .mockResolvedValueOnce({ value: fresh, affectedScopes: [] });
   renderWithProviders(<NotificationPreferencesScreen />);
 
@@ -191,21 +273,35 @@ it.each([
   ['denied', 'Allow notifications', 'request'],
   ['permanently_denied', 'Open phone settings', 'settings'],
   ['registration_failed', 'Try again', 'retry']
-] as const)('offers the right fix when this phone is %s', (status, action, kind) => {
-  mockDevice = status;
-  renderWithProviders(<NotificationPreferencesScreen />);
+] as const)(
+  'offers the right fix when this phone is %s',
+  (status, action, kind) => {
+    mockDevice = status;
+    renderWithProviders(<NotificationPreferencesScreen />);
 
-  expect(screen.getByText(translate(`notifications.device.detail.${status}`))).toBeTruthy();
-  expect(
-    screen.getByText('Your choices are saved and start once you allow notifications.')
-  ).toBeTruthy();
-  fireEvent.press(screen.getByLabelText(action));
-  expect(mockRequest.mutate).toHaveBeenCalledTimes(kind === 'request' ? 1 : 0);
-  expect(mockOpenSettings.mutate).toHaveBeenCalledTimes(kind === 'settings' ? 1 : 0);
-  expect(mockDeviceRefetch).toHaveBeenCalledTimes(kind === 'retry' ? 1 : 0);
-  // The choices stay editable while the phone cannot receive them.
-  expect(screen.getByRole('switch', { name: /^Budget alerts/ }).props.accessibilityState.disabled).toBe(false);
-});
+    expect(
+      screen.getByText(translate(`notifications.device.detail.${status}`))
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Your choices are saved and start once you allow notifications.'
+      )
+    ).toBeTruthy();
+    fireEvent.press(screen.getByLabelText(action));
+    expect(mockRequest.mutate).toHaveBeenCalledTimes(
+      kind === 'request' ? 1 : 0
+    );
+    expect(mockOpenSettings.mutate).toHaveBeenCalledTimes(
+      kind === 'settings' ? 1 : 0
+    );
+    expect(mockDeviceRefetch).toHaveBeenCalledTimes(kind === 'retry' ? 1 : 0);
+    // The choices stay editable while the phone cannot receive them.
+    expect(
+      screen.getByRole('switch', { name: /^Budget alerts/ }).props
+        .accessibilityState.disabled
+    ).toBe(false);
+  }
+);
 
 it('shows a registered phone without an action', () => {
   renderWithProviders(<NotificationPreferencesScreen />);
@@ -237,7 +333,9 @@ it('shows no switches while loading and offers retry after a read failure', () =
     refetch
   });
   renderWithProviders(<NotificationPreferencesScreen />);
-  expect(screen.queryByText(translate('notifications.preferences.offline'))).toBeNull();
+  expect(
+    screen.queryByText(translate('notifications.preferences.offline'))
+  ).toBeNull();
   fireEvent.press(screen.getByLabelText('Retry'));
   expect(refetch).toHaveBeenCalledTimes(1);
 });
@@ -246,7 +344,9 @@ it('renders in Arabic with the poster wording', () => {
   changeLocale('ar');
   renderWithProviders(<NotificationPreferencesScreen />);
   expect(screen.getByText('وش يوصلك؟')).toBeTruthy();
-  expect(screen.getByRole('switch', { name: /^تنبيهات الميزانية/ })).toBeTruthy();
+  expect(
+    screen.getByRole('switch', { name: /^تنبيهات الميزانية/ })
+  ).toBeTruthy();
   expect(screen.getByRole('switch', { name: /^نسخة بالإيميل/ })).toBeTruthy();
 });
 
@@ -254,13 +354,18 @@ it('saves other notification categories from their own screen', async () => {
   renderWithProviders(<NotificationOtherPreferencesScreen />);
 
   expect(screen.queryByRole('switch', { name: /^Budgets/ })).toBeNull();
-  fireEvent.press(screen.getByRole('switch', { name: /^App inactivity reminders/ }));
+  fireEvent.press(
+    screen.getByRole('switch', { name: /^App inactivity reminders/ })
+  );
   await waitForSave();
 
   expect(mockSave.mutateAsync).toHaveBeenCalledWith(
     expect.objectContaining({
       input: expect.objectContaining({
-        categoryEnabled: expect.objectContaining({ app_inactivity: false, transaction: true })
+        categoryEnabled: expect.objectContaining({
+          app_inactivity: false,
+          transaction: true
+        })
       })
     })
   );

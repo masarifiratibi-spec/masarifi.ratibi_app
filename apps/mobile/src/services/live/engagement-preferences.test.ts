@@ -78,6 +78,71 @@ function service(request: jest.Mock, store = versionedLocalStore()) {
 const originalSession = useAppShellStore.getState().session;
 afterEach(() => useAppShellStore.setState({ session: originalSession }));
 
+it('preserves mixed email opt-outs when only quiet hours change', async () => {
+  const items = [
+    row('planning.budget_category_exceeded.v1', false, 'email'),
+    row('account.credit_card_payment_due', true, 'email')
+  ];
+  const request = jest
+    .fn()
+    .mockResolvedValueOnce(response({ items, version: 2 }))
+    .mockImplementationOnce(async (_url: string, init: RequestInit) =>
+      response({ items: JSON.parse(String(init.body)).items, version: 3 })
+    );
+  const live = service(request);
+  const loaded = await live.getPreferences();
+  await live.savePreferences(
+    { ...loaded, quietHours: { ...loaded.quietHours, enabled: true } },
+    2,
+    'quiet-only'
+  );
+  expect(
+    savedItems(request).filter((item) => item.channel === 'email')
+  ).toEqual([
+    expect.objectContaining({
+      eventType: 'planning.budget_category_exceeded.v1',
+      enabled: false
+    }),
+    expect.objectContaining({
+      eventType: 'account.credit_card_payment_due',
+      enabled: true
+    })
+  ]);
+});
+
+it('does not publish a delayed save into the next account local row', async () => {
+  useAppShellStore.setState({
+    session: { status: 'authenticated', userId: 'owner-a' } as never
+  });
+  const store = versionedLocalStore();
+  let finish!: (value: Response) => void;
+  const request = jest
+    .fn()
+    .mockResolvedValueOnce(response({ items: [], version: 2 }))
+    .mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          finish = resolve;
+        })
+    );
+  const live = service(request, store);
+  const loaded = await live.getPreferences();
+  const pending = live.savePreferences(
+    { ...loaded, hideAmountsOnLockScreen: false },
+    2,
+    'owner-a-save'
+  );
+  const rejection = expect(pending).rejects.toBeDefined();
+  for (let tick = 0; tick < 20 && !finish; tick += 1) await Promise.resolve();
+  expect(finish).toBeDefined();
+  useAppShellStore.setState({
+    session: { status: 'authenticated', userId: 'owner-b' } as never
+  });
+  finish(response({ items: [], version: 3 }));
+  await rejection;
+  expect(store.rows.has('owner-b')).toBe(false);
+});
+
 it('loads preferences that name an event type this build does not know, and saves that row unchanged', async () => {
   const items = [
     row('transaction.created', true),
@@ -96,14 +161,23 @@ it('loads preferences that name an event type this build does not know, and save
   expect(loaded.categoryEnabled.transaction).toBe(true);
 
   await live.savePreferences(
-    { ...loaded, categoryEnabled: { ...loaded.categoryEnabled, transaction: false } },
+    {
+      ...loaded,
+      categoryEnabled: { ...loaded.categoryEnabled, transaction: false }
+    },
     4,
     'op-1'
   );
   const sent = savedItems(request);
-  expect(sent.find((item) => item.eventType === 'future.feature_ready.v1')).toMatchObject({ enabled: false });
-  expect(sent.find((item) => item.eventType === 'dev.reminder.app_inactive.3d')).toMatchObject({ enabled: true });
-  expect(sent.find((item) => item.eventType === 'transaction.created')).toMatchObject({ enabled: false });
+  expect(
+    sent.find((item) => item.eventType === 'future.feature_ready.v1')
+  ).toMatchObject({ enabled: false });
+  expect(
+    sent.find((item) => item.eventType === 'dev.reminder.app_inactive.3d')
+  ).toMatchObject({ enabled: true });
+  expect(
+    sent.find((item) => item.eventType === 'transaction.created')
+  ).toMatchObject({ enabled: false });
 });
 
 it('turns one group back on after every push notification was turned off', async () => {
@@ -123,7 +197,11 @@ it('turns one group back on after every push notification was turned off', async
 
   const loaded = await live.getPreferences();
   expect(loaded.phoneEnabled).toBe(false);
-  expect(loaded.groupEnabled).toMatchObject({ budget: false, installments: false, card_due: false });
+  expect(loaded.groupEnabled).toMatchObject({
+    budget: false,
+    installments: false,
+    card_due: false
+  });
 
   const saved = await live.savePreferences(
     { ...loaded, groupEnabled: { ...loaded.groupEnabled, budget: true } },
@@ -132,7 +210,8 @@ it('turns one group back on after every push notification was turned off', async
   );
   const sent = savedItems(request);
   const enabled = (eventType: string) =>
-    sent.find((item) => item.channel === 'push' && item.eventType === eventType)?.enabled;
+    sent.find((item) => item.channel === 'push' && item.eventType === eventType)
+      ?.enabled;
   expect(enabled('ai.budget_threshold.v1')).toBe(true);
   expect(enabled('planning.budget_category_threshold.v1')).toBe(true);
   expect(enabled('planning.obligation_overdue')).toBe(false);
@@ -170,7 +249,9 @@ it('adds rows for groups the account has no rows for, and copies only important 
   );
   const sent = savedItems(request);
   const find = (channel: string, eventType: string) =>
-    sent.filter((item) => item.channel === channel && item.eventType === eventType);
+    sent.filter(
+      (item) => item.channel === channel && item.eventType === eventType
+    );
   expect(find('push', 'report.weekly_summary.v1')).toEqual([
     expect.objectContaining({ enabled: false })
   ]);
@@ -181,8 +262,12 @@ it('adds rows for groups the account has no rows for, and copies only important 
     expect.objectContaining({ enabled: false })
   ]);
   // Report emails are not part of the email copy and stay as they were.
-  expect(find('email', 'report.ready')).toEqual([expect.objectContaining({ enabled: true })]);
-  expect(new Set(sent.map((item) => `${item.channel}:${item.eventType}`)).size).toBe(sent.length);
+  expect(find('email', 'report.ready')).toEqual([
+    expect.objectContaining({ enabled: true })
+  ]);
+  expect(
+    new Set(sent.map((item) => `${item.channel}:${item.eventType}`)).size
+  ).toBe(sent.length);
 });
 
 it('keeps the first save on a fresh phone when the server version is ahead of the local copy', async () => {
@@ -192,7 +277,9 @@ it('keeps the first save on a fresh phone when the server version is ahead of th
   const store = versionedLocalStore();
   const request = jest
     .fn()
-    .mockResolvedValueOnce(response({ items: [row('transaction.created', true)], version: 6 }))
+    .mockResolvedValueOnce(
+      response({ items: [row('transaction.created', true)], version: 6 })
+    )
     .mockImplementation(async (_url: string, init: RequestInit) =>
       response({ items: JSON.parse(String(init.body)).items, version: 7 })
     );
@@ -218,9 +305,13 @@ it('keeps device-only choices apart for each signed-in account', async () => {
     .mockImplementation(async () => response({ items: [], version: 1 }));
   const live = service(request, store);
 
-  useAppShellStore.setState({ session: { status: 'authenticated', userId: 'owner-a' } as never });
+  useAppShellStore.setState({
+    session: { status: 'authenticated', userId: 'owner-a' } as never
+  });
   expect((await live.getPreferences()).hideAmountsOnLockScreen).toBe(false);
-  useAppShellStore.setState({ session: { status: 'authenticated', userId: 'owner-b' } as never });
+  useAppShellStore.setState({
+    session: { status: 'authenticated', userId: 'owner-b' } as never
+  });
   expect((await live.getPreferences()).hideAmountsOnLockScreen).toBe(true);
 });
 

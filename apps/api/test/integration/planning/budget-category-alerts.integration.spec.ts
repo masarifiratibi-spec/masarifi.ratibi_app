@@ -68,14 +68,69 @@ describeLiveDatabase('category alert HTTP and worker', () => {
     );
   });
   afterAll(async () => {
-    await app?.close();
+    await app.close();
     await pool.onModuleDestroy();
   });
 
   it('checks threshold transitions, stale consent, available donor funds, rollover and expiry', async () => {
     const sql = readFileSync(resolve(__dirname, 'category-alert-fixture.sql'), 'utf8');
-    await pool.withClient(async client => {
-      try { await client.query(sql); } finally { await client.query('rollback'); }
+    await pool.withClient(async (client) => {
+      try {
+        await client.query(sql);
+      } finally {
+        await client.query('rollback');
+      }
+    });
+  });
+
+  it('forces RLS on private alert state and denies direct runtime access', async () => {
+    const tables = ['private.budget_category_alerts', 'private.budget_alert_evaluations'];
+    await request(app.getHttpServer() as Parameters<typeof request>[0])
+      .get('/api/v1/budgets/' + budget + '/category-alerts')
+      .expect(200);
+    for (const table of tables) {
+      const flags = await pool.query<{ enabled: boolean; forced: boolean }>(
+        'select relrowsecurity enabled, relforcerowsecurity forced from pg_class where oid=$1::regclass',
+        [table],
+      );
+      expect(flags.rows).toEqual([{ enabled: true, forced: true }]);
+      for (const role of [
+        'anon',
+        'authenticated',
+        'service_role',
+        'masarifi_api',
+        'masarifi_worker',
+      ]) {
+        const access = await pool.query<{ allowed: boolean }>(
+          "select has_table_privilege($1,$2,'SELECT,INSERT,UPDATE,DELETE') allowed",
+          [role, table],
+        );
+        expect(access.rows).toEqual([{ allowed: false }]);
+      }
+    }
+    // Even an accidental SELECT grant cannot bypass row isolation.
+    await pool.withClient(async (client) => {
+      await client.query('begin');
+      try {
+        await client.query(
+          'insert into private.budget_alert_evaluations(budget_id,evaluated_at) values($1,now()) on conflict(budget_id) do nothing',
+          [budget],
+        );
+        for (const table of tables) {
+          const visible = await client.query<{ count: string }>(`select count(*) from ${table}`);
+          expect(Number(visible.rows[0]?.count)).toBeGreaterThan(0);
+        }
+        await client.query(
+          'grant select on private.budget_category_alerts,private.budget_alert_evaluations to masarifi_api',
+        );
+        await client.query('set local role masarifi_api');
+        for (const table of tables) {
+          const result = await client.query<{ count: string }>(`select count(*) from ${table}`);
+          expect(result.rows[0]?.count).toBe('0');
+        }
+      } finally {
+        await client.query('rollback');
+      }
     });
   });
 
@@ -87,7 +142,9 @@ describeLiveDatabase('category alert HTTP and worker', () => {
       .set('x-test-owner', other)
       .expect(404);
     const read = await http.get(base + '/category-alerts').expect(200);
-    const alert = read.body.alerts[0] as { id: string; revision: string; amount: string };
+    const alert = (read.body as { alerts: { id: string; revision: string; amount: string }[] })
+      .alerts[0];
+    if (!alert) throw new Error('Expected a category alert');
     expect(alert.amount).toBe('30000');
     // Simulate the outbox publisher acknowledgement on the disposable database.
     await pool.query('update private.outbox_events set published_at=now() where aggregate_id=$1', [
@@ -121,7 +178,8 @@ describeLiveDatabase('category alert HTTP and worker', () => {
       [owner, 'planning.budget_category_threshold.v1'],
     );
     const engagement = new EngagementRepository(pool, config);
-    const eventId = event.rows[0]!.id;
+    const eventId = event.rows[0]?.id;
+    if (!eventId) throw new Error('Expected a notification event');
     expect(await engagement.budgetAlertDelivery(eventId, owner, 'push')).toMatchObject({
       eligible: false,
     });
@@ -147,7 +205,7 @@ describeLiveDatabase('category alert HTTP and worker', () => {
     const retry = await apply().expect(200);
     expect(first.body).toEqual(retry.body);
     const after = await http.get(base + '/category-alerts').expect(200);
-    expect(after.body.items).toEqual(
+    expect((after.body as { items: unknown[] }).items).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ categoryId: target, spent: '152000', limit: '210000' }),
         expect.objectContaining({ categoryId: donor, spent: '64000', limit: '130000' }),

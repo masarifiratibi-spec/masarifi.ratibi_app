@@ -401,7 +401,17 @@ export async function ensureLivePushDeviceRegistration(
 }
 
 async function capturePushRegistrationOwner(token?: TokenProvider) {
-  const owner = useAppShellStore.getState().session?.userId;
+  const session = useAppShellStore.getState().session;
+  const owner = session?.userId;
+  const shellIsCurrent = () => {
+    const current = useAppShellStore.getState();
+    return (
+      current.session?.userId === owner &&
+      current.session?.issuedAt === session?.issuedAt &&
+      current.session?.status === session?.status &&
+      !current.logoutQuiescingOwnerId
+    );
+  };
   const identity =
     !token || token === getLiveClerkToken
       ? await captureLiveClerkOwner()
@@ -413,17 +423,23 @@ async function capturePushRegistrationOwner(token?: TokenProvider) {
   )
     throw new EngagementApiError('forbidden');
   return {
-    token: identity
-      ? async () => {
-          await identity.assertCurrent();
-          // Permission dialogs can outlive a token; refresh within the same owner fence.
-          return (await captureLiveClerkIdentity()).token;
-        }
-      : token,
+    ownerId: owner ?? null,
+    token: async () => {
+      await identity?.assertCurrent();
+      if (!shellIsCurrent()) throw new EngagementApiError('forbidden');
+      // Refresh within the captured owner/session, including a switch during refresh.
+      const refreshed = identity ? await captureLiveClerkIdentity() : null;
+      const value = refreshed ? refreshed.token : await token?.();
+      await identity?.assertCurrent();
+      if (!shellIsCurrent() || (refreshed && refreshed.userId !== owner))
+        throw new EngagementApiError('forbidden');
+      if (!value) throw new EngagementApiError('forbidden');
+      return value;
+    },
     isCurrent: async () => {
       await identity?.assertCurrent();
       return (
-        useAppShellStore.getState().session?.userId === owner &&
+        shellIsCurrent() &&
         (!identity ||
           useAppShellStore.getState().session?.status === 'authenticated')
       );
@@ -641,7 +657,11 @@ function notificationCategory(type: string): NotificationCategory {
     type.startsWith('balance.')
   )
     return 'transaction';
-  if (type === 'planning.budget_category_threshold.v1' || type === 'planning.budget_category_exceeded.v1') return 'budget';
+  if (
+    type === 'planning.budget_category_threshold.v1' ||
+    type === 'planning.budget_category_exceeded.v1'
+  )
+    return 'budget';
   if (type.startsWith('planning.salary_')) return 'salary';
   if (type.startsWith('planning.obligation_')) return 'obligation';
   if (type.startsWith('planning.savings_')) return 'savings';
@@ -699,6 +719,14 @@ function preferenceRowsToSave(
     'categoryEnabled' | 'groupEnabled' | 'emailCopyEnabled' | 'quietHours'
   >
 ) {
+  const emailChanged =
+    input.emailCopyEnabled !==
+    raw.some(
+      (item) =>
+        item.channel === 'email' &&
+        emailCopyEventTypes.includes(item.eventType) &&
+        item.enabled
+    );
   const pushEnabled = (eventType: string, current: boolean) => {
     const group = notificationGroupForEventType(eventType);
     if (group) return input.groupEnabled[group];
@@ -711,23 +739,38 @@ function preferenceRowsToSave(
     enabled:
       item.channel === 'push'
         ? pushEnabled(item.eventType, item.enabled)
-        : item.channel === 'email' && emailCopyEventTypes.includes(item.eventType)
+        : emailChanged &&
+            item.channel === 'email' &&
+            emailCopyEventTypes.includes(item.eventType)
           ? input.emailCopyEnabled
           : item.enabled,
     quietHours: input.quietHours,
     version: item.version
   }));
-  const present = new Set(rows.map((item) => `${item.channel}:${item.eventType}`));
-  const add = (channel: 'push' | 'email', eventType: string, enabled: boolean) => {
+  const present = new Set(
+    rows.map((item) => `${item.channel}:${item.eventType}`)
+  );
+  const add = (
+    channel: 'push' | 'email',
+    eventType: string,
+    enabled: boolean
+  ) => {
     if (present.has(`${channel}:${eventType}`)) return;
     present.add(`${channel}:${eventType}`);
-    rows.push({ channel, eventType, enabled, quietHours: input.quietHours, version: 1 });
+    rows.push({
+      channel,
+      eventType,
+      enabled,
+      quietHours: input.quietHours,
+      version: 1
+    });
   };
   for (const group of notificationGroupSchema.options)
     for (const eventType of notificationGroupEventTypes[group])
       add('push', eventType, input.groupEnabled[group]);
-  for (const eventType of emailCopyEventTypes)
-    add('email', eventType, input.emailCopyEnabled);
+  if (emailChanged)
+    for (const eventType of emailCopyEventTypes)
+      add('email', eventType, input.emailCopyEnabled);
   return rows;
 }
 
@@ -813,43 +856,75 @@ export function createLiveNotificationService(
   const available =
     Boolean(apiOptions.baseUrl ?? process.env.EXPO_PUBLIC_API_URL) &&
     (Boolean(apiOptions.token) || engagementTokenConfigured);
-  let rawPreferences: z.infer<typeof preferenceMatrixApiSchema> | null = null;
-  let localPreferenceVersion: number | null = null;
-  const loadPreferences = async () =>
-    (rawPreferences = preferenceMatrixApiSchema.parse(
-      await api.getPreferences()
-    ));
-  const localOwner = () => useAppShellStore.getState().session?.userId ?? null;
-  const loadLocalPreferences = async (): Promise<NotificationPreferences> => {
+  type PreferenceOwner = Awaited<
+    ReturnType<typeof capturePushRegistrationOwner>
+  >;
+  let rawPreferences: {
+    ownerId: string | null;
+    matrix: z.infer<typeof preferenceMatrixApiSchema>;
+  } | null = null;
+  const assertPreferenceOwner = async (owner: PreferenceOwner) => {
+    if (!(await owner.isCurrent())) throw new EngagementApiError('forbidden');
+  };
+  const preferenceApi = (owner: PreferenceOwner) =>
+    createEngagementApi({ ...apiOptions, token: owner.token });
+  const loadPreferences = async (owner: PreferenceOwner) => {
+    await assertPreferenceOwner(owner);
+    const matrix = preferenceMatrixApiSchema.parse(
+      await preferenceApi(owner).getPreferences()
+    );
+    await assertPreferenceOwner(owner);
+    rawPreferences = { ownerId: owner.ownerId, matrix };
+    return matrix;
+  };
+  const loadLocalPreferences = async (
+    owner: PreferenceOwner
+  ): Promise<NotificationPreferences> => {
+    await assertPreferenceOwner(owner);
     try {
-      const local = await preferences.getNotificationPreferences(localOwner());
-      localPreferenceVersion = local.version;
+      const local = await preferences.getNotificationPreferences(owner.ownerId);
+      await assertPreferenceOwner(owner);
       return local;
     } catch (error) {
       if (!(error instanceof Error) || error.message !== 'not_found')
         throw error;
-      localPreferenceVersion = null;
+      await assertPreferenceOwner(owner);
       return createNotificationPreferences(Date.now());
     }
   };
   // The server version is authoritative for the matrix. The local row only
   // keeps device-only choices and counts its own versions, so a first save on a
   // fresh device does not fail after the server already accepted it.
-  const saveLocalCopy = async (value: NotificationPreferences) => {
+  const saveLocalCopy = async (
+    value: NotificationPreferences,
+    owner: PreferenceOwner
+  ) => {
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      const expected = localPreferenceVersion;
+      await assertPreferenceOwner(owner);
+      let expected: number | null = null;
+      try {
+        expected = (await preferences.getNotificationPreferences(owner.ownerId))
+          .version;
+      } catch (error) {
+        if (!(error instanceof Error) || error.message !== 'not_found')
+          throw error;
+      }
+      await assertPreferenceOwner(owner);
       try {
         await preferences.saveNotificationPreferences(
           { ...value, version: (expected ?? 0) + 1 },
           expected,
-          localOwner()
+          owner.ownerId
         );
-        localPreferenceVersion = (expected ?? 0) + 1;
+        await assertPreferenceOwner(owner);
         return;
       } catch (error) {
-        if (!(error instanceof Error) || error.message !== 'conflict' || attempt > 0)
+        if (
+          !(error instanceof Error) ||
+          error.message !== 'conflict' ||
+          attempt > 0
+        )
           throw error;
-        await loadLocalPreferences();
       }
     }
   };
@@ -953,8 +1028,9 @@ export function createLiveNotificationService(
       throw new EngagementApiError('unavailable');
     },
     async getPreferences() {
-      const raw = await loadPreferences();
-      const local = await loadLocalPreferences();
+      const owner = await capturePushRegistrationOwner(apiOptions.token);
+      const raw = await loadPreferences(owner);
+      const local = await loadLocalPreferences(owner);
       const pushItems = raw.items.filter((item) => item.channel === 'push');
       const firstQuiet = raw.items[0]?.quietHours ?? local.quietHours;
       const categoryEnabled = { ...local.categoryEnabled };
@@ -977,7 +1053,8 @@ export function createLiveNotificationService(
         );
       const emailRows = raw.items.filter(
         (item) =>
-          item.channel === 'email' && emailCopyEventTypes.includes(item.eventType)
+          item.channel === 'email' &&
+          emailCopyEventTypes.includes(item.eventType)
       );
       return notificationPreferencesSchema.parse({
         ...local,
@@ -992,12 +1069,22 @@ export function createLiveNotificationService(
       });
     },
     async savePreferences(input, expectedVersion, operationId) {
-      const raw = rawPreferences ?? (await loadPreferences());
+      const owner = await capturePushRegistrationOwner(apiOptions.token);
+      await assertPreferenceOwner(owner);
+      const raw =
+        rawPreferences?.ownerId === owner.ownerId
+          ? rawPreferences.matrix
+          : await loadPreferences(owner);
       const items = preferenceRowsToSave(raw.items, input);
       const savedRemote = preferenceMatrixApiSchema.parse(
-        await api.savePreferences(items, expectedVersion, operationId)
+        await preferenceApi(owner).savePreferences(
+          items,
+          expectedVersion,
+          operationId
+        )
       );
-      rawPreferences = savedRemote;
+      await assertPreferenceOwner(owner);
+      rawPreferences = { ownerId: owner.ownerId, matrix: savedRemote };
       const value = notificationPreferencesSchema.parse({
         ...input,
         phoneEnabled: savedRemote.items.some(
@@ -1006,7 +1093,7 @@ export function createLiveNotificationService(
         version: savedRemote.version,
         updatedAt: Date.now()
       });
-      await saveLocalCopy(value);
+      await saveLocalCopy(value, owner);
       return { value, affectedScopes: ['notifications.preferences'] };
     },
     async refreshPermission() {
