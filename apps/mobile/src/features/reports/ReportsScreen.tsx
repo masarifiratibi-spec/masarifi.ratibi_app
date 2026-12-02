@@ -2,7 +2,7 @@ import { getDateFormatter } from '@/utils/intl-formatters';
 import { useScreenPerformance } from '@/features/shell/useScreenPerformance';
 import { getCurrencyMinorUnitScale } from '@/domain/currencies';
 import { useReportAnchorDate } from './useReportAnchorDate';
-import React, { useContext, useMemo, useState } from 'react';
+import React, { useContext, useEffect, useMemo, useState } from 'react';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
 import {
@@ -143,6 +143,15 @@ export function ReportsScreen({ onBack }: { onBack?: () => void } = {}) {
       ? trendQuery.data
       : undefined;
   const savedOffline = home.isPaused || offlineSnapshot(home.data);
+  const [, expireOnlineBalance] = useState(0);
+  useEffect(() => {
+    if (!isToday || savedOffline || !home.dataUpdatedAt) return;
+    const remaining = home.dataUpdatedAt + 60_000 - Date.now();
+    if (remaining <= 0 || remaining > 60_000) return;
+    // Expire the online fallback even when the report request stays pending.
+    const timeout = setTimeout(() => expireOnlineBalance((value) => value + 1), remaining);
+    return () => clearTimeout(timeout);
+  }, [home.dataUpdatedAt, isToday, savedOffline]);
   const balanceAge = Date.now() - home.dataUpdatedAt;
   const currentBalance =
     !denied && isToday && hasReadableSnapshot(home) &&

@@ -121,9 +121,10 @@ it('waits for the actual budget scope instead of requesting a fictitious1970 tra
   }
 });
 
-it.each(['today', 'past', 'denied', 'partial', 'expired'] as const)(
+it.each(['today', 'past', 'denied', 'partial', 'expired', 'expires-while-pending'] as const)(
   'uses an available Home amount during report loading only for a readable matching scope (%s)',
   (scenario) => {
+    if (scenario === 'expires-while-pending') jest.useFakeTimers();
     changeLocale('en');
     const today = localDateInTimeZone(Date.now(), usePreferenceStore.getState().timeZone);
     jest.spyOn(reportDate, 'useReportAnchorDate').mockReturnValue(scenario === 'past' ? '2021-01-01' : today);
@@ -140,21 +141,26 @@ it.each(['today', 'past', 'denied', 'partial', 'expired'] as const)(
         totalBalanceMinor: -12345, isEstimated: true
       }, scenario === 'denied'),
       error: scenario === 'denied' ? { status: 403 } : null,
-      dataUpdatedAt: Date.now() - (scenario === 'expired' ? 61_000 : 0),
+      dataUpdatedAt: Date.now() - (scenario === 'expired' ? 61_000 : scenario === 'expires-while-pending' ? 59_000 : 0),
       isFetching: true
     } as never);
     const view = renderWithProviders(<ReportsScreen />);
     try {
       const card = within(view.getByTestId('reports-net-worth'));
-      if (scenario === 'today') {
+      if (scenario === 'today' || scenario === 'expires-while-pending') {
         expect(card.getByText(/123\.45/)).toBeOnTheScreen();
         expect(card.getByText(translate('reports.state.estimated'))).toBeOnTheScreen();
         expect(card.getByText(translate('coreFinance.state.refreshingSnapshot'))).toBeOnTheScreen();
+        if (scenario === 'expires-while-pending') {
+          act(() => jest.advanceTimersByTime(1_000));
+          expect(card.queryByText(/123\.45/)).toBeNull();
+        }
       } else {
         expect(card.queryByText(/123\.45/)).toBeNull();
       }
     } finally {
       view.unmount();
+      if (scenario === 'expires-while-pending') jest.useRealTimers();
     }
   }
 );
