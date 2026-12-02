@@ -34,10 +34,11 @@ import { useSensitiveVisibility } from '@/state/SensitiveVisibilityProvider';
 import { useTheme } from '@/state/theme-context';
 import { usePreferenceStore } from '@/state/preferences';
 import { formatMinorAmount } from '@/utils/format-financial-value';
+import { BudgetCategoryAlerts } from './BudgetCategoryAlerts';
 import { BudgetForm } from './BudgetForm';
 import { useBudgets, usePlanningMutation } from './budget-queries';
 
-export function BudgetOverviewScreen({ periodKey }: { periodKey?: string }) {
+export function BudgetOverviewScreen({ periodKey, budgetId, alertId }: { periodKey?: string; budgetId?: string; alertId?: string }) {
   const theme = useTheme();
   const timeZone = usePreferenceStore((state) => state.timeZone);
   periodKey ??= localDateInTimeZone(Date.now(), timeZone).slice(0, 7);
@@ -59,6 +60,8 @@ export function BudgetOverviewScreen({ periodKey }: { periodKey?: string }) {
       }
     >
       <FinancialRefreshStatus query={query} />
+      {query.isSuccess && budgetId && alertId && !budgets.some(d => d.budget.id === budgetId && d.budget.status === 'active') ?
+        <StyledText>{currentLocale() === 'ar' ? 'التنبيه هذا انتهى' : 'This alert is no longer active'}</StyledText> : null}
       {query.isLoading ? (
         <PlanningState state="loading" />
       ) : query.isError && !hasReadableSnapshot(query) ? (
@@ -93,6 +96,10 @@ export function BudgetOverviewScreen({ periodKey }: { periodKey?: string }) {
           <StyledText variant="caption">
             {formatMonthPeriod(periodKey, currentLocale())}
           </StyledText>
+          {financialPlanningService.getBudgetAlerts && budgets.filter(d => d.budget.status === 'active')
+            .sort((a,b) => Number(b.budget.id === budgetId) - Number(a.budget.id === budgetId)).map(detail =>
+            <BudgetCategoryAlerts key={detail.budget.id + (alertId ?? '')} budget={detail.budget}
+              focus={detail.budget.id === budgetId ? alertId : undefined} />)}
           {budgets.map((detail) => (
             <BudgetCard key={detail.budget.id} detail={detail} />
           ))}

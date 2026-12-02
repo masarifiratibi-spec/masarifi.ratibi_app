@@ -205,6 +205,8 @@ function routeForTarget(
     return path('/tracking/review', target.reviewId);
   if (target.kind === 'obligation')
     return path('/obligations', target.obligationId, action === 'edit');
+  if (target.kind === 'budget' && target.alertId)
+    return '/budgets?budgetId=' + encodeURIComponent(target.budgetId) + '&alertId=' + encodeURIComponent(target.alertId);
   if (target.kind === 'budget')
     return action === 'edit'
       ? path('/budgets/edit', target.budgetId)

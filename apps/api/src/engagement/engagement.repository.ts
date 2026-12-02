@@ -262,34 +262,29 @@ export class EngagementRepository {
     }
   }
 
+  async budgetAlertDelivery(eventId: string, ownerId: string, channel: string) {
+    return this.worker(async client => (await client.query<{ eligible: boolean; body: string | null }>(
+      'select * from private.budget_alert_delivery($1,$2,$3)', [eventId,ownerId,channel],
+    )).rows[0]);
+  }
+
   async claimSourceEvents(
     eventTypes: readonly string[],
     limit: number,
   ): Promise<SourceNotificationClaim[]> {
     return this.worker(async (client) => {
+      await client.query('select private.evaluate_budget_alert_batch($1)', [limit]);
       await client.query('select private.enqueue_credit_card_due_reminders(current_timestamp,$1)', [
         limit,
       ]);
       const result = await client.query<SourceNotificationClaim>(
         `select o.id source_event_id,o.aggregate_id::text source_id,o.event_type,owner.user_id,
+           o.payload->>'budgetId' budget_id,o.payload->>'threshold' budget_threshold,
            case when coalesce(o.payload->>'locale',p.locale)='en' then 'en' else 'ar' end locale,
            p.timezone time_zone,o.created_at::text occurred_at,
            case when o.payload->>'expiresAt' ~ '^\\d{4}-\\d{2}-\\d{2}T' then o.payload->>'expiresAt' end expires_at
          from private.outbox_events o
-         cross join lateral (select coalesce(
-           nullif(o.payload->>'userId',''),
-           (select user_id from public.transactions where id=o.aggregate_id),
-           (select user_id from public.salary_receipts where id=o.aggregate_id),
-           (select user_id from public.obligation_schedule_items where id=o.aggregate_id),
-           (select user_id from public.savings_goals where id=o.aggregate_id),
-           (select user_id from public.review_items where id=o.aggregate_id),
-           (select user_id from public.duplicate_candidates where id=o.aggregate_id),
-           (select user_id from public.unsupported_formats where id=o.aggregate_id),
-           (select user_id from public.voice_proposals where id=o.aggregate_id),
-           (select user_id from public.assistant_messages where id=o.aggregate_id),
-           (select user_id from private.report_output_attempts where id=o.aggregate_id),
-           (select user_id from private.ai_usage_events where request_id=o.aggregate_id::text limit 1)
-         ) user_id) owner
+         cross join lateral (select coalesce(nullif(o.payload->>'userId',''),private.notification_source_owner(o.id)) user_id) owner
          join public.profiles p on p.id=owner.user_id and p.status='active'
          where o.published_at is not null and o.event_type=any($1::text[])
            and not exists(select 1 from public.notification_events n where n.source_event_id=o.id)
@@ -379,18 +374,20 @@ export class EngagementRepository {
       const result = await client.query<SourceTemplate & { source_index: number }>(
         `select distinct on (s.source_index,t.channel) s.source_index,
            t.id,t.key,t.locale,t.channel,t.template_version,t.subject,t.body,
-           coalesce(pref.enabled,true) enabled,coalesce(pref.quiet_hours,'{}'::jsonb) quiet_hours
+           (coalesce(pref.enabled,t.key<>'planning.budget_category_exceeded.v1') and (s.event_type<>'planning.budget_category_threshold.v1' or t.channel<>'email' or s.budget_threshold>=100)) enabled,coalesce(pref.quiet_hours,'{}'::jsonb) quiet_hours
          from public.notification_templates t
-         join jsonb_to_recordset($1::jsonb) s(source_index integer,event_type text,user_id text,locale text)
-           on t.key=s.event_type and t.status='published' and t.locale in (s.locale,'ar','en')
+         join jsonb_to_recordset($1::jsonb) s(source_index integer,event_type text,user_id text,locale text,budget_threshold integer)
+           on t.key=case when s.event_type='planning.budget_category_threshold.v1' and t.channel='email'
+             then 'planning.budget_category_exceeded.v1' else s.event_type end and t.status='published' and t.locale in (s.locale,'ar','en')
          left join public.notification_preferences pref
-           on pref.user_id=s.user_id and pref.event_type=s.event_type and pref.channel=t.channel
+           on pref.user_id=s.user_id and pref.event_type=t.key and pref.channel=t.channel
          order by s.source_index,t.channel,(t.locale=s.locale) desc,(t.locale='ar') desc,t.template_version desc`,
         [
           JSON.stringify(
             sources.map((source, source_index) => ({
               source_index,
               event_type: source.event_type,
+              budget_threshold: source.budget_threshold ?? null,
               user_id: source.user_id,
               locale: source.locale,
             })),
@@ -437,7 +434,7 @@ export class EngagementRepository {
            select * from jsonb_to_recordset($1::jsonb) s(
              source_index integer,source_event_id uuid,user_id text,event_type text,title text,body text,
              expires_at timestamptz,occurred_at timestamptz,source_id text,
-             target_kind text,cycle_baseline text,deliveries jsonb)
+             target_kind text,cycle_baseline text,budget_id text,deliveries jsonb)
          ), eligible as materialized (
            select distinct on (s.source_event_id) s.* from input s
            join private.eligible_notification_sources($1::jsonb) e using(source_index)
@@ -454,13 +451,16 @@ export class EngagementRepository {
              'targetKind',coalesce(s.target_kind,case
                when s.event_type like 'transaction.%' or s.event_type like 'transfer.%' then 'transaction'
                when s.event_type like 'planning.obligation_%' then 'obligation'
+               when s.event_type='planning.budget_category_threshold.v1' then 'budget'
                when s.event_type='account.credit_card_payment_due' then 'account'
                when s.event_type like 'planning.savings_%' then 'goal'
                when s.event_type like 'tracking.review.%' then 'review'
                else 'settings' end),
              'targetId',case when s.target_kind is null then coalesce(s.source_id,'notifications') end,
              'cycleBaseline',s.cycle_baseline
-           ),s.expires_at,s.occurred_at from eligible s order by s.source_event_id
+           ) || case when s.event_type='planning.budget_category_threshold.v1'
+               then jsonb_build_object('budgetId',s.budget_id) else '{}'::jsonb end,
+             s.expires_at,s.occurred_at from eligible s order by s.source_event_id
            on conflict(source_event_id) do nothing returning id,user_id,source_event_id
          ), deliveries as (
            insert into private.notification_deliveries(event_id,user_id,channel,provider,rendered_title,rendered_body,rendered_data,status,error_code,next_attempt_at)
@@ -935,7 +935,7 @@ export class EngagementRepository {
       case 'getNotification':
         return this.one(
           client,
-          `select jsonb_build_object('id',id,'type',type,'title',title,'body',body_safe,'dataSafe',data-'actions','readAt',read_at,'actedAt',acted_at,'expiresAt',expires_at,'actions',coalesce(data->'actions','[]'),'version',version,'createdAt',created_at) value from public.notification_events where id=$1 and user_id=$2 and (expires_at is null or expires_at>clock_timestamp())`,
+          `select jsonb_build_object('id',id,'type',type,'title',title,'body',body_safe,'dataSafe',data-'actions','readAt',read_at,'actedAt',acted_at,'expiresAt',expires_at,'actions',coalesce(data->'actions','[]'),'version',version,'createdAt',created_at) value from public.notification_events where id=$1 and user_id=$2 and (type='planning.budget_category_threshold.v1' or expires_at is null or expires_at>clock_timestamp())`,
           [id, userId],
         );
       case 'getNotificationPreferences': {

@@ -267,6 +267,24 @@ export function normalizeVersionOnly(value: unknown): { expectedVersion: number 
   return { expectedVersion: integer(input.expectedVersion, 1, Number.MAX_SAFE_INTEGER) };
 }
 
+export function normalizeBudgetMove(value: unknown) {
+  const input = record(value);
+  exact(input, ['fromCategoryId','toCategoryId','expectedVersion','amountMinor']);
+  return {
+    fromCategoryId: normalizePlanningId(input.fromCategoryId),
+    toCategoryId: normalizePlanningId(input.toCategoryId),
+    expectedVersion: integer(input.expectedVersion, 1, Number.MAX_SAFE_INTEGER),
+    amountMinor: minorString(normalizeMinor(input.amountMinor, 'positive')),
+  };
+}
+
+export function normalizeAlertRevision(value: unknown) {
+  const input = record(value);
+  exact(input, ['revision']);
+  if (typeof input.revision !== 'string' || !/^[a-f0-9]{32}$/.test(input.revision)) invalid();
+  return input.revision;
+}
+
 export function normalizeIdempotencyKey(value: unknown): string {
   if (typeof value !== 'string') invalid();
   const normalized = value.trim();

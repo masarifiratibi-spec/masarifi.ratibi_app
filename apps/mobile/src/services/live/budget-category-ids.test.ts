@@ -34,6 +34,12 @@ it('round trips system and custom category IDs through budget save, reads and mo
       systemKey: index ? null : 'housing', sortOrder: index, active: true, status: 'active', version: 1,
       createdAt: timestamp, updatedAt: timestamp
     })), nextCursor: null });
+    if (path.endsWith('/moves') && init?.method === 'POST') {
+      expect(body).toMatchObject({ fromCategoryId: housing, toCategoryId: custom, amountMinor: '25', expectedVersion: wire.version });
+      allocations = allocations.map(item => ({ ...item, limitMinor: String(Number(item.limitMinor) + (item.categoryId === housing ? -25 : 25)) }));
+      wire = { ...wire, version: wire.version + 1 };
+      return response({resource: {id: wire.id}, operationId: '70000000-0000-4000-8000-000000000099', replayed: false});
+    }
     if (init?.method === 'POST') return response({ resource: wire, operationId: '70000000-0000-4000-8000-000000000099', replayed: false });
     if (init?.method === 'PATCH') {
       wire = { ...wire, ...body.patch, version: wire.version + 1 };
@@ -83,7 +89,7 @@ it('round trips system and custom category IDs through budget save, reads and mo
   const moved = await service.confirmBudgetMove(preview.previewId, 'move-key');
   expect(moved.value.categories.map(item => [item.categoryId, item.limitMinor])).toEqual([['housing', 100], [custom, 150]]);
   expect(request.mock.calls.filter(([url]) => String(url).includes('/api/v1/categories?'))).toHaveLength(1);
-  expect(request.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1);
+  expect(request.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(2);
 });
 
 it.each(['unmapped', 'owner-change'])('does not create a partial budget when category preparation fails: %s', async (scenario) => {
