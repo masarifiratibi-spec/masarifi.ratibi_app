@@ -57,7 +57,7 @@ describe('sync schema through v18', () => {
           'SELECT version FROM schema_migrations'
         )
       ).at(-1)
-    ).toEqual({ version: 18 });
+    ).toEqual({ version: 19 });
     for (const table of [
       'sync_state',
       'sync_mutation_queue',

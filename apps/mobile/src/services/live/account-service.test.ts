@@ -566,3 +566,14 @@ it('lists and round-trips archive, restore, and close lifecycle responses', asyn
     `https://api.test/api/v1/accounts/${account.id}/close`
   ]);
 });
+
+it('reads the UTC-midnight date emitted by the testing accounts API', async () => {
+  const request = async () => response({
+    items: [{ ...account, openedAt: '2026-11-14T00:00:00.000Z' }],
+    nextCursor: null
+  });
+  const service = createLiveAccountService({ baseUrl: 'https://api.test', request });
+  expect(await service.listAccounts()).toEqual([
+    expect.objectContaining({ openedAt: Date.UTC(2026, 10, 14) })
+  ]);
+});

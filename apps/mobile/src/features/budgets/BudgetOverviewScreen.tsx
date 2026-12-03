@@ -43,6 +43,10 @@ export function BudgetOverviewScreen({ periodKey, budgetId, alertId }: { periodK
   const timeZone = usePreferenceStore((state) => state.timeZone);
   periodKey ??= localDateInTimeZone(Date.now(), timeZone).slice(0, 7);
   const query = useBudgets(periodKey);
+  const { refetch } = query;
+  React.useEffect(() => {
+    if (budgetId && alertId) void refetch({ cancelRefetch: false });
+  }, [budgetId, alertId, refetch]);
   const budgets = query.data ?? [];
   const drafts = usePlanningDrafts('budget');
 
@@ -60,7 +64,7 @@ export function BudgetOverviewScreen({ periodKey, budgetId, alertId }: { periodK
       }
     >
       <FinancialRefreshStatus query={query} />
-      {query.isSuccess && budgetId && alertId && !budgets.some(d => d.budget.id === budgetId && d.budget.status === 'active') ?
+      {query.isSuccess && !query.isFetching && budgetId && alertId && !budgets.some(d => d.budget.id === budgetId && d.budget.status === 'active') ?
         <SurfaceCard style={{ gap: 4, backgroundColor: theme.colors.surfaces.inset }}>
           <StyledText variant="subtitle">{translate('planning.budgetAlert.expired')}</StyledText>
           <StyledText style={{ color: theme.colors.content.secondary }}>

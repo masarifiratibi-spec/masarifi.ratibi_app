@@ -93,11 +93,19 @@ test('preference replacement returns the authoritative camel-case matrix', async
 });
 
 test('translates preference fields only at the legacy database function boundary', async () => {
+  const existingOptOut = {
+    channel: 'email', event_type: 'planning.budget_category_exceeded.v1',
+    enabled: false, quiet_hours: {},
+  };
   let databaseBody: unknown;
   const client = {
     query: jest.fn((sql: string, values?: unknown[]) => {
       if (sql.includes('claim_engagement_key'))
         return Promise.resolve({ rows: [{ outcome: 'new' }] });
+      if (sql.includes('from public.notification_preferences where user_id=$1')) {
+        expect(values).toEqual(['owner-1']);
+        return Promise.resolve({ rows: [existingOptOut] });
+      }
       if (sql.includes('execute_engagement_command')) {
         databaseBody = JSON.parse(String(values?.[3]));
         return Promise.resolve({ rows: [{ value: { items: [], version: 2 } }] });
@@ -140,6 +148,7 @@ test('translates preference fields only at the legacy database function boundary
         enabled: true,
         quiet_hours: { enabled: false },
       },
+      existingOptOut,
     ],
     version: 1,
     expectedVersion: 1,

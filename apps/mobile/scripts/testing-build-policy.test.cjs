@@ -54,3 +54,14 @@ test('testing fails closed for every missing or changed identity input', () => {
     false
   );
 });
+
+test('standalone device builds inherit the isolated testing identity', () => {
+  const profiles = require('../eas.json').build;
+  const device = profiles['testing-device'];
+  assert.equal(device.extends, 'testing');
+  assert.equal(device.developmentClient, false);
+  assert.equal(device.distribution, 'internal');
+  assert.equal(validateTestingBuildEnvironment({
+    ...profiles.testing.env, EAS_BUILD_PROFILE: 'testing-device'
+  }), true);
+});

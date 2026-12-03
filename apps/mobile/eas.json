@@ -129,6 +129,12 @@
         "EXPO_PUBLIC_FINANCE_DIAGNOSTICS_ENABLED": "false"
       }
     },
+    "testing-device": {
+      "extends": "testing",
+      "developmentClient": false,
+      "distribution": "internal",
+      "android": { "buildType": "apk" }
+    },
     "testing": {
       "developmentClient": true,
       "distribution": "internal",

@@ -61,6 +61,7 @@ export function BudgetCategoryAlerts({
   const owner = useAppShellStore((s) => s.session?.userId);
   const query = useQuery({
     queryKey: ['planning', 'category-alerts', owner, budget.id],
+    refetchOnMount: focus ? 'always' : true,
     queryFn: () => financialPlanningService.getBudgetAlerts!(budget.id)
   });
   const [selected, select] = useState(focus);
@@ -188,6 +189,7 @@ export function BudgetCategoryAlerts({
 
   const expired =
     Boolean(focus) &&
+    query.isFetchedAfterMount && !query.isFetching && !query.isError &&
     !alerts.some((a) => a.id === focus) &&
     outcome?.kind !== 'moved' &&
     outcome?.kind !== 'dismissed';

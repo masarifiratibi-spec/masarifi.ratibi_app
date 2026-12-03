@@ -446,8 +446,25 @@ function validateTranslations(value: unknown): void {
   }
 }
 
+// Only these event/channel pairs differ between the legacy three-channel
+// matrix and the templates seeded for newly registered accounts.
+const optionalPreferencePairs = new Set([
+  'planning.budget_category_threshold.v1:email',
+  'reminder.app_inactive.3d:email',
+  'reminder.app_inactive.7d:email',
+  'reminder.financial_inactive.7d:email',
+  'planning.budget_category_exceeded.v1:email',
+  'report.weekly_summary.v1:push',
+  'report.weekly_summary.v1:in_app',
+  'planning.obligation_due_soon.v1:push',
+  'planning.obligation_due_soon.v1:email',
+]);
+const requiredPreferencePairs = [...ENGAGEMENT_SOURCE_EVENTS].flatMap(event =>
+  ['email', 'in_app', 'push'].map(channel => event + ':' + channel)
+).filter(pair => !optionalPreferencePairs.has(pair));
+
 function validatePreferences(value: unknown): void {
-  if (!Array.isArray(value) || value.length !== ENGAGEMENT_SOURCE_EVENTS.size * 3)
+  if (!Array.isArray(value) || value.length > requiredPreferencePairs.length + optionalPreferencePairs.size)
     throw new Error('ENGAGEMENT_INPUT_INVALID');
   const seen = new Set<string>();
   for (const item of value) {
@@ -459,7 +476,8 @@ function validatePreferences(value: unknown): void {
     );
     if (
       !['in_app', 'push', 'email'].includes(String(preference.channel)) ||
-      !ENGAGEMENT_SOURCE_EVENTS.has(String(preference.eventType)) ||
+      (!ENGAGEMENT_SOURCE_EVENTS.has(String(preference.eventType)) &&
+        !optionalPreferencePairs.has(String(preference.eventType) + ':' + String(preference.channel))) ||
       typeof preference.enabled !== 'boolean'
     )
       throw new Error('ENGAGEMENT_INPUT_INVALID');
@@ -488,6 +506,7 @@ function validatePreferences(value: unknown): void {
       throw new Error('ENGAGEMENT_INPUT_INVALID');
     }
   }
+  if (requiredPreferencePairs.some(pair => !seen.has(pair))) throw new Error('ENGAGEMENT_INPUT_INVALID');
 }
 
 function validateWeekdays(value: unknown): void {

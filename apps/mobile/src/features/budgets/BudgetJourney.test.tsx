@@ -54,6 +54,27 @@ it.each([
   }
 });
 
+it('refreshes the budget totals when another alert opens on the mounted overview', async () => {
+  changeLocale('en');
+  await saveBudget('Alert refresh', '2041-05', 'budget-alert-refresh');
+  const list = jest.spyOn(financialPlanningService, 'listBudgets');
+  let openAlert: () => void;
+  function Screen() {
+    const [alertId, setAlertId] = React.useState<string>();
+    openAlert = () => setAlertId('next-alert');
+    return <BudgetOverviewScreen periodKey="2041-05" budgetId="budget-alert-refresh" alertId={alertId} />;
+  }
+  const view = renderWithProviders(<Screen />);
+  try {
+    expect(await view.findByText('Alert refresh')).toBeTruthy();
+    list.mockClear();
+    act(() => openAlert());
+    await waitFor(() => expect(list).toHaveBeenCalledWith('2041-05'));
+  } finally {
+    view.unmount();
+    list.mockRestore();
+  }
+});
 it('renders budget overview, form, allocation, and transaction states', async () => {
   changeLocale('en');
   usePreferenceStore.setState({ hideBalances: false });

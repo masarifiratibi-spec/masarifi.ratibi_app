@@ -94,6 +94,23 @@ it('loads preferences and saves with expected version and policy projection inva
   );
 });
 
+it('refreshes the owner version after a conflicting save before a user retries', async () => {
+  const { wrapper } = queryHarness();
+  jest.spyOn(assistantNotificationsService, 'getPreferences')
+    .mockResolvedValueOnce(preferences)
+    .mockResolvedValue({ ...preferences, version: 4 });
+  jest.spyOn(assistantNotificationsService, 'savePreferences')
+    .mockRejectedValueOnce(new Error('conflict'));
+  const query = renderHook(() => useNotificationPreferences(), { wrapper });
+  const mutation = renderHook(() => useSaveNotificationPreferences(), { wrapper });
+  await waitFor(() => expect(query.result.current.data?.version).toBe(3));
+  await act(async () => {
+    await expect(mutation.result.current.mutateAsync({
+      input: preferences, expectedVersion: 3, operationId: 'conflicting-save'
+    })).rejects.toThrow('conflict');
+  });
+  await waitFor(() => expect(query.result.current.data?.version).toBe(4));
+});
 it('refreshes and requests real permission state through explicit mutations', async () => {
   const { client, wrapper } = queryHarness();
   client.setQueryData(notificationPreferenceKeys.preferences(), preferences);

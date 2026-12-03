@@ -217,22 +217,28 @@ function commandBody(command: EngagementCommand): Record<string, unknown> {
   return (command.body ?? {}) as Record<string, unknown>;
 }
 
-function databaseCommandBody(command: EngagementCommand): Record<string, unknown> {
+async function databaseCommandBody(client: PoolClient, userId: string, command: EngagementCommand): Promise<Record<string, unknown>> {
   const input = commandBody(command);
   if (command.operation !== 'replaceNotificationPreferences' || !Array.isArray(input.items))
     return input;
-  return {
-    ...input,
-    items: input.items.map((item) => {
-      const preference = item as Record<string, unknown>;
-      return {
-        channel: preference.channel,
-        event_type: preference.eventType,
-        enabled: preference.enabled,
-        quiet_hours: preference.quietHours,
-      };
-    }),
-  };
+  const items = input.items.map((row) => {
+    const preference = row as Record<string, unknown>;
+    return {
+      channel: preference.channel,
+      event_type: preference.eventType,
+      enabled: preference.enabled,
+      quiet_hours: preference.quietHours,
+    };
+  });
+  // Older clients omit newer template channels. Preserve those preferences
+  // when the database replaces the matrix, including explicit email opt-outs.
+  const existing = await client.query(
+    'select channel,event_type,enabled,quiet_hours from public.notification_preferences where user_id=$1',
+    [userId],
+  );
+  const submitted = new Set(items.map(row => row.event_type + ':' + row.channel));
+  const retained = existing.rows.filter(row => !submitted.has(row.event_type + ':' + row.channel));
+  return { ...input, items: [...items, ...retained] };
 }
 
 function mapDatabaseError(error: unknown): HttpException {
@@ -1176,7 +1182,7 @@ export class EngagementRepository {
     command: EngagementCommand,
   ): Promise<unknown> {
     const input = commandBody(command);
-    const databaseInput = databaseCommandBody(command);
+    const databaseInput = await databaseCommandBody(client, principal.userId, command);
     const id = Object.values(command.params ?? {})[0] ?? null;
     let updateAudience: ReturnType<typeof parseAudience> | undefined;
     if (

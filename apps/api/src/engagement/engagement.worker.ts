@@ -551,7 +551,9 @@ export class EngagementWorker implements OnModuleDestroy {
       if (claim.token_provider === 'expo')
         return await new ExpoPushProvider(
           this.http(),
-          this.config.getRequired('MASARIFI_EXPO_ACCESS_TOKEN'),
+          this.config.get('MASARIFI_EXPO_STANDARD_PUSH')
+            ? (this.config.get('MASARIFI_EXPO_ACCESS_TOKEN') ?? '')
+            : this.config.getRequired('MASARIFI_EXPO_ACCESS_TOKEN'),
         ).send(input);
       if (claim.token_provider === 'fcm')
         return await new FcmPushProvider(

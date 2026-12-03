@@ -18,7 +18,7 @@ import { isDeletionOwnerFenced } from './deletion-completion-journal';
 import { withTransactionDraftWrite } from './transaction-draft-snapshots';
 
 const DATABASE_NAME = 'masarifi.db';
-const CURRENT_SCHEMA_VERSION = 18;
+const CURRENT_SCHEMA_VERSION = 19;
 const LEGACY_OWNER_KEY = 'masarifi.database.legacyOwnerHash';
 const DATABASE_KEY_PREFIX = 'masarifi.database.key.';
 const LEGACY_MIGRATION_TABLE = '_masarifi_migration_state';
@@ -749,6 +749,17 @@ async function runMigrations(
     `);
 
     const migrations = parseMigrations(`
+    -- migration:19
+    CREATE TABLE notification_preferences_v19 (
+      id TEXT PRIMARY KEY NOT NULL CHECK (id = 'singleton' OR id GLOB 'account:?*'),
+      payload TEXT NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+    INSERT INTO notification_preferences_v19 SELECT id, payload, updated_at FROM notification_preferences;
+    DROP TABLE notification_preferences;
+    ALTER TABLE notification_preferences_v19 RENAME TO notification_preferences;
+    CREATE INDEX idx_notification_preferences_updated_at ON notification_preferences(updated_at DESC);
+
     -- migration:18
     CREATE TABLE IF NOT EXISTS sms_diagnostic_archive (
       id TEXT PRIMARY KEY NOT NULL,

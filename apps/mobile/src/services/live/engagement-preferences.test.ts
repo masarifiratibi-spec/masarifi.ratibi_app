@@ -87,7 +87,7 @@ it('preserves mixed email opt-outs when only quiet hours change', async () => {
     .fn()
     .mockResolvedValueOnce(response({ items, version: 2 }))
     .mockImplementationOnce(async (_url: string, init: RequestInit) =>
-      response({ items: JSON.parse(String(init.body)).items, version: 3 })
+      response({ items: JSON.parse(String(init.body)).items.map((item: object) => ({ ...item, version: 3 })), version: 3 })
     );
   const live = service(request);
   const loaded = await live.getPreferences();
@@ -96,6 +96,7 @@ it('preserves mixed email opt-outs when only quiet hours change', async () => {
     2,
     'quiet-only'
   );
+  expect(savedItems(request)[0]).not.toHaveProperty('version');
   expect(
     savedItems(request).filter((item) => item.channel === 'email')
   ).toEqual([
@@ -153,7 +154,7 @@ it('loads preferences that name an event type this build does not know, and save
     .fn()
     .mockResolvedValueOnce(response({ items, version: 4 }))
     .mockImplementationOnce(async (_url: string, init: RequestInit) =>
-      response({ items: JSON.parse(String(init.body)).items, version: 5 })
+      response({ items: JSON.parse(String(init.body)).items.map((item: object) => ({ ...item, version: 3 })), version: 5 })
     );
   const live = service(request);
 
@@ -191,7 +192,7 @@ it('turns one group back on after every push notification was turned off', async
     .fn()
     .mockResolvedValueOnce(response({ items: allOff, version: 9 }))
     .mockImplementationOnce(async (_url: string, init: RequestInit) =>
-      response({ items: JSON.parse(String(init.body)).items, version: 10 })
+      response({ items: JSON.parse(String(init.body)).items.map((item: object) => ({ ...item, version: 3 })), version: 10 })
     );
   const live = service(request);
 
@@ -230,7 +231,7 @@ it('adds rows for groups the account has no rows for, and copies only important 
     .fn()
     .mockResolvedValueOnce(response({ items, version: 2 }))
     .mockImplementationOnce(async (_url: string, init: RequestInit) =>
-      response({ items: JSON.parse(String(init.body)).items, version: 3 })
+      response({ items: JSON.parse(String(init.body)).items.map((item: object) => ({ ...item, version: 3 })), version: 3 })
     );
   const live = service(request);
 
@@ -281,7 +282,7 @@ it('keeps the first save on a fresh phone when the server version is ahead of th
       response({ items: [row('transaction.created', true)], version: 6 })
     )
     .mockImplementation(async (_url: string, init: RequestInit) =>
-      response({ items: JSON.parse(String(init.body)).items, version: 7 })
+      response({ items: JSON.parse(String(init.body)).items.map((item: object) => ({ ...item, version: 3 })), version: 7 })
     );
   const live = service(request, store);
 
@@ -341,7 +342,7 @@ it('shows the email copy on while any important email is still sent, and turns t
     .fn()
     .mockResolvedValueOnce(response({ items, version: 2 }))
     .mockImplementationOnce(async (_url: string, init: RequestInit) =>
-      response({ items: JSON.parse(String(init.body)).items, version: 3 })
+      response({ items: JSON.parse(String(init.body)).items.map((item: object) => ({ ...item, version: 3 })), version: 3 })
     );
   const live = service(request);
 

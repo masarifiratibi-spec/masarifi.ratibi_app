@@ -744,8 +744,7 @@ function preferenceRowsToSave(
             emailCopyEventTypes.includes(item.eventType)
           ? input.emailCopyEnabled
           : item.enabled,
-    quietHours: input.quietHours,
-    version: item.version
+    quietHours: input.quietHours
   }));
   const present = new Set(
     rows.map((item) => `${item.channel}:${item.eventType}`)
@@ -761,8 +760,7 @@ function preferenceRowsToSave(
       channel,
       eventType,
       enabled,
-      quietHours: input.quietHours,
-      version: 1
+      quietHours: input.quietHours
     });
   };
   for (const group of notificationGroupSchema.options)

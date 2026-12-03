@@ -252,12 +252,15 @@ it('migrates retained v1-v6 data through each pending schema in order', async ()
     { version: 15, applied_at: expect.any(Number) },
     { version: 16, applied_at: expect.any(Number) },
     { version: 17, applied_at: expect.any(Number) },
-    { version: 18, applied_at: expect.any(Number) }
+    { version: 18, applied_at: expect.any(Number) },
+    { version: 19, applied_at: expect.any(Number) }
   ]);
   expect(mockDatabase.events).toEqual([
     'pragma',
     'begin',
     'ddl',
+    'ddl',
+    'migration',
     'ddl',
     'migration',
     'ddl',
@@ -291,7 +294,7 @@ it('migrates retained v1-v6 data through each pending schema in order', async ()
     await database.getAllAsync(
       'SELECT version FROM schema_migrations ORDER BY version'
     )
-  ).toHaveLength(18);
+  ).toHaveLength(19);
   expect(mockDatabase.events.slice(-4)).toEqual([
     'pragma',
     'begin',
@@ -312,7 +315,7 @@ it('applies every migration to a fresh database', async () => {
         'SELECT version FROM schema_migrations ORDER BY version'
       )
     ).map((row) => row.version)
-  ).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]);
+  ).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]);
   expect(
     (
       await database.getAllAsync<{ name: string }>(

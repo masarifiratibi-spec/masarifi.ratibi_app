@@ -116,6 +116,7 @@ const applicationKeys = new Set([
   'MASARIFI_SUPPORT_ATTACHMENT_MAX_BYTES',
   'MASARIFI_SUPPORT_SIGNED_URL_SECONDS',
   'MASARIFI_ENGAGEMENT_PROVIDER_MODE',
+  'MASARIFI_EXPO_STANDARD_PUSH',
   'MASARIFI_EXPO_ACCESS_TOKEN',
   'MASARIFI_APNS_TEAM_ID',
   'MASARIFI_APNS_KEY_ID',
@@ -465,6 +466,7 @@ const schema = Joi.object<PlatformEnvironment>({
   MASARIFI_ENGAGEMENT_PROVIDER_MODE: Joi.string()
     .valid('disabled', 'deterministic', 'live')
     .default('disabled'),
+  MASARIFI_EXPO_STANDARD_PUSH: Joi.boolean().default(false),
   MASARIFI_EXPO_ACCESS_TOKEN: Joi.string().min(16).max(4096).optional(),
   MASARIFI_APNS_TEAM_ID: Joi.string()
     .pattern(/^[A-Z0-9]{10}$/)

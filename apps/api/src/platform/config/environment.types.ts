@@ -129,6 +129,7 @@ export interface PlatformEnvironment {
   MASARIFI_SUPPORT_ATTACHMENT_MAX_BYTES: number;
   MASARIFI_SUPPORT_SIGNED_URL_SECONDS: number;
   MASARIFI_ENGAGEMENT_PROVIDER_MODE: 'disabled' | 'deterministic' | 'live';
+  MASARIFI_EXPO_STANDARD_PUSH: boolean;
   MASARIFI_EXPO_ACCESS_TOKEN?: string;
   MASARIFI_APNS_TEAM_ID?: string;
   MASARIFI_APNS_KEY_ID?: string;

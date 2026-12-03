@@ -274,3 +274,13 @@ it('clears current local data without deleting legacy Tracking or reimporting co
   expect(mockSqlite.prepare('SELECT * FROM finance_drafts').all()).toEqual([]);
   expect((await new SmsImportQueue(storage).load(owner)).pending).toEqual([]);
 });
+
+it('migrates the legacy notification preference row and isolates account choices in SQLite', () => {
+  mockSqlite.exec("CREATE TABLE notification_preferences(id TEXT PRIMARY KEY CHECK(id='singleton'), payload TEXT NOT NULL, updated_at INTEGER NOT NULL)");
+  mockSqlite.exec("INSERT INTO notification_preferences VALUES('singleton', 'legacy', 1)");
+  applyMigration(mockSqlite, 19);
+  mockSqlite.exec("INSERT INTO notification_preferences VALUES('account:a', 'off', 2),('account:b', 'on', 3)");
+  expect(mockSqlite.prepare('SELECT payload FROM notification_preferences ORDER BY id').all()).toEqual([
+    { payload: 'off' }, { payload: 'on' }, { payload: 'legacy' }
+  ]);
+});

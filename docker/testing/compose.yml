@@ -74,6 +74,7 @@ services:
     <<: *backend
     container_name: masarifi-testing-worker
     command: [dist/src/worker.js]
+    environment: {MASARIFI_EXPO_STANDARD_PUSH: "true"}
     env_file: [/etc/masarifi/testing/worker.env]
     healthcheck: {disable: true}
 

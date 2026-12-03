@@ -20,7 +20,8 @@ import { assertReadActive, type ReadContext } from './read-context';
 
 const nullableDate = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/u)
+  .regex(/^\d{4}-\d{2}-\d{2}(?:T00:00:00\.000Z)?$/u)
+  .transform((value) => value.slice(0, 10))
   .refine((value) => {
     const timestamp = Date.parse(value);
     return (

@@ -6,7 +6,8 @@ import { changeLocale } from '@/localization/i18n';
 import { financialPlanningService } from '@/services/financial-planning-service';
 import { usePreferenceStore } from '@/state/preferences';
 import { fixtureBudget } from '@/test-utils/financial-planning-fixtures';
-import { renderWithProviders } from '@/test-utils/render';
+import { useAppShellStore } from '@/state/app-shell';
+import { renderWithQueryData, renderWithProviders } from '@/test-utils/render';
 import { BudgetCategoryAlerts } from './BudgetCategoryAlerts';
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
@@ -178,4 +179,14 @@ it('renders the Arabic card with the poster wording', async () => {
   expect(await view.findByText('ميزانية مطاعم قربت تخلص')).toBeTruthy();
   expect(view.getByText('انقل 300 SAR من «تسوق». مستخدم منه 40٪ بس.')).toBeTruthy();
   expect(view.getByLabelText('تجاهل')).toBeTruthy();
+});
+
+it('refreshes a cached budget before declaring an incoming alert expired', async () => {
+  const owner = useAppShellStore.getState().session?.userId;
+  const view = renderWithQueryData(
+    <BudgetCategoryAlerts budget={fixtureBudget} focus={alert.id} />,
+    [[['planning', 'category-alerts', owner, fixtureBudget.id], { ...data, alerts: [] }]]
+  );
+  expect(view.queryByText('This alert has ended')).toBeNull();
+  expect(await view.findByLabelText('Move 300 SAR')).toBeTruthy();
 });

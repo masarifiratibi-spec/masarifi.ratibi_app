@@ -117,6 +117,15 @@ export function useSaveNotificationPreferences() {
         throw new Error('session_changed');
       return result;
     },
+    onError: async (error, submitted) => {
+      if (error.message === 'conflict' &&
+          preferenceIdentity(useAppShellStore.getState()) === submitted.identity) {
+        await client.invalidateQueries({
+          queryKey: notificationPreferenceKeys.preferences(submitted.owner),
+          exact: true
+        });
+      }
+    },
     onSuccess: async (result, submitted) => {
       if (
         preferenceIdentity(useAppShellStore.getState()) !== submitted.identity

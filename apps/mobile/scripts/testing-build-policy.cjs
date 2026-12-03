@@ -19,11 +19,11 @@ function validateTestingBuildEnvironment(environment) {
     environment.MASARIFI_APP_VARIANT === 'testing' ||
     environment.EXPO_PUBLIC_APP_VARIANT === 'testing' ||
     environment.EXPO_PUBLIC_RELEASE_CHANNEL === 'testing' ||
-    ['testing-local', 'testing'].includes(environment.EAS_BUILD_PROFILE) ||
+    ['testing-local', 'testing', 'testing-device'].includes(environment.EAS_BUILD_PROFILE) ||
     environment.EXPO_PUBLIC_API_URL?.includes('api.testing.masarifiratibi.com');
   if (!selected) return false;
   if (
-    !['testing-local', 'testing'].includes(environment.EAS_BUILD_PROFILE) ||
+    !['testing-local', 'testing', 'testing-device'].includes(environment.EAS_BUILD_PROFILE) ||
     environment.MASARIFI_IOS_AD_HOC === 'true' ||
     environment.MASARIFI_IOS_APP_STORE === 'true' ||
     Object.entries(testingEnvironment).some(
