@@ -127,6 +127,8 @@ export function AppSheet({
                 menu && styles.menuTitle,
                 {
                   color: menu ? theme.colors.horizon.ink : theme.colors.textPrimary,
+                  // Pinned to physical LTR: the RTL layout swaps an explicit 'right'.
+                  direction: 'ltr',
                   textAlign: direction === 'rtl' ? 'right' : 'left',
                   writingDirection: direction
                 },

@@ -1,28 +1,35 @@
 import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 
 import {
   notificationGroupReadiness,
   notificationGroupSchema
 } from '@/domain/notification-groups';
-import { ActionButton } from '@/design-system/components/ActionButton';
-import { SurfaceCard } from '@/design-system/components/SurfaceCard';
 import { StateView } from '@/design-system/components/feedback/StateView';
-import { SwitchRow } from '@/design-system/components/forms/SelectionControls';
 import { AppBar } from '@/design-system/components/navigation/AppNavigation';
-import { NavigationRow } from '@/design-system/components/navigation/GroupedList';
+import { useSettingsProfile } from '@/features/settings/settings-queries';
 import { translateDynamic } from '@/localization/i18n';
+import { useAppShellStore } from '@/state/app-shell';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 
 import { DeviceNotificationStatusCard } from './DeviceNotificationStatusCard';
 import { useDeviceNotificationStatus } from './notification-preferences-queries';
+import {
+  PreferenceGroup,
+  PreferenceLinkRow,
+  PreferenceSwitchRow,
+  SectionHeading
+} from './PreferenceRows';
 import { useNotificationPreferenceEditor } from './use-notification-preference-editor';
 
 export function NotificationPreferencesScreen() {
   const theme = useTheme();
   const direction = usePreferenceStore((state) => state.direction);
+  const locale = usePreferenceStore((state) => state.locale);
+  const ownerId = useAppShellStore((state) => state.session?.userId ?? null);
+  const profile = useSettingsProfile(Boolean(ownerId));
   const editor = useNotificationPreferenceEditor();
   const device = useDeviceNotificationStatus();
   const { preferences, value } = editor;
@@ -34,7 +41,7 @@ export function NotificationPreferencesScreen() {
       <AppBar
         variant="page"
         direction={direction}
-        title={t('appShell.shell.notifications')}
+        title={t('notifications.preferences.screenTitle')}
         onBack={back}
       />
       {children}
@@ -42,7 +49,7 @@ export function NotificationPreferencesScreen() {
   );
 
   if (preferences.isLoading || preferences.isPending)
-    return frame(<View accessibilityState={{ busy: true }} />);
+    return frame(<PreferencesSkeleton />);
   if (preferences.isError || !value) {
     const offline =
       (preferences.error as { code?: string } | null)?.code === 'offline';
@@ -65,109 +72,113 @@ export function NotificationPreferencesScreen() {
     device.data !== undefined &&
     device.data !== 'registered' &&
     device.data !== 'unsupported';
+  const email = profile.data?.googleAccount ?? null;
+  const failed = editor.failedSwitch;
 
   return frame(
     <ScrollView contentContainerStyle={styles.stack}>
       <DeviceNotificationStatusCard />
 
-      <SurfaceCard style={styles.section}>
-        <Text
-          accessibilityRole="header"
-          style={[styles.heading, { color: theme.colors.textPrimary }]}
-        >
-          {t('notifications.groups.title')}
-        </Text>
-        {notificationGroupSchema.options.map((group) => (
-          <SwitchRow
-            key={group}
-            label={t(`notifications.groups.${group}.label`)}
-            subtext={
-              notificationGroupReadiness[group] === 'upcoming'
-                ? `${t(`notifications.groups.${group}.description`)} · ${t('notifications.groups.upcoming')}`
-                : t(`notifications.groups.${group}.description`)
-            }
-            value={value.groupEnabled[group]}
-            onValueChange={(enabled) =>
-              editor.toggle({ kind: 'group', key: group }, enabled)
-            }
-          />
-        ))}
-        {waitingForPhone ? (
-          <Text style={[styles.caption, { color: theme.colors.textSecondary }]}>
-            {t('notifications.groups.waitingPermission')}
-          </Text>
-        ) : null}
-      </SurfaceCard>
+      <SectionHeading
+        title={t('notifications.groups.title')}
+        helper={waitingForPhone ? t('notifications.groups.waitingPermission') : null}
+      />
+      <PreferenceGroup>
+        {notificationGroupSchema.options.map((group) => {
+          const upcoming = notificationGroupReadiness[group] === 'upcoming';
+          const description = t(`notifications.groups.${group}.description`);
+          return (
+            <PreferenceSwitchRow
+              key={group}
+              label={t(`notifications.groups.${group}.label`)}
+              badge={upcoming ? t('notifications.groups.upcomingBadge') : null}
+              description={
+                upcoming
+                  ? `${description}. ${t('notifications.groups.upcoming')}`
+                  : description
+              }
+              value={value.groupEnabled[group]}
+              failed={failed === `group:${group}`}
+              onRetry={editor.retry}
+              onValueChange={(enabled) =>
+                editor.toggle({ kind: 'group', key: group }, enabled)
+              }
+            />
+          );
+        })}
+      </PreferenceGroup>
 
-      <SurfaceCard style={styles.section}>
-        <SwitchRow
+      <SectionHeading title={t('notifications.email.section')} />
+      <PreferenceGroup>
+        <PreferenceSwitchRow
           label={t('notifications.email.label')}
-          subtext={t('notifications.email.description')}
+          description={
+            email
+              ? translateDynamic('notifications.email.descriptionTo', {
+                  // Isolated so the Latin address keeps its order in Arabic.
+                  email: `⁦${email}⁩`
+                })
+              : t('notifications.email.description')
+          }
           value={value.emailCopyEnabled}
+          failed={failed === 'email'}
+          onRetry={editor.retry}
           onValueChange={(enabled) => editor.toggle({ kind: 'email' }, enabled)}
         />
-      </SurfaceCard>
+      </PreferenceGroup>
 
-      <SurfaceCard style={styles.section}>
-        <NavigationRow
+      <SectionHeading title={t('notifications.preferences.timingSection')} />
+      <PreferenceGroup>
+        <PreferenceLinkRow
           label={t('notifications.preferences.quietRow')}
-          value={
+          description={
             quiet.enabled
               ? translateDynamic('notifications.preferences.quietRange', {
-                  start: quiet.start,
-                  end: quiet.end
+                  start: formatClock(quiet.start, locale),
+                  end: formatClock(quiet.end, locale)
                 })
               : t('notifications.preferences.quietOff')
           }
           onPress={() => router.push('/notifications/quiet-hours')}
         />
-        <NavigationRow
+        <PreferenceLinkRow
           label={t('notifications.preferences.otherRow')}
           description={t('notifications.preferences.otherDescription')}
           onPress={() => router.push('/notifications/other')}
         />
-      </SurfaceCard>
-
-      <SwitchSaveError editor={editor} />
-
-      <Text style={[styles.caption, { color: theme.colors.textSecondary }]}>
-        {t('notifications.preferences.inAppNote')}
-      </Text>
+      </PreferenceGroup>
     </ScrollView>
   );
 }
 
-export function SwitchSaveError({
-  editor
-}: {
-  editor: Pick<
-    ReturnType<typeof useNotificationPreferenceEditor>,
-    'failedSwitch' | 'retry'
-  >;
-}) {
+function PreferencesSkeleton() {
   const theme = useTheme();
-  if (!editor.failedSwitch) return null;
+  const block = { backgroundColor: theme.colors.surfaces.inset };
   return (
-    <View style={styles.error}>
-      <Text accessibilityRole="alert" style={{ color: theme.colors.status.danger }}>
-        {translateDynamic('notifications.preferences.switchSaveError', {
-          label: switchLabel(editor.failedSwitch)
-        })}
-      </Text>
-      <ActionButton
-        label={t('notifications.preferences.switchRetry')}
-        variant="secondary"
-        onPress={editor.retry}
-      />
+    <View
+      accessibilityState={{ busy: true }}
+      accessibilityLabel={t('notifications.preferences.loading')}
+      style={styles.stack}
+    >
+      <View style={[styles.skeleton, block, { height: 96 }]} />
+      <View style={[styles.skeletonHead, block]} />
+      <View style={[styles.skeleton, block, { height: 248 }]} />
+      <View style={[styles.skeletonHead, block]} />
+      <View style={[styles.skeleton, block, { height: 72 }]} />
     </View>
   );
 }
 
-export function switchLabel(id: string) {
-  if (id === 'email') return t('notifications.email.label');
-  if (id.startsWith('group:'))
-    return t(`notifications.groups.${id.slice(6)}.label`);
-  return t(`notifications.preferences.category.${id.slice(9)}`);
+/** "22:00" → "10 م" / "10 PM"; minutes only when they are not zero. */
+export function formatClock(clock: string, locale: string) {
+  const [hourText, minuteText = '00'] = clock.split(':');
+  const hour = Number(hourText);
+  if (!Number.isFinite(hour)) return clock;
+  const h12 = hour % 12 === 0 ? 12 : hour % 12;
+  const minutes = minuteText === '00' ? '' : `:${minuteText}`;
+  const suffix =
+    locale === 'ar' ? (hour < 12 ? 'ص' : 'م') : hour < 12 ? 'AM' : 'PM';
+  return `${h12}${minutes} ${suffix}`;
 }
 
 function t(key: string) {
@@ -176,9 +187,7 @@ function t(key: string) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  stack: { gap: 16, padding: 16, paddingBottom: 32 },
-  section: { gap: 4 },
-  heading: { fontSize: 18, fontWeight: '700', marginBottom: 4 },
-  caption: { fontSize: 13, lineHeight: 20 },
-  error: { gap: 8 }
+  stack: { gap: 12, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 32 },
+  skeleton: { borderRadius: 18 },
+  skeletonHead: { borderRadius: 6, height: 16, width: 96, marginTop: 6, marginHorizontal: 4 }
 });

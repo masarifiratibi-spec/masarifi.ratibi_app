@@ -1,32 +1,34 @@
-import { buildFinancialPeriod } from '@/domain/financial-period';
+import { useQuery } from '@tanstack/react-query';
+import { budgetLedgerPeriod, readBudgetLedger } from './budget-ledger';
+import { coreFinanceService } from '@/services/mocks/core-finance-service';
+import { useAppShellStore } from '@/state/app-shell';
 import { hasReadableSnapshot } from '@/services/read-snapshot';
 import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
-import type { LocalDate } from '@/domain/financial-planning';
 import { formatMonthPeriod } from '@/utils/format-month-period';
 import React from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import { StyledText } from '@/components/StyledText';
-import { SurfaceCard } from '@/design-system/components/SurfaceCard';
 import {
-  emptyTransactionFilters,
-  type Category,
   type Transaction
 } from '@/domain/core-finance';
 import {
   useCategories,
-  useTransactions
+  readForQueryOwner
 } from '@/features/core-finance/core-finance-queries';
 import {
-  PlanningMetric,
   PlanningScreen,
   PlanningState
 } from '@/features/financial-planning/PlanningScaffold';
-import { currentLocale, translate } from '@/localization/i18n';
+import { SectionHeading } from '@/features/notifications/PreferenceRows';
+import { currentLocale, translate, translateDynamic } from '@/localization/i18n';
 import { useSensitiveVisibility } from '@/state/SensitiveVisibilityProvider';
 import { useTheme } from '@/state/theme-context';
 import { usePreferenceStore } from '@/state/preferences';
 import { formatMinorAmount } from '@/utils/format-financial-value';
 import { useBudgetById } from './budget-queries';
+import { leaveBudgetScreen } from './budget-navigation';
+import { BudgetProgressSummary, budgetProgressView } from './BudgetProgressSummary';
 
 export function BudgetTransactionsScreen({
   budgetId = ''
@@ -36,45 +38,46 @@ export function BudgetTransactionsScreen({
   const theme = useTheme();
   const query = useBudgetById(budgetId);
   const categories = useCategories(true);
-  const periodKey = query.data?.budget.periodKey ?? '1970-01';
   const timeZone = usePreferenceStore((state) => state.timeZone);
-  const period = buildFinancialPeriod({
-    preset: 'calendar_month',
-    anchorDate: `${periodKey}-01` as LocalDate,
-    monthStartDay: 1,
-    timeZone
+  const owner = useAppShellStore((state) => state.session?.userId ?? null);
+  const period = query.data ? budgetLedgerPeriod(query.data.budget, timeZone) : null;
+  const categoryIds = query.data?.categories.filter(item => item.status !== 'deleted').map(item => item.categoryId) ?? [];
+  const transactions = useQuery({
+    queryKey: ['core-finance', 'transactions', 'budget', owner, budgetId, period, categoryIds],
+    enabled: Boolean(period) && hasReadableSnapshot(query),
+    queryFn: ({ signal }) => readForQueryOwner(owner, () =>
+      readBudgetLedger(coreFinanceService, period!, categoryIds, signal))
   });
-  const transactions = useTransactions(
-    {
-      ...emptyTransactionFilters,
-      periodStart: period.startInstant,
-      periodEnd: period.endInstant,
-      categoryIds:
-        query.data?.categories.map(
-          (item: { categoryId: string }) => item.categoryId
-        ) ?? []
-    },
-    Boolean(query.data) && hasReadableSnapshot(query)
-  );
   const hideBalances = usePreferenceStore((state) => state.hideBalances);
+  const direction = usePreferenceStore((state) => state.direction);
+  const isRtl = direction === 'rtl';
+  const text = {
+    direction: 'ltr' as const,
+    textAlign: isRtl ? ('right' as const) : ('left' as const),
+    writingDirection: direction
+  };
+  const row = {
+    direction: 'ltr' as const,
+    flexDirection: isRtl ? ('row-reverse' as const) : ('row' as const)
+  };
   const { revealed } = useSensitiveVisibility();
-  const amount = (minor: number) =>
+  const amount = (minor: number, currency = query.data?.budget.currencyCode ?? 'SAR') =>
     hideBalances && !revealed
       ? translate('planning.state.hidden')
       : formatMinorAmount(
           minor,
-          query.data?.budget.currencyCode ?? 'SAR',
+          currency,
           currentLocale()
         );
-  const categoryName = (id: string | null) => {
-    const item = categories.data?.find(
-      (category: Category) => category.id === id
-    );
-    return currentLocale() === 'ar' ? item?.labelAr : item?.labelEn;
-  };
+  // Isolated so "SAR" keeps its side inside Arabic text.
+  const isolated = (minor: number) => `⁦${amount(minor)}⁩`;
+  const locale = currentLocale();
+  const categoryNames = React.useMemo(() => new Map(categories.data?.map(category =>
+    [category.id, locale === 'ar' ? category.labelAr : category.labelEn]
+  )), [categories.data, locale]);
 
   return (
-    <PlanningScreen backgroundColor={theme.colors.surfaces.page} titleKey="planning.budgets.transactions">
+    <PlanningScreen backgroundColor={theme.colors.surfaces.page} titleKey="planning.budgets.transactions" onBack={leaveBudgetScreen}>
       <FinancialRefreshStatus
         query={{
           dataUpdatedAt: Math.min(
@@ -107,45 +110,102 @@ export function BudgetTransactionsScreen({
         />
       ) : (
         <>
-          <PlanningMetric
-            labelKey="planning.budget.period"
-            value={formatMonthPeriod(
-              query.data.budget.periodKey,
-              currentLocale()
-            )}
+          <View
+            style={[
+              styles.card,
+              {
+                backgroundColor: theme.colors.surfaces.card,
+                borderColor: theme.colors.borders.default
+              }
+            ]}
+          >
+            <StyledText
+              variant="caption"
+              style={[text, { color: theme.colors.content.secondary }]}
+            >
+              {[
+                query.data.budget.name,
+                formatMonthPeriod(query.data.budget.periodKey, currentLocale())
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </StyledText>
+            <BudgetProgressSummary
+              view={budgetProgressView(query.data, isolated)}
+              muted={query.data.budget.status !== 'active'}
+            />
+          </View>
+          <SectionHeading
+            title={translateDynamic('planning.budget.transactionsCount', {
+              count: String(transactions.data?.length ?? 0)
+            })}
           />
-          <PlanningMetric
-            labelKey="planning.field.remaining"
-            value={
-              query.data.progress.remainingMinor.status === 'available'
-                ? amount(query.data.progress.remainingMinor.value)
-                : query.data.progress.remainingMinor.reason
-            }
-          />
-          <PlanningMetric
-            labelKey="planning.field.progress"
-            value={
-              query.data.progress.percentage.status === 'available'
-                ? `${query.data.progress.percentage.value}%`
-                : query.data.progress.state
-            }
-          />
-          {!transactions.data?.items.length ? (
+          {!transactions.data?.length ? (
             <PlanningState state="empty" />
           ) : (
-            transactions.data.items.map((transaction: Transaction) => (
-              <SurfaceCard key={transaction.id}>
-                <StyledText variant="subtitle">{transaction.title}</StyledText>
-                <StyledText>
-                  {categoryName(transaction.categoryId) ??
-                    translate('coreFinance.ledger.uncategorized')}
-                </StyledText>
-                <StyledText>{amount(transaction.amountMinor)}</StyledText>
-              </SurfaceCard>
-            ))
+            <View
+              style={[
+                styles.list,
+                {
+                  backgroundColor: theme.colors.surfaces.card,
+                  borderColor: theme.colors.borders.default
+                }
+              ]}
+            >
+              {transactions.data.map((transaction: Transaction, index: number) => (
+                <View
+                  key={transaction.id}
+                  accessible
+                  style={[
+                    styles.item,
+                    row,
+                    index > 0
+                      ? {
+                          borderTopColor: theme.colors.borders.default,
+                          borderTopWidth: StyleSheet.hairlineWidth * 2
+                        }
+                      : null
+                  ]}
+                >
+                  <View style={styles.flex}>
+                    <StyledText
+                      numberOfLines={1}
+                      style={[styles.title, text, { color: theme.colors.content.primary }]}
+                    >
+                      {transaction.title}
+                    </StyledText>
+                    <StyledText
+                      variant="caption"
+                      numberOfLines={1}
+                      style={[text, { color: theme.colors.content.secondary }]}
+                    >
+                      {categoryNames.get(transaction.categoryId ?? '') ??
+                        translate('coreFinance.ledger.uncategorized')}
+                    </StyledText>
+                  </View>
+                  <StyledText style={[styles.title, { color: theme.colors.content.primary }]}>
+                    {`⁦${amount(transaction.type === 'refund' ? -transaction.amountMinor : transaction.amountMinor, transaction.currencyCode)}⁩`}
+                  </StyledText>
+                </View>
+              ))}
+            </View>
           )}
         </>
       )}
     </PlanningScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  card: {
+    borderRadius: 18,
+    borderWidth: 1,
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 14
+  },
+  list: { borderRadius: 18, borderWidth: 1, paddingHorizontal: 16 },
+  item: { alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 10 },
+  flex: { flex: 1, gap: 2 },
+  title: { fontSize: 15, fontWeight: '600', lineHeight: 22 }
+});

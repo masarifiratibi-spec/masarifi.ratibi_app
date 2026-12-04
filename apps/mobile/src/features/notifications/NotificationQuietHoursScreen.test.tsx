@@ -1,5 +1,6 @@
 import React from 'react';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { Platform } from 'react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 
 import { createNotificationPreferences } from '@/domain/notifications';
 import { changeLocale } from '@/localization/i18n';
@@ -33,15 +34,30 @@ beforeEach(() => {
   changeLocale('en');
 });
 
+jest.mock('@react-native-community/datetimepicker', () => ({
+  __esModule: true,
+  default: () => null,
+  DateTimePickerAndroid: { open: jest.fn() }
+}));
+
 it('keeps an explicit save for quiet hours and keeps every other choice unchanged', () => {
   mockSave.mutate.mockImplementation((_input, options) => options?.onSuccess?.());
   renderWithProviders(<NotificationQuietHoursScreen />);
 
+  // Nothing changed yet, so there is nothing to save.
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  expect(screen.getByText(/When you turn it on, it uses the last setting/)).toBeTruthy();
+
   fireEvent.press(screen.getByRole('switch', { name: /^Quiet hours/ }));
-  fireEvent.changeText(screen.getByLabelText('Quiet timezone'), 'Asia/Dubai');
-  fireEvent.press(screen.getByText('Quiet Friday'));
+  expect(
+    screen.getByRole('switch', { name: 'Quiet hours, From 10 PM to 7 AM · Every day' })
+  ).toBeTruthy();
+  expect(screen.getByLabelText('Ends, 7 AM, Next day')).toBeTruthy();
+  fireEvent.press(screen.getByRole('checkbox', { name: 'Friday' }));
+  fireEvent.press(screen.getByRole('checkbox', { name: 'Saturday' }));
+  expect(screen.getByRole('radio', { name: 'Workdays' }).props.accessibilityState.selected).toBe(true);
   expect(mockSave.mutate).not.toHaveBeenCalled();
-  fireEvent.press(screen.getByLabelText('Save quiet hours'));
+  fireEvent.press(screen.getByRole('button', { name: 'Save' }));
 
   expect(mockSave.mutate).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -50,8 +66,8 @@ it('keeps an explicit save for quiet hours and keeps every other choice unchange
         groupEnabled: mockData.groupEnabled,
         quietHours: expect.objectContaining({
           enabled: true,
-          timeZone: 'Asia/Dubai',
-          weekdays: expect.not.arrayContaining([5])
+          timeZone: expect.any(String),
+          weekdays: [0, 1, 2, 3, 4]
         })
       })
     }),
@@ -60,13 +76,45 @@ it('keeps an explicit save for quiet hours and keeps every other choice unchange
   expect(screen.getByText('Quiet hours saved')).toBeTruthy();
 });
 
+it('picks times with the phone time picker', () => {
+  const { DateTimePickerAndroid } = jest.requireMock('@react-native-community/datetimepicker');
+  jest.replaceProperty(Platform, 'OS', 'android');
+  renderWithProviders(<NotificationQuietHoursScreen />);
+  fireEvent.press(screen.getByRole('switch', { name: /^Quiet hours/ }));
+  fireEvent.press(screen.getByLabelText('Starts, 10 PM, Night'));
+  const call = DateTimePickerAndroid.open.mock.calls[0][0];
+  expect(call.mode).toBe('time');
+  act(() => call.onChange({ type: 'set' }, new Date(2000, 0, 1, 23, 30)));
+  expect(screen.getByLabelText('Starts, 11:30 PM, Night')).toBeTruthy();
+});
+
+it('shows a refreshed saved schedule without treating it as a user edit', () => {
+  const previous = mockData.quietHours;
+  let refresh!: () => void;
+  function Host() {
+    const [, render] = React.useReducer((value: number) => value + 1, 0);
+    refresh = render;
+    return <NotificationQuietHoursScreen />;
+  }
+  const view = renderWithProviders(<Host />);
+  try {
+    mockData.quietHours = { ...previous, enabled: true, start: '23:30' };
+    act(refresh);
+    expect(screen.getByLabelText('Starts, 11:30 PM, Night')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  } finally {
+    mockData.quietHours = previous;
+    view.unmount();
+  }
+});
+
 it('keeps the edited values and says so when the save fails', () => {
   mockSave.mutate.mockImplementation((_input, options) => options?.onError?.(new Error('offline')));
   renderWithProviders(<NotificationQuietHoursScreen />);
 
-  fireEvent.changeText(screen.getByLabelText('Quiet timezone'), 'Asia/Dubai');
-  fireEvent.press(screen.getByLabelText('Save quiet hours'));
+  fireEvent.press(screen.getByRole('switch', { name: /^Quiet hours/ }));
+  fireEvent.press(screen.getByRole('button', { name: 'Save' }));
 
   expect(screen.getByText('Could not save preferences')).toBeTruthy();
-  expect(screen.getByDisplayValue('Asia/Dubai')).toBeTruthy();
+  expect(screen.getByRole('switch', { name: /^Quiet hours/ }).props.accessibilityState.checked).toBe(true);
 });

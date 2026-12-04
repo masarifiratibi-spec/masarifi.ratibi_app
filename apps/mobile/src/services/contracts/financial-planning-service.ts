@@ -68,6 +68,7 @@ export interface SalaryReceiptOutcome {
 
 export interface BudgetInput {
   id?: string;
+  originalPeriodKey?: string;
   expectedVersion?: number;
   name: string;
   periodKey: string;

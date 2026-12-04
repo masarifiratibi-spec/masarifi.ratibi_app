@@ -51,27 +51,39 @@ function percentOf(item: Item): number | null {
  */
 export function BudgetCategoryAlerts({
   budget,
-  focus
+  focus,
+  collapsed = false
 }: {
   budget: BudgetDetail['budget'];
   focus?: string;
+  /** Several budgets on screen: show one line per budget until it is opened. */
+  collapsed?: boolean;
 }) {
   const theme = useTheme();
   const direction = usePreferenceStore((s) => s.direction);
   const owner = useAppShellStore((s) => s.session?.userId);
   const query = useQuery({
+    staleTime: 30_000,
     queryKey: ['planning', 'category-alerts', owner, budget.id],
     refetchOnMount: focus ? 'always' : true,
     queryFn: () => financialPlanningService.getBudgetAlerts!(budget.id)
   });
   const [selected, select] = useState(focus);
   const [outcome, setOutcome] = useState<Outcome>();
+  const [open, setOpen] = useState(false);
   const { revealed, reveal } = useSensitiveVisibility();
   const masked = usePreferenceStore((s) => s.hideBalances) && !revealed;
   const locale = currentLocale();
   const row: ViewStyle = {
     direction: 'ltr',
     flexDirection: direction === 'rtl' ? 'row-reverse' : 'row'
+  };
+  // Text inside a row is pinned to physical LTR and aligned by hand, because
+  // the RTL layout swaps an explicit left/right.
+  const start = {
+    direction: 'ltr' as const,
+    textAlign: direction === 'rtl' ? ('right' as const) : ('left' as const),
+    writingDirection: direction
   };
   const digits = getCurrencyMinorUnitScale(budget.currencyCode);
   const scale = 10 ** digits;
@@ -130,6 +142,41 @@ export function BudgetCategoryAlerts({
   const name = (item: Item) => (locale === 'ar' ? item.ar : item.en);
   const busy = change.isPending || query.isFetching || query.isError;
   const canMove = Boolean(donor && alert?.amount != null && alert.amount > 0);
+  const budgetName = budget.name ?? translateDynamic('planning.budget.defaultName');
+  const summaryLabel =
+    alert && category
+      ? `${t(alert.threshold >= 100 ? 'titleOver' : 'titleNear', { category: name(category) })}، ${budgetName}`
+      : '';
+  const alertColor =
+    alert && alert.threshold >= 100 ? theme.colors.status.danger : theme.colors.status.warning;
+  // One line of the before/after table: name, limit now → limit after, change.
+  const limitRow = (item: Item, delta: number, note?: string) => (
+    <View key={item.categoryId} style={[styles.tableRow, row]}>
+      <View style={styles.flex}>
+        <StyledText style={[styles.bold, start]}>{name(item)}</StyledText>
+        {note ? (
+          <StyledText variant="caption" style={[start, { color: theme.colors.content.muted }]}>
+            {note}
+          </StyledText>
+        ) : null}
+      </View>
+      <StyledText style={{ color: theme.colors.content.secondary }}>
+        {`\u2066${bare(item.limit)}\u2069`}
+      </StyledText>
+      <StyledText style={{ color: theme.colors.content.muted }}>
+        {direction === 'rtl' ? '←' : '→'}
+      </StyledText>
+      <StyledText style={styles.bold}>{`\u2066${bare(item.limit + delta)}\u2069`}</StyledText>
+      <StyledText
+        style={[
+          styles.delta,
+          { color: delta > 0 ? theme.colors.status.success : theme.colors.status.danger }
+        ]}
+      >
+        {`\u2066${delta > 0 ? '+' : '−'}${bare(Math.abs(delta))}\u2069`}
+      </StyledText>
+    </View>
+  );
 
   function act(action: 'apply' | 'dismiss') {
     if (!alert || !category || busy) return;
@@ -254,14 +301,59 @@ export function BudgetCategoryAlerts({
         </SurfaceCard>
       ) : null}
 
-      {alert && category ? (
+      {alert && category && collapsed && !open ? (
+        <Pressable
+          testID="budget-category-alert-summary"
+          accessibilityRole="button"
+          accessibilityLabel={`${summaryLabel}، ${t('show')}`}
+          onPress={() => setOpen(true)}
+          style={({ pressed }) => [
+            styles.summaryRow,
+            row,
+            {
+              backgroundColor: pressed
+                ? theme.colors.interactions.quietPressed
+                : theme.colors.surfaces.attention,
+              borderColor: theme.colors.status.warning
+            }
+          ]}
+        >
+          <DesignIcon
+            name="warning"
+            label=""
+            color={theme.colors.status.warning}
+            size="sm"
+            decorative
+          />
+          <View style={styles.flex}>
+            <StyledText style={[styles.bold, start, { color: theme.colors.content.primary }]}>
+              {t(alert.threshold >= 100 ? 'titleOver' : 'titleNear', {
+                category: name(category)
+              })}
+            </StyledText>
+            <StyledText variant="caption" style={[start, { color: theme.colors.content.secondary }]}>
+              {alerts.length > 1
+                ? t('summaryMore', { budget: budgetName, count: alerts.length })
+                : budgetName}
+            </StyledText>
+          </View>
+          <StyledText style={[styles.bold, { color: theme.colors.content.link }]}>
+            {t('show')}
+          </StyledText>
+        </Pressable>
+      ) : null}
+
+      {alert && category && (!collapsed || open) ? (
         <View
           testID="budget-category-alert"
           style={[
             styles.alertCard,
             {
-              backgroundColor: theme.colors.surfaces.attention,
-              borderColor: theme.colors.status.warning
+              backgroundColor: theme.colors.surfaces.card,
+              borderColor:
+                alert.threshold >= 100
+                  ? theme.colors.status.danger
+                  : theme.colors.status.warning
             }
           ]}
         >
@@ -269,19 +361,29 @@ export function BudgetCategoryAlerts({
             <DesignIcon
               name="warning"
               label=""
-              color={theme.colors.status.warning}
+              color={alertColor}
               size="sm"
               decorative
             />
-            <StyledText
-              accessibilityRole="header"
-              variant="subtitle"
-              style={[styles.flex, { color: theme.colors.status.warning }]}
-            >
-              {t(alert.threshold >= 100 ? 'titleOver' : 'titleNear', {
-                category: name(category)
-              })}
-            </StyledText>
+            <View style={styles.flex}>
+              <StyledText
+                accessibilityRole="header"
+                variant="subtitle"
+                style={[start, { color: alertColor }]}
+              >
+                {t(alert.threshold >= 100 ? 'titleOver' : 'titleNear', {
+                  category: name(category)
+                })}
+              </StyledText>
+              {budget.name ? (
+                <StyledText
+                  variant="caption"
+                  style={[start, { color: theme.colors.content.secondary }]}
+                >
+                  {budget.name}
+                </StyledText>
+              ) : null}
+            </View>
           </View>
 
           <View
@@ -293,14 +395,22 @@ export function BudgetCategoryAlerts({
               limit: money(category.limit)
             })}، ${t('percentLabel', { percent: percentOf(category) ?? 0 })}`}
           >
-            <StyledText variant="amount" style={styles.ratio}>
-              {`${bare(category.spent)} / ${bare(category.limit)}`}
+            <StyledText style={[styles.flex, styles.spentLine, start]}>
+              {t('spentOf', {
+                spent: `\u2066${bare(category.spent)}\u2069`,
+                limit: `\u2066${money(category.limit)}\u2069`
+              })}
             </StyledText>
-            <StyledText
-              style={[styles.bold, { color: barColor(percentOf(category)) }]}
+            <View
+              style={[
+                styles.percentPill,
+                { backgroundColor: theme.colors.iconBadges[alert.threshold >= 100 ? 'danger' : 'warning'].background }
+              ]}
             >
-              {`${percentOf(category) ?? 0}%`}
-            </StyledText>
+              <StyledText style={[styles.bold, styles.percentText, { color: alertColor }]}>
+                {`${percentOf(category) ?? 0}%`}
+              </StyledText>
+            </View>
           </View>
           {bar(percentOf(category), 8)}
 
@@ -334,56 +444,74 @@ export function BudgetCategoryAlerts({
             <View
               style={[
                 styles.suggestion,
-                { backgroundColor: theme.colors.surfaces.card }
+                { backgroundColor: theme.colors.surfaces.inset }
               ]}
             >
-              <StyledText variant="caption" style={styles.bold}>
+              <StyledText
+                variant="caption"
+                style={[styles.bold, { color: theme.colors.content.secondary }]}
+              >
                 {t('suggestion')}
               </StyledText>
-              <StyledText>
+              <StyledText style={styles.bold}>
                 {masked
-                  ? t('moveFromHidden', {
-                      donor: name(donor),
-                      percent: percentOf(donor) ?? 0
-                    })
-                  : t('moveFrom', {
+                  ? t('moveHeadlineHidden', { donor: name(donor), category: name(category) })
+                  : t('moveHeadline', {
                       amount: money(alert.amount),
                       donor: name(donor),
-                      percent: percentOf(donor) ?? 0
+                      category: name(category)
                     })}
               </StyledText>
-              {masked ? null : (
-                <StyledText
-                  variant="caption"
-                  style={{ color: theme.colors.content.secondary }}
-                >
-                  {t('after', {
+              {masked ? (
+                <StyledText variant="caption" style={{ color: theme.colors.content.secondary }}>
+                  {t('donorUsed', { percent: percentOf(donor) ?? 0 })}
+                </StyledText>
+              ) : (
+                <View
+                  accessible
+                  accessibilityLabel={t('after', {
                     category: name(category),
                     categoryLimit: money(category.limit + alert.amount),
                     donor: name(donor),
                     donorLimit: money(donor.limit - alert.amount)
                   })}
-                  {alert.overrun !== null && alert.amount < alert.overrun
-                    ? ' ' + t('partialCover')
-                    : ''}
-                </StyledText>
+                  style={styles.table}
+                >
+                  <View style={[styles.tableRow, row]}>
+                    <StyledText variant="caption" style={[styles.flex, { color: theme.colors.content.muted }]}>
+                      {t('tableCategory')}
+                    </StyledText>
+                    <StyledText variant="caption" style={{ color: theme.colors.content.muted }}>
+                      {t('tableChange')}
+                    </StyledText>
+                  </View>
+                  {limitRow(category, alert.amount)}
+                  {limitRow(donor, -alert.amount, t('donorUsed', { percent: percentOf(donor) ?? 0 }))}
+                </View>
               )}
+              {!masked && alert.overrun !== null && alert.amount < alert.overrun ? (
+                <StyledText variant="caption" style={{ color: theme.colors.content.secondary }}>
+                  {t('partialCover')}
+                </StyledText>
+              ) : null}
             </View>
           ) : alert.overrun !== null && !category.partial ? (
             <View
               style={[
                 styles.suggestion,
-                { backgroundColor: theme.colors.surfaces.card }
+                { backgroundColor: theme.colors.surfaces.inset }
               ]}
             >
-              <StyledText>{t('noDonor')}</StyledText>
+              <StyledText style={styles.bold}>{t('noDonor')}</StyledText>
+              <StyledText variant="caption" style={{ color: theme.colors.content.secondary }}>
+                {t('noDonorHint')}
+              </StyledText>
             </View>
           ) : null}
 
-          <View style={[styles.actions, row]}>
+          <View style={styles.actions}>
             {canMove && alert.amount !== null ? (
               <ActionButton
-                style={styles.action}
                 label={
                   change.isPending
                     ? t('moving')
@@ -397,46 +525,44 @@ export function BudgetCategoryAlerts({
               />
             ) : (
               <ActionButton
-                style={styles.action}
                 variant="secondary"
                 label={t('manual')}
                 disabled={busy}
                 onPress={() => router.push(`/budgets/allocation/${budget.id}`)}
               />
             )}
+            {canMove && donor && alert.amount !== null ? (
+              <ActionButton
+                variant="secondary"
+                disabled={busy || masked}
+                label={t('change')}
+                onPress={() =>
+                  router.push({
+                    pathname: '/budgets/allocation/[budgetId]',
+                    params: {
+                      budgetId: budget.id,
+                      from: donor.categoryId,
+                      to: category.categoryId,
+                      amount: minorToMajorAmountText(
+                        alert.amount!,
+                        budget.currencyCode
+                      )
+                    }
+                  })
+                }
+              />
+            ) : null}
             <ActionButton
-              style={styles.action}
-              variant="secondary"
+              variant="quiet"
               label={t('dismiss')}
               disabled={busy}
               onPress={() => act('dismiss')}
             />
           </View>
-          {canMove && donor && alert.amount !== null ? (
-            <ActionButton
-              variant="quiet"
-              disabled={busy || masked}
-              label={t('change')}
-              onPress={() =>
-                router.push({
-                  pathname: '/budgets/allocation/[budgetId]',
-                  params: {
-                    budgetId: budget.id,
-                    from: donor.categoryId,
-                    to: category.categoryId,
-                    amount: minorToMajorAmountText(
-                      alert.amount!,
-                      budget.currencyCode
-                    )
-                  }
-                })
-              }
-            />
-          ) : null}
         </View>
       ) : null}
 
-      {alerts
+      {(collapsed && !open ? [] : alerts)
         .filter((a) => a.id !== alert?.id)
         .map((a) => {
           const target = items.find((i) => i.categoryId === a.categoryId);
@@ -475,7 +601,7 @@ export function BudgetCategoryAlerts({
           );
         })}
 
-      {items.length ? (
+      {items.length && (!collapsed || open) ? (
         <SurfaceCard style={styles.card}>
           <StyledText
             variant="caption"
@@ -528,11 +654,24 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     justifyContent: 'space-between'
   },
-  ratio: { fontSize: 22 },
   track: { borderRadius: 4, overflow: 'hidden', width: '100%' },
   suggestion: { borderRadius: 12, gap: spacing.xs, padding: spacing.md },
-  actions: { flexWrap: 'wrap', gap: spacing.sm },
-  action: { flexGrow: 1, flexBasis: 140 },
+  actions: { gap: spacing.sm },
+  spentLine: { fontSize: 17, fontWeight: '700', lineHeight: 26 },
+  percentPill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 2 },
+  percentText: { fontSize: 13, lineHeight: 20 },
+  table: { gap: 6, marginTop: 4 },
+  tableRow: { alignItems: 'center', gap: 8 },
+  delta: { fontSize: 13, fontWeight: '700', minWidth: 48, textAlign: 'center' },
+  summaryRow: {
+    alignItems: 'center',
+    borderRadius: 14,
+    borderWidth: 1,
+    gap: spacing.sm,
+    minHeight: 60,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm
+  },
   otherRow: {
     alignItems: 'center',
     borderRadius: 12,

@@ -1,6 +1,6 @@
 import { isFixtureModeEnabled } from '@/config/demo-mode';
 import React, { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
@@ -19,6 +19,7 @@ import { formatDate } from '@/utils/format-financial-value';
 import { useReportMutation, useReportSchedule } from './report-queries';
 import { scheduleStateTitle } from './report-state';
 import { makeReportScheduleDraft, reportDraftStore } from './useReportDraft';
+import { KeyboardAwareScrollView } from '@/design-system/components/KeyboardAwareScrollView';
 
 const frequencies = ['monthly', 'three_months', 'half_year', 'annual'] as const;
 
@@ -95,7 +96,7 @@ export function ReportScheduleScreen() {
   );
 
   return (
-    <ScrollView
+    <KeyboardAwareScrollView
       contentContainerStyle={styles.stack}
       keyboardShouldPersistTaps="handled"
     >
@@ -247,7 +248,7 @@ export function ReportScheduleScreen() {
       />
 
       <StyledText>{`${translate('reports.schedule.nextDelivery')}: ${schedule.data?.nextDeliveryAt ? formatDate(schedule.data.nextDeliveryAt, currentLocale()) : translate('reports.schedule.noDelivery')}`}</StyledText>
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 

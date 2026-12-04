@@ -6,15 +6,13 @@ import {
   notificationCategorySchema,
   type NotificationCategory
 } from '@/domain/notifications';
-import { SurfaceCard } from '@/design-system/components/SurfaceCard';
 import { StateView } from '@/design-system/components/feedback/StateView';
-import { SwitchRow } from '@/design-system/components/forms/SelectionControls';
 import { AppBar } from '@/design-system/components/navigation/AppNavigation';
 import { translateDynamic } from '@/localization/i18n';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 
-import { SwitchSaveError } from './NotificationPreferencesScreen';
+import { PreferenceGroup, PreferenceSwitchRow } from './PreferenceRows';
 import { useNotificationPreferenceEditor } from './use-notification-preference-editor';
 
 // Budget alerts live in the main "What reaches you?" group.
@@ -50,19 +48,20 @@ export function NotificationOtherPreferencesScreen() {
         />
       ) : (
         <ScrollView contentContainerStyle={styles.stack}>
-          <SurfaceCard style={styles.section}>
+          <PreferenceGroup>
             {otherNotificationCategories.map((category) => (
-              <SwitchRow
+              <PreferenceSwitchRow
                 key={category}
                 label={t(`notifications.preferences.category.${category}`)}
                 value={value.categoryEnabled[category] ?? false}
+                failed={editor.failedSwitch === `category:${category}`}
+                onRetry={editor.retry}
                 onValueChange={(enabled) =>
                   editor.toggle({ kind: 'category', key: category }, enabled)
                 }
               />
             ))}
-          </SurfaceCard>
-          <SwitchSaveError editor={editor} />
+          </PreferenceGroup>
         </ScrollView>
       )}
     </View>
@@ -75,6 +74,5 @@ function t(key: string) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  stack: { gap: 16, padding: 16, paddingBottom: 32 },
-  section: { gap: 4 }
+  stack: { gap: 12, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 32 }
 });

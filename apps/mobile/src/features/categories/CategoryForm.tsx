@@ -3,7 +3,6 @@ import {
   Pressable,
   ActivityIndicator,
   Modal,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -30,6 +29,7 @@ import {
   CategoryIconPickerSheet,
   resolveEmojiForKey
 } from './CategoryIconPickerSheet';
+import { KeyboardAwareScrollView } from '@/design-system/components/KeyboardAwareScrollView';
 
 export function CategoryForm({
   category,
@@ -155,7 +155,7 @@ export function CategoryForm({
 
   const content = (
     <>
-      <ScrollView
+      <KeyboardAwareScrollView
         contentContainerStyle={styles.container}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -340,7 +340,7 @@ export function CategoryForm({
             }
           />
         </View>
-      </ScrollView>
+      </KeyboardAwareScrollView>
 
       {/* Emoji Picker Sheet */}
       <CategoryIconPickerSheet

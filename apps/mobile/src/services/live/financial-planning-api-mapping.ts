@@ -25,6 +25,7 @@ type ApiBudget = ApiRecord & {
   name: string;
   currencyCode: string;
   periodStart: string;
+  periodEnd: string;
   totalMinor: string;
   incomeTargetMinor: string;
   savingsTargetMinor: string;
@@ -105,6 +106,8 @@ export function mapBudgetFromApi(value: ApiBudget): Budget {
     ...metadata(value),
     name: value.name,
     periodKey: value.periodStart.slice(0, 7),
+    periodStart: value.periodStart as Budget['periodStart'],
+    periodEnd: value.periodEnd as Budget['periodEnd'],
     currencyCode: value.currencyCode,
     configuredExpenseLimitMinor: parsePlanningMinor(value.totalMinor),
     incomeTargetMinor: parsePlanningMinor(value.incomeTargetMinor),

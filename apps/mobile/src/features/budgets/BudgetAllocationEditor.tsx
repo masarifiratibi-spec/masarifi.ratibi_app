@@ -6,15 +6,14 @@ import { ActionButton } from '@/design-system/components/ActionButton';
 import { FormField } from '@/design-system/components/forms/FormField';
 import { RadioCard } from '@/design-system/components/forms/SelectionControls';
 import { type Category } from '@/domain/core-finance';
-import type { CategoryBudget } from '@/domain/financial-planning';
+import { FinancialPlanningError, type CategoryBudget } from '@/domain/financial-planning';
 import { useCategories } from '@/features/core-finance/core-finance-queries';
 import {
-  PlanningMetric,
   PlanningScreen,
   PlanningState
 } from '@/features/financial-planning/PlanningScaffold';
 import { usePlanningFormDraft } from '@/features/financial-planning/usePlanningDraft';
-import { currentLocale, translate } from '@/localization/i18n';
+import { currentLocale, translate, translateDynamic } from '@/localization/i18n';
 import type { BudgetMovePreview } from '@/services/contracts/financial-planning-service';
 import { financialPlanningService } from '@/services/financial-planning-service';
 import { hasReadableSnapshot } from '@/services/read-snapshot';
@@ -23,6 +22,8 @@ import { useTheme } from '@/state/theme-context';
 import { usePreferenceStore } from '@/state/preferences';
 import { formatMinorAmount } from '@/utils/format-financial-value';
 import { useBudgetById, usePlanningMutation } from './budget-queries';
+import { leaveBudgetScreen } from './budget-navigation';
+import { BudgetMoveChanges } from './BudgetMoveChanges';
 
 export function BudgetAllocationEditor({
   from, to, initialAmount, budgetId = ''
@@ -38,7 +39,9 @@ export function BudgetAllocationEditor({
   const [fromId, setFromId] = useState(from ?? '');
   const [toId, setToId] = useState(to ?? '');
   const [amount, setAmount] = useState(initialAmount ?? '');
-  const [preview, setPreview] = useState<BudgetMovePreview>();
+  const [reviewed, setReviewed] = useState<{
+    preview: BudgetMovePreview; amountMinor: number; fromId: string; toId: string;
+  }>();
   const [previewing, setPreviewing] = useState(false);
   const [error, setError] = useState<string>();
   const [saved, setSaved] = useState(false);
@@ -89,6 +92,20 @@ export function BudgetAllocationEditor({
           currentLocale()
         );
 
+  const currency = budget.data?.budget.currencyCode ?? 'SAR';
+  const limitOf = (id: string) =>
+    allocations.find((item: CategoryBudget) => item.categoryId === id)
+      ?.limitMinor ?? 0;
+  const typedMinor = parseAmountToMinor(amount, currency) ?? 0;
+  const liveTooMuch = typedMinor > limitOf(selectedFrom);
+  const changeRows = (after: (id: string) => number) =>
+    [selectedFrom, selectedTo].map((id) => ({
+      id,
+      name: label(id),
+      beforeMinor: limitOf(id),
+      afterMinor: after(id)
+    }));
+
   const buildPreview = async () => {
     const amountMinor = parseAmountToMinor(
       amount,
@@ -106,16 +123,18 @@ export function BudgetAllocationEditor({
     setPreviewing(true);
     setError(undefined);
     try {
-      setPreview(
-        await financialPlanningService.previewBudgetMove({
-          budgetId,
-          fromCategoryId: selectedFrom,
-          toCategoryId: selectedTo,
-          amountMinor
-        })
-      );
-    } catch {
-      setError(translate('planning.budget.moveInvalid'));
+      const next = await financialPlanningService.previewBudgetMove({
+        budgetId,
+        fromCategoryId: selectedFrom,
+        toCategoryId: selectedTo,
+        amountMinor
+      });
+      setReviewed({ preview: next, amountMinor, fromId: selectedFrom, toId: selectedTo });
+    } catch (cause) {
+      setError(translate(cause instanceof FinancialPlanningError && cause.details?.reason === 'source_missing_rate'
+        ? 'planning.budget.moveMissingRate'
+        : cause instanceof FinancialPlanningError && cause.code === 'validation'
+          ? 'planning.budget.moveInvalid' : 'planning.state.error'));
     } finally {
       setPreviewing(false);
     }
@@ -123,13 +142,13 @@ export function BudgetAllocationEditor({
 
   if (!budgetId)
     return (
-      <PlanningScreen backgroundColor={theme.colors.surfaces.page} titleKey="planning.budgets.allocation">
+      <PlanningScreen backgroundColor={theme.colors.surfaces.page} titleKey="planning.budgets.allocation" onBack={leaveBudgetScreen}>
         <PlanningState state="empty" />
       </PlanningScreen>
     );
   if (budget.isLoading || categories.isLoading || (draftEnabled && !from && !draftReady))
     return (
-      <PlanningScreen backgroundColor={theme.colors.surfaces.page} titleKey="planning.budgets.allocation">
+      <PlanningScreen backgroundColor={theme.colors.surfaces.page} titleKey="planning.budgets.allocation" onBack={leaveBudgetScreen}>
         <PlanningState state="loading" />
       </PlanningScreen>
     );
@@ -139,7 +158,7 @@ export function BudgetAllocationEditor({
     !budget.data
   )
     return (
-      <PlanningScreen backgroundColor={theme.colors.surfaces.page} titleKey="planning.budgets.allocation">
+      <PlanningScreen backgroundColor={theme.colors.surfaces.page} titleKey="planning.budgets.allocation" onBack={leaveBudgetScreen}>
         <PlanningState
           state="error"
           onRetry={() => {
@@ -151,36 +170,44 @@ export function BudgetAllocationEditor({
     );
   if (allocations.length < 2)
     return (
-      <PlanningScreen backgroundColor={theme.colors.surfaces.page} titleKey="planning.budgets.allocation">
+      <PlanningScreen backgroundColor={theme.colors.surfaces.page} titleKey="planning.budgets.allocation" onBack={leaveBudgetScreen}>
         <PlanningState state="empty" />
       </PlanningScreen>
     );
 
   return (
-    <PlanningScreen backgroundColor={theme.colors.surfaces.page} titleKey="planning.budgets.allocation">
-      {preview ? (
+    <PlanningScreen backgroundColor={theme.colors.surfaces.page} titleKey="planning.budgets.allocation" onBack={leaveBudgetScreen}>
+      {reviewed ? (
         <>
-          {preview.categories
-            .filter((item: CategoryBudget) =>
-              [selectedFrom, selectedTo].includes(item.categoryId)
-            )
-            .map((item: CategoryBudget) => (
-              <PlanningMetric
-                key={item.id}
-                labelKey="planning.budget.categoryLimit"
-                value={`${label(item.categoryId)}: ${money(item.limitMinor)}`}
-              />
-            ))}
-          <PlanningMetric
-            labelKey="planning.budget.expenseLimit"
-            value={money(budget.data.budget.configuredExpenseLimitMinor)}
+          <StyledText variant="subtitle">
+            {translateDynamic('planning.budget.moveSummary', {
+              amount: money(reviewed.amountMinor),
+              from: label(reviewed.fromId),
+              to: label(reviewed.toId)
+            })}
+          </StyledText>
+          <BudgetMoveChanges
+            money={money}
+            rows={[reviewed.fromId, reviewed.toId].map(id => {
+              const afterMinor = reviewed.preview.categories.find(item => item.categoryId === id)!.limitMinor;
+              const delta = id === reviewed.fromId ? -reviewed.amountMinor : reviewed.amountMinor;
+              return { id, name: label(id), beforeMinor: afterMinor - delta, afterMinor };
+            })}
           />
+          <StyledText
+            variant="caption"
+            style={{ color: theme.colors.content.secondary }}
+          >
+            {translateDynamic('planning.budget.totalUnchanged', {
+              amount: money(budget.data.budget.configuredExpenseLimitMinor)
+            })}
+          </StyledText>
           <ActionButton
             label={translate('planning.budget.confirmMove')}
             loading={confirm.isPending}
             disabled={saved || confirm.isPending}
             onPress={() =>
-              confirm.mutate(preview, {
+              confirm.mutate(reviewed.preview, {
                 onSuccess: () => {
                   setSaved(true);
                   if (!from) void discardDraft();
@@ -192,7 +219,7 @@ export function BudgetAllocationEditor({
           <ActionButton
             label={translate('planning.action.edit')}
             onPress={() => {
-              setPreview(undefined);
+              setReviewed(undefined);
               setSaved(false);
             }}
             variant="secondary"
@@ -214,7 +241,7 @@ export function BudgetAllocationEditor({
           {allocations.map((item: CategoryBudget) => (
             <RadioCard
               key={`from-${item.id}`}
-              label={`${label(item.categoryId)} · ${money(item.limitMinor)}`}
+              label={`${label(item.categoryId)} · \u2066${money(item.limitMinor)}\u2069`}
               selected={selectedFrom === item.categoryId}
               onPress={() => setFromId(item.categoryId)}
             />
@@ -227,7 +254,7 @@ export function BudgetAllocationEditor({
             .map((item: CategoryBudget) => (
               <RadioCard
                 key={`to-${item.id}`}
-                label={`${label(item.categoryId)} · ${money(item.limitMinor)}`}
+                label={`${label(item.categoryId)} · \u2066${money(item.limitMinor)}\u2069`}
                 selected={selectedTo === item.categoryId}
                 onPress={() => setToId(item.categoryId)}
               />
@@ -239,6 +266,28 @@ export function BudgetAllocationEditor({
             variant="amount"
             errorText={error}
           />
+          {typedMinor > 0 && selectedFrom && selectedTo && selectedFrom !== selectedTo ? (
+            liveTooMuch ? (
+              <StyledText
+                variant="caption"
+                style={{ color: theme.colors.status.danger }}
+              >
+                {translateDynamic('planning.budget.moveOverLimit', {
+                  amount: money(limitOf(selectedFrom)),
+                  from: label(selectedFrom)
+                })}
+              </StyledText>
+            ) : (
+              <BudgetMoveChanges
+                money={money}
+                rows={changeRows((id) =>
+                  id === selectedFrom
+                    ? limitOf(id) - typedMinor
+                    : limitOf(id) + typedMinor
+                )}
+              />
+            )
+          ) : null}
           <ActionButton
             label={translate('planning.budget.previewMove')}
             loading={previewing}

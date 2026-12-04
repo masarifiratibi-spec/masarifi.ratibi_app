@@ -8,20 +8,21 @@ import {
 import { usePlanningDrafts } from '@/features/financial-planning/usePlanningDraft';
 import React from 'react';
 import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { useQueries } from '@tanstack/react-query';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { ConfirmationDialog } from '@/design-system/components/overlays/ConfirmationDialog';
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
-import { NavigationRow } from '@/design-system/components/navigation/GroupedList';
-import { radius, spacing } from '@/design-system/tokens';
-import { safeMinorSum } from '@/domain/core-finance';
+import { AppSheet } from '@/design-system/components/overlays/AppSheet';
+import { DesignIcon, type AppIconName } from '@/design-system/icons';
+import { minTouchTarget, spacing } from '@/design-system/tokens';
+import { fontFamilyForLocale } from '@/design-system/typography';
 import type { BudgetDetail } from '@/services/contracts/financial-planning-service';
 import {
   PlanningScreen,
-  PlanningState,
-  planningReason
+  PlanningState
 } from '@/features/financial-planning/PlanningScaffold';
 import {
   currentLocale,
@@ -33,14 +34,25 @@ import { financialPlanningService } from '@/services/financial-planning-service'
 import { useSensitiveVisibility } from '@/state/SensitiveVisibilityProvider';
 import { useTheme } from '@/state/theme-context';
 import { usePreferenceStore } from '@/state/preferences';
+import { useAppShellStore } from '@/state/app-shell';
 import { formatMinorAmount } from '@/utils/format-financial-value';
+import {
+  PreferenceLinkRow,
+  SectionHeading,
+  SoftPill
+} from '@/features/notifications/PreferenceRows';
 import { BudgetCategoryAlerts } from './BudgetCategoryAlerts';
 import { BudgetForm } from './BudgetForm';
+import { BudgetProgressSummary, budgetProgressView } from './BudgetProgressSummary';
+import { leaveBudgetScreen } from './budget-navigation';
+import { pickAlertingBudgets } from './budget-alert-list';
 import { useBudgets, usePlanningMutation } from './budget-queries';
 
 export function BudgetOverviewScreen({ periodKey, budgetId, alertId }: { periodKey?: string; budgetId?: string; alertId?: string }) {
   const theme = useTheme();
   const timeZone = usePreferenceStore((state) => state.timeZone);
+  const direction = usePreferenceStore((state) => state.direction);
+  const isRtl = direction === 'rtl';
   periodKey ??= localDateInTimeZone(Date.now(), timeZone).slice(0, 7);
   const query = useBudgets(periodKey);
   const { refetch } = query;
@@ -48,20 +60,35 @@ export function BudgetOverviewScreen({ periodKey, budgetId, alertId }: { periodK
     if (budgetId && alertId) void refetch({ cancelRefetch: false });
   }, [budgetId, alertId, refetch]);
   const budgets = query.data ?? [];
+  const active = budgets.filter((detail) => detail.budget.status === 'active');
   const drafts = usePlanningDrafts('budget');
+  const owner = useAppShellStore((state) => state.session?.userId);
+  const [allAlerts, setAllAlerts] = React.useState(false);
+  // Same cache entries the alert cards read, so this adds no requests.
+  const alertReads = useQueries({
+    queries: financialPlanningService.getBudgetAlerts
+      ? active.map((detail) => ({
+          staleTime: 30_000,
+          queryKey: ['planning', 'category-alerts', owner, detail.budget.id],
+          queryFn: () => financialPlanningService.getBudgetAlerts!(detail.budget.id)
+        }))
+      : []
+  });
+  const shownBudgets = React.useRef(new Set<string>());
+  const { alerting, shown: shownAlerts, hiddenCount: hiddenAlertCount } = pickAlertingBudgets(
+    active.map((detail, index) => ({
+      detail,
+      count: alertReads[index]?.data?.alerts.length ?? 0,
+      failed: Boolean(alertReads[index]?.isError)
+    })),
+    { focusId: budgetId, showAll: allAlerts, seen: shownBudgets.current }
+  );
 
   return (
     <PlanningScreen
       backgroundColor={theme.colors.surfaces.page}
       titleKey="planning.budgets.title"
-      action={
-        budgets.length
-          ? {
-              labelKey: 'planning.budgets.new',
-              onPress: () => router.push('/budgets/new')
-            }
-          : undefined
-      }
+      onBack={leaveBudgetScreen}
     >
       <FinancialRefreshStatus query={query} />
       {query.isSuccess && !query.isFetching && budgetId && alertId && !budgets.some(d => d.budget.id === budgetId && d.budget.status === 'active') ?
@@ -102,13 +129,56 @@ export function BudgetOverviewScreen({ periodKey, budgetId, alertId }: { periodK
         />
       ) : (
         <>
-          <StyledText variant="caption">
-            {formatMonthPeriod(periodKey, currentLocale())}
-          </StyledText>
-          {financialPlanningService.getBudgetAlerts && budgets.filter(d => d.budget.status === 'active')
-            .sort((a,b) => Number(b.budget.id === budgetId) - Number(a.budget.id === budgetId)).map(detail =>
-            <BudgetCategoryAlerts key={detail.budget.id + (alertId ?? '')} budget={detail.budget}
-              focus={detail.budget.id === budgetId ? alertId : undefined} />)}
+          <View
+            style={[
+              styles.monthRow,
+              { direction: 'ltr', flexDirection: isRtl ? 'row-reverse' : 'row' }
+            ]}
+          >
+            <StyledText
+              variant="caption"
+              style={[styles.month, { color: theme.colors.content.secondary }]}
+            >
+              {formatMonthPeriod(periodKey, currentLocale())}
+            </StyledText>
+            <ActionButton
+              label={translate('planning.budgets.new')}
+              variant="secondary"
+              style={styles.newButton}
+              labelStyle={styles.newLabel}
+              icon={
+                <DesignIcon
+                  name="add"
+                  decorative
+                  size="sm"
+                  color={theme.colors.primary}
+                />
+              }
+              onPress={() => router.push('/budgets/new')}
+            />
+          </View>
+          {shownAlerts.map(({ detail }) => (
+            <BudgetCategoryAlerts
+              key={detail.budget.id + (alertId ?? '')}
+              budget={detail.budget}
+              focus={detail.budget.id === budgetId ? alertId : undefined}
+              // With several budgets each one starts as a single line; the
+              // budget a notification points at opens straight away.
+              collapsed={
+                alerting.length > 1 && !(alertId && detail.budget.id === budgetId)
+              }
+            />
+          ))}
+          {hiddenAlertCount > 0 ? (
+            <ActionButton
+              variant="quiet"
+              label={translateDynamic('planning.budgets.showAllAlerts', {
+                count: String(hiddenAlertCount)
+              })}
+              onPress={() => setAllAlerts(true)}
+            />
+          ) : null}
+          <SectionHeading title={translate('planning.budgets.yours')} />
           {budgets.map((detail) => (
             <BudgetCard key={detail.budget.id} detail={detail} />
           ))}
@@ -120,7 +190,11 @@ export function BudgetOverviewScreen({ periodKey, budgetId, alertId }: { periodK
 
 function BudgetCard({ detail }: { detail: BudgetDetail }) {
   const [confirmDelete, setConfirmDelete] = React.useState(false);
+  const [menuOpen, setMenuOpen] = React.useState(false);
   const hideBalances = usePreferenceStore((state) => state.hideBalances);
+  const direction = usePreferenceStore((state) => state.direction);
+  const locale = usePreferenceStore((state) => state.locale);
+  const isRtl = direction === 'rtl';
   const { revealed } = useSensitiveVisibility();
   const theme = useTheme();
   const item = detail.budget;
@@ -139,99 +213,152 @@ function BudgetCard({ detail }: { detail: BudgetDetail }) {
             `budget-status:${item.id}:${status}:${Date.now()}`
           )
   );
+  // Amounts are isolated so "SAR" never jumps sides inside Arabic text.
   const amount = (minor: number) =>
     hideBalances && !revealed
       ? translate('planning.state.hidden')
-      : formatMinorAmount(minor, item.currencyCode, currentLocale());
-  const spend = calculationAmount(detail.progress.eligibleSpendMinor, amount);
-  const remaining = calculationAmount(detail.progress.remainingMinor, amount);
-  const percentage =
-    detail.progress.percentage.status === 'available'
-      ? detail.progress.percentage.value
-      : 0;
-  const total = safeMinorSum(
-    item.configuredExpenseLimitMinor,
-    item.rolloverCreditMinor
-  );
-  const status = translate(
-    `planning.budget.status.${item.status}` as MessageKey
-  );
+      : `⁦${formatMinorAmount(minor, item.currencyCode, currentLocale())}⁩`;
+  const view = budgetProgressView(detail, amount);
+  const { tone, spentLine, limitLine, balanceLine } = view;
+  const name = item.name ?? translate('planning.budget.defaultName');
+  const paused = item.status !== 'active';
+  const status = translate(`planning.budget.status.${item.status}` as MessageKey);
+  const text = {
+    direction: 'ltr' as const,
+    textAlign: isRtl ? ('right' as const) : ('left' as const),
+    writingDirection: direction
+  };
+  const row = {
+    direction: 'ltr' as const,
+    flexDirection: isRtl ? ('row-reverse' as const) : ('row' as const)
+  };
+  const menu: { key: string; icon: AppIconName; label: string; danger?: boolean; run: () => void }[] = [
+    ...(detail.categories.length > 1
+      ? [{
+          key: 'allocation',
+          icon: 'transfer' as const,
+          label: translate('planning.budgets.allocation'),
+          run: () => router.push(`/budgets/allocation/${item.id}`)
+        }]
+      : []),
+    {
+      key: 'edit',
+      icon: 'edit',
+      label: translate('planning.budgets.edit'),
+      run: () => router.push(`/budgets/edit/${item.id}`)
+    },
+    ...(item.status === 'active'
+      ? [{ key: 'pause', icon: 'pending' as const, label: translate('planning.budget.pause'), run: () => lifecycle.mutate('paused') }]
+      : item.status === 'paused'
+        ? [{ key: 'resume', icon: 'pending' as const, label: translate('planning.budget.resume'), run: () => lifecycle.mutate('active') }]
+        : []),
+    {
+      key: 'delete',
+      icon: 'trash',
+      label: translate('planning.budget.delete'),
+      danger: true,
+      run: () => setConfirmDelete(true)
+    }
+  ];
 
   return (
-    <SurfaceCard
-      accessibilityLabel={`${item.name ?? translate('planning.budget.defaultName')}, ${remaining}, ${status}`}
-      style={styles.card}
+    <View
+      accessibilityLabel={[name, spentLine, limitLine, balanceLine, paused ? status : null]
+        .filter(Boolean)
+        .join(', ')}
+      style={[
+        styles.card,
+        {
+          backgroundColor: theme.colors.surfaces.card,
+          borderColor: tone === 'danger' ? theme.colors.iconBadges.danger.border : theme.colors.borders.default
+        }
+      ]}
     >
-      <View style={styles.cardHeader}>
-        <StyledText variant="subtitle">
-          {item.name ?? translate('planning.budget.defaultName')}
-        </StyledText>
-        {item.status === 'active' ? null : (
-          <StyledText variant="caption">{status}</StyledText>
-        )}
-      </View>
-      <StyledText variant="title">
-        {total === null
-          ? translate('reports.state.unavailable')
-          : amount(total)}
-      </StyledText>
-      <View style={[styles.progressTrack, { backgroundColor: theme.colors.borders.subtle }]}>
-        <View
-          style={[
-            styles.progressFill,
-            { backgroundColor: theme.colors.primary, width: `${Math.min(100, Math.max(0, percentage))}%` }
+      <View style={[styles.cardHeader, row]}>
+        <View style={[styles.titleLine, row]}>
+          <StyledText
+            numberOfLines={2}
+            style={[
+              styles.name,
+              text,
+              { color: theme.colors.content.primary, fontFamily: fontFamilyForLocale(locale, 600) }
+            ]}
+          >
+            {name}
+          </StyledText>
+          {paused ? <SoftPill label={status} tone="neutral" size="small" /> : null}
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={translateDynamic('planning.budget.actions', { name })}
+          hitSlop={6}
+          onPress={() => setMenuOpen(true)}
+          style={({ pressed }) => [
+            styles.moreButton,
+            { backgroundColor: pressed ? theme.colors.surfaces.inset : 'transparent' }
           ]}
+        >
+          <DesignIcon name="more" decorative color={theme.colors.content.secondary} />
+        </Pressable>
+      </View>
+
+      <BudgetProgressSummary view={view} muted={paused} />
+
+      <View style={[styles.divider, { borderTopColor: theme.colors.borders.default }]}>
+        <PreferenceLinkRow
+          label={translate('planning.budgets.transactions')}
+          description={translateDynamic('planning.budget.categoriesAssigned', {
+            count: String(detail.categories.length)
+          })}
+          onPress={() => router.push(`/budgets/transactions/${item.id}`)}
         />
       </View>
-      <View style={styles.metrics}>
-        <StyledText variant="caption">
-          {translate('planning.budget.spent')}: {spend}
-        </StyledText>
-        <StyledText variant="caption">
-          {translate('planning.budget.remaining')}: {remaining}
-        </StyledText>
-      </View>
-      <StyledText variant="caption">
-        {translateDynamic('planning.budget.categoriesAssigned', {
-          count: String(detail.categories.length)
-        })}
-      </StyledText>
-      <NavigationRow
-        label={translate('planning.budgets.transactions')}
-        onPress={() => router.push(`/budgets/transactions/${item.id}`)}
-      />
-      {detail.categories.length > 1 ? (
-        <NavigationRow
-          label={translate('planning.budgets.allocation')}
-          onPress={() => router.push(`/budgets/allocation/${item.id}`)}
-        />
-      ) : null}
-      <NavigationRow
-        label={translate('planning.action.edit')}
-        onPress={() => router.push(`/budgets/edit/${item.id}`)}
-      />
-      {item.status === 'active' ? (
-        <ActionButton
-          label={translate('planning.budget.pause')}
-          loading={lifecycle.isPending}
-          onPress={() => lifecycle.mutate('paused')}
-          variant="secondary"
-        />
-      ) : null}
-      {item.status === 'paused' ? (
-        <ActionButton
-          label={translate('planning.budget.resume')}
-          loading={lifecycle.isPending}
-          onPress={() => lifecycle.mutate('active')}
-          variant="secondary"
-        />
-      ) : null}
-      <ActionButton
-        label={translate('planning.budget.delete')}
-        loading={lifecycle.isPending}
-        onPress={() => setConfirmDelete(true)}
-        variant="destructive"
-      />
+
+      <AppSheet
+        appearance="menu"
+        title={name}
+        visible={menuOpen}
+        onDismiss={() => setMenuOpen(false)}
+      >
+        <View style={styles.menu}>
+          {menu.map((entry) => (
+            <Pressable
+              key={entry.key}
+              accessibilityRole="button"
+              accessibilityLabel={entry.label}
+              disabled={lifecycle.isPending}
+              onPress={() => {
+                setMenuOpen(false);
+                entry.run();
+              }}
+              style={({ pressed }) => [
+                styles.menuItem,
+                row,
+                { backgroundColor: pressed ? theme.colors.surfaces.inset : 'transparent' }
+              ]}
+            >
+              <DesignIcon
+                name={entry.icon}
+                decorative
+                color={entry.danger ? theme.colors.status.danger : theme.colors.content.secondary}
+              />
+              <StyledText
+                accessible={false}
+                style={[
+                  styles.menuLabel,
+                  text,
+                  {
+                    color: entry.danger ? theme.colors.status.danger : theme.colors.content.primary,
+                    fontFamily: fontFamilyForLocale(locale, 600)
+                  }
+                ]}
+              >
+                {entry.label}
+              </StyledText>
+            </Pressable>
+          ))}
+        </View>
+      </AppSheet>
       <ConfirmationDialog
         visible={confirmDelete}
         title={translate('planning.budget.delete')}
@@ -244,45 +371,44 @@ function BudgetCard({ detail }: { detail: BudgetDetail }) {
           lifecycle.mutate('deleted');
         }}
       />
-    </SurfaceCard>
+    </View>
   );
 }
 
-function calculationAmount(
-  calculation:
-    | { status: 'available'; value: number }
-    | { status: 'unavailable'; reason: Parameters<typeof planningReason>[0] },
-  amount: (minor: number) => string
-): string {
-  return calculation.status === 'available'
-    ? amount(calculation.value)
-    : planningReason(calculation.reason);
-}
-
 const styles = StyleSheet.create({
+  monthRow: { alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  month: { fontSize: 13, lineHeight: 20 },
+  newButton: { minHeight: 40, paddingHorizontal: 14, paddingVertical: 6 },
+  newLabel: { fontSize: 14, lineHeight: 20 },
   card: {
-    borderRadius: radius.card,
-    gap: spacing.sm
+    borderRadius: 18,
+    borderWidth: 1,
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingTop: 6,
+    paddingBottom: 2
   },
-  cardHeader: {
+  cardHeader: { alignItems: 'center', gap: 8, marginBottom: -6 },
+  titleLine: { alignItems: 'center', flex: 1, flexWrap: 'wrap', gap: 8 },
+  name: { flexShrink: 1, fontSize: 16, lineHeight: 24 },
+  moreButton: {
     alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'space-between'
+    borderRadius: minTouchTarget / 2,
+    height: minTouchTarget,
+    justifyContent: 'center',
+    marginEnd: -10,
+    width: minTouchTarget
   },
-  progressTrack: {
-    borderRadius: radius.pill,
-    height: 8,
-    overflow: 'hidden'
+  divider: { borderTopWidth: StyleSheet.hairlineWidth * 2, marginTop: 2 },
+  menu: { gap: 2, paddingBottom: spacing.sm },
+  menuItem: {
+    alignItems: 'center',
+    borderRadius: 14,
+    gap: 14,
+    minHeight: 54,
+    paddingHorizontal: 12
   },
-  progressFill: {
-    height: '100%'
-  },
-  metrics: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.md,
-    justifyContent: 'space-between'
-  }
+  menuLabel: { flex: 1, fontSize: 16, lineHeight: 24 }
 });
 
 function savedDraftLabel(payload: unknown) {

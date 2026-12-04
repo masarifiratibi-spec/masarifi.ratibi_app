@@ -49,6 +49,9 @@ export function PickerField({
             color: value
               ? theme.colors.textPrimary
               : theme.colors.textSecondary,
+            // The RTL layout swaps explicit left/right, so the value is
+            // pinned to physical LTR and aligned by hand.
+            direction: 'ltr',
             textAlign: direction === 'rtl' ? 'right' : 'left',
             writingDirection: direction,
             ...iosTextLayoutStyle(direction)

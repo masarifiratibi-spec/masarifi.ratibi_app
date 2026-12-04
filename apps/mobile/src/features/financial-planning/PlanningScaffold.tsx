@@ -1,15 +1,16 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { StateView } from '@/design-system/components/feedback/StateView';
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
-import { DesignIcon } from '@/design-system/icons';
+import { AppBar } from '@/design-system/components/navigation/AppNavigation';
 import { minTouchTarget, spacing } from '@/design-system/tokens';
 import type { CalculationReason } from '@/domain/financial-planning';
 import { translate, type MessageKey } from '@/localization/i18n';
 import { usePreferenceStore } from '@/state/preferences';
+import { useKeyboardAwareScroll } from '@/design-system/useKeyboardAwareScroll';
 
 export function planningReason(reason: CalculationReason): string {
   return translate(`planning.reason.${reason}` as MessageKey);
@@ -35,34 +36,39 @@ export function PlanningScreen({
   hideHeader?: boolean;
 }) {
   const rtl = usePreferenceStore((state) => state.direction === 'rtl');
+  const keyboard = useKeyboardAwareScroll();
   return (
     <ScrollView
+      ref={keyboard.scrollRef}
+      {...keyboard.scrollProps}
       style={backgroundColor ? { backgroundColor } : undefined}
-      contentContainerStyle={styles.stack}
-      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={[
+        styles.stack,
+        keyboard.keyboardInset
+          ? { paddingBottom: spacing.xxl + keyboard.keyboardInset }
+          : null
+      ]}
     >
-      {hideHeader ? null : (
+      {hideHeader ? null : onBack ? (
+        <View style={styles.appBar}>
+          <AppBar
+            variant="page"
+            direction={rtl ? 'rtl' : 'ltr'}
+            title={title ?? translate(titleKey)}
+            onBack={onBack}
+          />
+        </View>
+      ) : (
         <View style={styles.header}>
           <StyledText
             variant="title"
             style={[
               styles.headerTitle,
-              centeredTitle ? styles.centeredTitle : rtl ? styles.rtlTitle : styles.ltrTitle,
-              !centeredTitle && !rtl && onBack ? styles.ltrTitleWithBack : undefined
+              centeredTitle ? styles.centeredTitle : rtl ? styles.rtlTitle : styles.ltrTitle
             ]}
           >
             {title ?? translate(titleKey)}
           </StyledText>
-          {onBack ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={translate('common.back')}
-              onPress={onBack}
-              style={styles.backButton}
-            >
-              <DesignIcon name="back" decorative direction="ltr" />
-            </Pressable>
-          ) : null}
         </View>
       )}
       {children}
@@ -128,21 +134,12 @@ const styles = StyleSheet.create({
     minHeight: minTouchTarget,
     position: 'relative'
   },
-  headerTitle: { width: '100%' },
+  // Pinned to physical LTR: the RTL layout would swap an explicit 'right'.
+  headerTitle: { direction: 'ltr', width: '100%' },
+  appBar: { marginHorizontal: -spacing.lg, marginTop: -spacing.lg },
   centeredTitle: { paddingHorizontal: 52, textAlign: 'center' },
   rtlTitle: { textAlign: 'right' },
   ltrTitle: { textAlign: 'left' },
-  ltrTitleWithBack: { paddingLeft: 52 },
-  backButton: {
-    alignItems: 'center',
-    bottom: 0,
-    justifyContent: 'center',
-    left: 0,
-    minHeight: minTouchTarget,
-    minWidth: minTouchTarget,
-    position: 'absolute',
-    top: 0
-  },
   metric: {
     gap: spacing.xs
   }

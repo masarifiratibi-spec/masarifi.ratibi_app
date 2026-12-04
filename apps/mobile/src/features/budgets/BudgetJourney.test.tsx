@@ -18,6 +18,7 @@ import { BudgetForm } from './BudgetForm';
 import { FoundationProviders } from '@/state/FoundationProviders';
 import { BudgetOverviewScreen } from './BudgetOverviewScreen';
 import { HttpError } from '@/services/live/http-client';
+import { FinancialPlanningError } from '@/domain/financial-planning';
 import { BudgetTransactionsScreen } from './BudgetTransactionsScreen';
 
 jest.mock('expo-router', () => ({
@@ -25,6 +26,20 @@ jest.mock('expo-router', () => ({
 }));
 
 beforeEach(() => jest.clearAllMocks());
+
+it('explains a missing source exchange rate when the live preview cannot calculate spend', async () => {
+  changeLocale('en');
+  const preview = jest.spyOn(financialPlanningService, 'previewBudgetMove')
+    .mockRejectedValue(new FinancialPlanningError('validation', {reason: 'source_missing_rate'}));
+  const view = renderWithProviders(<BudgetAllocationEditor budgetId="budget-jan" from="housing" to="food" initialAmount="100" />);
+  try {
+    fireEvent.press(await view.findByText('Review allocation move'));
+    expect(await view.findByText(/Some expenses have no exchange rate/)).toBeTruthy();
+  } finally {
+    view.unmount();
+    preview.mockRestore();
+  }
+});
 
 beforeAll(() => {
   notifyManager.setNotifyFunction((callback) => act(callback));
@@ -103,9 +118,15 @@ it('renders budget overview, form, allocation, and transaction states', async ()
     '100'
   );
   fireEvent.press(allocation.getByText('Review allocation move'));
-  expect(await allocation.findByText('Housing: 1,400.00 SAR')).toBeTruthy();
+  expect(await allocation.findByLabelText('Housing: 1,400.00 SAR')).toBeTruthy();
   fireEvent.press(allocation.getByText('Confirm allocation move'));
   expect(await allocation.findByText('Saved')).toBeTruthy();
+  // The fixture repository now holds the new limits while the review still
+  // shows the delta against the limits it previewed.
+  const refreshed = await financialPlanningService.getBudgetById('budget-jan');
+  expect(refreshed.categories.find(item => item.categoryId === 'housing')?.limitMinor).toBe(140_000);
+  expect(allocation.getByText('⁦−100.00 SAR⁩')).toBeTruthy();
+  expect(allocation.getByText('⁦+100.00 SAR⁩')).toBeTruthy();
   allocation.unmount();
   const transactions = renderWithProviders(
     <BudgetTransactionsScreen budgetId="budget-jan" />
@@ -288,7 +309,10 @@ it('requires confirmation before deleting a saved budget', async () => {
       <BudgetOverviewScreen periodKey="2041-04" />
     );
 
-    fireEvent.press(await screen.findByText('Delete budget'));
+    fireEvent.press(
+      await screen.findByLabelText('Delete confirmation options')
+    );
+    fireEvent.press(screen.getByRole('button', { name: 'Delete budget' }));
     expect(
       await screen.findByText(
         'This budget and its category allocations will be deleted.'
@@ -304,7 +328,8 @@ it('requires confirmation before deleting a saved budget', async () => {
     ).toBeNull();
     expect(deleteBudget).not.toHaveBeenCalled();
 
-    fireEvent.press(screen.getByText('Delete budget'));
+    fireEvent.press(screen.getByLabelText('Delete confirmation options'));
+    fireEvent.press(screen.getByRole('button', { name: 'Delete budget' }));
     fireEvent.press(
       screen.getAllByRole('button', { name: 'Delete budget' }).at(-1)!
     );
@@ -412,8 +437,26 @@ it('uses the budget currency when previewing a three-decimal allocation move', a
   fireEvent.changeText(await editor.findByLabelText('Amount to move'), '1.234');
   fireEvent.press(editor.getByText('Review allocation move'));
 
-  expect(await editor.findByText('Housing: 18.766\u00a0OMR')).toBeTruthy();
-  expect(editor.getByText('Food: 11.234\u00a0OMR')).toBeTruthy();
+  expect(await editor.findByLabelText('Housing: 18.766\u00a0OMR')).toBeTruthy();
+  expect(editor.getByLabelText('Food: 11.234\u00a0OMR')).toBeTruthy();
+});
+
+it('uses the fresh preview limits even if the editor initially showed an older allocation', async () => {
+  changeLocale('en');
+  const detail = await financialPlanningService.getBudgetById('budget-jan');
+  const [source, destination] = detail.categories;
+  const preview = jest.spyOn(financialPlanningService, 'previewBudgetMove')
+    .mockResolvedValue({budgetId: detail.budget.id, previewId: 'fresh',
+      categories: [{ ...source, limitMinor: 210_000 }, { ...destination, limitMinor: 120_000 }]});
+  const view = renderWithProviders(<BudgetAllocationEditor budgetId="budget-jan" from={source.categoryId} to={destination.categoryId} initialAmount="100" />);
+  try {
+    fireEvent.press(await view.findByText('Review allocation move'));
+    expect(await view.findByText('⁦2,200.00 SAR⁩')).toBeTruthy();
+    expect(view.getByText('⁦1,100.00 SAR⁩')).toBeTruthy();
+  } finally {
+    view.unmount();
+    preview.mockRestore();
+  }
 });
 
 function categoryBudget(categoryId: string, limitMinor: number) {

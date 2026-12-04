@@ -66,7 +66,7 @@ it('previews both limits, opens the prefilled editor, and submits the displayed 
     <BudgetCategoryAlerts budget={fixtureBudget} />
   );
   expect(
-    await view.findByText(/After moving: Food 2,100\sSAR · Shopping 1,300\sSAR/)).toBeTruthy();
+    await view.findByLabelText(/After moving: Food 2,100\sSAR · Shopping 1,300\sSAR/)).toBeTruthy();
   fireEvent.press(view.getByLabelText('Change amount or source'));
   expect(router.push).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -128,7 +128,8 @@ it('shows the poster figures, then the result of the move from the server read',
   expect(view.getAllByText('1,520 / 1,800').length).toBeGreaterThan(0);
   expect(view.getByText('84%')).toBeTruthy();
   expect(view.getByText(/12 days left this month\. At this pace you will go over by about 680\sSAR\./)).toBeTruthy();
-  expect(view.getByText('Move 300 SAR from “Shopping”. Only 40% of it is used.')).toBeTruthy();
+  expect(view.getByText('Move 300 SAR from “Shopping” to “Food”')).toBeTruthy();
+  expect(view.getByText('40% used')).toBeTruthy();
   expect(view.getByText(/does not cover all of it/)).toBeTruthy();
 
   fireEvent.press(view.getByLabelText('Move 300 SAR'));
@@ -170,15 +171,15 @@ it('offers no automatic move before three completed days', async () => {
   const view = renderWithProviders(<BudgetCategoryAlerts budget={fixtureBudget} />);
   expect(await view.findByText(/We need at least 3 days of spending to estimate\./)).toBeTruthy();
   expect(view.queryByLabelText(/^Move \d/)).toBeNull();
-  expect(view.getByLabelText('Move manually')).toBeTruthy();
+  expect(view.getByLabelText('Choose a category to move from')).toBeTruthy();
 });
 
 it('renders the Arabic card with the poster wording', async () => {
   changeLocale('ar');
   const view = renderWithProviders(<BudgetCategoryAlerts budget={fixtureBudget} />);
   expect(await view.findByText('ميزانية مطاعم قربت تخلص')).toBeTruthy();
-  expect(view.getByText('انقل 300 SAR من «تسوق». مستخدم منه 40٪ بس.')).toBeTruthy();
-  expect(view.getByLabelText('تجاهل')).toBeTruthy();
+  expect(view.getByText('انقل 300 SAR من «تسوق» لـ«مطاعم»')).toBeTruthy();
+  expect(view.getByLabelText('تجاهل هالتنبيه')).toBeTruthy();
 });
 
 it('refreshes a cached budget before declaring an incoming alert expired', async () => {
@@ -189,4 +190,16 @@ it('refreshes a cached budget before declaring an incoming alert expired', async
   );
   expect(view.queryByText('This alert has ended')).toBeNull();
   expect(await view.findByLabelText('Move 300 SAR')).toBeTruthy();
+});
+
+it('starts as one line when several budgets share the screen, then opens the card', async () => {
+  const view = renderWithProviders(
+    <BudgetCategoryAlerts budget={fixtureBudget} collapsed />
+  );
+  const summary = await view.findByTestId('budget-category-alert-summary');
+  expect(view.queryByTestId('budget-category-alert')).toBeNull();
+  expect(view.queryByLabelText(/^Move \d/)).toBeNull();
+  fireEvent.press(summary);
+  expect(await view.findByTestId('budget-category-alert')).toBeTruthy();
+  expect(view.getByLabelText('Move 300 SAR')).toBeTruthy();
 });

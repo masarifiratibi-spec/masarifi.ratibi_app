@@ -161,10 +161,17 @@ it('shows the four choices, the email copy and the rows to quiet hours and other
   expect(switchState('Card payment due')).toBe(false);
   expect(switchState('Weekly summary')).toBe(true);
   expect(switchState('Email copy')).toBe(false);
-  expect(screen.getByText(/Starts with the next update/)).toBeTruthy();
+  expect(screen.getByText('Soon')).toBeTruthy();
+  expect(
+    screen.getByRole('switch', { name: /^Installment reminders, Soon, .*starts with the next update$/ })
+  ).toBeTruthy();
+  expect(screen.getByText('By email')).toBeTruthy();
+  expect(screen.getByText('Timing and other types')).toBeTruthy();
   expect(screen.queryByText('Save notification preferences')).toBeNull();
 
-  fireEvent.press(screen.getByLabelText('Quiet hours, Off'));
+  fireEvent.press(
+    screen.getByLabelText('Quiet hours, Off · every alert arrives right away')
+  );
   expect(router.push).toHaveBeenCalledWith('/notifications/quiet-hours');
   fireEvent.press(screen.getByLabelText(/^Other notifications/));
   expect(router.push).toHaveBeenCalledWith('/notifications/other');
@@ -233,7 +240,11 @@ it('reverts a switch when its save fails and offers to try again', async () => {
   await waitForSave();
 
   expect(switchState('Weekly summary')).toBe(true);
-  expect(screen.getByRole('alert').props.children).toContain('Weekly summary');
+  // The failure shows once, under the row that failed.
+  expect(screen.getAllByRole('alert')).toHaveLength(1);
+  expect(screen.getByRole('alert').props.children).toBe(
+    'Not saved. It is back to its previous setting.'
+  );
 
   fireEvent.press(screen.getByLabelText('Try again'));
   expect(switchState('Weekly summary')).toBe(false);
@@ -283,9 +294,7 @@ it.each([
       screen.getByText(translate(`notifications.device.detail.${status}`))
     ).toBeTruthy();
     expect(
-      screen.getByText(
-        'Your choices are saved and start once you allow notifications.'
-      )
+      screen.getByText('Saved · waiting for phone permission')
     ).toBeTruthy();
     fireEvent.press(screen.getByLabelText(action));
     expect(mockRequest.mutate).toHaveBeenCalledTimes(
@@ -305,9 +314,15 @@ it.each([
 
 it('shows a registered phone without an action', () => {
   renderWithProviders(<NotificationPreferencesScreen />);
-  expect(screen.getByText('Allowed and linked to your account')).toBeTruthy();
+  expect(screen.getByText('Allowed and linked to your account.')).toBeTruthy();
+  expect(screen.getByText('On')).toBeTruthy();
+  expect(
+    screen.getByText(
+      'If you turn them off on the phone, alerts stay in the in-app notification center.'
+    )
+  ).toBeTruthy();
   expect(screen.queryByLabelText('Allow notifications')).toBeNull();
-  expect(screen.queryByText(/start once you allow notifications/)).toBeNull();
+  expect(screen.queryByText('Saved · waiting for phone permission')).toBeNull();
 });
 
 it('shows no switches while loading and offers retry after a read failure', () => {
@@ -319,7 +334,7 @@ it('shows no switches while loading and offers retry after a read failure', () =
     refetch: jest.fn()
   });
   const loading = renderWithProviders(<NotificationPreferencesScreen />);
-  expect(screen.getByText('Notifications')).toBeTruthy();
+  expect(screen.getByText('Notification settings')).toBeTruthy();
   expect(screen.queryAllByRole('switch')).toHaveLength(0);
   loading.unmount();
 

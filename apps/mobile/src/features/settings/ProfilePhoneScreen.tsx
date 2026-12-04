@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import parsePhoneNumber, {
   getCountries,
   getCountryCallingCode,
@@ -24,6 +24,7 @@ import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 import { useSaveSettingsProfile, useSettingsProfile } from './settings-queries';
 import { colorTokens } from '@/design-system/tokens';
+import { KeyboardAwareScrollView } from '@/design-system/components/KeyboardAwareScrollView';
 
 export function ProfilePhoneScreen() {
   const ownerId = useAppShellStore((state) => state.session?.userId ?? null);
@@ -105,7 +106,7 @@ function ProfilePhoneContent() {
   };
 
   return (
-    <ScrollView
+    <KeyboardAwareScrollView
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={[
         styles.stack,
@@ -193,7 +194,7 @@ function ProfilePhoneContent() {
           onPress={handleSave}
         />
       </View>
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 

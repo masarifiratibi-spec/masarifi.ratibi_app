@@ -304,15 +304,19 @@ function NotificationRow({
         />
       ) : null}
       <View style={styles.actions}>
+        {/* Short visible words; the screen reader still hears which notification. */}
         <ActionButton
-          label={`${t('notifications.center.openPrefix')} ${title}`}
+          label={t('notifications.center.open')}
+          accessibilityLabel={`${t('notifications.center.openPrefix')} ${title}`}
           variant="secondary"
           disabled={!canOpen}
           onPress={onOpen}
         />
         <ActionButton
-          label={`${t('notifications.center.deletePrefix')} ${title}`}
-          variant="destructive"
+          label={t('notifications.center.delete')}
+          accessibilityLabel={`${t('notifications.center.deletePrefix')} ${title}`}
+          variant="quiet"
+          labelStyle={{ color: theme.colors.status.danger }}
           onPress={onDelete}
         />
       </View>

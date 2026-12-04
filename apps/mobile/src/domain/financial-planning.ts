@@ -95,6 +95,8 @@ export interface SalaryCycle {
 export interface Budget extends RecordMetadata {
   name: string | null;
   periodKey: string;
+  periodStart?: LocalDate;
+  periodEnd?: LocalDate;
   currencyCode: string;
   configuredExpenseLimitMinor: number;
   incomeTargetMinor: number;

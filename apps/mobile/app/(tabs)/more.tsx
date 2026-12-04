@@ -261,6 +261,16 @@ export default function MoreRoute() {
           />
           <Divider />
           <MenuLink
+            label={translate('planning.budgets.title')}
+            icon="budget"
+            iconBackground={colorTokens.raw['EAF2FB']}
+            iconColor={colorTokens.raw['2E7087']}
+            showChevron
+            hideBorder
+            onPress={() => router.push('/budgets')}
+          />
+          <Divider />
+          <MenuLink
             label={translate('planning.salary.title')}
             icon="profile"
             iconBackground={colorTokens.raw['E3F7F2']}

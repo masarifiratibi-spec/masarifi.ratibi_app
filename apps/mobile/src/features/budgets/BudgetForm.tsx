@@ -47,6 +47,7 @@ import {
   useBudgets,
   usePlanningMutation
 } from './budget-queries';
+import { leaveBudgetScreen } from './budget-navigation';
 
 interface BudgetFormProps {
   budgetId?: string;
@@ -328,6 +329,7 @@ export function BudgetForm({
         expectedVersion: existing.data?.budget.version,
         name: name.trim(),
         periodKey,
+          originalPeriodKey: existing.data?.budget.periodKey,
         currencyCode: owningCurrencyCode,
         configuredExpenseLimitMinor,
         incomeTargetMinor: existing.data?.budget.incomeTargetMinor ?? 0,
@@ -389,6 +391,7 @@ export function BudgetForm({
       <PlanningScreen
         backgroundColor={theme.colors.surfaces.page}
         titleKey={budgetId ? 'planning.budgets.edit' : 'planning.budgets.new'}
+        onBack={leaveBudgetScreen}
       >
         <PlanningState
           state="error"
@@ -411,6 +414,7 @@ export function BudgetForm({
       <PlanningScreen
         backgroundColor={theme.colors.surfaces.page}
         titleKey={budgetId ? 'planning.budgets.edit' : 'planning.budgets.new'}
+        onBack={leaveBudgetScreen}
       >
         <PlanningState state="loading" />
       </PlanningScreen>
@@ -479,13 +483,35 @@ export function BudgetForm({
         <StyledText variant="subtitle">
           {translate('planning.budget.categoryLimits')}
         </StyledText>
-        {ownerLines.map((line) => (
-          <StyledText key={line} variant="caption">
-            {line}
-          </StyledText>
-        ))}
+        {ownerLines.length ? (
+          <View
+            style={{
+              backgroundColor: theme.colors.surfaces.inset,
+              borderRadius: 12,
+              gap: 2,
+              paddingHorizontal: 12,
+              paddingVertical: 10
+            }}
+          >
+            <StyledText
+              variant="caption"
+              style={{ color: theme.colors.content.secondary }}
+            >
+              {translate('planning.budget.ownedElsewhere')}
+            </StyledText>
+            {ownerLines.map((line) => (
+              <StyledText
+                key={line}
+                variant="caption"
+                style={{ color: theme.colors.content.secondary }}
+              >
+                {line}
+              </StyledText>
+            ))}
+          </View>
+        ) : null}
         <PickerField
-          label={translate('coreFinance.transaction.category')}
+          label={translate('planning.budget.category')}
           value={
             activeCategory
               ? currentLocale() === 'ar'
@@ -585,6 +611,7 @@ export function BudgetForm({
     <PlanningScreen
       backgroundColor={theme.colors.surfaces.page}
       titleKey={budgetId ? 'planning.budgets.edit' : 'planning.budgets.new'}
+      onBack={leaveBudgetScreen}
     >
       {fields}
     </PlanningScreen>

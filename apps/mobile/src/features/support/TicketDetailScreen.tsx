@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { router } from 'expo-router';
 
 import { ActionButton } from '@/design-system/components/ActionButton';
@@ -21,6 +21,7 @@ import { isFixtureModeEnabled } from '@/config/demo-mode';
 import { hasReadableSnapshot } from '@/services/read-snapshot';
 import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
 import { useAppShellStore } from '@/state/app-shell';
+import { KeyboardAwareScrollView } from '@/design-system/components/KeyboardAwareScrollView';
 
 export function TicketDetailScreen({ ticketId }: { ticketId: string }) {
   const theme = useTheme();
@@ -52,7 +53,7 @@ export function TicketDetailScreen({ ticketId }: { ticketId: string }) {
   );
 
   return (
-    <ScrollView
+    <KeyboardAwareScrollView
       contentContainerStyle={[
         styles.stack,
         { backgroundColor: theme.colors.surfaces.page }
@@ -138,7 +139,7 @@ export function TicketDetailScreen({ ticketId }: { ticketId: string }) {
           }
         />
       ) : null}
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 

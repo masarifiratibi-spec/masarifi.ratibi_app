@@ -1,5 +1,7 @@
 import React from 'react';
-import { act, waitFor } from '@testing-library/react-native';
+import { QueryClient } from '@tanstack/react-query';
+import { FoundationProviders } from '@/state/FoundationProviders';
+import { act, render, waitFor } from '@testing-library/react-native';
 import { renderWithProviders } from '@/test-utils/render';
 import { changeLocale, translate } from '@/localization/i18n';
 import { createMockReportsService } from '@/services/mocks/reports-service';
@@ -10,7 +12,7 @@ import * as reportQueries from './report-queries';
 import * as planningQueries from '@/features/financial-planning/financial-planning-queries';
 import * as coreQueries from '@/features/core-finance/core-finance-queries';
 import * as reportDate from './useReportAnchorDate';
-import { localDateInTimeZone } from '@/domain/financial-period';
+import { buildFinancialPeriod, localDateInTimeZone } from '@/domain/financial-period';
 import { usePreferenceStore } from '@/state/preferences';
 import { within } from '@testing-library/react-native';
 import { ReportsScreen } from './ReportsScreen';
@@ -65,28 +67,35 @@ it('retains the exact saved budget and its transaction/category reads during a t
   const planning = createSeededFinancialPlanningService();
   const budgets = await planning.listBudgets('2026-01');
   const finance = createSeededCoreFinanceService();
-  const transactions = await finance.listTransactions(emptyTransactionFilters);
+  const source = await finance.listTransactions(emptyTransactionFilters);
+  const expense = { ...source.items[0], type: 'expense' as const,
+    categoryId: budgets[0].categories[0].categoryId, title: 'Saved budget expense' };
+  const ledger = jest.spyOn(coreFinanceService, 'listTransactions')
+    .mockResolvedValueOnce({ ...source, items: [expense], nextCursor: null })
+    .mockRejectedValue(Error('offline'));
   const categories = await finance.listCategories(true);
   jest
     .spyOn(planningQueries, 'useBudgetById')
     .mockReturnValue(snapshot(budgets[0]) as never);
   jest
-    .spyOn(coreQueries, 'useTransactions')
-    .mockReturnValue(snapshot(transactions) as never);
-  jest
     .spyOn(coreQueries, 'useCategories')
     .mockReturnValue(snapshot(categories) as never);
-  const view = renderWithProviders(
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  const view = render(<FoundationProviders client={client}>
     <BudgetTransactionsScreen budgetId={budgets[0].budget.id} />
-  );
+  </FoundationProviders>);
+  expect(await view.findByText(expense.title)).toBeTruthy();
+  await act(async () => {
+    await client.invalidateQueries({ queryKey: ['core-finance', 'transactions'] });
+  });
+  expect(ledger).toHaveBeenCalledTimes(2);
   expect(view.queryByText(translate('planning.state.error'))).toBeNull();
-  expect(view.getAllByText(transactions.items[0].title).length).toBeGreaterThan(
-    0
-  );
+  expect(view.getByText(expense.title)).toBeTruthy();
   expect(
     view.getByText(translate('coreFinance.state.refreshFailedSnapshot'))
   ).toBeTruthy();
   view.unmount();
+  client.clear();
 });
 
 it('waits for the actual budget scope instead of requesting a fictitious1970 transaction period', async () => {
@@ -110,11 +119,12 @@ it('waits for the actual budget scope instead of requesting a fictitious1970 tra
     expect(transactions).not.toHaveBeenCalled();
     await act(async () => release(budgets[0]));
     await waitFor(() => expect(transactions).toHaveBeenCalledTimes(1));
-    expect(transactions.mock.calls[0][0]).toEqual(
-      expect.objectContaining({
-        categoryIds: budgets[0].categories.map((item) => item.categoryId)
-      })
-    );
+    const period = buildFinancialPeriod({preset: 'calendar_month', anchorDate: '2026-01-01',
+      monthStartDay: 1, timeZone: usePreferenceStore.getState().timeZone});
+    expect(transactions.mock.calls[0][0]).toMatchObject({
+      periodStart: period.startInstant, periodEnd: period.endInstant,
+      types: ['expense', 'refund'], statuses: ['posted']
+    });
   } finally {
     await act(async () => release?.(budgets[0]));
     view.unmount();

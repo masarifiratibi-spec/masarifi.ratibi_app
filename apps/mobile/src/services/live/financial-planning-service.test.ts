@@ -2033,13 +2033,19 @@ describe('live financial-planning service contract', () => {
       });
       const service = createLiveFinancialPlanningService({ baseUrl: 'https://api.test', request });
       const result = await service.saveBudget({
-        ...(initial === 'new' ? {} : { id: wire.id, expectedVersion: 1 }),
+        ...(initial === 'new' ? {} : { id: wire.id, expectedVersion: 1, originalPeriodKey: '2026-09' }),
         name: 'Acceptance', periodKey: '2026-09', currencyCode: 'SAR',
         configuredExpenseLimitMinor: 1200, incomeTargetMinor: 0, savingsTargetMinor: 0,
         categories: []
       }, 'budget-acceptance');
       expect(result.value.status).toBe(initial === 'paused' ? 'paused' : 'active');
       expect(result.value.configuredExpenseLimitMinor).toBe(1200);
+      if (initial !== 'new') {
+        const edit = request.mock.calls.find(([, init]) => init?.method === 'PATCH')!;
+        const patch = JSON.parse(String(edit[1]?.body)).patch;
+        expect(patch).not.toHaveProperty('periodStart');
+        expect(patch).not.toHaveProperty('periodEnd');
+      }
       expect(writes).toEqual(initial === 'new' ? ['create', 'categories', 'activate'] :
         initial === 'draft' ? ['edit', 'categories', 'activate'] : ['edit', 'categories']);
       expect(request.mock.calls.filter(([, init]) => init?.method === 'PATCH')

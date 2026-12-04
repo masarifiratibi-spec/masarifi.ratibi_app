@@ -1866,7 +1866,8 @@ export function createLiveFinancialPlanningService({
         alertThresholds: item.alertThresholds,
         status: item.status
       }));
-      const period = apiPeriod(input.periodKey);
+      // Omitting dates on an unchanged month preserves custom multi-month budgets.
+      const period = input.id && input.periodKey === input.originalPeriodKey ? {} : apiPeriod(input.periodKey);
       const patch = {
         name: input.name,
         ...period,
@@ -1972,7 +1973,9 @@ export function createLiveFinancialPlanningService({
       );
       const source = detail.utilization?.find(row => row.categoryId === input.fromCategoryId);
       const newLimit = categories.find(row => row.categoryId === input.fromCategoryId)?.limitMinor ?? 0;
-      if (source?.partial || newLimit < Math.max(0, source?.spentMinor ?? 0) || categories.some(item => item.limitMinor < 0))
+      if (source?.partial)
+        throw new FinancialPlanningError('validation', { reason: 'source_missing_rate' });
+      if (newLimit < Math.max(0, source?.spentMinor ?? 0) || categories.some(item => item.limitMinor < 0))
         throw new FinancialPlanningError('validation');
       const value = {
         previewId: `budget-move-${now()}`,

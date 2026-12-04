@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState, useRef } from 'react';
 import {
   Pressable,
-  ScrollView,
   StyleSheet,
   TextInput,
   View
@@ -22,6 +21,7 @@ import { useTheme } from '@/state/theme-context';
 import { useSaveSupportDraft, useSubmitSupportDraft } from './support-queries';
 import { useSupportDraft } from './useSupportDraft';
 import { colorTokens } from '@/design-system/tokens';
+import { KeyboardAwareScrollView } from '@/design-system/components/KeyboardAwareScrollView';
 
 export type SupportFormMode = SupportDraftInput['mode'];
 
@@ -117,7 +117,7 @@ export function SupportFormScreen({
   const backLabel = translate('appShell.navigation.back');
 
   return (
-    <ScrollView
+    <KeyboardAwareScrollView
       contentContainerStyle={[
         styles.scrollContainer,
         { backgroundColor: theme.colors.surfaces.page }
@@ -531,7 +531,7 @@ export function SupportFormScreen({
           />
         </>
       )}
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 
