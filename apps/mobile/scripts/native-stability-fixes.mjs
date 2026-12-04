@@ -14,9 +14,12 @@ import {
   verifySymbolFontScaleFix
 } from './symbol-font-scale-fix.mjs';
 
+import { prepareNotificationIntents } from './notification-intent-fix.mjs';
+
 const mobileRoot = fileURLToPath(new URL('..', import.meta.url));
 
 export function prepareNativeStabilityFixes(root = mobileRoot) {
+  prepareNotificationIntents(root, true);
   prepareCameraPermission(root, true);
   applySqliteCleanupFix(resolve(root, 'node_modules/expo-sqlite'));
   applyScreensFabricFix(resolve(root, 'node_modules/react-native-screens'));
@@ -24,6 +27,7 @@ export function prepareNativeStabilityFixes(root = mobileRoot) {
 }
 
 export function verifyNativeStabilityFixes(root = mobileRoot) {
+  prepareNotificationIntents(root, false);
   prepareCameraPermission(root, false);
   verifySqliteCleanupFix(resolve(root, 'node_modules/expo-sqlite'));
   verifyScreensFabricFix(resolve(root, 'node_modules/react-native-screens'));

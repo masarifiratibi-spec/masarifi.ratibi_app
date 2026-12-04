@@ -460,3 +460,39 @@ describe('notification response controller', () => {
     expect(navigate).toHaveBeenCalledWith('/notifications');
   });
 });
+it('prefers the tap received while the cold-start response is being read', async () => {
+  const phone = phoneService();
+  let finishRead!: (response: PhoneNotificationResponse) => void;
+  phone.phone.getLastResponse = () => new Promise(resolve => { finishRead = resolve; });
+  const service = targetService();
+  const controller = createNotificationResponseController({
+    phoneService: phone.phone, notificationService: service, navigate: jest.fn(), unlock: jest.fn()
+  });
+  const startup = controller.start();
+  await phone.emit({ notificationId: 'new', action: 'view' });
+  finishRead({ notificationId: 'old', action: 'view' });
+  await startup;
+  expect(service.resolveTarget).toHaveBeenCalledTimes(1);
+  expect(service.resolveTarget).toHaveBeenCalledWith('new');
+});
+
+it('keeps the newest budget card when the previous tap resolves last', async () => {
+  let finishOld!: () => void;
+  const wait = new Promise<void>(resolve => { finishOld = resolve; });
+  const navigate = jest.fn();
+  const controller = createNotificationResponseController({
+    phoneService: phoneService().phone, navigate, unlock: jest.fn(),
+    notificationService: targetService({
+      revalidateAction: async (id, action) => {
+        if (id === 'old') await wait;
+        return { status: 'available', action, target: { kind: 'budget', budgetId: id, alertId: id } };
+      }
+    })
+  });
+  const first = controller.handle({ notificationId: 'old', action: 'view' });
+  await Promise.resolve();
+  await controller.handle({ notificationId: 'new', action: 'view' });
+  finishOld();
+  await first;
+  expect(navigate.mock.calls).toEqual([['/budgets?budgetId=new&alertId=new']]);
+});

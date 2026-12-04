@@ -40,6 +40,8 @@ export function createNotificationResponseController({
   waitForRemoteReady?: () => Promise<boolean>;
 }): NotificationResponseController {
   let unsubscribe: (() => void) | null = null;
+  let latestTap = 0;
+  let lifecycle = 0;
   const handledResponses = new Map<string, Promise<void>>();
   const executions = new Map<string, Promise<void>>();
 
@@ -53,9 +55,12 @@ export function createNotificationResponseController({
     operationId
   ) => notificationService['executeAction'](id, action, operationId);
 
-  async function runResponse(response: PhoneNotificationResponse) {
+  async function runResponse(response: PhoneNotificationResponse, tap: number) {
+    const open = (destination: string) => {
+      if (tap === latestTap) navigate(destination);
+    };
     if (response.kind === 'app_update') {
-      navigate('/app-update');
+      open('/app-update');
       return;
     }
     if (response.kind === 'onboarding_resume') {
@@ -67,7 +72,7 @@ export function createNotificationResponseController({
       response.notificationId
     );
     if (targetResolution.status === 'unavailable' || !targetResolution.target) {
-      navigate('/notifications');
+      open('/notifications');
       return;
     }
 
@@ -75,7 +80,7 @@ export function createNotificationResponseController({
       targetResolution.status === 'unlock_required' &&
       !(await requestUnlock())
     ) {
-      navigate('/notifications');
+      open('/notifications');
       return;
     }
 
@@ -85,7 +90,7 @@ export function createNotificationResponseController({
     );
     if (actionResolution.status === 'unlock_required') {
       if (!(await requestUnlock())) {
-        navigate('/notifications');
+        open('/notifications');
         return;
       }
       actionResolution = await revalidateAction(
@@ -95,7 +100,7 @@ export function createNotificationResponseController({
     }
 
     if (actionResolution.status !== 'available' || !actionResolution.target) {
-      navigate('/notifications');
+      open('/notifications');
       return;
     }
 
@@ -122,7 +127,7 @@ export function createNotificationResponseController({
       return;
     }
 
-    navigate(
+    open(
       routeForTarget(actionResolution.target, response.action) ??
         '/notifications'
     );
@@ -137,9 +142,10 @@ export function createNotificationResponseController({
           : `${response.notificationId}:${response.action}`;
     const replay = handledResponses.get(key);
     if (replay) return replay;
-    const result = runResponse(response).catch(() => {
+    const tap = ++latestTap;
+    const result = runResponse(response, tap).catch(() => {
       handledResponses.delete(key);
-      if (response.kind !== 'onboarding_resume') navigate('/notifications');
+      if (tap === latestTap && response.kind !== 'onboarding_resume') navigate('/notifications');
     });
     handledResponses.set(key, result);
     return result;
@@ -151,13 +157,18 @@ export function createNotificationResponseController({
     },
     async start() {
       if (unsubscribe) return;
+      const generation = ++lifecycle;
+      let receivedLive = false;
       unsubscribe = phoneService.subscribeToResponses((response) => {
+        receivedLive = true;
         void handle(response);
       });
       const response = await phoneService.getLastResponse();
-      if (response) await handle(response);
+      if (response && generation === lifecycle && !receivedLive) await handle(response);
     },
     stop() {
+      lifecycle++;
+      latestTap++;
       unsubscribe?.();
       unsubscribe = null;
     }

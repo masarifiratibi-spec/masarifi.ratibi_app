@@ -15,6 +15,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
 import test from 'node:test';
 
+import { notificationIntentPaths } from './notification-intent-fix.mjs';
+
 const require = createRequire(import.meta.url);
 const mobile = fileURLToPath(new URL('..', import.meta.url));
 const sqlitePath = 'android/src/main/java/expo/modules/sqlite/SQLiteModule.kt';
@@ -38,6 +40,13 @@ function fixture(t) {
     assert.ok(root.startsWith(join(tmpdir(), 'masarifi-native-stability-')));
     rmSync(root, { recursive: true });
   });
+  mkdirSync(join(root, 'plugins'));
+  cpSync(join(mobile, 'plugins/private-camera-permission.mjs'), join(root, 'plugins/private-camera-permission.mjs'));
+  for (const path of [...notificationIntentPaths, 'expo-image-picker/android/src/main/java/expo/modules/imagepicker/ImagePickerModule.kt']) {
+    const target = join(root, 'node_modules', path);
+    mkdirSync(dirname(target), { recursive: true });
+    cpSync(join(mobile, 'node_modules', path), target);
+  }
   const sqlite = join(root, 'node_modules/expo-sqlite');
   const screens = join(root, 'node_modules/react-native-screens');
   const symbols = join(root, 'node_modules/expo-symbols');
@@ -62,6 +71,7 @@ function fixture(t) {
   mkdirSync(join(root, 'scripts'));
   for (const name of [
     'native-stability-fixes.mjs',
+    'notification-intent-fix.mjs',
     'sqlite-cleanup-fix.mjs',
     'screens-fabric-fix.mjs',
     'symbol-font-scale-fix.mjs'
@@ -234,3 +244,20 @@ for (const changed of ['sqlite', 'screens']) {
     assert.equal(readFileSync(path, 'utf8'), before);
   });
 }
+test('preparation restores delivery of an FCM tap received before React is ready', (t) => {
+  const f = fixture(t);
+  const path = join(f.root, 'node_modules', notificationIntentPaths[1]);
+  const upstream = `  override fun onNewIntent(intent: Intent?): Boolean {
+    if (!loadAppReady.isCompleted) {
+      return false`;
+  assert.equal(cli(f.root, '--apply').status, 0);
+  const patched = readFileSync(path, 'utf8');
+  assert.match(patched, /intent\?\.hasExtra\("google\.message_id"\)/);
+  writeFileSync(path, patched.replace(
+    /  override fun onNewIntent\(intent: Intent\?\): Boolean \{\n    if \(!loadAppReady\.isCompleted\) \{[\s\S]*?      return false/,
+    upstream
+  ));
+  assert.match(cli(f.root, '--check').stderr, /Notification intent fix missing/);
+  assert.equal(cli(f.root, '--apply').status, 0);
+  assert.equal(readFileSync(path, 'utf8'), patched);
+});
