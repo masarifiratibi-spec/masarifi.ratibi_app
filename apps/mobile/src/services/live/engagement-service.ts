@@ -792,7 +792,7 @@ function notificationTarget(
   if (kind === 'budget' && typeof item.dataSafe.budgetId === 'string')
     return { kind, budgetId: item.dataSafe.budgetId, alertId: id };
   if (kind === 'salary') return { kind, cycleKey: id };
-  if (kind === 'account') return { kind, accountId: id };
+  if (kind === 'account') return { kind, accountId: id, ...(typeof item.dataSafe.closingDate === 'string' ? { closingDate: item.dataSafe.closingDate } : {}) };
   if (kind === 'transaction') return { kind, transactionId: id };
   if (kind === 'obligation') return { kind, obligationId: id };
   if (kind === 'goal') return { kind, goalId: id };

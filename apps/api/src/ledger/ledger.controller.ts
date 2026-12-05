@@ -113,12 +113,14 @@ export class LedgerController {
   async getCreditCardStatement(
     @Req() request: ClerkPrincipalRequest & { requestId?: string },
     @Param('accountId') accountId: string,
+    @Query('closingDate') closingDate?: string,
   ): Promise<unknown> {
     if (!request.clerkPrincipal) throw new HttpException({ code: 'AUTH_TOKEN_INVALID' }, 401);
     return this.ledger.getCreditCardStatement(
       request.clerkPrincipal,
       accountId,
       request.requestId ?? 'missing-request-id',
+      closingDate,
     );
   }
 

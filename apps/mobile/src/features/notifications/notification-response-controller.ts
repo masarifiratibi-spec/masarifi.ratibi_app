@@ -208,6 +208,8 @@ function routeForTarget(
   if (target.kind === 'add_transaction') return '/(tabs)/add';
   if (target.kind === 'home') return '/(tabs)/home';
   if (target.kind === 'tracking') return '/tracking';
+  if (target.kind === 'account' && target.closingDate)
+    return '/accounts/' + encodeURIComponent(target.accountId) + '/statement?closingDate=' + encodeURIComponent(target.closingDate);
   if (target.kind === 'account')
     return path('/accounts', target.accountId, action === 'edit');
   if (target.kind === 'transaction')

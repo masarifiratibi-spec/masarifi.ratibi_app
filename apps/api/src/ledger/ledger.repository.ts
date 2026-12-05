@@ -763,6 +763,7 @@ export class LedgerRepository {
     accountId: string,
     requestId = 'missing-request-id',
     calculatedAt = new Date(),
+    closingDate?: string,
   ) {
     const id = normalizeTransactionId(accountId);
     return this.observeRead('get_credit_card_statement', () =>
@@ -773,6 +774,7 @@ export class LedgerRepository {
           principal.userId,
           id,
           calculatedAt,
+          closingDate ?? null,
         ]);
         if (!row) throw domainError('NOT_FOUND', 404);
         return mapCreditCardStatement(row, requestId);

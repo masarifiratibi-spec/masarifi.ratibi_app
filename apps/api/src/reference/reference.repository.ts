@@ -54,6 +54,7 @@ interface ReferenceRow extends QueryResultRow {
   automatic_tracking_enabled: boolean;
   statement_day: number | null;
   payment_due_day: number | null;
+  reminder_lead_days: number | null;
   monthly_interest_rate_basis_points: number | null;
   minimum_payment_minor: string | null;
   opened_at: Date | null;
@@ -345,7 +346,7 @@ export class ReferenceRepository {
         if (b.isDefault) await this.clearDefault(client, user);
         const row = (
           await client.query<ReferenceRow>(
-            `insert into public.accounts(user_id,name,type,currency_code,institution_name,last_four,credit_limit_minor,is_default,icon_key,color_key,notes,sort_order,include_in_totals,opened_at,automatic_tracking_enabled,statement_day,payment_due_day,monthly_interest_rate_basis_points,minimum_payment_minor) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19) returning *`,
+            `insert into public.accounts(user_id,name,type,currency_code,institution_name,last_four,credit_limit_minor,is_default,icon_key,color_key,notes,sort_order,include_in_totals,opened_at,automatic_tracking_enabled,statement_day,payment_due_day,monthly_interest_rate_basis_points,minimum_payment_minor,reminder_lead_days) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20) returning *`,
             [
               user,
               b.name,
@@ -366,6 +367,7 @@ export class ReferenceRepository {
               b.paymentDueDay ?? null,
               b.monthlyInterestRateBasisPoints ?? null,
               b.minimumPaymentMinor ?? null,
+              b.reminderLeadDays ?? null,
             ],
           )
         ).rows[0];
@@ -759,6 +761,7 @@ export class ReferenceRepository {
       openedAt: 'opened_at',
       statementDay: 'statement_day',
       paymentDueDay: 'payment_due_day',
+      reminderLeadDays: 'reminder_lead_days',
       monthlyInterestRateBasisPoints: 'monthly_interest_rate_basis_points',
       minimumPaymentMinor: 'minimum_payment_minor',
     };
@@ -1051,6 +1054,7 @@ export class ReferenceRepository {
       automaticTrackingEnabled: row.automatic_tracking_enabled,
       statementDay: row.statement_day,
       paymentDueDay: row.payment_due_day,
+      reminderLeadDays: row.reminder_lead_days,
       monthlyInterestRateBasisPoints: row.monthly_interest_rate_basis_points,
       minimumPaymentMinor:
         row.minimum_payment_minor === null ? null : Number(row.minimum_payment_minor),

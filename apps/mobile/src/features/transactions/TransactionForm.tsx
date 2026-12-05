@@ -105,6 +105,8 @@ type TransactionFormProps = {
   reviewSalaryIncome?: boolean;
   initialAccountId?: string;
   initialDestinationAccountId?: string;
+  initialRepaymentAmount?: string;
+  statementClosingDate?: string;
   purchaseCardId?: string;
   originalTransactionId?: string;
   transaction?: Transaction;
@@ -163,6 +165,8 @@ function TransactionFormContent({
   reviewSalaryIncome = false,
   initialAccountId = '',
   initialDestinationAccountId = '',
+  initialRepaymentAmount = '',
+  statementClosingDate,
   purchaseCardId = '',
   originalTransactionId = '',
   transaction,
@@ -203,7 +207,7 @@ function TransactionFormContent({
           transaction.amountMinor,
           transaction.currencyCode
         )
-      : ''
+      : initialRepaymentAmount
   );
   const [title, setTitle] = useState(transaction?.title ?? '');
   const [accountId, setAccountId] = useState(
@@ -230,7 +234,7 @@ function TransactionFormContent({
   const draftId = refundDraft
     ? `${MANUAL_TRANSACTION_DRAFT_ID}:refund:${refundOriginalId}`
     : repaymentCardId
-      ? `${MANUAL_TRANSACTION_DRAFT_ID}:card-repayment:${repaymentCardId}`
+      ? `${MANUAL_TRANSACTION_DRAFT_ID}:card-repayment:${repaymentCardId}${statementClosingDate ? ":" + statementClosingDate : ""}`
       : purchaseCardId
         ? `${MANUAL_TRANSACTION_DRAFT_ID}:card-purchase:${purchaseCardId}`
         : salaryDraft

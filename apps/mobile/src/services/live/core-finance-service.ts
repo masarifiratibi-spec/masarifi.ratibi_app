@@ -592,12 +592,12 @@ export function createLiveLedgerService({
   };
   return {
     listTransactions,
-    async getCreditCardStatement(id, signal) {
+    async getCreditCardStatement(id, signal, closingDate) {
       if (!uuid.safeParse(id).success) throw new CoreFinanceError('validation');
       return withReadContext({ signal }, async (activeSignal) => {
         const owner = await captureLiveReadClerkIdentity();
         const result = await send(
-          'GET', `/api/v1/accounts/${id}/credit-card-statement`,
+          'GET', `/api/v1/accounts/${id}/credit-card-statement` + (closingDate ? `?closingDate=${encodeURIComponent(closingDate)}` : ''),
           creditCardStatementSchema, undefined, undefined, activeSignal, owner
         );
         if (result.accountId !== id.toLowerCase()) throw new HttpError('contract_mismatch', 502);

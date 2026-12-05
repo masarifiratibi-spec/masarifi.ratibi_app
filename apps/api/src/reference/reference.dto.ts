@@ -131,6 +131,10 @@ export function normalizeCategoryPatch(value: unknown): Record<string, unknown> 
   ] as const)
     if (key in input) result[key] = optionalText(input[key], max);
   if ('parentId' in input) result.parentId = optionalUuid(input.parentId);
+  if ('reminderLeadDays' in input) {
+    if (![0, 3, 5].includes(input.reminderLeadDays as number) || (input.type && input.type !== 'credit_card')) failure();
+    result.reminderLeadDays = input.reminderLeadDays;
+  }
   if ('sortOrder' in input) result.sortOrder = integer(input.sortOrder, -100000, 100000);
   return result;
 }
@@ -152,6 +156,7 @@ export function normalizeCreateAccount(value: unknown): Record<string, unknown> 
     'automaticTrackingEnabled',
     'statementDay',
     'paymentDueDay',
+    'reminderLeadDays',
     'monthlyInterestRateBasisPoints',
     'minimumPaymentMinor',
     'openedAt',
@@ -174,6 +179,8 @@ export function normalizeCreateAccount(value: unknown): Record<string, unknown> 
         ? null
         : integer(input.creditLimitMinor, 0, MAX_SAFE);
   if (input.type !== 'credit_card' && credit !== undefined && credit !== null) failure();
+  const reminderLeadDays = input.reminderLeadDays ?? (input.type === 'credit_card' ? 3 : null);
+  if (reminderLeadDays !== null && (input.type !== 'credit_card' || ![0, 3, 5].includes(reminderLeadDays as number))) failure();
   const statementDay = nullableInteger(input.statementDay, 1, 28);
   const paymentDueDay = nullableInteger(input.paymentDueDay, 1, 28);
   const monthlyInterestRateBasisPoints = nullableInteger(
@@ -213,6 +220,7 @@ export function normalizeCreateAccount(value: unknown): Record<string, unknown> 
     automaticTrackingEnabled: optionalBoolean(input.automaticTrackingEnabled, true),
     statementDay,
     paymentDueDay,
+    reminderLeadDays,
     monthlyInterestRateBasisPoints,
     minimumPaymentMinor,
     openedAt: input.openedAt,
@@ -238,6 +246,7 @@ export function normalizeAccountPatch(value: unknown): Record<string, unknown> {
     'automaticTrackingEnabled',
     'statementDay',
     'paymentDueDay',
+    'reminderLeadDays',
     'monthlyInterestRateBasisPoints',
     'minimumPaymentMinor',
     'openedAt',
@@ -275,6 +284,10 @@ export function normalizeAccountPatch(value: unknown): Record<string, unknown> {
   }
   for (const key of ['isDefault', 'includeInTotals', 'automaticTrackingEnabled'] as const)
     if (key in input) result[key] = optionalBoolean(input[key]);
+  if ('reminderLeadDays' in input) {
+    if (![0, 3, 5].includes(input.reminderLeadDays as number) || (input.type && input.type !== 'credit_card')) failure();
+    result.reminderLeadDays = input.reminderLeadDays;
+  }
   if ('sortOrder' in input) result.sortOrder = integer(input.sortOrder, -100000, 100000);
   if ('openedAt' in input) {
     if (input.openedAt !== null && !isIsoDate(input.openedAt)) failure();
@@ -291,6 +304,7 @@ export function normalizeAccountPatch(value: unknown): Record<string, unknown> {
     result.creditLimitMinor = null;
     result.statementDay = null;
     result.paymentDueDay = null;
+    result.reminderLeadDays = null;
     result.monthlyInterestRateBasisPoints = null;
     result.minimumPaymentMinor = null;
   }

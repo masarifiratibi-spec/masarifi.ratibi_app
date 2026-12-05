@@ -182,7 +182,7 @@ export interface CoreFinanceService {
     accountIds?: readonly string[]
   ): Promise<AccountBalanceProjection[]>;
   getAccount(id: string): Promise<Account>;
-  getCreditCardStatement(id: string, signal?: AbortSignal): Promise<CreditCardStatementResponse>;
+  getCreditCardStatement(id: string, signal?: AbortSignal, closingDate?: string): Promise<CreditCardStatementResponse>;
   listStatementOperations(
     filter: StatementOperationsFilter,
     cursor?: string | null,
