@@ -207,7 +207,11 @@ describeLiveDatabase('credit card statement', () => {
       const reminders = (await events()).rows;
       expect(reminders).toHaveLength(1);
       expect(typeof reminders[0]?.id).toBe('string');
-      expect(reminders[0]?.payload).toMatchObject({ closingDate, dueDate, remainingMinor: '60000' });
+      expect(reminders[0]?.payload).toMatchObject({
+        closingDate,
+        dueDate,
+        remainingMinor: '60000',
+      });
       await pool.query(
         `insert into public.notification_events(id,source_event_id,user_id,type,title,body_safe)
          values($1,$2,$3,'account.credit_card_payment_due','Payment reminder','Review statement')`,
