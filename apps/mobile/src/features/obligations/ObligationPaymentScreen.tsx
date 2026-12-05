@@ -44,11 +44,14 @@ import { ObligationHeroHeader } from './ObligationVisuals';
 import { usePlanningMutation } from './payment-queries';
 
 export function ObligationPaymentScreen({
-  obligationId = ''
+  obligationId = '', scheduleItemId, dueDay
 }: {
-  obligationId?: string;
+  obligationId?: string; scheduleItemId?: string; dueDay?: string;
 }) {
   const obligation = useObligation(obligationId);
+  const selectedInstallment = obligation.data?.schedule.find(item => item.id === scheduleItemId);
+  const staleInstallment = Boolean(scheduleItemId && (!selectedInstallment || selectedInstallment.dueDate !== dueDay ||
+    selectedInstallment.status === 'paid' || selectedInstallment.status === 'cancelled' || obligation.data?.obligation.status !== 'active'));
   const accounts = useAccounts();
   const balances = useAccountBalances();
   const theme = useTheme();
@@ -77,7 +80,7 @@ export function ObligationPaymentScreen({
   );
   const draftEnabled = Boolean(obligation.data);
   const { draftReady, discardDraft } = usePlanningFormDraft({
-    id: `planning-form-payment:${obligationId}`,
+    id: `planning-form-payment:${obligationId}${scheduleItemId ? ":"+scheduleItemId : ""}`,
     kind: 'payment',
     entityId: obligationId || null,
     payload: { amount, paidDate, accountId },
@@ -141,6 +144,7 @@ export function ObligationPaymentScreen({
       setPreview(
         await financialPlanningService.previewObligationPayment({
           obligationId,
+          scheduleItemId, expectedDueDay: dueDay,
           amountMinor,
           currencyCode: item.currencyCode,
           paidDate,
@@ -213,6 +217,8 @@ export function ObligationPaymentScreen({
             void balances.refetch();
           }}
         />
+      ) : staleInstallment && !preview && !saved ? (
+        <StyledText>{translate('planning.installment.stale')}</StyledText>
       ) : preview ? (
         <>
           <ObligationHeroHeader
@@ -310,6 +316,9 @@ export function ObligationPaymentScreen({
             description={obligation.data.obligation.title}
             onBack={() => router.back()}
           />
+          {selectedInstallment && (
+            <StyledText>{selectedInstallment.dueDate} · {money(selectedInstallment.scheduledMinor - (selectedInstallment.paidMinor ?? 0))}</StyledText>
+          )}
           <FormField
             label={translate('planning.obligation.paymentAmount')}
             onChangeText={setAmount}

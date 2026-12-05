@@ -794,7 +794,7 @@ function notificationTarget(
   if (kind === 'salary') return { kind, cycleKey: id };
   if (kind === 'account') return { kind, accountId: id, ...(typeof item.dataSafe.closingDate === 'string' ? { closingDate: item.dataSafe.closingDate } : {}) };
   if (kind === 'transaction') return { kind, transactionId: id };
-  if (kind === 'obligation') return { kind, obligationId: id };
+  if (kind === 'obligation') return { kind, obligationId: id, ...(typeof item.dataSafe.scheduleItemId === 'string' && typeof item.dataSafe.dueDay === 'string' ? {scheduleItemId: item.dataSafe.scheduleItemId, dueDay: item.dataSafe.dueDay} : {}) };
   if (kind === 'goal') return { kind, goalId: id };
   if (kind === 'review') return { kind, reviewId: id };
   if (kind === 'security') return { kind, securityEventId: id };

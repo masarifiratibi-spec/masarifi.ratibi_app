@@ -173,6 +173,7 @@ export interface Obligation extends RecordMetadata {
 }
 
 export interface ObligationScheduleItem {
+  paidMinor?: number;
   id: string;
   obligationId: string;
   sequence: number;

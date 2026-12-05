@@ -459,10 +459,12 @@ export class EngagementWorker implements OnModuleDestroy {
       );
       return;
     }
-    if (claim.event_type === 'account.credit_card_payment_due' && claim.event_id) {
-      const current = await this.repository.statementReminderDelivery(claim.event_id, claim.user_id, claim.channel);
+    if (claim.event_id && (claim.event_type === 'account.credit_card_payment_due' || claim.event_type === 'planning.obligation_due_soon.v1')) {
+      const current = claim.event_type === 'account.credit_card_payment_due'
+        ? await this.repository.statementReminderDelivery(claim.event_id, claim.user_id, claim.channel)
+        : await this.repository.installmentReminderDelivery(claim.event_id, claim.user_id, claim.channel);
       if (!current?.eligible) {
-        await this.repository.finishNotificationDelivery(claim.id, claim.claim_token, 'suppressed', 'STATEMENT_REMINDER_STALE');
+        await this.repository.finishNotificationDelivery(claim.id, claim.claim_token, 'suppressed', 'REMINDER_STALE');
         return;
       }
       if (current.body) claim = { ...claim, body_safe: current.body };

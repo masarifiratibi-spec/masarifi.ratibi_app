@@ -156,6 +156,8 @@ export interface ObligationsOverview {
 }
 
 export interface ObligationPaymentInput {
+  scheduleItemId?: string;
+  expectedDueDay?: string;
   obligationId: string;
   amountMinor: number;
   currencyCode: string;

@@ -538,6 +538,8 @@ type Preview =
       >[0];
       expectedVersion: number;
       value: ObligationPaymentPreview;
+      submittedOperation?: string;
+      direction: ObligationDetail['obligation']['direction'];
     };
 
 const unsupported = (): never => {
@@ -666,6 +668,7 @@ function fromSchedule(
       usePreferenceStore.getState().timeZone
     ),
     scheduledMinor: parsePlanningMinor(value.amountMinor),
+    paidMinor: parsePlanningMinor(value.paidMinor),
     kind: value.kind,
     status:
       value.status === 'expected' || value.status === 'due'
@@ -2289,7 +2292,9 @@ export function createLiveFinancialPlanningService({
       );
       if (input.amountMinor > outstanding) return unsupported();
       let remaining = input.amountMinor;
-      const allocations = wireSchedule
+      const selected = wireSchedule.filter(item => !input.scheduleItemId || (item.id === input.scheduleItemId &&
+        (!input.expectedDueDay || localDateInTimeZone(Date.parse(item.dueAt), usePreferenceStore.getState().timeZone) === input.expectedDueDay)));
+      const allocations = selected
         .filter((item) => item.status !== 'paid' && item.status !== 'cancelled')
         .sort(
           (left, right) =>
@@ -2307,6 +2312,7 @@ export function createLiveFinancialPlanningService({
             ? [{ scheduleItemId: item.id, amountMinor }]
             : [];
         });
+      if (remaining !== 0) throw new FinancialPlanningError('stale_preview');
       const value: ObligationPaymentPreview = {
         previewId: `obligation-payment-${now()}`,
         obligationId: input.obligationId,
@@ -2317,6 +2323,7 @@ export function createLiveFinancialPlanningService({
       };
       previews.set(value.previewId, {
         kind: 'payment',
+        direction: detail.obligation.direction,
         input,
         expectedVersion: detail.obligation.version,
         value
@@ -2329,13 +2336,15 @@ export function createLiveFinancialPlanningService({
       const stored = previews.get(previewId);
       if (!stored || stored.kind !== 'payment')
         throw new FinancialPlanningError('stale_preview');
-      const current = await service.getObligation(stored.input.obligationId);
-      if (current.obligation.version !== stored.expectedVersion)
-        throw new FinancialPlanningError('stale_preview');
+      if (stored.submittedOperation !== operationId) {
+        const current = await service.getObligation(stored.input.obligationId);
+        if (current.obligation.version !== stored.expectedVersion) throw new FinancialPlanningError('stale_preview');
+        stored.submittedOperation = operationId;
+      }
       const transaction = stored.input.transaction;
       const created = transaction.kind === 'create';
       const kind =
-        current.obligation.direction === 'payable' ? 'expense' : 'income';
+        stored.direction === 'payable' ? 'expense' : 'income';
       const transactionBody =
         transaction.kind === 'create'
           ? {
@@ -2388,7 +2397,7 @@ export function createLiveFinancialPlanningService({
         obligationId: wire.obligationId,
         transactionId: wire.transactionId,
         amountMinor: parsePlanningMinor(wire.amountMinor),
-        currencyCode: current.obligation.currencyCode,
+        currencyCode: stored.input.currencyCode,
         paidDate: localDateInTimeZone(
           Date.parse(wire.paidAt),
           usePreferenceStore.getState().timeZone

@@ -630,7 +630,7 @@ export function createMockFinancialPlanningService(
       const obligation = repository.requireObligation(input.obligationId);
       const allocations = applyPaymentEarliestFirst({
         amountMinor: input.amountMinor,
-        schedule: repository.listSchedule(input.obligationId),
+        schedule: repository.listSchedule(input.obligationId).filter(item => !input.scheduleItemId || (item.id === input.scheduleItemId && (!input.expectedDueDay || item.dueDate === input.expectedDueDay))),
         payments: repository.listPayments(input.obligationId),
         paidDate: input.paidDate
       });
@@ -638,6 +638,7 @@ export function createMockFinancialPlanningService(
         (sum, item) => sum + item.amountMinor,
         0
       );
+      if (input.scheduleItemId && allocated !== input.amountMinor) throw new FinancialPlanningError('stale_preview');
       const preview: ObligationPaymentPreview = {
         previewId: `payment-preview-${now()}`,
         obligationId: input.obligationId,

@@ -280,6 +280,11 @@ export class EngagementRepository {
     }
   }
 
+  async installmentReminderDelivery(eventId: string, ownerId: string, channel: string) {
+    return this.worker(async (client) => (await client.query<{eligible: boolean; body: string | null}>(
+      'select * from private.installment_reminder_delivery($1,$2,$3)', [eventId,ownerId,channel])).rows[0]);
+  }
+
   async statementReminderDelivery(eventId: string, ownerId: string, channel: string) {
     return this.worker(
       async (client) =>
@@ -319,9 +324,10 @@ export class EngagementRepository {
       await client.query('select private.enqueue_credit_card_due_reminders(current_timestamp,$1)', [
         limit,
       ]);
+      await client.query('select private.enqueue_installment_reminders(current_timestamp,$1)', [limit]);
       const result = await client.query<SourceNotificationClaim>(
         `select o.id source_event_id,o.aggregate_id::text source_id,o.event_type,owner.user_id,
-           o.payload->>'closingDate' closing_date,o.payload->>'budgetId' budget_id,o.payload->>'threshold' budget_threshold,
+           o.payload->>'obligationId' obligation_id,coalesce(o.payload->>'dueDay',case when o.event_type='planning.obligation_overdue' then ((o.payload->>'dueAt')::timestamptz at time zone p.timezone)::date::text end) due_day,o.payload->>'closingDate' closing_date,o.payload->>'budgetId' budget_id,o.payload->>'threshold' budget_threshold,
            case when coalesce(o.payload->>'locale',p.locale)='en' then 'en' else 'ar' end locale,
            p.timezone time_zone,o.created_at::text occurred_at,
            case when o.payload->>'expiresAt' ~ '^\\d{4}-\\d{2}-\\d{2}T' then o.payload->>'expiresAt' end expires_at
@@ -476,7 +482,7 @@ export class EngagementRepository {
            select * from jsonb_to_recordset($1::jsonb) s(
              source_index integer,source_event_id uuid,user_id text,event_type text,title text,body text,
              expires_at timestamptz,occurred_at timestamptz,source_id text,
-             target_kind text,cycle_baseline text,budget_id text,closing_date text,deliveries jsonb)
+             target_kind text,cycle_baseline text,budget_id text,closing_date text,obligation_id text,due_day text,deliveries jsonb)
          ), eligible as materialized (
            select distinct on (s.source_event_id) s.* from input s
            join private.eligible_notification_sources($1::jsonb) e using(source_index)
@@ -499,10 +505,10 @@ export class EngagementRepository {
                when s.event_type like 'planning.savings_%' then 'goal'
                when s.event_type like 'tracking.review.%' then 'review'
                else 'settings' end),
-             'targetId',case when s.target_kind is null then coalesce(s.source_id,'notifications') end,
+             'targetId',case when s.event_type in ('planning.obligation_due_soon.v1','planning.obligation_overdue') and s.obligation_id is not null then s.obligation_id when s.target_kind is null then coalesce(s.source_id,'notifications') end,
              'cycleBaseline',s.cycle_baseline
            ) || case when s.event_type='planning.budget_category_threshold.v1'
-               then jsonb_build_object('budgetId',s.budget_id) when s.event_type='account.credit_card_payment_due' and s.closing_date is not null then jsonb_build_object('closingDate',s.closing_date) else '{}'::jsonb end,
+               then jsonb_build_object('budgetId',s.budget_id) when s.event_type='account.credit_card_payment_due' and s.closing_date is not null then jsonb_build_object('closingDate',s.closing_date) when s.event_type in ('planning.obligation_due_soon.v1','planning.obligation_overdue') and s.obligation_id is not null then jsonb_build_object('scheduleItemId',s.source_id,'dueDay',s.due_day) else '{}'::jsonb end,
              s.expires_at,s.occurred_at from eligible s order by s.source_event_id
            on conflict(source_event_id) do nothing returning id,user_id,source_event_id
          ), deliveries as (

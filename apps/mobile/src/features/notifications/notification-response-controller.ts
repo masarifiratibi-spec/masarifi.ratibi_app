@@ -216,6 +216,8 @@ function routeForTarget(
     return path('/transactions', target.transactionId, action === 'edit');
   if (target.kind === 'review')
     return path('/tracking/review', target.reviewId);
+  if (target.kind === 'obligation' && target.scheduleItemId && target.dueDay)
+    return '/obligations/' + encodeURIComponent(target.obligationId) + '/payment?scheduleItemId=' + encodeURIComponent(target.scheduleItemId) + '&dueDay=' + encodeURIComponent(target.dueDay);
   if (target.kind === 'obligation')
     return path('/obligations', target.obligationId, action === 'edit');
   if (target.kind === 'budget' && target.alertId)
