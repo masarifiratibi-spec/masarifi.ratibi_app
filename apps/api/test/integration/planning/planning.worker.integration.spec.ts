@@ -12,7 +12,9 @@ describeLiveDatabase('planning worker live recovery', () => {
   const salaryId = randomUUID();
   const obligationId = randomUUID();
   const overdueItemId = randomUUID();
-  const transactionId = `ffffffff-ffff-4fff-bfff-${randomUUID().slice(-12)}`;
+  // Order the match after our 101-row backlog but before ordinary random UUIDs
+  // left by other suites on the shared integration database.
+  const transactionId = `00000000-0000-4000-8001-${randomUUID().slice(-12)}`;
   const backlogOwner = `planning_worker_backlog_${randomUUID()}`;
   const backlogIds = Array.from(
     { length: 101 },
