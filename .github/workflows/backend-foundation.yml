@@ -185,7 +185,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - name: Verify unchanged package, EAS, Firebase and slug identities
         run: |
-          node --test ../../scripts/integration/verify-android-identity.test.cjs
+          node --test ../../scripts/integration/verify-android-identity.test.cjs scripts/testing-build-policy.test.cjs
           node ../../scripts/integration/verify-android-identity.cjs
       - name: Select the runner Java 17 installation
         shell: bash

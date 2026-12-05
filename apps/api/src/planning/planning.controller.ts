@@ -430,10 +430,18 @@ export class PlanningController {
   @ApiOperation({ operationId: 'moveBudgetAllocation' })
   @ApiBearerAuth('ClerkBearer')
   @UseGuards(ClerkAuthGuard)
-  moveBudget(@Req() request: ClerkPrincipalRequest & { requestId?: string },
-    @Param('budgetId') budgetId: string, @Body() body: unknown, @Headers('idempotency-key') key?: string) {
-    return this.planning.moveBudget(budgetId, { principal: this.principal(request), body,
-      idempotencyKey: this.idempotency(key), requestId: request.requestId ?? 'missing-request-id' });
+  moveBudget(
+    @Req() request: ClerkPrincipalRequest & { requestId?: string },
+    @Param('budgetId') budgetId: string,
+    @Body() body: unknown,
+    @Headers('idempotency-key') key?: string,
+  ) {
+    return this.planning.moveBudget(budgetId, {
+      principal: this.principal(request),
+      body,
+      idempotencyKey: this.idempotency(key),
+      requestId: request.requestId ?? 'missing-request-id',
+    });
   }
 
   @Post('api/v1/budgets/:budgetId/alerts/:alertId/:action')
@@ -441,11 +449,20 @@ export class PlanningController {
   @ApiOperation({ operationId: 'actOnBudgetAlert' })
   @ApiBearerAuth('ClerkBearer')
   @UseGuards(ClerkAuthGuard)
-  actOnBudgetAlert(@Req() request: ClerkPrincipalRequest & { requestId?: string },
-    @Param('budgetId') budgetId: string, @Param('alertId') alertId: string, @Param('action') action: string,
-    @Body() body: unknown, @Headers('idempotency-key') key?: string) {
-    return this.planning.actOnBudgetAlert(budgetId, alertId, action, { principal: this.principal(request), body,
-      idempotencyKey: this.idempotency(key), requestId: request.requestId ?? 'missing-request-id' });
+  actOnBudgetAlert(
+    @Req() request: ClerkPrincipalRequest & { requestId?: string },
+    @Param('budgetId') budgetId: string,
+    @Param('alertId') alertId: string,
+    @Param('action') action: string,
+    @Body() body: unknown,
+    @Headers('idempotency-key') key?: string,
+  ) {
+    return this.planning.actOnBudgetAlert(budgetId, alertId, action, {
+      principal: this.principal(request),
+      body,
+      idempotencyKey: this.idempotency(key),
+      requestId: request.requestId ?? 'missing-request-id',
+    });
   }
 
   @Get('api/v1/budgets/:budgetId/summary')

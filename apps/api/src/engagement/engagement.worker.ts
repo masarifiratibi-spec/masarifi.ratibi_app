@@ -155,7 +155,7 @@ export class EngagementWorker implements OnModuleDestroy {
     // instead of on each one-second source tick.
     if (Date.now() - this.budgetAlertsEvaluatedAt >= BUDGET_ALERT_INTERVAL_MS) {
       this.budgetAlertsEvaluatedAt = Date.now();
-      await this.repository.evaluateBudgetAlerts?.(
+      await this.repository.evaluateBudgetAlerts(
         this.config.getRequired('MASARIFI_NOTIFICATION_BATCH_SIZE'),
       );
     }
@@ -459,10 +459,23 @@ export class EngagementWorker implements OnModuleDestroy {
       );
       return;
     }
-    if (claim.event_type === 'planning.budget_category_threshold.v1' && claim.event_id && claim.channel !== 'in_app') {
-      const current = await this.repository.budgetAlertDelivery(claim.event_id, claim.user_id, claim.channel);
+    if (
+      claim.event_type === 'planning.budget_category_threshold.v1' &&
+      claim.event_id &&
+      claim.channel !== 'in_app'
+    ) {
+      const current = await this.repository.budgetAlertDelivery(
+        claim.event_id,
+        claim.user_id,
+        claim.channel,
+      );
       if (!current?.eligible) {
-        await this.repository.finishNotificationDelivery(claim.id, claim.claim_token, 'suppressed', 'BUDGET_ALERT_INACTIVE');
+        await this.repository.finishNotificationDelivery(
+          claim.id,
+          claim.claim_token,
+          'suppressed',
+          'BUDGET_ALERT_INACTIVE',
+        );
         return;
       }
       if (current.body) claim = { ...claim, body_safe: current.body };

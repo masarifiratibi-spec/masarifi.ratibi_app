@@ -53,14 +53,22 @@ describe('Phase 07 planning contract', () => {
   it('fences the budget alert and move writes with auth and an idempotency key', () => {
     const spec = contract as unknown as {
       security?: unknown;
-      paths: Record<string, Record<string, { security?: unknown; parameters?: unknown } | undefined>>;
+      paths: Record<
+        string,
+        Record<string, { security?: unknown; parameters?: unknown } | undefined>
+      >;
     };
     expect(JSON.stringify(spec.security)).toContain('ClerkBearer');
-    for (const path of ['/api/v1/budgets/{budgetId}/moves', '/api/v1/budgets/{budgetId}/alerts/{alertId}/{action}']) {
+    for (const path of [
+      '/api/v1/budgets/{budgetId}/moves',
+      '/api/v1/budgets/{budgetId}/alerts/{alertId}/{action}',
+    ]) {
       const operation = spec.paths[path]?.post;
       expect(operation).toBeDefined();
       expect(operation?.security).toBeUndefined();
-      expect(JSON.stringify(operation?.parameters)).toContain('#/components/parameters/IdempotencyKey');
+      expect(JSON.stringify(operation?.parameters)).toContain(
+        '#/components/parameters/IdempotencyKey',
+      );
     }
     expect(spec.paths['/api/v1/budgets/{budgetId}/category-alerts']?.get).toBeDefined();
     expect(spec.paths['/api/v1/budgets/{budgetId}/category-alerts']?.get?.security).toBeUndefined();

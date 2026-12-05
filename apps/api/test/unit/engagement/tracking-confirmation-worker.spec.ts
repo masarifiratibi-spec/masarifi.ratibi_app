@@ -17,6 +17,7 @@ it('prepares tracking cohort confirmations without claiming historical events or
   };
   const repository = {
     claimTrackingSourceEvents: jest.fn().mockResolvedValue([source]),
+    evaluateBudgetAlerts: jest.fn().mockResolvedValue(undefined),
     claimSourceEvents: jest.fn(),
     claimNotificationDeliveries: jest.fn(),
     loadSourceTemplatesBatch: jest.fn().mockResolvedValue([

@@ -16,6 +16,7 @@ it('uses only fresh operating Voice sources and scoped deliveries, never histori
   const repository = {
     claimVoiceSourceEvents: jest.fn().mockResolvedValue([source]),
     claimVoiceNotificationDeliveries: jest.fn().mockResolvedValue([]),
+    evaluateBudgetAlerts: jest.fn().mockResolvedValue(undefined),
     claimSourceEvents: jest.fn(() => {
       throw Error('HISTORICAL_SOURCE_CLAIM');
     }),

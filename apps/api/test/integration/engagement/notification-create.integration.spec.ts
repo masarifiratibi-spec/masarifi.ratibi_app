@@ -19,6 +19,7 @@ test('turns a committed registered source event into preference-aware channel wo
     .fn<Promise<(typeof source)[]>, [string[], number]>()
     .mockResolvedValue([source]);
   const repository = {
+    evaluateBudgetAlerts: jest.fn().mockResolvedValue(undefined),
     claimSourceEvents,
     loadSourceTemplatesBatch: jest.fn().mockResolvedValue([
       ['in_app', 'push', 'email'].map((channel) => ({

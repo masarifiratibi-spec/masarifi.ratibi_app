@@ -459,12 +459,15 @@ const optionalPreferencePairs = new Set([
   'planning.obligation_due_soon.v1:push',
   'planning.obligation_due_soon.v1:email',
 ]);
-const requiredPreferencePairs = [...ENGAGEMENT_SOURCE_EVENTS].flatMap(event =>
-  ['email', 'in_app', 'push'].map(channel => event + ':' + channel)
-).filter(pair => !optionalPreferencePairs.has(pair));
+const requiredPreferencePairs = [...ENGAGEMENT_SOURCE_EVENTS]
+  .flatMap((event) => ['email', 'in_app', 'push'].map((channel) => event + ':' + channel))
+  .filter((pair) => !optionalPreferencePairs.has(pair));
 
 function validatePreferences(value: unknown): void {
-  if (!Array.isArray(value) || value.length > requiredPreferencePairs.length + optionalPreferencePairs.size)
+  if (
+    !Array.isArray(value) ||
+    value.length > requiredPreferencePairs.length + optionalPreferencePairs.size
+  )
     throw new Error('ENGAGEMENT_INPUT_INVALID');
   const seen = new Set<string>();
   for (const item of value) {
@@ -477,7 +480,9 @@ function validatePreferences(value: unknown): void {
     if (
       !['in_app', 'push', 'email'].includes(String(preference.channel)) ||
       (!ENGAGEMENT_SOURCE_EVENTS.has(String(preference.eventType)) &&
-        !optionalPreferencePairs.has(String(preference.eventType) + ':' + String(preference.channel))) ||
+        !optionalPreferencePairs.has(
+          String(preference.eventType) + ':' + String(preference.channel),
+        )) ||
       typeof preference.enabled !== 'boolean'
     )
       throw new Error('ENGAGEMENT_INPUT_INVALID');
@@ -506,7 +511,8 @@ function validatePreferences(value: unknown): void {
       throw new Error('ENGAGEMENT_INPUT_INVALID');
     }
   }
-  if (requiredPreferencePairs.some(pair => !seen.has(pair))) throw new Error('ENGAGEMENT_INPUT_INVALID');
+  if (requiredPreferencePairs.some((pair) => !seen.has(pair)))
+    throw new Error('ENGAGEMENT_INPUT_INVALID');
 }
 
 function validateWeekdays(value: unknown): void {

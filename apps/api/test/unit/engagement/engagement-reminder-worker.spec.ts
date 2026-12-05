@@ -71,7 +71,7 @@ it('ingests one weekly summary per account and Friday, opening the home screen',
   };
   const repository = {
     listWeeklySummaryCandidates: jest.fn().mockResolvedValue([candidate, candidate]),
-    loadSourceTemplatesBatch: jest.fn().mockImplementation(async (sources: unknown[]) =>
+    loadSourceTemplatesBatch: jest.fn().mockImplementation((sources: unknown[]) =>
       sources.map(() => [
         {
           id: 'template-weekly',

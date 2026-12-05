@@ -120,6 +120,7 @@ function reviewedFixture({
     else assert.fail("Unreviewed identity source requested");
     return typeof value === "string" ? value : JSON.stringify(value);
   }, isAncestor);
+  Object.assign(candidate.eas.build, structuredClone(require("./fixtures/approved-testing-build-profiles.json")));
   candidate.app.expo.name = displayName;
   Object.assign(candidate.eas.build, structuredClone(require("./fixtures/approved-ios-build-profiles.json").profiles));
   if (isAncestor("e4c814b2e274318f54b66171f8636202067bb432"))
@@ -228,6 +229,15 @@ for (const [name, change] of Object.entries({
     change(candidate);
     assert.throws(() => validateIdentity(candidate, baseline));
   });
+
+test("rejects production routing or inheritance in Android testing profiles", () => {
+  const { candidate, expected } = reviewedFixture();
+  candidate.eas.build.testing.env.EXPO_PUBLIC_API_URL = "https://api.masarifiratibi.com";
+  assert.throws(() => validateIdentity(candidate, expected), /testing profile/);
+  candidate.eas.build.testing = structuredClone(expected.eas.build.testing);
+  candidate.eas.build["testing-device"].extends = "production";
+  assert.throws(() => validateIdentity(candidate, expected), /testing-device profile/);
+});
 
 test("rejects production routing in the isolated QA report profile", () => {
   const { candidate, expected } = reviewedFixture();

@@ -64,18 +64,37 @@ describe('engagement trust-boundary DTOs', () => {
   });
 
   it('accepts the template channels seeded on testing and the installment choice', () => {
-    const quietHours = { enabled: true, start: '22:00', end: '07:00', weekdays: [1], timeZone: 'Asia/Riyadh' };
-    const items = [...ENGAGEMENT_SOURCE_EVENTS].flatMap(eventType =>
-      ['in_app', 'push', 'email'].filter(channel => channel !== 'email' ||
-        (!eventType.startsWith('reminder.') && eventType !== 'planning.budget_category_threshold.v1'))
-        .map(channel => ({ channel, eventType, enabled: true, quietHours }))
+    const quietHours = {
+      enabled: true,
+      start: '22:00',
+      end: '07:00',
+      weekdays: [1],
+      timeZone: 'Asia/Riyadh',
+    };
+    const items = [...ENGAGEMENT_SOURCE_EVENTS].flatMap((eventType) =>
+      ['in_app', 'push', 'email']
+        .filter(
+          (channel) =>
+            channel !== 'email' ||
+            (!eventType.startsWith('reminder.') &&
+              eventType !== 'planning.budget_category_threshold.v1'),
+        )
+        .map((channel) => ({ channel, eventType, enabled: true, quietHours })),
     );
     for (const [eventType, channel] of [
-      ['planning.budget_category_exceeded.v1', 'email'], ['report.weekly_summary.v1', 'push'],
-      ['report.weekly_summary.v1', 'in_app'], ['planning.obligation_due_soon.v1', 'push']
-    ] as const) items.push({ channel, eventType, enabled: false, quietHours });
-    expect(() => validateEngagementCommand({ ...base, operation: 'replaceNotificationPreferences',
-      body: { items, version: 1, expectedVersion: 1 } })).not.toThrow();
+      ['planning.budget_category_exceeded.v1', 'email'],
+      ['report.weekly_summary.v1', 'push'],
+      ['report.weekly_summary.v1', 'in_app'],
+      ['planning.obligation_due_soon.v1', 'push'],
+    ] as const)
+      items.push({ channel, eventType, enabled: false, quietHours });
+    expect(() =>
+      validateEngagementCommand({
+        ...base,
+        operation: 'replaceNotificationPreferences',
+        body: { items, version: 1, expectedVersion: 1 },
+      }),
+    ).not.toThrow();
   });
 
   it.each(['short', 'contains spaces', 'x'.repeat(129)])(

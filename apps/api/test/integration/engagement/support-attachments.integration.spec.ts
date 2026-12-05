@@ -9,6 +9,7 @@ import type { SupportStorage } from '../../../src/engagement/support.storage';
 test('hashes, type-checks and scans a quarantined attachment before clean state', async () => {
   const content = Buffer.from('safe text');
   const repository = {
+    evaluateBudgetAlerts: jest.fn().mockResolvedValue(undefined),
     claimSourceEvents: jest.fn().mockResolvedValue([]),
     expireNotifications: jest.fn().mockResolvedValue(0),
     expandCampaigns: jest.fn().mockResolvedValue(0),

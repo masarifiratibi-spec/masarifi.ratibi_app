@@ -94,8 +94,10 @@ test('preference replacement returns the authoritative camel-case matrix', async
 
 test('translates preference fields only at the legacy database function boundary', async () => {
   const existingOptOut = {
-    channel: 'email', event_type: 'planning.budget_category_exceeded.v1',
-    enabled: false, quiet_hours: {},
+    channel: 'email',
+    event_type: 'planning.budget_category_exceeded.v1',
+    enabled: false,
+    quiet_hours: {},
   };
   let databaseBody: unknown;
   const client = {

@@ -44,11 +44,16 @@ describe('notification providers', () => {
   });
 
   it('sends an Expo standard push without an authorization header', async () => {
-    const transport = jest.fn().mockResolvedValue({ status: 200, json: { data: { status: 'ok', id: 'ticket' } } });
+    const transport = jest
+      .fn<ReturnType<HttpTransport>, Parameters<HttpTransport>>()
+      .mockResolvedValue({ status: 200, json: { data: { status: 'ok', id: 'ticket' } } });
     await expect(new ExpoPushProvider(transport, '').send(input)).resolves.toEqual({
-      status: 'accepted', providerRef: 'ticket',
+      status: 'accepted',
+      providerRef: 'ticket',
     });
-    expect(transport.mock.calls[0][0].headers).not.toHaveProperty('authorization');
+    expect(transport).toHaveBeenCalledWith(
+      expect.objectContaining({ headers: { 'content-type': 'application/json' } }),
+    );
   });
 
   it('maps Expo HTTP responses without leaking tokens into results', async () => {

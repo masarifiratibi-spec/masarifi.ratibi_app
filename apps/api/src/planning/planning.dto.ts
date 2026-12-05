@@ -269,7 +269,7 @@ export function normalizeVersionOnly(value: unknown): { expectedVersion: number 
 
 export function normalizeBudgetMove(value: unknown) {
   const input = record(value);
-  exact(input, ['fromCategoryId','toCategoryId','expectedVersion','amountMinor']);
+  exact(input, ['fromCategoryId', 'toCategoryId', 'expectedVersion', 'amountMinor']);
   return {
     fromCategoryId: normalizePlanningId(input.fromCategoryId),
     toCategoryId: normalizePlanningId(input.toCategoryId),

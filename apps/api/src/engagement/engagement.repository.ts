@@ -217,27 +217,38 @@ function commandBody(command: EngagementCommand): Record<string, unknown> {
   return (command.body ?? {}) as Record<string, unknown>;
 }
 
-async function databaseCommandBody(client: PoolClient, userId: string, command: EngagementCommand): Promise<Record<string, unknown>> {
+async function databaseCommandBody(
+  client: PoolClient,
+  userId: string,
+  command: EngagementCommand,
+): Promise<Record<string, unknown>> {
   const input = commandBody(command);
   if (command.operation !== 'replaceNotificationPreferences' || !Array.isArray(input.items))
     return input;
   const items = input.items.map((row) => {
     const preference = row as Record<string, unknown>;
     return {
-      channel: preference.channel,
-      event_type: preference.eventType,
+      channel: String(preference.channel),
+      event_type: String(preference.eventType),
       enabled: preference.enabled,
       quiet_hours: preference.quietHours,
     };
   });
   // Older clients omit newer template channels. Preserve those preferences
   // when the database replaces the matrix, including explicit email opt-outs.
-  const existing = await client.query(
+  const existing = await client.query<{
+    channel: string;
+    event_type: string;
+    enabled: boolean;
+    quiet_hours: QuietHours;
+  }>(
     'select channel,event_type,enabled,quiet_hours from public.notification_preferences where user_id=$1',
     [userId],
   );
-  const submitted = new Set(items.map(row => row.event_type + ':' + row.channel));
-  const retained = existing.rows.filter(row => !submitted.has(row.event_type + ':' + row.channel));
+  const submitted = new Set(items.map((row) => row.event_type + ':' + row.channel));
+  const retained = existing.rows.filter(
+    (row) => !submitted.has(row.event_type + ':' + row.channel),
+  );
   return { ...input, items: [...items, ...retained] };
 }
 

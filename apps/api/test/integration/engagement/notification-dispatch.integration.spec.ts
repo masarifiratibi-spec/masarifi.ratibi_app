@@ -6,6 +6,7 @@ import type { SupportStorage } from '../../../src/engagement/support.storage';
 
 test('claims and fence-completes an in-app delivery without a provider call', async () => {
   const repository = {
+    evaluateBudgetAlerts: jest.fn().mockResolvedValue(undefined),
     claimSourceEvents: jest.fn().mockResolvedValue([]),
     expireNotifications: jest.fn().mockResolvedValue(0),
     expandCampaigns: jest.fn().mockResolvedValue(0),

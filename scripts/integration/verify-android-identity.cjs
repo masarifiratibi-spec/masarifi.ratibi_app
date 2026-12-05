@@ -13,6 +13,7 @@ const baseline = "7e3bbef0cdccc2ee5509dd332f4e32236af01b90";
 const displayNameBaseline = "0b7c4d3ccecac8ffb6406626cdf84995cb5d035d";
 const iosProfileBaseline = "0389dff3936211b968c1128471cc313af3b2aef2";
 const { profiles: approvedIosProfiles } = require("./fixtures/approved-ios-build-profiles.json");
+const approvedTestingProfiles = require("./fixtures/approved-testing-build-profiles.json");
 const normalize = (bytes) => bytes.toString("utf8").replace(/\r\n/g, "\n");
 function validateIdentity(actual, expected) {
   for (const key of ["name", "slug", "scheme"])
@@ -108,6 +109,7 @@ function loadApprovedIdentity(readRevision, isAncestor) {
   // Pin those exact profiles independently of the candidate eas.json; retain all
   // C0 package/project/Firebase and Android production policy checks above.
   Object.assign(expected.eas.build, structuredClone(approvedIosProfiles));
+  Object.assign(expected.eas.build, structuredClone(approvedTestingProfiles));
   const reportRevision = "e4c814b2e274318f54b66171f8636202067bb432";
   if (isAncestor(reportRevision)) {
     expected.eas.build["staging-report-files"] = JSON.parse(
