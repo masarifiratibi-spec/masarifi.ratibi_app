@@ -215,6 +215,24 @@ describeLiveDatabase('salary cycle forecast through the owner planning summary',
       expect(result.cycleForecast.finalWeekPayments).toContainEqual(expect.objectContaining({scheduleItemId:due,remainingMinor:'4000'}));
     }
   });
+  it('updates final-week amounts and removes paid or cancelled installments', async () => {
+    const {owner, due, obligation} = await seed({days: 7, reserved: 6000});
+    const setPaid = (paid: number, status: string) => write(async client => {
+      await client.query('update public.obligation_schedule_items set paid_minor=$2,status=$3 where id=$1',[due,paid,status]);
+    });
+    await setPaid(2000,'partial');
+    await expect(read(owner)).resolves.toMatchObject({cycleForecast:{finalWeekPayments:[{scheduleItemId:due,remainingMinor:'4000'}]}});
+    await setPaid(6000,'paid');
+    await expect(read(owner)).resolves.toMatchObject({cycleForecast:{finalWeekPayments:[]}});
+    await setPaid(0,'due');
+    await write(async client => {await client.query("update public.obligations set status='archived',deleted_at=now() where id=$1",[obligation]);});
+    await expect(read(owner)).resolves.toMatchObject({cycleForecast:{finalWeekPayments:[]}});
+  });
+
+  it('keeps final-week payments visible when the opening limit cannot be reconstructed', async () => {
+    const {owner} = await seed({days: 6, observed: 1, purchases: []});
+    await expect(read(owner)).resolves.toMatchObject({cycleForecast:{openingThresholdMinor:null, finalWeekPayments:[]}});
+  });
   it('notifies once when daily spend crosses 100 SAR, including after another expense', async () => {
     const { owner } = await seed({ opening: 100000, days: 10 });
     const accountId = randomUUID();

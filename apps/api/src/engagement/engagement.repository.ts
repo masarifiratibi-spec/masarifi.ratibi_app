@@ -984,7 +984,7 @@ export class EngagementRepository {
       case 'getNotification':
         return this.one(
           client,
-          `select jsonb_build_object('id',id,'type',type,'title',title,'body',body_safe,'dataSafe',data-'actions','readAt',read_at,'actedAt',acted_at,'expiresAt',expires_at,'actions',coalesce(data->'actions','[]'),'version',version,'createdAt',created_at) value from public.notification_events where id=$1 and user_id=$2 and (type='planning.budget_category_threshold.v1' or expires_at is null or expires_at>clock_timestamp())`,
+          `select jsonb_build_object('id',id,'type',type,'title',title,'body',body_safe,'dataSafe',data-'actions','readAt',read_at,'actedAt',acted_at,'expiresAt',expires_at,'actions',coalesce(data->'actions','[]'),'version',version,'createdAt',created_at) value from public.notification_events where id=$1 and user_id=$2 and (type in ('planning.budget_category_threshold.v1','planning.salary_daily_limit_crossed.v1','account.credit_card_payment_due','planning.obligation_due_soon.v1','planning.obligation_overdue') or expires_at is null or expires_at>clock_timestamp())`,
           [id, userId],
         );
       case 'getNotificationPreferences': {

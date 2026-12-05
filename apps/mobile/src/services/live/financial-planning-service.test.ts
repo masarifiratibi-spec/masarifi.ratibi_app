@@ -2142,7 +2142,7 @@ describe('live financial-planning service contract', () => {
     ]);
   });
 
-  it.each(['linked', 'payable', 'receivable'] as const)(
+  it.each(['linked', 'payable', 'receivable', 'retry'] as const)(
     'confirms a %s payment through the live ledger and preserves the server operation id',
     async (scenario) => {
       const obligationId = '70000000-0000-4000-8000-000000000071';
@@ -2205,6 +2205,7 @@ describe('live financial-planning service contract', () => {
         updatedAt: '2026-09-01T00:00:00.000Z',
         version: 1
       };
+      let droppedBody: string | undefined;
       const request = jest.fn<
         ReturnType<typeof fetch>,
         Parameters<typeof fetch>
@@ -2271,6 +2272,14 @@ describe('live financial-planning service contract', () => {
             },
             201
           );
+        }
+        if (scenario === 'retry' && init?.method === 'POST') {
+          if (!droppedBody) {
+            droppedBody = String(init.body);
+            obligation.version += 1;
+            throw new TypeError('Lost response');
+          }
+          expect(init.body).toBe(droppedBody);
         }
         if (init?.method === 'POST')
           return response(
@@ -2340,6 +2349,9 @@ describe('live financial-planning service contract', () => {
                 }
               }
       });
+      if (scenario === 'retry') {
+        await expect(service.confirmObligationPayment(preview.previewId, { allocations: preview.allocations, intent: 'current' }, 'payment-client-key')).rejects.toBeDefined();
+      }
       const outcome = await service.confirmObligationPayment(
         preview.previewId,
         { allocations: preview.allocations, intent: 'current' },

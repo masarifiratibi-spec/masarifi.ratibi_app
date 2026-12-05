@@ -31,7 +31,7 @@ import {
 import { usePlanningFormDraft } from '@/features/financial-planning/usePlanningDraft';
 import { AccountPicker } from '@/features/transactions/AccountPicker';
 import { TransactionDateField } from '@/features/transactions/TransactionDateField';
-import { currentLocale, translate, type MessageKey } from '@/localization/i18n';
+import { currentLocale, translate, translateDynamic, type MessageKey } from '@/localization/i18n';
 import type { ObligationPaymentPreview } from '@/services/contracts/financial-planning-service';
 import { financialPlanningService } from '@/services/financial-planning-service';
 import { useSensitiveVisibility } from '@/state/SensitiveVisibilityProvider';
@@ -317,7 +317,7 @@ export function ObligationPaymentScreen({
             onBack={() => router.back()}
           />
           {selectedInstallment && (
-            <StyledText>{selectedInstallment.dueDate} · {money(selectedInstallment.scheduledMinor - (selectedInstallment.paidMinor ?? 0))}</StyledText>
+            <StyledText>{translateDynamic('planning.obligation.installmentNumber', { count: selectedInstallment.sequence })} · {selectedInstallment.dueDate} · {money(selectedInstallment.scheduledMinor - (selectedInstallment.paidMinor ?? 0))}</StyledText>
           )}
           <FormField
             label={translate('planning.obligation.paymentAmount')}
