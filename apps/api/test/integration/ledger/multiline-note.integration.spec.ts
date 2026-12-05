@@ -82,6 +82,7 @@ describeLiveDatabase('optional multiline ledger notes', () => {
           'legacy\u202enote',
           transactionId,
         ]);
+        await client.query('set constraints all immediate');
         await client.query(
           'alter table public.transactions enable trigger transactions_changed_note_check',
         );
