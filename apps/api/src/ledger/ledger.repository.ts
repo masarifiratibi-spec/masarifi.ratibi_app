@@ -574,6 +574,25 @@ export class LedgerRepository {
   ) {
     return this.observeRead('list_credit_card_statement_transactions', () =>
       this.customerTransaction(principal, async (client) => {
+        let before = query.before;
+        if (query.closingDate) {
+          const period = await client.query<{
+            period_start: Date;
+            cutoff: Date;
+            next_cutoff: Date;
+          }>(
+            'select period_start,cutoff,next_cutoff from private.card_statement_period($1,$2,least($3::timestamptz,now()),$4)',
+            [principal.userId, query.accountId, query.asOf, query.closingDate],
+          );
+          const bounds = period.rows[0];
+          if (!bounds) throw domainError('NOT_FOUND', 404);
+          let end: Date;
+          if (query.from === bounds.period_start.toISOString()) end = bounds.cutoff;
+          else if (query.from === bounds.cutoff.toISOString()) end = bounds.next_cutoff;
+          else throw domainError('VALIDATION_FAILED', 400);
+          if (before && before !== end.toISOString()) throw domainError('VALIDATION_FAILED', 400);
+          before = end.toISOString();
+        }
         const { rows } = await client.query<ListRow & { effect_minor: string }>(
           `with effect_bounds as (
             select $4::timestamptz from_at,
@@ -613,7 +632,7 @@ export class LedgerRepository {
             query.asOf,
             query.from,
             query.to,
-            query.before,
+            before,
             query.categoryId,
             query.kind,
             query.status,

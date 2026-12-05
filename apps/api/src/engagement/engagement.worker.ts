@@ -499,6 +499,23 @@ export class EngagementWorker implements OnModuleDestroy {
       if (current.body) claim = { ...claim, body_safe: current.body };
     }
     if (
+      claim.event_type === 'planning.salary_daily_limit_crossed.v1' &&
+      claim.event_id &&
+      claim.channel === 'push'
+    ) {
+      const current = await this.repository.dailySalaryLimitDelivery(claim.event_id, claim.user_id);
+      if (!current?.eligible) {
+        await this.repository.finishNotificationDelivery(
+          claim.id,
+          claim.claim_token,
+          'suppressed',
+          'SALARY_LIMIT_INACTIVE',
+        );
+        return;
+      }
+      if (current.body) claim = { ...claim, body_safe: current.body };
+    }
+    if (
       claim.event_type === 'planning.budget_category_threshold.v1' &&
       claim.event_id &&
       claim.channel !== 'in_app'

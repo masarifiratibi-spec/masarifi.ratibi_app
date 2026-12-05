@@ -125,6 +125,47 @@ describeLiveDatabase('credit card statement', () => {
   const statement = (id = card, when = now) =>
     repository.getCreditCardStatement(owner, id, 'statement-test', when);
 
+  it('replaces an unsent five-day reminder with the selected three-day reminder only once', async () => {
+    const id = randomUUID();
+    await pool.query(
+      "insert into public.accounts(id,user_id,name,type,currency_code,created_at,statement_day,payment_due_day,reminder_lead_days) values($1,$2,'Rescheduled','credit_card','SAR','2026-06-01',5,2,5)",
+      [id, owner.userId],
+    );
+    await expense(60000, beforeCutoff, id);
+    const enqueue = (day: string) =>
+      pool.query('select private.enqueue_credit_card_due_reminders($1::timestamptz,1000)', [day]);
+    await enqueue('2026-09-27T08:00Z');
+    await pool.query('update public.accounts set reminder_lead_days=3 where id=$1', [id]);
+    await enqueue('2026-09-29T08:00Z');
+    await enqueue('2026-09-29T08:00Z');
+    const notifications = await pool.query<{ id: string; day: string }>(
+      `with inserted as (
+        insert into public.notification_events(source_event_id,user_id,type,title,body_safe)
+        select id,$2,event_type,'Reminder','Statement' from private.outbox_events
+        where aggregate_id=$1 and event_type='account.credit_card_payment_due'
+        returning id,source_event_id)
+       select n.id,o.payload->>'scheduledDay' as day from inserted n
+       join private.outbox_events o on o.id=n.source_event_id order by day`,
+      [id, owner.userId],
+    );
+    expect(notifications.rows.map((r) => r.day)).toEqual(['2026-09-27', '2026-09-29']);
+    const eligibility = (channel: string) =>
+      pool.query<{ eligible: boolean }>(
+        `select eligible from unnest($1::uuid[]) with ordinality n(id,seq)
+         cross join lateral private.statement_reminder_delivery_at(n.id,$2,$3,'2026-09-29T08:00Z')
+         order by seq`,
+        [notifications.rows.map((r) => r.id), owner.userId, channel],
+      );
+    expect((await eligibility('push')).rows.map((r) => r.eligible)).toEqual([false, true]);
+    await pool.query(
+      `insert into private.notification_deliveries(event_id,user_id,channel,provider,status,delivered_at)
+       values($1,$2,'push','expo','delivered',now())`,
+      [notifications.rows[0]?.id, owner.userId],
+    );
+    expect((await eligibility('push')).rows.map((r) => r.eligible)).toEqual([false, false]);
+    expect((await eligibility('in_app')).rows.map((r) => r.eligible)).toEqual([false, true]);
+  });
+
   it.each([
     [5, '2026-09-27'],
     [3, '2026-09-29'],
@@ -231,6 +272,57 @@ describeLiveDatabase('credit card statement', () => {
       expect(await eligible(firstAvailable)).toBe(false);
     },
   );
+
+  it('preserves an issued closing period after term changes and bounds both pages to its original dates', async () => {
+    const id = randomUUID();
+    await pool.query(
+      `insert into public.accounts(id,user_id,name,type,currency_code,created_at,statement_day,payment_due_day,reminder_lead_days)
+       values($1,$2,'Historical reminder','credit_card','SAR','2026-06-01',5,28,0)`,
+      [id, owner.userId],
+    );
+    await expense(900, beforeCutoff, id);
+    await expense(200, cutoff, id);
+    await expense(1000, '2026-10-05T21:00:00.000Z', id);
+    await pool.query(
+      "select private.enqueue_credit_card_due_reminders('2026-09-28T08:00:00Z',1000)",
+    );
+    await pool.query('update public.accounts set statement_day=18,payment_due_day=22 where id=$1', [
+      id,
+    ]);
+    const horizon = new Date('2026-12-01T00:00:00.000Z');
+    const closingDate = '2026-09-05';
+    const read = (date: string) =>
+      repository.getCreditCardStatement(owner, id, 'issued', horizon, date);
+    await expect(read(closingDate)).resolves.toMatchObject({
+      statement: {
+        closingDate,
+        periodStartInclusive: '2026-08-05T21:00:00.000Z',
+        periodEndExclusive: cutoff,
+        dueDate: '2026-09-28',
+        nextClosingDate: '2026-10-05',
+        closingDebtMinor: 900,
+        newCyclePurchasesMinor: 200,
+      },
+    });
+    for (const invalidDate of ['2026-12-18', '2026-11-17', '2026-10-18'])
+      await expect(read(invalidDate)).rejects.toMatchObject({ status: 404 });
+    await expect(read('2026-11-18')).resolves.toMatchObject({
+      statement: { closingDate: '2026-11-18' },
+    });
+    const filters = { accountId: id, asOf: horizon.toISOString(), closingDate };
+    await expect(
+      repository.listTransactions(owner, { ...filters, from: '2026-08-05T21:00:00.000Z' }),
+    ).resolves.toMatchObject({ items: [{ statementSignedMinor: -900 }] });
+    await expect(
+      repository.listTransactions(owner, { ...filters, from: cutoff }),
+    ).resolves.toMatchObject({ items: [{ statementSignedMinor: -200 }] });
+    await expect(
+      repository.listTransactions(owner, { ...filters, from: beforeCutoff }),
+    ).rejects.toMatchObject({ status: 400 });
+    await expect(
+      repository.listTransactions(other, { ...filters, from: cutoff }),
+    ).rejects.toMatchObject({ status: 404 });
+  });
 
   it('distinguishes established empty, incomplete history, unsupported type, and foreign ownership', async () => {
     await expect(statement(emptyCard)).resolves.toMatchObject({

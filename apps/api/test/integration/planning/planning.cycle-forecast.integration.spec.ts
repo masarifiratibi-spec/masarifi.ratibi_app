@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { Pool, type PoolClient } from 'pg';
 
+import { EngagementRepository } from '../../../src/engagement/engagement.repository';
 import { LedgerRepository } from '../../../src/ledger/ledger.repository';
 import { PlanningRepository } from '../../../src/planning/planning.repository';
 import { PlanningService } from '../../../src/planning/planning.service';
@@ -228,6 +229,42 @@ describeLiveDatabase('salary cycle forecast through the owner planning summary',
       }
     },
   );
+  it('replaces an undelivered installment reminder when the owner moves it to the due day', async () => {
+    const { owner, obligation } = await seed({ reserved: 6000 });
+    await write(async (client) => {
+      await client.query(
+        "update public.obligations set reminder_timing='due.before_2d' where id=$1",
+        [obligation],
+      );
+      await client.query(
+        'update public.obligation_schedule_items set due_at=$2::date::timestamp at time zone $3 where obligation_id=$1',
+        [obligation, today, zone],
+      );
+      await client.query(
+        "select private.enqueue_installment_reminders(now()-interval '2 days',1000)",
+      );
+      await client.query("update public.obligations set reminder_timing='due.today' where id=$1", [
+        obligation,
+      ]);
+      await client.query('select private.enqueue_installment_reminders(now(),1000)');
+      await client.query('select private.enqueue_installment_reminders(now(),1000)');
+      const events = await client.query<{ eligible: boolean }>(
+        `insert into public.notification_events(source_event_id,user_id,type,title,body_safe)
+         select id,$1,event_type,'Reminder','Installment' from private.outbox_events
+         where event_type='planning.obligation_due_soon.v1' and payload->>'obligationId'=$2 returning id`,
+        [owner, obligation],
+      );
+      expect(events.rowCount).toBe(2);
+      const eligibility = await client.query<{ eligible: boolean }>(
+        `select eligible from public.notification_events n join private.outbox_events o on o.id=n.source_event_id
+         cross join lateral private.installment_reminder_delivery(n.id,n.user_id,'push')
+         where n.user_id=$1 and o.payload->>'obligationId'=$2 order by o.payload->>'scheduledDay'`,
+        [owner, obligation],
+      );
+      expect(eligibility.rows.map((r) => r.eligible)).toEqual([false, true]);
+    });
+  });
+
   it('updates final-week amounts and removes paid or cancelled installments', async () => {
     const { owner, due, obligation } = await seed({ days: 7, reserved: 6000 });
     const setPaid = (paid: number, status: string) =>
@@ -331,6 +368,133 @@ describeLiveDatabase('salary cycle forecast through the owner planning summary',
       expect(count.rows[0]?.alerts).toBe(1);
     }
   });
+  it('checks the committed batch once and uses current privacy and locale for inbox and push', async () => {
+    const { owner } = await seed({ opening: 100000, days: 10 });
+    const engagement = new EngagementRepository(fixturePool, { getRequired: () => false } as never);
+    const principal = { userId: owner, sessionId: 'forecast-session', factorAgeSeconds: 0 };
+    const eventType = 'planning.salary_daily_limit_crossed.v1';
+    let eventId = '';
+    await write(async (client) => {
+      for (let i = 0; i < 3; i++) await transaction(client, owner, 'expense', 6000, 0);
+      await client.query('set constraints all immediate; set constraints all deferred');
+      const result = await client.query<{ id: string }>(
+        `insert into public.notification_events(source_event_id,user_id,type,title,body_safe)
+         select id,$1,event_type,'Masarifi','Generic' from private.outbox_events
+         where payload->>'userId'=$1 and payload->>'spentMinor'='18000' and payload->>'limitMinor'='10000'
+         and event_type=$2 returning id`,
+        [owner, eventType],
+      );
+      expect(result.rowCount).toBe(1);
+      eventId = result.rows[0]!.id;
+      await client.query("update public.profiles set locale='en' where id=$1", [owner]);
+      await client.query(
+        `insert into public.user_preferences(user_id,privacy_settings) values($1,'{"hideBalances":false}')
+        on conflict(user_id) do update set privacy_settings=excluded.privacy_settings`,
+        [owner],
+      );
+      await client.query(
+        'delete from public.notification_preferences where user_id=$1 and event_type=$2',
+        [owner, eventType],
+      );
+      await client.query(
+        `insert into public.notification_preferences(user_id,event_type,channel,enabled)
+        values($1,'planning.budget_category_threshold.v1','push',false)
+        on conflict(user_id,channel,event_type) do update set enabled=false`,
+        [owner],
+      );
+    });
+    const prefs = await engagement.execute(principal, {
+      operation: 'getNotificationPreferences',
+      requestId: 'test',
+    });
+    expect(prefs).toMatchObject({
+      items: expect.arrayContaining([
+        expect.objectContaining({ eventType, channel: 'push', enabled: false }),
+        expect.objectContaining({ eventType, channel: 'in_app', enabled: true }),
+      ]),
+    });
+    const detail = () =>
+      engagement.execute(principal, {
+        operation: 'getNotification',
+        params: { id: eventId },
+        requestId: 'test',
+      });
+    const list = () =>
+      engagement.execute(principal, { operation: 'listNotifications', requestId: 'test' });
+    const english =
+      'You spent 180.00 SAR today. Your limit was 100.00 SAR, so you are 80.00 SAR over.';
+    await expect(detail()).resolves.toMatchObject({ body: english });
+    await expect(list()).resolves.toMatchObject({
+      items: [expect.objectContaining({ body: english })],
+    });
+    await expect(engagement.dailySalaryLimitDelivery(eventId, owner)).resolves.toMatchObject({
+      eligible: false,
+    });
+    await write(async (client) => {
+      await client.query("update public.profiles set locale='ar' where id=$1", [owner]);
+      await client.query(
+        "insert into public.notification_preferences(user_id,event_type,channel,enabled) values($1,$2,'push',true)",
+        [owner, eventType],
+      );
+    });
+    const arabic = 'صرفت اليوم 180.00 SAR، وحدك 100.00 SAR. تجاوزت الحد بمقدار 80.00 SAR.';
+    await expect(engagement.dailySalaryLimitDelivery(eventId, owner)).resolves.toMatchObject({
+      eligible: true,
+      body: arabic,
+    });
+    await expect(detail()).resolves.toMatchObject({ body: arabic });
+    await write(async (client) => {
+      await client.query(
+        `update public.user_preferences set privacy_settings='{"hideBalances":true}' where user_id=$1`,
+        [owner],
+      );
+    });
+    await expect(detail()).resolves.toMatchObject({ body: 'Generic' });
+    await expect(list()).resolves.toMatchObject({
+      items: [expect.objectContaining({ body: 'Generic' })],
+    });
+    await expect(engagement.dailySalaryLimitDelivery(eventId, owner)).resolves.toMatchObject({
+      eligible: true,
+      body: null,
+    });
+  });
+
+  it('compares net edits across a batch, excluding expenses linked to obligation payments at commit', async () => {
+    const { owner, obligation } = await seed({ opening: 100000, days: 10, reserved: 10000 });
+    const flush = async () => {
+      await activeClient().query('set constraints all immediate; set constraints all deferred');
+      return (
+        await activeClient().query<{ spent: string }>(
+          "select payload->>'spentMinor' spent from private.outbox_events where payload->>'userId'=$1 and event_type='planning.salary_daily_limit_crossed.v1'",
+          [owner],
+        )
+      ).rows.map((r) => r.spent);
+    };
+    let changed = '';
+    await write(async (client) => {
+      changed = await transaction(client, owner, 'expense', 3000, 0);
+      await transaction(client, owner, 'expense', 6000, 0);
+      const linked = await transaction(client, owner, 'expense', 90000, 0);
+      await client.query(
+        `insert into public.obligation_payments(user_id,obligation_id,transaction_id,paid_at,amount_minor,payment_case,allocation_intent)
+        values($1,$2,$3,now()+interval '2 minutes',90000,'full','current')`,
+        [owner, obligation, linked],
+      );
+    });
+    await expect(flush()).resolves.toEqual([]);
+    await write(async (client) => {
+      await client.query('update public.transactions set amount_minor=12000 where id=$1', [
+        changed,
+      ]);
+      await client.query('update public.transactions set amount_minor=4000 where id=$1', [changed]);
+    });
+    await expect(flush()).resolves.toEqual([]);
+    await write(async (client) => {
+      await client.query('update public.transactions set amount_minor=4100 where id=$1', [changed]);
+    });
+    await expect(flush()).resolves.toEqual(['10100']);
+  });
+
   it.each([
     { pace: 18000, forecast: 60000, status: 'green' },
     { pace: 23000, forecast: 10000, status: 'yellow' },

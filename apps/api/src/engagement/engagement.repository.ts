@@ -304,6 +304,18 @@ export class EngagementRepository {
     );
   }
 
+  async dailySalaryLimitDelivery(eventId: string, ownerId: string) {
+    return this.worker(
+      async (client) =>
+        (
+          await client.query<{ eligible: boolean; body: string | null }>(
+            "select * from private.daily_salary_limit_delivery($1,$2,'push')",
+            [eventId, ownerId],
+          )
+        ).rows[0],
+    );
+  }
+
   async budgetAlertDelivery(eventId: string, ownerId: string, channel: string) {
     return this.worker(
       async (client) =>
@@ -431,13 +443,16 @@ export class EngagementRepository {
       const result = await client.query<SourceTemplate & { source_index: number }>(
         `select distinct on (s.source_index,t.channel) s.source_index,
            t.id,t.key,t.locale,t.channel,t.template_version,t.subject,t.body,
-           (coalesce(pref.enabled,t.key<>'planning.budget_category_exceeded.v1') and (s.event_type<>'planning.budget_category_threshold.v1' or t.channel<>'email' or s.budget_threshold>=100)) enabled,coalesce(pref.quiet_hours,'{}'::jsonb) quiet_hours
+           (coalesce(pref.enabled,budget.enabled,t.key<>'planning.budget_category_exceeded.v1') and (s.event_type<>'planning.budget_category_threshold.v1' or t.channel<>'email' or s.budget_threshold>=100)) enabled,coalesce(pref.quiet_hours,budget.quiet_hours,'{}'::jsonb) quiet_hours
          from public.notification_templates t
          join jsonb_to_recordset($1::jsonb) s(source_index integer,event_type text,user_id text,locale text,budget_threshold integer)
            on t.key=case when s.event_type='planning.budget_category_threshold.v1' and t.channel='email'
              then 'planning.budget_category_exceeded.v1' else s.event_type end and t.status='published' and t.locale in (s.locale,'ar','en')
          left join public.notification_preferences pref
            on pref.user_id=s.user_id and pref.event_type=t.key and pref.channel=t.channel
+         left join public.notification_preferences budget
+           on s.event_type='planning.salary_daily_limit_crossed.v1' and budget.user_id=s.user_id
+           and budget.channel=t.channel and budget.event_type='planning.budget_category_threshold.v1'
          order by s.source_index,t.channel,(t.locale=s.locale) desc,(t.locale='ar') desc,t.template_version desc`,
         [
           JSON.stringify(
@@ -968,7 +983,7 @@ export class EngagementRepository {
       case 'listNotifications': {
         const rows = (
           await client.query<CursorRow>(
-            `select jsonb_build_object('id',id,'type',type,'title',title,'body',body_safe,'dataSafe',data-'actions','readAt',read_at,'actedAt',acted_at,'expiresAt',expires_at,'actions',coalesce(data->'actions','[]'),'version',version,'createdAt',created_at) value,created_at sort_at,id::text sort_id
+            `select jsonb_build_object('id',id,'type',type,'title',title,'body',case when type='planning.salary_daily_limit_crossed.v1' then coalesce(private.daily_salary_limit_inbox_body(id),body_safe) else body_safe end,'dataSafe',data-'actions','readAt',read_at,'actedAt',acted_at,'expiresAt',expires_at,'actions',coalesce(data->'actions','[]'),'version',version,'createdAt',created_at) value,created_at sort_at,id::text sort_id
              from public.notification_events where user_id=$1 and (expires_at is null or expires_at>clock_timestamp())
              and ($2::timestamptz is null or (created_at,id)<($2::timestamptz,$3::uuid))
              and ($4::text is null or type=$4) and ($5::boolean is null or (read_at is null)=$5)
@@ -993,13 +1008,20 @@ export class EngagementRepository {
       case 'getNotification':
         return this.one(
           client,
-          `select jsonb_build_object('id',id,'type',type,'title',title,'body',body_safe,'dataSafe',data-'actions','readAt',read_at,'actedAt',acted_at,'expiresAt',expires_at,'actions',coalesce(data->'actions','[]'),'version',version,'createdAt',created_at) value from public.notification_events where id=$1 and user_id=$2 and (type in ('planning.budget_category_threshold.v1','planning.salary_daily_limit_crossed.v1','account.credit_card_payment_due','planning.obligation_due_soon.v1','planning.obligation_overdue') or expires_at is null or expires_at>clock_timestamp())`,
+          `select jsonb_build_object('id',id,'type',type,'title',title,'body',case when type='planning.salary_daily_limit_crossed.v1' then coalesce(private.daily_salary_limit_inbox_body(id),body_safe) else body_safe end,'dataSafe',data-'actions','readAt',read_at,'actedAt',acted_at,'expiresAt',expires_at,'actions',coalesce(data->'actions','[]'),'version',version,'createdAt',created_at) value from public.notification_events where id=$1 and user_id=$2 and (type in ('planning.budget_category_threshold.v1','planning.salary_daily_limit_crossed.v1','account.credit_card_payment_due','planning.obligation_due_soon.v1','planning.obligation_overdue') or expires_at is null or expires_at>clock_timestamp())`,
           [id, userId],
         );
       case 'getNotificationPreferences': {
         const rows = await client.query<ValueRow & { matrix_version: string }>(
-          `select jsonb_build_object('channel',channel,'eventType',event_type,'enabled',enabled,'quietHours',quiet_hours,'version',version) value,
-               max(version) over()::text matrix_version from public.notification_preferences where user_id=$1 order by event_type,channel`,
+          `with saved as materialized (
+             select channel,event_type,enabled,quiet_hours,version from public.notification_preferences where user_id=$1
+           ), matrix as (
+             select * from saved union all
+             select ch,'planning.salary_daily_limit_crossed.v1',coalesce(b.enabled,true),coalesce(b.quiet_hours,'{}'::jsonb),coalesce(b.version,1)
+             from unnest(array['in_app','push']) ch left join saved b on b.channel=ch and b.event_type='planning.budget_category_threshold.v1'
+             where not exists(select from saved p where p.channel=ch and p.event_type='planning.salary_daily_limit_crossed.v1')
+           ) select jsonb_build_object('channel',channel,'eventType',event_type,'enabled',enabled,'quietHours',quiet_hours,'version',version) value,
+               max(version) over()::text matrix_version from matrix order by event_type,channel`,
           [userId],
         );
         return {
