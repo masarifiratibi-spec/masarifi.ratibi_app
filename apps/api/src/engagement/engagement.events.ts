@@ -9,6 +9,7 @@ export const ENGAGEMENT_SOURCE_EVENTS = new Set<string>([
   'balance.changed',
   'account.credit_card_payment_due',
   'ledger.reconciliation_failed',
+  'planning.salary_daily_limit_crossed.v1',
   'planning.salary_receipt_expected',
   'planning.salary_receipt_received',
   'planning.budget_category_threshold.v1',

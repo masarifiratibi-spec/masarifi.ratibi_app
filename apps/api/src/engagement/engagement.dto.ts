@@ -449,6 +449,9 @@ function validateTranslations(value: unknown): void {
 // Only these event/channel pairs differ between the legacy three-channel
 // matrix and the templates seeded for newly registered accounts.
 const optionalPreferencePairs = new Set([
+  'planning.salary_daily_limit_crossed.v1:email',
+  'planning.salary_daily_limit_crossed.v1:push',
+  'planning.salary_daily_limit_crossed.v1:in_app',
   'planning.budget_category_threshold.v1:email',
   'reminder.app_inactive.3d:email',
   'reminder.app_inactive.7d:email',

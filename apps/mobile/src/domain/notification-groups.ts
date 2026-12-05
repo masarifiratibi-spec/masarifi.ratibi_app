@@ -18,7 +18,7 @@ export const notificationGroupEventTypes: Readonly<
 > = {
   // T6 adds the per-category threshold event; the assistant's whole-budget
   // 85% signal belongs here so one switch silences every budget alert.
-  budget: ['planning.budget_category_threshold.v1', 'ai.budget_threshold.v1'],
+  budget: ['planning.salary_daily_limit_crossed.v1', 'planning.budget_category_threshold.v1', 'ai.budget_threshold.v1'],
   // T9 adds the reminder before the due date.
   installments: ['planning.obligation_due_soon.v1', 'planning.obligation_overdue'],
   // T8 adds the earlier lead days to the existing due-day reminder.

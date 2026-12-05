@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { Pool, type PoolClient } from 'pg';
 
+import { LedgerRepository } from '../../../src/ledger/ledger.repository';
 import { PlanningRepository } from '../../../src/planning/planning.repository';
 import { PlanningService } from '../../../src/planning/planning.service';
 import { describeLiveDatabase } from '../../live-database';
@@ -20,7 +21,7 @@ describeLiveDatabase('salary cycle forecast through the owner planning summary',
 
   // Run the real repository against savepoints inside a test-owned transaction.
   // A disconnect or interrupted run rolls all fixtures and coverage changes back.
-  const repository = new PlanningRepository({
+  const fixturePool = {
     withClient: async (action: (connection: unknown) => Promise<unknown>) =>
       action({
         query: (query: string, values?: unknown[]) => {
@@ -34,7 +35,8 @@ describeLiveDatabase('salary cycle forecast through the owner planning summary',
           return client.query(query, values);
         },
       }),
-  } as never);
+  } as never;
+  const repository = new PlanningRepository(fixturePool);
   const service = new PlanningService(repository);
 
   async function write(action: (connection: PoolClient) => Promise<void>) {
@@ -76,7 +78,7 @@ describeLiveDatabase('salary cycle forecast through the owner planning summary',
       try {
         await fixtureClient.query('rollback');
       } finally {
-        fixtureClient.release();
+        fixtureClient.release(true);
         fixtureClient = undefined;
       }
     }
@@ -198,6 +200,30 @@ describeLiveDatabase('salary cycle forecast through the owner planning summary',
     return { owner, obligation, due, expenses };
   }
 
+  it('notifies once when daily spend crosses 100 SAR, including after another expense', async () => {
+    const { owner } = await seed({ opening: 100000, days: 10 });
+    const accountId = randomUUID();
+    await write(async (client) => {
+      await client.query("insert into public.accounts(id,user_id,name,type,currency_code) values($1,$2,'Cash','cash','SAR')", [accountId, owner]);
+    });
+    const ledger = new LedgerRepository(fixturePool);
+    for (const [expense, spent, alerts] of [[10000, 10000, 0], [100, 10100, 1], [500, 10600, 1]] as const) {
+      await ledger.mutate({
+        operation: 'createTransaction', scope: 'ledger.transaction.create',
+        principal: { userId: owner, sessionId: 'salary-test', factorAgeSeconds: 0 },
+        command: { kind: 'expense', amountMinor: expense, currency: 'SAR', accountId,
+          categoryId: null, title: 'Daily spend', merchant: null, paymentMethod: null, note: null,
+          occurredAt: new Date(today + 'T00:00:00+03:00').toISOString(), source: 'manual', externalRef: null },
+        requestId: randomUUID(), idempotencyKey: randomUUID(), status: 201,
+      });
+      await expect(read(owner)).resolves.toMatchObject({ cycleForecast: { openingThresholdMinor: 10000, todaySpendingMinor: spent } });
+      // Flush commit-time work inside the rollback-only fixture.
+      await activeClient().query('set constraints all immediate; set constraints all deferred');
+      const count = await activeClient().query(
+        "select count(*)::int as alerts from private.outbox_events where event_type='planning.salary_daily_limit_crossed.v1' and payload->>'userId'=$1", [owner]);
+      expect(count.rows[0].alerts).toBe(alerts);
+    }
+  });
   it.each([
     { pace: 18000, forecast: 60000, status: 'green' },
     { pace: 23000, forecast: 10000, status: 'yellow' },

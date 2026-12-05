@@ -480,6 +480,7 @@ export class EngagementRepository {
              ) else jsonb_build_array(jsonb_build_object('key','view','expiresAt',null)) end,
              'targetKind',coalesce(s.target_kind,case
                when s.event_type like 'transaction.%' or s.event_type like 'transfer.%' then 'transaction'
+               when s.event_type='planning.salary_daily_limit_crossed.v1' then 'salary'
                when s.event_type like 'planning.obligation_%' then 'obligation'
                when s.event_type='planning.budget_category_threshold.v1' then 'budget'
                when s.event_type='account.credit_card_payment_due' then 'account'
