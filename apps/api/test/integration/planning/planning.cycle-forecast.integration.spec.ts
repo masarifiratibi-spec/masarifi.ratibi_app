@@ -208,7 +208,7 @@ describeLiveDatabase('salary cycle forecast through the owner planning summary',
         select gen_random_uuid(),$1,$2,k,(($3::date+case when k=103 then $4::integer else 1 end)::timestamp at time zone $5),100,'installment','due'
         from generate_series(2,103) k`,[owner,obligation,today,days,zone]);
     });
-    const result = await read(owner) as unknown as {cycleForecast:{finalWeekPayments?:{scheduleItemId:string;remainingMinor:string}[]}};
+    const result = await read(owner) as {cycleForecast:{finalWeekPayments?:{scheduleItemId:string;remainingMinor:string}[]}};
     if (days === 8) expect(result.cycleForecast.finalWeekPayments).toBeUndefined();
     else {
       expect(result.cycleForecast.finalWeekPayments).toHaveLength(102);
@@ -237,24 +237,39 @@ describeLiveDatabase('salary cycle forecast through the owner planning summary',
     const { owner } = await seed({ opening: 100000, days: 10 });
     const accountId = randomUUID();
     await write(async (client) => {
-      await client.query("insert into public.accounts(id,user_id,name,type,currency_code) values($1,$2,'Cash','cash','SAR')", [accountId, owner]);
+      await client.query("insert into public.accounts(id,user_id,name,type,currency_code,automatic_tracking_enabled) values($1,$2,'Bank','bank','SAR',true)", [accountId, owner]);
     });
+    await write(async client => { await client.query("insert into public.tracking_preferences(user_id,enabled) values($1,true) on conflict(user_id) do update set enabled=true",[owner]); });
     const ledger = new LedgerRepository(fixturePool);
-    for (const [expense, spent, alerts] of [[10000, 10000, 0], [100, 10100, 1], [500, 10600, 1]] as const) {
+    for (const [source, expense, spent, alerts] of [
+      ['manual', 10000, 10000, 0],
+      ['tracking-import', 100, 10100, 1],
+      ['voice', 500, 10600, 1],
+    ] as const) {
       await ledger.mutate({
         operation: 'createTransaction', scope: 'ledger.transaction.create',
         principal: { userId: owner, sessionId: 'salary-test', factorAgeSeconds: 0 },
         command: { kind: 'expense', amountMinor: expense, currency: 'SAR', accountId,
           categoryId: null, title: 'Daily spend', merchant: null, paymentMethod: null, note: null,
-          occurredAt: new Date(today + 'T00:00:00+03:00').toISOString(), source: 'manual', externalRef: null },
+          occurredAt: new Date(today + 'T00:00:00+03:00').toISOString(), source, externalRef: null },
         requestId: randomUUID(), idempotencyKey: randomUUID(), status: 201,
       });
       await expect(read(owner)).resolves.toMatchObject({ cycleForecast: { openingThresholdMinor: 10000, todaySpendingMinor: spent } });
       // Flush commit-time work inside the rollback-only fixture.
       await activeClient().query('set constraints all immediate; set constraints all deferred');
-      const count = await activeClient().query(
+      const count = await activeClient().query<{ alerts: number }>(
         "select count(*)::int as alerts from private.outbox_events where event_type='planning.salary_daily_limit_crossed.v1' and payload->>'userId'=$1", [owner]);
-      expect(count.rows[0].alerts).toBe(alerts);
+      expect(count.rows[0]?.alerts).toBe(alerts);
+    }
+    for (const amount of [9000, 10000]) {
+      await write(async client => {
+        await client.query("update public.transactions set amount_minor=$2 where user_id=$1 and title='Daily spend' and source='manual'", [owner, amount]);
+      });
+      await activeClient().query('set constraints all immediate; set constraints all deferred');
+      await expect(read(owner)).resolves.toMatchObject({ cycleForecast: { todaySpendingMinor: amount + 600 } });
+      const count = await activeClient().query<{ alerts: number }>(
+        "select count(*)::int as alerts from private.outbox_events where event_type='planning.salary_daily_limit_crossed.v1' and payload->>'userId'=$1", [owner]);
+      expect(count.rows[0]?.alerts).toBe(1);
     }
   });
   it.each([
