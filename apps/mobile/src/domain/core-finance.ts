@@ -66,6 +66,7 @@ export interface Account {
   creditLimitMinor: number | null;
   statementDay: number | null;
   paymentDueDay: number | null;
+  reminderLeadDays?: 0 | 3 | 5 | null;
   monthlyInterestRateBasisPoints: number | null;
   minimumPaymentMinor: number | null;
   automaticTrackingEnabled: boolean;
@@ -261,6 +262,7 @@ export const accountInputSchema = z
       .default(null),
     creditLimitMinor: safeMinorSchema.nonnegative().nullable().default(null),
     statementDay: z.number().int().min(1).max(28).nullable().default(null),
+    reminderLeadDays: z.union([z.literal(0), z.literal(3), z.literal(5)]).nullable().optional(),
     paymentDueDay: z.number().int().min(1).max(28).nullable().default(null),
     monthlyInterestRateBasisPoints: z
       .number()

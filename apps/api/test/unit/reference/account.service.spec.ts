@@ -145,6 +145,7 @@ describe('account service', () => {
       expectedVersion: 1,
       type: 'bank',
       creditLimitMinor: null,
+      reminderLeadDays: null,
       statementDay: null,
       paymentDueDay: null,
       monthlyInterestRateBasisPoints: null,

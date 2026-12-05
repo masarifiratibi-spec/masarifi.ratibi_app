@@ -650,6 +650,7 @@ describe('LedgerService account opening', () => {
         currency: 'SAR',
         ...optionalFields,
       });
+      expect(account).not.toHaveProperty('reminderLeadDays');
       const replayed = { account: { id: 'existing-account' }, openingTransactionId: null };
       const query = jest.fn((sql: string) =>
         Promise.resolve({

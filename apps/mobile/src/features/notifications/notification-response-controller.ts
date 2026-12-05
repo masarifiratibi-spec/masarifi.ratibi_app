@@ -200,7 +200,7 @@ async function protectedNotificationAction(options: ProtectedActionOptions) {
     : Promise.reject(new Error(actionResolution.status));
 }
 
-function routeForTarget(
+export function routeForTarget(
   target: NotificationTarget,
   action: Exclude<NotificationActionKind, 'undo'>
 ): string | null {
@@ -208,12 +208,16 @@ function routeForTarget(
   if (target.kind === 'add_transaction') return '/(tabs)/add';
   if (target.kind === 'home') return '/(tabs)/home';
   if (target.kind === 'tracking') return '/tracking';
+  if (target.kind === 'account' && target.closingDate)
+    return '/accounts/' + encodeURIComponent(target.accountId) + '/statement?closingDate=' + encodeURIComponent(target.closingDate);
   if (target.kind === 'account')
     return path('/accounts', target.accountId, action === 'edit');
   if (target.kind === 'transaction')
     return path('/transactions', target.transactionId, action === 'edit');
   if (target.kind === 'review')
     return path('/tracking/review', target.reviewId);
+  if (target.kind === 'obligation' && target.scheduleItemId && target.dueDay)
+    return '/obligations/' + encodeURIComponent(target.obligationId) + '/payment?scheduleItemId=' + encodeURIComponent(target.scheduleItemId) + '&dueDay=' + encodeURIComponent(target.dueDay);
   if (target.kind === 'obligation')
     return path('/obligations', target.obligationId, action === 'edit');
   if (target.kind === 'budget' && target.alertId)

@@ -170,6 +170,7 @@ paths:
       tags: [Accounts]
       operationId: listAccounts
       parameters:
+        - $ref: '#/components/parameters/AccountResponseVersion'
         - { name: status, in: query, schema: { $ref: '#/components/schemas/AccountStatus' } }
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/UserLimit'
@@ -179,7 +180,9 @@ paths:
     post:
       tags: [Accounts]
       operationId: createAccount
-      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      parameters:
+        - $ref: '#/components/parameters/AccountResponseVersion'
+        - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
         content:
@@ -194,13 +197,17 @@ paths:
     get:
       tags: [Accounts]
       operationId: getAccount
+      parameters:
+        - $ref: '#/components/parameters/AccountResponseVersion'
       responses:
         '200': { description: Owner account, content: { application/json: { schema: { $ref: '#/components/schemas/AccountResponse' } } } }
         default: { $ref: '#/components/responses/Error' }
     patch:
       tags: [Accounts]
       operationId: updateAccount
-      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      parameters:
+        - $ref: '#/components/parameters/AccountResponseVersion'
+        - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
         content:
@@ -223,6 +230,7 @@ paths:
       tags: [Accounts]
       operationId: restoreAccount
       parameters:
+        - $ref: '#/components/parameters/AccountResponseVersion'
         - $ref: '#/components/parameters/AccountId'
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/VersionRequest' } } } }
@@ -234,6 +242,7 @@ paths:
       tags: [Accounts]
       operationId: closeAccount
       parameters:
+        - $ref: '#/components/parameters/AccountResponseVersion'
         - $ref: '#/components/parameters/AccountId'
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CloseAccountRequest' } } } }
@@ -357,6 +366,11 @@ components:
     UserLimit: { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
     AdminLimit: { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
     CategoryId: { name: categoryId, in: path, required: true, schema: { type: string, format: uuid } }
+    AccountResponseVersion:
+      name: X-Account-Response-Version
+      in: header
+      description: Request version 2 to include reminderLeadDays. Omit for the original account representation.
+      schema: { type: string, enum: ['2'] }
     AccountId: { name: accountId, in: path, required: true, schema: { type: string, format: uuid } }
   responses:
     Error:
@@ -433,6 +447,7 @@ components:
         automaticTrackingEnabled: { type: boolean }
         statementDay: { type: [integer, 'null'], minimum: 1, maximum: 28 }
         paymentDueDay: { type: [integer, 'null'], minimum: 1, maximum: 28 }
+        reminderLeadDays: { enum: [0, 3, 5, null], description: Returned for version 2 account responses. }
         monthlyInterestRateBasisPoints: { type: [integer, 'null'], minimum: 0, maximum: 10000 }
         minimumPaymentMinor: { type: [integer, 'null'], minimum: 1, maximum: 9007199254740991 }
         openedAt: { type: [string, 'null'], format: date }
@@ -510,6 +525,7 @@ components:
         automaticTrackingEnabled: { type: boolean, default: true }
         statementDay: { type: [integer, 'null'], minimum: 1, maximum: 28 }
         paymentDueDay: { type: [integer, 'null'], minimum: 1, maximum: 28 }
+        reminderLeadDays: { enum: [0, 3, 5, null] }
         monthlyInterestRateBasisPoints: { type: [integer, 'null'], minimum: 0, maximum: 10000 }
         minimumPaymentMinor: { type: [integer, 'null'], minimum: 1, maximum: 9007199254740991 }
         openedAt: { type: [string, 'null'], format: date }
@@ -536,6 +552,7 @@ components:
         automaticTrackingEnabled: { type: boolean }
         statementDay: { type: [integer, 'null'], minimum: 1, maximum: 28 }
         paymentDueDay: { type: [integer, 'null'], minimum: 1, maximum: 28 }
+        reminderLeadDays: { type: integer, enum: [0, 3, 5] }
         monthlyInterestRateBasisPoints: { type: [integer, 'null'], minimum: 0, maximum: 10000 }
         minimumPaymentMinor: { type: [integer, 'null'], minimum: 1, maximum: 9007199254740991 }
         openedAt: { type: [string, 'null'], format: date }

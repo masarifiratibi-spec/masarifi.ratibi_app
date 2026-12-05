@@ -31,7 +31,7 @@ import {
 import { usePlanningFormDraft } from '@/features/financial-planning/usePlanningDraft';
 import { AccountPicker } from '@/features/transactions/AccountPicker';
 import { TransactionDateField } from '@/features/transactions/TransactionDateField';
-import { currentLocale, translate, type MessageKey } from '@/localization/i18n';
+import { currentLocale, translate, translateDynamic, type MessageKey } from '@/localization/i18n';
 import type { ObligationPaymentPreview } from '@/services/contracts/financial-planning-service';
 import { financialPlanningService } from '@/services/financial-planning-service';
 import { useSensitiveVisibility } from '@/state/SensitiveVisibilityProvider';
@@ -44,11 +44,14 @@ import { ObligationHeroHeader } from './ObligationVisuals';
 import { usePlanningMutation } from './payment-queries';
 
 export function ObligationPaymentScreen({
-  obligationId = ''
+  obligationId = '', scheduleItemId, dueDay
 }: {
-  obligationId?: string;
+  obligationId?: string; scheduleItemId?: string; dueDay?: string;
 }) {
   const obligation = useObligation(obligationId);
+  const selectedInstallment = obligation.data?.schedule.find(item => item.id === scheduleItemId);
+  const staleInstallment = Boolean(scheduleItemId && (!selectedInstallment || selectedInstallment.dueDate !== dueDay ||
+    selectedInstallment.status === 'paid' || selectedInstallment.status === 'cancelled' || obligation.data?.obligation.status !== 'active'));
   const accounts = useAccounts();
   const balances = useAccountBalances();
   const theme = useTheme();
@@ -77,7 +80,7 @@ export function ObligationPaymentScreen({
   );
   const draftEnabled = Boolean(obligation.data);
   const { draftReady, discardDraft } = usePlanningFormDraft({
-    id: `planning-form-payment:${obligationId}`,
+    id: `planning-form-payment:${obligationId}${scheduleItemId ? ":"+scheduleItemId : ""}`,
     kind: 'payment',
     entityId: obligationId || null,
     payload: { amount, paidDate, accountId },
@@ -141,6 +144,7 @@ export function ObligationPaymentScreen({
       setPreview(
         await financialPlanningService.previewObligationPayment({
           obligationId,
+          scheduleItemId, expectedDueDay: dueDay,
           amountMinor,
           currencyCode: item.currencyCode,
           paidDate,
@@ -192,6 +196,14 @@ export function ObligationPaymentScreen({
             currentLocale()
           );
 
+  const installmentSummary = selectedInstallment ? (
+    <StyledText>
+      {translateDynamic('planning.obligation.installmentNumber', { count: selectedInstallment.sequence })}
+      {' · '}{selectedInstallment.dueDate}
+      {' · '}{money(selectedInstallment.scheduledMinor - (selectedInstallment.paidMinor ?? 0))}
+    </StyledText>
+  ) : null;
+
   return (
     <PlanningScreen titleKey="planning.obligations.payment" hideHeader>
       {!obligationId ? (
@@ -213,6 +225,8 @@ export function ObligationPaymentScreen({
             void balances.refetch();
           }}
         />
+      ) : staleInstallment && !preview && !saved ? (
+        <StyledText>{translate('planning.installment.stale')}</StyledText>
       ) : preview ? (
         <>
           <ObligationHeroHeader
@@ -225,6 +239,7 @@ export function ObligationPaymentScreen({
             onBack={() => router.back()}
           />
           <SurfaceCard style={styles.reviewCard}>
+            {installmentSummary}
             <PaymentDetail
               icon="calendar"
               label={translate('planning.obligation.paymentDate')}
@@ -277,6 +292,7 @@ export function ObligationPaymentScreen({
             onPress={() =>
               confirm.mutate(preview, {
                 onSuccess: () => {
+                  setError(undefined);
                   setSaved(true);
                   void discardDraft();
                 },
@@ -310,6 +326,7 @@ export function ObligationPaymentScreen({
             description={obligation.data.obligation.title}
             onBack={() => router.back()}
           />
+          {installmentSummary}
           <FormField
             label={translate('planning.obligation.paymentAmount')}
             onChangeText={setAmount}

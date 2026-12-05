@@ -1,3 +1,4 @@
+import { minorToMajorAmountText } from '@/domain/currencies';
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
@@ -59,9 +60,10 @@ function DetailRow({
 }
 
 export function CardStatementDetailScreen({
-  accountId
+  accountId, closingDate
 }: {
   accountId: string;
+  closingDate?: string;
 }) {
   const [expanded, setExpanded] = useState(false);
   const direction = usePreferenceStore((state) => state.direction);
@@ -77,7 +79,7 @@ export function CardStatementDetailScreen({
     account.data.id === accountId
       ? account.data
       : undefined;
-  const query = useCreditCardStatement(accountId, Boolean(card));
+  const query = useCreditCardStatement(accountId, Boolean(card), closingDate);
   const data =
     card && hasReadableSnapshot(query) && query.data?.accountId === accountId
       ? query.data
@@ -174,7 +176,7 @@ export function CardStatementDetailScreen({
                   onPress={() =>
                     router.push({
                       pathname: '/accounts/[id]/repayment',
-                      params: { id: accountId }
+                      params: { id: accountId, ...(closingDate ? { closingDate, amount: minorToMajorAmountText(statement.remainingDueMinor, data.currencyCode) } : {}) }
                     })
                   }
                 />

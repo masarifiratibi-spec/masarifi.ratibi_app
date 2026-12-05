@@ -46,6 +46,23 @@ describe('account HTTP lifecycle', () => {
       .expect(400);
   });
 
+  it('serves both account representations over HTTP with the same create replay', async () => {
+    const account = { id: '20000000-0000-4000-8000-000000000001', version: 1 };
+    const canonical = { account: { ...account, reminderLeadDays: 5 }, openingTransactionId: null };
+    const create = () => {
+      harness.execute.mockResolvedValueOnce(canonical);
+      return request(harness.server)
+        .post('/api/v1/accounts')
+        .set('Idempotency-Key', 'same-opening')
+        .send({ name: 'Card', type: 'credit_card', currency: 'SAR', reminderLeadDays: 5 });
+    };
+    await create()
+      .set('X-Account-Response-Version', '2')
+      .expect('Vary', /X-Account-Response-Version/i)
+      .expect(201, canonical);
+    await create().expect(201, { account, openingTransactionId: null });
+  });
+
   it('supports create, update, archive, restore, and close routes', async () => {
     const id = '20000000-0000-4000-8000-000000000001';
     const key = { 'Idempotency-Key': 'valid-key' };

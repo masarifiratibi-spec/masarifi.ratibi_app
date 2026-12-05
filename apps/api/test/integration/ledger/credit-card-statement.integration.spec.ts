@@ -125,6 +125,113 @@ describeLiveDatabase('credit card statement', () => {
   const statement = (id = card, when = now) =>
     repository.getCreditCardStatement(owner, id, 'statement-test', when);
 
+  it.each([
+    [5, '2026-09-27'],
+    [3, '2026-09-29'],
+    [0, '2026-10-02'],
+  ] as const)(
+    'enqueues the unpaid October statement once at lead %i and preserves its identity',
+    async (lead, reminderDay) => {
+      const id = randomUUID();
+      await pool.withClient(async (client) => {
+        await client.query(
+          "insert into public.accounts(id,user_id,name,type,currency_code,created_at,statement_day,payment_due_day,reminder_lead_days) values($1,$2,'Reminder','credit_card','SAR' ,'2026-06-01',5,2,$3)",
+          [id, owner.userId, lead],
+        );
+      });
+      await expense(60000, beforeCutoff, id);
+      await repay(20000, afterCutoff, 0, id);
+      const when = new Date(reminderDay + 'T08:00:00Z');
+      await pool.withClient(async (client) => {
+        const enqueue = () =>
+          client.query('select private.enqueue_credit_card_due_reminders($1::timestamptz,1000)', [
+            when,
+          ]);
+        await enqueue();
+        await enqueue();
+        const result = await client.query<{ payload: unknown }>(
+          "select payload from private.outbox_events where aggregate_id=$1 and event_type='account.credit_card_payment_due'",
+          [id],
+        );
+        expect(result.rows.map(({ payload }) => payload)).toEqual([
+          expect.objectContaining({
+            remainingMinor: '40000',
+            dueDate: '2026-10-02',
+            closingDate: '2026-09-05',
+          }),
+        ]);
+      });
+      await repay(40000, '2026-10-02T12:00:00Z', 0, id);
+      await expense(1000, '2026-10-06T08:00:00Z', id);
+      await expect(
+        repository.getCreditCardStatement(
+          owner,
+          id,
+          'old-reminder',
+          new Date('2026-10-08T08:00:00Z'),
+          '2026-09-05',
+        ),
+      ).resolves.toMatchObject({
+        statement: { remainingDueMinor: 0, dueDate: '2026-10-02' },
+      });
+    },
+  );
+  it.each([
+    [20, 22, 3, '2026-09-19', '2026-09-20', '2026-09-22'],
+    [28, 1, 5, '2026-09-26', '2026-09-28', '2026-10-01'],
+  ] as const)(
+    'waits until the statement closing on day %i is available before its day %i reminder',
+    async (closingDay, dueDay, leadDays, nominalDay, closingDate, dueDate) => {
+      const id = randomUUID();
+      const notificationId = randomUUID();
+      await pool.query(
+        `insert into public.accounts(id,user_id,name,type,currency_code,created_at,statement_day,payment_due_day,reminder_lead_days)
+         values($1,$2,'Short statement','credit_card','SAR','2026-06-01',$3,$4,$5)`,
+        [id, owner.userId, closingDay, dueDay, leadDays],
+      );
+      await expense(60000, beforeCutoff, id);
+      const enqueue = (at: string) =>
+        pool.query('select private.enqueue_credit_card_due_reminders($1::timestamptz,1000)', [at]);
+      const events = () =>
+        pool.query<{ id: string; payload: unknown }>(
+          "select id,payload from private.outbox_events where aggregate_id=$1 and event_type='account.credit_card_payment_due'",
+          [id],
+        );
+      const beforeClose = closingDate + 'T20:59:59.999Z';
+      const firstAvailable = closingDate + 'T21:00:00Z'; // Local midnight in Riyadh.
+      await enqueue(nominalDay + 'T09:00:00Z');
+      await enqueue(beforeClose);
+      expect((await events()).rows).toEqual([]);
+      await enqueue(firstAvailable);
+      await enqueue(firstAvailable);
+      const reminders = (await events()).rows;
+      expect(reminders).toHaveLength(1);
+      expect(typeof reminders[0]?.id).toBe('string');
+      expect(reminders[0]?.payload).toMatchObject({
+        closingDate,
+        dueDate,
+        remainingMinor: '60000',
+      });
+      await pool.query(
+        `insert into public.notification_events(id,source_event_id,user_id,type,title,body_safe)
+         values($1,$2,$3,'account.credit_card_payment_due','Payment reminder','Review statement')`,
+        [notificationId, reminders[0]?.id, owner.userId],
+      );
+      const eligible = async (at: string) =>
+        (
+          await pool.query<{ eligible: boolean }>(
+            "select eligible from private.statement_reminder_delivery_at($1,$2,'in_app',$3::timestamptz)",
+            [notificationId, owner.userId, at],
+          )
+        ).rows[0]?.eligible;
+      expect(await eligible(beforeClose)).toBe(false);
+      expect(await eligible(firstAvailable)).toBe(true);
+      expect(await eligible(dueDate + 'T08:00:00Z')).toBe(false);
+      await repay(60000, firstAvailable, 0, id);
+      expect(await eligible(firstAvailable)).toBe(false);
+    },
+  );
+
   it('distinguishes established empty, incomplete history, unsupported type, and foreign ownership', async () => {
     await expect(statement(emptyCard)).resolves.toMatchObject({
       status: 'available',

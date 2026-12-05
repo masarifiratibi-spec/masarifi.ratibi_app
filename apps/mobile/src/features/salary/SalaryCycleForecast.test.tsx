@@ -26,6 +26,7 @@ const value = (minor: number) => available(money(minor, 'SAR'));
 
 function setup(
   mode:
+    | 'final-week'
     | 'monthly'
     | 'offline'
     | 'hidden'
@@ -51,7 +52,7 @@ function setup(
     income: value(310_000),
     expenses: value(70_000),
     reservedObligations: value(0),
-    remaining: value(240_000),
+    remaining: value(mode === 'final-week' ? -12_345 : 240_000),
     suggestedDaily: value(24_000),
     previousCycleComparison: {
       status: 'unavailable',
@@ -64,6 +65,10 @@ function setup(
       : {
           cycleForecast: {
             ...referenceCycleForecast,
+            ...(mode === 'final-week' ? {
+              remainingDays: 7, todaySpendingMinor: 6789, openingThresholdMinor: 4321,
+              availableMinor: -12345, finalWeekPayments: []
+            } : {}),
             calculatedAt: new Date().toISOString(),
             ...(mode === 'warmup'
               ? {
@@ -104,6 +109,16 @@ function setup(
 }
 
 afterEach(() => jest.restoreAllMocks());
+
+it('retains negative availability and displays the daily spending and limit in the final week', async () => {
+  const { view } = setup('final-week');
+  await view.findByText(translate('planning.salary.finalWeek'));
+  expect(view.getByText(translate('planning.salary.finalWeekEmpty'))).toBeOnTheScreen();
+  for (const minor of [-12345, 6789, 4321]) {
+    expect(view.getAllByText(formatMinorAmount(minor, 'SAR', 'en')).length).toBeGreaterThan(0);
+  }
+  view.unmount();
+});
 
 it('keeps confirmed availability and independently simulates an adjustable reduction', async () => {
   const { plan, view } = setup('monthly');

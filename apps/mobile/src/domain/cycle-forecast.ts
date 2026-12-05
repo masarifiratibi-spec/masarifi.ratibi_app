@@ -1,4 +1,5 @@
 export interface CycleForecast {
+  finalWeekPayments?: Array<{obligationId: string; scheduleItemId: string; name: string; dueDay: string; remainingMinor: string}>;
   unavailableReason:
     | 'no-current-cycle'
     | 'invalid-horizon'

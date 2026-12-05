@@ -82,6 +82,7 @@ export function AccountForm({
   const [statementDay, setStatementDay] = useState(
     account?.statementDay == null ? '' : String(account.statementDay)
   );
+  const [reminderLeadDays, setReminderLeadDays] = useState<0 | 3 | 5>(account ? account.reminderLeadDays ?? 0 : 3);
   const [paymentDueDay, setPaymentDueDay] = useState(
     account?.paymentDueDay == null ? '' : String(account.paymentDueDay)
   );
@@ -135,6 +136,7 @@ export function AccountForm({
         : '') ||
     statementDay !==
       (account?.statementDay == null ? '' : String(account.statementDay)) ||
+    (type === 'credit_card' && reminderLeadDays !== (account ? account.reminderLeadDays ?? 0 : 3)) ||
     paymentDueDay !==
       (account?.paymentDueDay == null ? '' : String(account.paymentDueDay)) ||
     monthlyInterestRateBasisPoints !==
@@ -168,6 +170,7 @@ export function AccountForm({
     setStatementDay(
       account.statementDay == null ? '' : String(account.statementDay)
     );
+    setReminderLeadDays(account.reminderLeadDays ?? 0);
     setPaymentDueDay(
       account.paymentDueDay == null ? '' : String(account.paymentDueDay)
     );
@@ -299,6 +302,7 @@ export function AccountForm({
       lastFour: lastFour.trim() ? lastFour.trim().slice(-4) : null,
       creditLimitMinor: isCreditCard ? creditLimitMinor : null,
       statementDay: isCreditCard ? parsedStatementDay : null,
+      ...(isCreditCard ? { reminderLeadDays } : {}),
       paymentDueDay: isCreditCard ? parsedPaymentDueDay : null,
       monthlyInterestRateBasisPoints: isCreditCard
         ? parsedMonthlyInterestRateBasisPoints
@@ -556,6 +560,15 @@ export function AccountForm({
                 keyboardType="number-pad"
                 errorText={errorField === 'paymentDueDay' ? error : undefined}
               />
+              <StyledText variant="subtitle">{t('coreFinance.accounts.setup.reminderTiming')}</StyledText>
+              {([5, 3, 0] as const).map((days) => (
+                <Pressable key={days} accessibilityRole="radio"
+                  accessibilityState={{ checked: reminderLeadDays === days }}
+                  style={{ minHeight: 48, justifyContent: 'center' }}
+                  onPress={() => setReminderLeadDays(days)}>
+                  <StyledText>{reminderLeadDays === days ? '● ' : '○ '}{t(days === 5 ? 'coreFinance.accounts.setup.reminderFive' : days === 3 ? 'coreFinance.accounts.setup.reminderThree' : 'coreFinance.accounts.setup.reminderDue')}</StyledText>
+                </Pressable>
+              ))}
               {directCardCreation ? (
                 <Pressable
                   accessibilityRole="button"

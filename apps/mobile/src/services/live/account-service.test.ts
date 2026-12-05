@@ -25,6 +25,7 @@ beforeEach(() => {
 });
 
 const terms = {
+  reminderLeadDays: 5 as const,
   statementDay: 7,
   paymentDueDay: 21,
   monthlyInterestRateBasisPoints: 125,
@@ -153,6 +154,10 @@ describe.each([
       else if (operation === 'archive')
         await expect(operations[operation]()).resolves.toBeUndefined();
       else await expect(operations[operation]()).resolves.toBeDefined();
+      if (operation !== 'payoff') {
+        for (const [, init] of request.mock.calls)
+          expect(new Headers(init?.headers).get('X-Account-Response-Version')).toBe('2');
+      }
       expect(
         request.mock.calls.every(
           ([, init]) =>

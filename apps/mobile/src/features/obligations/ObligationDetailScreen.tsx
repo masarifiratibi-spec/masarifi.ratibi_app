@@ -630,8 +630,11 @@ function ScheduleCard({
           visible.map((entry, index) => {
             const status = scheduleStatusVisual(entry.status, theme.colors);
             return (
-              <View
+              <Pressable
                 key={entry.id}
+                disabled={entry.status === 'paid' || entry.status === 'cancelled' || item.status !== 'active'}
+                accessibilityRole="button"
+                onPress={() => router.push({pathname:'/obligations/[obligationId]/payment',params:{obligationId:item.id,scheduleItemId:entry.id,dueDay:entry.dueDate}})}
                 accessible
                 accessibilityLabel={`${translateDynamic('planning.obligation.installmentNumber', { count: entry.sequence })}, ${formatLocalDate(entry.dueDate)}, ${money(entry.scheduledMinor)}, ${translate(`planning.obligation.scheduleStatus.${entry.status}` as MessageKey)}`}
                 testID={`obligation-detail-schedule-row-${entry.sequence}`}
@@ -697,7 +700,7 @@ function ScheduleCard({
                     </StyledText>
                   </View>
                 </View>
-              </View>
+              </Pressable>
             );
           })
         )}

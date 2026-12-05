@@ -141,6 +141,7 @@ function ObligationFormContent({
     localDateFromTimestamp(Date.now())
   );
   const [accountId, setAccountId] = useState('');
+  const [reminderTiming, setReminderTiming] = useState<string | null>(null);
   const [automaticMatchingEnabled, setAutomaticMatchingEnabled] =
     useState(false);
   const [optionalOpen, setOptionalOpen] = useState(false);
@@ -199,6 +200,7 @@ function ObligationFormContent({
     );
     if (initialItem.startDate) setStartDate(initialItem.startDate);
     setAccountId(initialItem.fundingAccountId ?? '');
+    setReminderTiming(initialItem.reminderTiming ?? null);
     setAutomaticMatchingEnabled(initialItem.automaticMatchingEnabled);
     setItem(initialItem);
   }, [item, readableItem, obligationId]);
@@ -220,6 +222,7 @@ function ObligationFormContent({
       recurringPrincipal,
       startDate,
       accountId,
+      reminderTiming,
       automaticMatchingEnabled
     },
     meaningful:
@@ -297,6 +300,7 @@ function ObligationFormContent({
         }
       }
       if (typeof draft.accountId === 'string') setAccountId(draft.accountId);
+      if (typeof draft.reminderTiming === 'string' || draft.reminderTiming === null) setReminderTiming(draft.reminderTiming);
       if (typeof draft.automaticMatchingEnabled === 'boolean')
         setAutomaticMatchingEnabled(draft.automaticMatchingEnabled);
     },
@@ -395,7 +399,9 @@ function ObligationFormContent({
         ? item.dueDay
         : Number(startDate.slice(8, 10));
     const count = scheduleKind === 'fixed_term' ? installmentCount : null;
-    const endDate =
+    const sameSchedule = item && item.scheduleKind === scheduleKind && item.startDate === startDate &&
+      item.installmentCount === count && item.frequency === chosenFrequency;
+    const endDate = sameSchedule ? item.endDate :
       scheduleKind === 'fixed_term' &&
       ['monthly', 'quarterly', 'yearly'].includes(chosenFrequency)
         ? addMonthsClamped(
@@ -438,7 +444,7 @@ function ObligationFormContent({
         fundingAccountId: accountId || null,
         automaticMatchingEnabled,
         providerKeywords: item?.providerKeywords,
-        reminderTiming: item?.reminderTiming,
+        reminderTiming,
         notes: item?.notes
       },
       {
@@ -622,6 +628,15 @@ function ObligationFormContent({
             }}
             errorText={fieldError('title')}
           />
+          <View style={styles.fieldGroup}>
+            <StyledText>{translate('planning.installment.reminder')}</StyledText>
+            {([['due.before_2d','planning.installment.twoDays'],['due.today','coreFinance.accounts.setup.reminderDue'],[null,'planning.installment.off']] as const).map(([value,label]) => (
+              <Pressable key={label} disabled={disabled} accessibilityRole="radio" accessibilityState={{checked: reminderTiming === value}}
+                style={{minHeight: 44, justifyContent: 'center'}} onPress={() => setReminderTiming(value)}>
+                <StyledText>{reminderTiming === value ? '● ' : '○ '}{translate(label)}</StyledText>
+              </Pressable>
+            ))}
+          </View>
           <View style={styles.fieldGroup}>
             <StyledText>
               {translate('planning.obligation.form.paymentMethod')}

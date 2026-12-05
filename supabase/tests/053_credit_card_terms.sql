@@ -64,7 +64,7 @@ select is((select payload#>>'{sync,snapshot,monthly_interest_rate_basis_points}'
   order by created_at desc limit 1),'125','account deltas carry explicit monthly basis points');
 
 select is((select count(*) from public.notification_templates
-  where key='account.credit_card_payment_due'),6::bigint,'due reminders reuse localized Phase 11 channels');
+  where key='account.credit_card_payment_due' and status='published'),6::bigint,'due reminders reuse localized Phase 11 channels');
 select is((select count(*) from public.notification_preferences
   where user_id='credit_card_terms_owner' and event_type='account.credit_card_payment_due'),3::bigint,'new profiles receive due reminder preferences');
 
@@ -94,8 +94,12 @@ update public.profiles set timezone='America/Los_Angeles'
 where id='credit_card_terms_owner';
 update public.profiles set timezone='Asia/Riyadh'
 where id='credit_card_terms_other';
-update public.accounts set payment_due_day=6
+-- The due-day producer requires a closed, unpaid statement for each owner.
+update public.accounts set payment_due_day=6,statement_day=2,reminder_lead_days=0,created_at='2026-07-01T00:00Z'
 where id in ('53000000-0000-4000-8000-000000000008','53000000-0000-4000-8000-000000000009');
+insert into public.account_balances(account_id,confirmed_minor,pending_minor,ledger_version)
+values ('53000000-0000-4000-8000-000000000008',-2000,0,1),
+       ('53000000-0000-4000-8000-000000000009',-3000,0,1);
 set local role masarifi_worker;
 select private.enqueue_credit_card_due_reminders('2026-09-06T00:01:00Z'::timestamptz,100) as east_due \gset
 select private.enqueue_credit_card_due_reminders('2026-09-06T07:01:00Z'::timestamptz,100) as west_due \gset

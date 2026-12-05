@@ -26,6 +26,9 @@ function delivery(eventType: string) {
 function workerFor(eventType: string, eligible: boolean) {
   const repository = {
     claimNotificationDeliveries: jest.fn().mockResolvedValue([delivery(eventType)]),
+    statementReminderDelivery: jest.fn(),
+    installmentReminderDelivery: jest.fn(),
+    deferNotificationDelivery: jest.fn(),
     reminderDeliveryEligible: jest.fn().mockResolvedValue(eligible),
     finishNotificationDelivery: jest.fn().mockResolvedValue(true),
   };
@@ -76,4 +79,22 @@ it('does not revalidate an ordinary transaction notification', async () => {
     'DELIVERY_DISABLED',
     undefined,
   );
+});
+
+it.each([
+  ['account.credit_card_payment_due', 'statementReminderDelivery'],
+  ['planning.obligation_due_soon.v1', 'installmentReminderDelivery'],
+] as const)('releases a %s claim if its eligibility lookup fails', async (eventType, lookup) => {
+  const { repository, worker } = workerFor(eventType, true);
+  repository[lookup].mockRejectedValue(new Error('query timed out'));
+
+  await worker.runJob('notification.dispatch');
+
+  const claim = delivery(eventType);
+  expect(repository.deferNotificationDelivery).toHaveBeenCalledWith(
+    claim.id,
+    claim.claim_token,
+    expect.any(Date),
+  );
+  expect(repository.finishNotificationDelivery).not.toHaveBeenCalled();
 });

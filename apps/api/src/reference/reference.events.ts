@@ -39,6 +39,7 @@ const accountFields = new Set([
   'openedAt',
   'statementDay',
   'paymentDueDay',
+  'reminderLeadDays',
   'monthlyInterestRateBasisPoints',
   'minimumPaymentMinor',
   'sortOrder',

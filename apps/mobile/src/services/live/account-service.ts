@@ -60,6 +60,7 @@ const accountResponseSchema = z
     includeInTotals: z.boolean(),
     automaticTrackingEnabled: z.boolean(),
     statementDay: z.number().int().min(1).max(28).nullable(),
+    reminderLeadDays: z.union([z.literal(0), z.literal(3), z.literal(5)]).nullable().optional(),
     paymentDueDay: z.number().int().min(1).max(28).nullable(),
     monthlyInterestRateBasisPoints: z
       .number()
@@ -164,6 +165,7 @@ function accountFromApi(value: unknown): VersionedAccount {
     creditLimitMinor: row.creditLimitMinor,
     statementDay: row.statementDay,
     paymentDueDay: row.paymentDueDay,
+    ...(row.reminderLeadDays !== undefined ? { reminderLeadDays: row.reminderLeadDays } : {}),
     monthlyInterestRateBasisPoints: row.monthlyInterestRateBasisPoints,
     minimumPaymentMinor: row.minimumPaymentMinor,
     automaticTrackingEnabled: row.automaticTrackingEnabled,
@@ -224,9 +226,10 @@ export function createLiveAccountService({
       } : request,
       method,
       signal: options.signal,
-      headers: options.operationId
-        ? { 'Idempotency-Key': options.operationId }
-        : undefined,
+      headers: {
+        'X-Account-Response-Version': '2',
+        ...(options.operationId ? { 'Idempotency-Key': options.operationId } : {})
+      },
       body: options.body,
       token: identity.token,
       ...(options.emptyValue === undefined

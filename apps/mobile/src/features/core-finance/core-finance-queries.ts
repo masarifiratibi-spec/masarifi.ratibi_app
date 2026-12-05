@@ -309,15 +309,15 @@ export function useAccount(id: string) {
   });
 }
 
-export function useCreditCardStatement(id: string, enabled: boolean) {
+export function useCreditCardStatement(id: string, enabled: boolean, closingDate?: string) {
   const owner = useAppShellStore((state) => state.session?.userId ?? null);
   const timeZone = usePreferenceStore((state) => state.timeZone);
   const handledBoundary = useRef<string | null>(null);
   const active = enabled && Boolean(id && owner);
   const query = useQuery({
-    queryKey: coreFinanceKeys.creditCardStatement(id, owner, timeZone),
+    queryKey: [...coreFinanceKeys.creditCardStatement(id, owner, timeZone), ...(closingDate ? [closingDate] : [])],
     queryFn: ({ signal }) => readForQueryOwner(owner, () =>
-      coreFinanceService.getCreditCardStatement(id, signal)),
+      coreFinanceService.getCreditCardStatement(id, signal, closingDate)),
     enabled: active,
     retry: false,
     staleTime: 0,

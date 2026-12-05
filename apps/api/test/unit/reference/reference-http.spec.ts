@@ -35,6 +35,48 @@ describe('reference HTTP contract', () => {
     expect(status).toHaveBeenCalledWith(304);
   });
 
+  const account = { id: 'card-id', reminderLeadDays: 5 };
+  const legacy = { id: account.id };
+  it.each([
+    [
+      'listAccounts',
+      { items: [account], nextCursor: 'next' },
+      { items: [legacy], nextCursor: 'next' },
+    ],
+    [
+      'createAccount',
+      { account, openingTransactionId: 'opening' },
+      { account: legacy, openingTransactionId: 'opening' },
+    ],
+    ['getAccount', account, legacy],
+    ['updateAccount', account, legacy],
+    ['restoreAccount', account, legacy],
+    ['closeAccount', account, legacy],
+  ] as const)(
+    'negotiates %s after reading the canonical response',
+    async (operation, canonical, original) => {
+      const service = { execute: jest.fn().mockResolvedValue(canonical) };
+      const controller = new ReferenceController(service as never);
+      const vary = jest.fn();
+      const read = (version?: string) =>
+        controller.execute({
+          operation,
+          request: {
+            clerkPrincipal: {},
+            get: (name: string) => (name === 'X-Account-Response-Version' ? version : undefined),
+          } as never,
+          body: {},
+          query: {},
+          params: {},
+          response: { vary } as unknown as Response,
+        });
+      await expect(read()).resolves.toEqual(original);
+      await expect(read('2')).resolves.toEqual(canonical);
+      await expect(read('1')).resolves.toEqual(original);
+      expect(vary).toHaveBeenCalledWith('X-Account-Response-Version');
+    },
+  );
+
   it.each([
     [409, 'ACCOUNT_CURRENCY_LOCKED'],
     [409, 'LEDGER_NOT_AVAILABLE'],

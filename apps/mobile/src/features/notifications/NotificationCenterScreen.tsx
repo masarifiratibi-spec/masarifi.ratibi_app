@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { routeForTarget as notificationDestination } from './notification-response-controller';
 import { FlatList, PixelRatio, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 
@@ -351,7 +352,8 @@ function routeForNotification(item: NotificationEvent): string | null {
 }
 
 function routeForTarget(target: NotificationTarget | null): string | null {
-  if (target?.kind === 'account') return path('/accounts', target.accountId);
+  if (target?.kind === 'account' || target?.kind === 'obligation')
+    return notificationDestination(target, 'view');
   if (!target) return null;
   if (target.kind === 'onboarding') return '/';
   if (target.kind === 'add_transaction') return '/(tabs)/add';
@@ -361,8 +363,6 @@ function routeForTarget(target: NotificationTarget | null): string | null {
     return path('/transactions', target.transactionId);
   if (target.kind === 'review')
     return path('/tracking/review', target.reviewId);
-  if (target.kind === 'obligation')
-    return path('/obligations', target.obligationId);
   if (target.kind === 'budget' && target.alertId)
     return '/budgets?budgetId=' + encodeURIComponent(target.budgetId) + '&alertId=' + encodeURIComponent(target.alertId);
   if (target.kind === 'budget')

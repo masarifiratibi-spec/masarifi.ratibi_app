@@ -136,12 +136,18 @@ describe('notification response controller', () => {
     expect(service.executeAction).not.toHaveBeenCalled();
   });
 
-  it('defers a cold remote tap until delayed shell and Clerk readiness, then resolves it once', async () => {
+  it.each([
+    [{ kind: 'transaction', transactionId: 'transaction-1' }, '/transactions/transaction-1'],
+    [{ kind: 'salary', cycleKey: 'daily-crossing' }, '/salary']
+  ] as const)('resolves a cold remote tap to %s after shell and Clerk readiness', async (target, path) => {
     let becomeReady!: (ready: boolean) => void;
     const ready = new Promise<boolean>((resolve) => {
       becomeReady = resolve;
     });
-    const service = targetService();
+    const service = targetService({
+      resolveTarget: jest.fn(async () => ({ status: 'exact' as const, target })),
+      revalidateAction: jest.fn(async (_id, action) => ({ status: 'available' as const, target, action }))
+    });
     const navigate = jest.fn();
     const controller = createNotificationResponseController({
       notificationService: service,
@@ -157,7 +163,7 @@ describe('notification response controller', () => {
     becomeReady(true);
     await starting;
     expect(service.resolveTarget).toHaveBeenCalledWith('cold');
-    expect(navigate).toHaveBeenCalledWith('/transactions/transaction-1');
+    expect(navigate).toHaveBeenCalledWith(path);
     controller.stop();
   });
   it.each(['cold', 'live'])(
