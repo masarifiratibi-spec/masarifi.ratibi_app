@@ -116,7 +116,7 @@ export function NotificationCenterScreen() {
         style={styles.badgeRow}
       >
         <Text style={[styles.unread, { color: theme.colors.textPrimary }]}>
-          {hasReadableSnapshot(unread) ? unread.data : 'â€”'}
+          {hasReadableSnapshot(unread) ? unread.data : '—'}
         </Text>
         <ActionButton
           label={t('notifications.center.markAllRead')}
@@ -140,7 +140,7 @@ export function NotificationCenterScreen() {
         }
       />
       <Text style={[styles.count, { color: theme.colors.textSecondary }]}>
-        {`${hasReadableSnapshot(notifications) ? total.toLocaleString('en-US') : 'â€”'} ${t('notifications.center.countSuffix')}`}
+        {`${hasReadableSnapshot(notifications) ? total.toLocaleString('en-US') : '—'} ${t('notifications.center.countSuffix')}`}
       </Text>
       <FinancialRefreshStatus query={notifications} />
       {resolveOpen.isError ||

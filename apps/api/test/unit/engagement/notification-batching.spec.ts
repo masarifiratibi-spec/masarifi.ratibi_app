@@ -60,6 +60,10 @@ it.each([1, 10, 100])(
     // The budget alert scan is separate, throttled, and does not grow with the batch.
     const budgetScans = dataStatements.filter((sql) => sql.includes('evaluate_budget_alert_batch'));
     expect(budgetScans.length).toBeLessThanOrEqual(1);
-    expect(dataStatements.length - budgetScans.length).toBe(4);
+    const installmentScans = dataStatements.filter((sql) =>
+      sql.includes('enqueue_installment_reminders'),
+    );
+    expect(installmentScans).toHaveLength(1);
+    expect(dataStatements.length - budgetScans.length - installmentScans.length).toBe(4);
   },
 );

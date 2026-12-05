@@ -165,7 +165,7 @@ function accountFromApi(value: unknown): VersionedAccount {
     creditLimitMinor: row.creditLimitMinor,
     statementDay: row.statementDay,
     paymentDueDay: row.paymentDueDay,
-    reminderLeadDays: row.reminderLeadDays,
+    ...(row.reminderLeadDays !== undefined ? { reminderLeadDays: row.reminderLeadDays } : {}),
     monthlyInterestRateBasisPoints: row.monthlyInterestRateBasisPoints,
     minimumPaymentMinor: row.minimumPaymentMinor,
     automaticTrackingEnabled: row.automaticTrackingEnabled,
