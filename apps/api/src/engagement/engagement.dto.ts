@@ -459,6 +459,7 @@ const optionalPreferencePairs = new Set([
   'planning.budget_category_exceeded.v1:email',
   'report.weekly_summary.v1:push',
   'report.weekly_summary.v1:in_app',
+  'planning.obligation_due_soon.v1:in_app',
   'planning.obligation_due_soon.v1:push',
   'planning.obligation_due_soon.v1:email',
 ]);

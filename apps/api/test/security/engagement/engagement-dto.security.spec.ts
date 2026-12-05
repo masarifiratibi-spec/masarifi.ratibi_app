@@ -63,7 +63,7 @@ describe('engagement trust-boundary DTOs', () => {
     ).toThrow();
   });
 
-  it('accepts the template channels seeded on testing and the installment choice', () => {
+  it.each(['legacy', 'current'])('accepts the %s seeded reminder channels', (matrix) => {
     const quietHours = {
       enabled: true,
       start: '22:00',
@@ -77,7 +77,17 @@ describe('engagement trust-boundary DTOs', () => {
           (channel) =>
             channel !== 'email' ||
             (!eventType.startsWith('reminder.') &&
-              eventType !== 'planning.budget_category_threshold.v1'),
+              ![
+                'planning.budget_category_threshold.v1',
+                'planning.salary_daily_limit_crossed.v1',
+                'planning.obligation_due_soon.v1',
+              ].includes(eventType)),
+        )
+        .filter(
+          (channel) =>
+            matrix === 'current' ||
+            (eventType !== 'planning.salary_daily_limit_crossed.v1' &&
+              (eventType !== 'planning.obligation_due_soon.v1' || channel === 'push')),
         )
         .map((channel) => ({ channel, eventType, enabled: true, quietHours })),
     );
@@ -85,7 +95,6 @@ describe('engagement trust-boundary DTOs', () => {
       ['planning.budget_category_exceeded.v1', 'email'],
       ['report.weekly_summary.v1', 'push'],
       ['report.weekly_summary.v1', 'in_app'],
-      ['planning.obligation_due_soon.v1', 'push'],
     ] as const)
       items.push({ channel, eventType, enabled: false, quietHours });
     expect(() =>
