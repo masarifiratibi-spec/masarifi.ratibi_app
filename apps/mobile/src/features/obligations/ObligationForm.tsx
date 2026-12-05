@@ -399,7 +399,9 @@ function ObligationFormContent({
         ? item.dueDay
         : Number(startDate.slice(8, 10));
     const count = scheduleKind === 'fixed_term' ? installmentCount : null;
-    const endDate =
+    const sameSchedule = item && item.scheduleKind === scheduleKind && item.startDate === startDate &&
+      item.installmentCount === count && item.frequency === chosenFrequency;
+    const endDate = sameSchedule ? item.endDate :
       scheduleKind === 'fixed_term' &&
       ['monthly', 'quarterly', 'yearly'].includes(chosenFrequency)
         ? addMonthsClamped(
