@@ -92,7 +92,9 @@ it.each([
 
   const claim = delivery(eventType);
   expect(repository.deferNotificationDelivery).toHaveBeenCalledWith(
-    claim.id, claim.claim_token, expect.any(Date),
+    claim.id,
+    claim.claim_token,
+    expect.any(Date),
   );
   expect(repository.finishNotificationDelivery).not.toHaveBeenCalled();
 });

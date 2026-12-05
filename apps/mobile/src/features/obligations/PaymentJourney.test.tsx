@@ -78,6 +78,27 @@ it.each(['2026-10-16T22:30:00Z', '2026-10-17T02:30:00Z'])(
   }
 );
 
+it('clears the previous failure after retrying the same reviewed payment', async () => {
+  changeLocale('en');
+  const confirm = jest.spyOn(financialPlanningService, 'confirmObligationPayment')
+    .mockRejectedValueOnce(new TypeError('Response lost'));
+  const screen = renderWithProviders(<ObligationPaymentScreen obligationId="obligation-car" />);
+  try {
+    fireEvent.changeText(await screen.findByLabelText('Payment amount'), '10');
+    fireEvent.press(screen.getByText('Review payment'));
+    fireEvent.press(await screen.findByText('Confirm payment'));
+    const failure = await screen.findByRole('alert');
+    const failureMessage = failure.props.children as string;
+    fireEvent.press(screen.getByText('Confirm payment'));
+    await screen.findByText('Saved');
+    expect(confirm.mock.calls[1]).toEqual(confirm.mock.calls[0]);
+    expect(screen.queryByText(failureMessage)).toBeNull();
+  } finally {
+    confirm.mockRestore();
+    screen.unmount();
+  }
+});
+
 it('previews and confirms a payment, then resolves a detected match', async () => {
   changeLocale('en');
   const payment = renderWithProviders(

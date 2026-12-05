@@ -200,7 +200,7 @@ async function protectedNotificationAction(options: ProtectedActionOptions) {
     : Promise.reject(new Error(actionResolution.status));
 }
 
-function routeForTarget(
+export function routeForTarget(
   target: NotificationTarget,
   action: Exclude<NotificationActionKind, 'undo'>
 ): string | null {

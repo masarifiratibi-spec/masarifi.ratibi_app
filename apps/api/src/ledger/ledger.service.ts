@@ -124,13 +124,23 @@ export class LedgerService {
     closingDate?: string,
   ): Promise<unknown> {
     try {
-      if (closingDate !== undefined && (!/^\d{4}-\d{2}-\d{2}$/.test(closingDate) ||
-        new Date(closingDate).toISOString().slice(0,10) !== closingDate)) throw new Error('invalid closing date');
+      if (
+        closingDate !== undefined &&
+        (!/^\d{4}-\d{2}-\d{2}$/.test(closingDate) ||
+          new Date(closingDate).toISOString().slice(0, 10) !== closingDate)
+      )
+        throw new Error('invalid closing date');
       accountId = normalizeTransactionId(accountId);
     } catch {
       throw new HttpException({ code: 'VALIDATION_FAILED' }, 400);
     }
-    return this.repository.getCreditCardStatement(principal, accountId, requestId, undefined, closingDate);
+    return this.repository.getCreditCardStatement(
+      principal,
+      accountId,
+      requestId,
+      undefined,
+      closingDate,
+    );
   }
 
   async createTransaction(input: MutationInput): Promise<unknown> {

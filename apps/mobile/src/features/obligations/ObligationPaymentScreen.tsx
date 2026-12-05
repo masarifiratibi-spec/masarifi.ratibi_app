@@ -283,6 +283,7 @@ export function ObligationPaymentScreen({
             onPress={() =>
               confirm.mutate(preview, {
                 onSuccess: () => {
+                  setError(undefined);
                   setSaved(true);
                   void discardDraft();
                 },

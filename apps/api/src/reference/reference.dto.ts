@@ -132,7 +132,11 @@ export function normalizeCategoryPatch(value: unknown): Record<string, unknown> 
     if (key in input) result[key] = optionalText(input[key], max);
   if ('parentId' in input) result.parentId = optionalUuid(input.parentId);
   if ('reminderLeadDays' in input) {
-    if (![0, 3, 5].includes(input.reminderLeadDays as number) || (input.type && input.type !== 'credit_card')) failure();
+    if (
+      ![0, 3, 5].includes(input.reminderLeadDays as number) ||
+      (input.type && input.type !== 'credit_card')
+    )
+      failure();
     result.reminderLeadDays = input.reminderLeadDays;
   }
   if ('sortOrder' in input) result.sortOrder = integer(input.sortOrder, -100000, 100000);
@@ -180,7 +184,11 @@ export function normalizeCreateAccount(value: unknown): Record<string, unknown> 
         : integer(input.creditLimitMinor, 0, MAX_SAFE);
   if (input.type !== 'credit_card' && credit !== undefined && credit !== null) failure();
   const reminderLeadDays = input.reminderLeadDays ?? (input.type === 'credit_card' ? 3 : null);
-  if (reminderLeadDays !== null && (input.type !== 'credit_card' || ![0, 3, 5].includes(reminderLeadDays as number))) failure();
+  if (
+    reminderLeadDays !== null &&
+    (input.type !== 'credit_card' || ![0, 3, 5].includes(reminderLeadDays as number))
+  )
+    failure();
   const statementDay = nullableInteger(input.statementDay, 1, 28);
   const paymentDueDay = nullableInteger(input.paymentDueDay, 1, 28);
   const monthlyInterestRateBasisPoints = nullableInteger(
@@ -285,7 +293,11 @@ export function normalizeAccountPatch(value: unknown): Record<string, unknown> {
   for (const key of ['isDefault', 'includeInTotals', 'automaticTrackingEnabled'] as const)
     if (key in input) result[key] = optionalBoolean(input[key]);
   if ('reminderLeadDays' in input) {
-    if (![0, 3, 5].includes(input.reminderLeadDays as number) || (input.type && input.type !== 'credit_card')) failure();
+    if (
+      ![0, 3, 5].includes(input.reminderLeadDays as number) ||
+      (input.type && input.type !== 'credit_card')
+    )
+      failure();
     result.reminderLeadDays = input.reminderLeadDays;
   }
   if ('sortOrder' in input) result.sortOrder = integer(input.sortOrder, -100000, 100000);

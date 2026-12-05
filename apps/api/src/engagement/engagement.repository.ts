@@ -281,8 +281,15 @@ export class EngagementRepository {
   }
 
   async installmentReminderDelivery(eventId: string, ownerId: string, channel: string) {
-    return this.worker(async (client) => (await client.query<{eligible: boolean; body: string | null}>(
-      'select * from private.installment_reminder_delivery($1,$2,$3)', [eventId,ownerId,channel])).rows[0]);
+    return this.worker(
+      async (client) =>
+        (
+          await client.query<{ eligible: boolean; body: string | null }>(
+            'select * from private.installment_reminder_delivery($1,$2,$3)',
+            [eventId, ownerId, channel],
+          )
+        ).rows[0],
+    );
   }
 
   async statementReminderDelivery(eventId: string, ownerId: string, channel: string) {
@@ -324,7 +331,9 @@ export class EngagementRepository {
       await client.query('select private.enqueue_credit_card_due_reminders(current_timestamp,$1)', [
         limit,
       ]);
-      await client.query('select private.enqueue_installment_reminders(current_timestamp,$1)', [limit]);
+      await client.query('select private.enqueue_installment_reminders(current_timestamp,$1)', [
+        limit,
+      ]);
       const result = await client.query<SourceNotificationClaim>(
         `select o.id source_event_id,o.aggregate_id::text source_id,o.event_type,owner.user_id,
            o.payload->>'obligationId' obligation_id,coalesce(o.payload->>'dueDay',case when o.event_type='planning.obligation_overdue' then ((o.payload->>'dueAt')::timestamptz at time zone p.timezone)::date::text end) due_day,o.payload->>'closingDate' closing_date,o.payload->>'budgetId' budget_id,o.payload->>'threshold' budget_threshold,

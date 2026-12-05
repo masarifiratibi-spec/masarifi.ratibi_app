@@ -459,19 +459,41 @@ export class EngagementWorker implements OnModuleDestroy {
       );
       return;
     }
-    if (claim.event_id && (claim.event_type === 'account.credit_card_payment_due' || claim.event_type === 'planning.obligation_due_soon.v1')) {
+    if (
+      claim.event_id &&
+      (claim.event_type === 'account.credit_card_payment_due' ||
+        claim.event_type === 'planning.obligation_due_soon.v1')
+    ) {
       let current;
       try {
-        current = claim.event_type === 'account.credit_card_payment_due'
-          ? await this.repository.statementReminderDelivery(claim.event_id, claim.user_id, claim.channel)
-          : await this.repository.installmentReminderDelivery(claim.event_id, claim.user_id, claim.channel);
+        current =
+          claim.event_type === 'account.credit_card_payment_due'
+            ? await this.repository.statementReminderDelivery(
+                claim.event_id,
+                claim.user_id,
+                claim.channel,
+              )
+            : await this.repository.installmentReminderDelivery(
+                claim.event_id,
+                claim.user_id,
+                claim.channel,
+              );
       } catch {
         // The provider has not been called. Release the claim so eligibility can be checked again.
-        await this.repository.deferNotificationDelivery(claim.id, claim.claim_token, new Date(Date.now() + 60_000));
+        await this.repository.deferNotificationDelivery(
+          claim.id,
+          claim.claim_token,
+          new Date(Date.now() + 60_000),
+        );
         return;
       }
       if (!current?.eligible) {
-        await this.repository.finishNotificationDelivery(claim.id, claim.claim_token, 'suppressed', 'REMINDER_STALE');
+        await this.repository.finishNotificationDelivery(
+          claim.id,
+          claim.claim_token,
+          'suppressed',
+          'REMINDER_STALE',
+        );
         return;
       }
       if (current.body) claim = { ...claim, body_safe: current.body };
