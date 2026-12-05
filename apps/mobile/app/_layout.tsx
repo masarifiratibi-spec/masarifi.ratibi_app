@@ -5,6 +5,7 @@
 import React, { useCallback } from 'react';
 import { recordBenchmarkEvent } from '@/services/platform/benchmark-observability';
 import { Stack, usePathname } from 'expo-router';
+import { Platform } from 'react-native';
 
 import { FontGate } from '@/design-system/typography';
 import { AppPrivacyGate } from '@/features/security/AppPrivacyGate';
@@ -25,6 +26,7 @@ import { VoiceCaptureProvider } from '@/features/voice/VoiceCaptureRuntime';
 import { DevAccountDeletionRecovery } from '@/features/settings/DevAccountDeletionRecovery';
 import {
   StartupLoadingBoundary,
+  useStartupContentVisible,
   useStartupReady
 } from '@/design-system/components/feedback/StartupLoadingBoundary';
 import { usePreferenceStore } from '@/state/preferences';
@@ -61,7 +63,7 @@ export default function RootLayout() {
                 <DevAccountDeletionRecovery />
                 <VoiceCaptureProvider>
                   <RoutePrivacyGate>
-                    <NotificationResponseRuntime />
+                    <StartupNotificationRuntime />
                     <BankSmsNoticeRuntime />
                     <AppUpdateNotice />
                     <RootStack />
@@ -75,6 +77,13 @@ export default function RootLayout() {
       </FoundationProviders>
     </MobileIdentityProvider>
   );
+}
+
+// Expo retains the launch tap until the response runtime subscribes. On Android
+// the entry redirect must finish first, or it can replace the tapped budget with Home.
+function StartupNotificationRuntime() {
+  const visible = useStartupContentVisible();
+  return Platform.OS !== 'android' || visible ? <NotificationResponseRuntime /> : null;
 }
 
 function StartupDestinationReady() {

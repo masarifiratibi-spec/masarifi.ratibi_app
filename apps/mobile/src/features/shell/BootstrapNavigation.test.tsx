@@ -58,9 +58,14 @@ jest.mock('@/services/live/clerk-context', () => ({
 jest.mock('@/features/security/AppPrivacyGate', () => ({
   AppPrivacyGate: ({ children }: { children: React.ReactNode }) => children
 }));
+const mockConsumeLaunchNotification = jest.fn();
 jest.mock('./ProtectedRouteGate', () => ({
   ...jest.requireActual('./ProtectedRouteGate'),
-  NotificationResponseRuntime: () => null
+  NotificationResponseRuntime: () => {
+    const React = jest.requireActual<typeof import('react')>('react');
+    React.useEffect(() => { mockConsumeLaunchNotification(); }, []);
+    return null;
+  }
 }));
 const mockRestoreSession = jest.fn();
 const mockGetProfileSetup = jest.fn();
@@ -170,6 +175,40 @@ test.each(['fonts', 'local'] as const)(
     }
   }
 );
+
+test('Android opens the retained budget notification after the cold entry redirect', async () => {
+  jest.replaceProperty(Platform, 'OS', 'android');
+  process.env.EXPO_PUBLIC_CLIENT_MODE = 'live';
+  useAppShellStore.getState().reset();
+  const session = { ...authenticatedSession, expiresAt: Date.now() + 60_000 };
+  let releaseProfile!: (value: { complete: boolean; profile: { currency: string } }) => void;
+  mockRestoreSession.mockResolvedValue(session);
+  mockGetProfileSetup.mockImplementation(() => new Promise(resolve => { releaseProfile = resolve; }));
+  useAppShellStore.setState({ hydrated: true, session, profileSetupStatus: 'loading' });
+  usePreferenceStore.setState({ hydrated: true, firstLaunchOnboardingCompleted: true });
+  mockConsumeLaunchNotification.mockClear().mockImplementationOnce(() =>
+    router.push('/budgets?budgetId=selected&alertId=latest')
+  );
+  const result = renderRouter({
+    _layout: RootLayout,
+    index: AppEntry,
+    '(tabs)/home': ReadyHomeDestination,
+    budgets: () => <Text>Selected budget alert</Text>
+  });
+  try {
+    await act(async () => {});
+    expect(mockConsumeLaunchNotification).not.toHaveBeenCalled();
+    await waitFor(() => expect(releaseProfile).toBeDefined());
+    await act(async () => releaseProfile({ complete: true, profile: { currency: 'SAR' } }));
+    await waitFor(() => expect(screen.getByText('Selected budget alert')).toBeOnTheScreen());
+    expect(result.getPathname()).toBe('/budgets');
+    expect(result.getSearchParams()).toMatchObject({ budgetId: 'selected', alertId: 'latest' });
+    expect(mockConsumeLaunchNotification).toHaveBeenCalledTimes(1);
+  } finally {
+    result.unmount();
+    mockConsumeLaunchNotification.mockReset();
+  }
+});
 
 test.each([false, true])(
   'the installed navigator settles authenticated bootstrap (complete=%s) without repeating it',
