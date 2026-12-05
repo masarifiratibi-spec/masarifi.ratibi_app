@@ -2276,6 +2276,7 @@ const ar: MessageCatalog = {
   'planning.obligation.balanceBefore': 'الرصيد قبل الدفع',
   'planning.obligation.balanceAfter': 'الرصيد بعد الدفع',
   'planning.obligation.previewPayment': 'مراجعة الدفعة',
+  'planning.obligation.pendingConfirmation': 'تأكيد الدفعة السابقة',
   'planning.obligation.confirmPayment': 'تأكيد الدفعة',
   'planning.obligation.paymentCase': 'نوع الدفعة',
   'planning.obligation.paymentCase.partial': 'دفعة جزئية',

@@ -73,6 +73,7 @@ import {
 
 const uuid = z.string().uuid();
 const instant = z.string().datetime({ offset: true });
+const statementDate = z.string().date();
 const nullableInstant = instant.nullable();
 const safeMinor = z.number().int().safe();
 const pageSchema = z
@@ -593,26 +594,30 @@ export function createLiveLedgerService({
   return {
     listTransactions,
     async getCreditCardStatement(id, signal, closingDate) {
-      if (!uuid.safeParse(id).success) throw new CoreFinanceError('validation');
+      if (!uuid.safeParse(id).success || (closingDate !== undefined && !statementDate.safeParse(closingDate).success))
+        throw new CoreFinanceError('validation');
       return withReadContext({ signal }, async (activeSignal) => {
         const owner = await captureLiveReadClerkIdentity();
         const result = await send(
           'GET', `/api/v1/accounts/${id}/credit-card-statement` + (closingDate ? `?closingDate=${encodeURIComponent(closingDate)}` : ''),
           creditCardStatementSchema, undefined, undefined, activeSignal, owner
         );
-        if (result.accountId !== id.toLowerCase()) throw new HttpError('contract_mismatch', 502);
+        if (result.accountId !== id.toLowerCase() || (closingDate && result.statement?.closingDate !== closingDate))
+          throw new HttpError('contract_mismatch', 502);
         return result;
       });
     },
     async listStatementOperations(filter, cursor, signal) {
       const { accountId, from, before, asOf } = filter;
       if (!uuid.safeParse(accountId).success || !instant.safeParse(from).success ||
-        !instant.safeParse(asOf).success || (before && !instant.safeParse(before).success))
+        !instant.safeParse(asOf).success || (before && !instant.safeParse(before).success) ||
+        (filter.closingDate !== undefined && !statementDate.safeParse(filter.closingDate).success))
         throw new CoreFinanceError('validation');
       return withReadContext({ signal }, async (activeSignal) => {
         const owner = await captureLiveReadClerkIdentity();
         const query = new URLSearchParams({ accountId, from, asOf, limit: '25' });
         if (before) query.set('before', before);
+        if (filter.closingDate) query.set('closingDate', filter.closingDate);
         if (cursor) query.set('cursor', cursor);
         const page = await send(
           'GET', `/api/v1/transactions?${query}`, statementPageSchema,

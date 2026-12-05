@@ -136,6 +136,7 @@ it('switches from the current cycle to the closed period and returns to the stat
       accountId={account.id}
       cycle="next"
       fromStatement
+      closingDate={snapshot.statement.closingDate}
     />,
     [[coreFinanceKeys.account(account.id), account]]
   );
@@ -155,6 +156,7 @@ it('switches from the current cycle to the closed period and returns to the stat
       accountId: account.id,
       from: snapshot.statement.periodStartInclusive,
       before: snapshot.statement.periodEndExclusive,
+      closingDate: snapshot.statement.closingDate,
       asOf: snapshot.calculatedAt
     },
     null,
@@ -164,6 +166,6 @@ it('switches from the current cycle to the closed period and returns to the stat
     screen.getByRole('button', { name: translate('appShell.navigation.back') })
   );
   expect(router.dismissTo).toHaveBeenCalledWith(
-    `/accounts/${account.id}/statement`
+    { pathname: '/accounts/[id]/statement', params: { id: account.id, closingDate: snapshot.statement.closingDate } }
   );
 });

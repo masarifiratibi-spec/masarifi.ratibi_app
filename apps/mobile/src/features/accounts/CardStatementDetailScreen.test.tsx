@@ -29,7 +29,7 @@ afterEach(() => {
   });
   usePreferenceStore.setState({ hideBalances: previousPrivacy });
 });
-function show(archived = false) {
+function show(archived = false, closingDate?: string) {
   useAppShellStore.setState({
     session: authenticatedSession,
     logoutQuiescingOwnerId: null
@@ -46,7 +46,7 @@ function show(archived = false) {
         remainingDueMinor: 305000
       }
     });
-  renderWithQueryData(<CardStatementDetailScreen accountId={account.id} />, [
+  renderWithQueryData(<CardStatementDetailScreen accountId={account.id} closingDate={closingDate} />, [
     [
       coreFinanceKeys.account(account.id),
       { ...account, status: archived ? 'archived' : 'active' }
@@ -106,6 +106,17 @@ it('shows the amount due first and keeps the statement figures behind the breakd
     screen.getByRole('button', { name: translate('appShell.navigation.back') })
   );
   expect(router.dismissTo).toHaveBeenCalledWith(`/accounts/${account.id}`);
+});
+
+it('preserves the selected reminder period when opening its transactions', async () => {
+  const closingDate = '2026-11-05';
+  show(false, closingDate);
+  await screen.findByTestId('credit-card-statement-detail');
+  fireEvent.press(screen.getByRole('button', { name: translate('coreFinance.accounts.statement.inside') }));
+  expect(router.push).toHaveBeenCalledWith({
+    pathname: '/accounts/[id]/statement-operations',
+    params: { id: account.id, cycle: 'completed', origin: 'statement', closingDate }
+  });
 });
 
 it('masks primary and expanded amounts on an archived card, with read-only history still available', async () => {

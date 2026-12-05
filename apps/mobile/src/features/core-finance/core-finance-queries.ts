@@ -64,8 +64,9 @@ export const coreFinanceKeys = {
     owner: string | null,
     cycle: 'completed' | 'next' | null,
     calculatedAt: string | undefined,
-    ledgerVersion: number | undefined
-  ) => [...statementReadPrefixes[1], id, { ownerId: owner, cycle, calculatedAt, ledgerVersion }] as const,
+    ledgerVersion: number | undefined,
+    closingDate?: string
+  ) => [...statementReadPrefixes[1], id, { ownerId: owner, cycle, calculatedAt, ledgerVersion, closingDate }] as const,
   transactions: (filters: TransactionFilterSet = emptyTransactionFilters) =>
     ['core-finance', 'transactions', filters] as const,
   transactionPages: (filters: TransactionFilterSet = emptyTransactionFilters) =>
@@ -353,7 +354,8 @@ export function useCreditCardStatement(id: string, enabled: boolean, closingDate
 export function useStatementOperations(
   id: string,
   cycle: 'completed' | 'next' | null,
-  response: CreditCardStatementResponse | undefined
+  response: CreditCardStatementResponse | undefined,
+  closingDate?: string
 ) {
   const owner = useAppShellStore((state) => state.session?.userId ?? null);
   const timeZone = usePreferenceStore((state) => state.timeZone);
@@ -361,7 +363,7 @@ export function useStatementOperations(
   const requestedRefresh = useRef<string | null>(null);
   const period = response?.accountId === id ? response.statement : null;
   const query = useInfiniteQuery({
-    queryKey: coreFinanceKeys.statementOperations(id, owner, cycle, response?.calculatedAt, response?.ledgerVersion),
+    queryKey: coreFinanceKeys.statementOperations(id, owner, cycle, response?.calculatedAt, response?.ledgerVersion, period?.closingDate),
     enabled: Boolean(owner && cycle && period && response),
     initialPageParam: null as string | null,
     retry: false,
@@ -371,6 +373,7 @@ export function useStatementOperations(
         accountId: id,
         from: cycle === 'completed' ? period.periodStartInclusive : period.nextPeriodStartInclusive,
         before: cycle === 'completed' ? period.periodEndExclusive : undefined,
+        ...(closingDate ? { closingDate } : {}),
         asOf: response.calculatedAt
       }, pageParam, signal));
     },

@@ -51,11 +51,13 @@ type Operation = StatementOperationsPage['items'][number];
 export function CardStatementOperationsScreen({
   accountId,
   cycle: initialCycle,
+  closingDate,
   fromStatement = false
 }: {
   accountId: string;
   cycle: StatementCycle | 'all' | null;
   fromStatement?: boolean;
+  closingDate?: string;
 }) {
   const [scope, setScope] = useState(initialCycle);
   const cycle = scope === 'all' ? null : scope;
@@ -71,7 +73,7 @@ export function CardStatementOperationsScreen({
     account.data.id === accountId
       ? account.data
       : undefined;
-  const statement = useCreditCardStatement(accountId, Boolean(card && cycle));
+  const statement = useCreditCardStatement(accountId, Boolean(card && cycle), closingDate);
   const snapshot =
     card &&
     hasReadableSnapshot(statement) &&
@@ -79,7 +81,7 @@ export function CardStatementOperationsScreen({
     statement.data.status === 'available'
       ? statement.data
       : undefined;
-  const operations = useStatementOperations(accountId, cycle, snapshot);
+  const operations = useStatementOperations(accountId, cycle, snapshot, closingDate);
   const usableOperations =
     hasReadableSnapshot(operations) && !operations.isOutdated
       ? operations.data
@@ -115,6 +117,18 @@ export function CardStatementOperationsScreen({
       (query) => query.fetchStatus === 'paused'
     );
 
+  function goBack() {
+    if (!accountId) return router.dismissTo('/accounts');
+    if (!fromStatement) return router.dismissTo(`/accounts/${accountId}`);
+    if (closingDate) {
+      return router.dismissTo({
+        pathname: '/accounts/[id]/statement',
+        params: { id: accountId, closingDate }
+      });
+    }
+    return router.dismissTo(`/accounts/${accountId}/statement`);
+  }
+
   return (
     <View
       style={[styles.screen, { backgroundColor: theme.colors.surfaces.page }]}
@@ -122,15 +136,7 @@ export function CardStatementOperationsScreen({
       <AppBar
         variant="page"
         direction={direction}
-        onBack={() =>
-          router.dismissTo(
-            accountId
-              ? fromStatement
-                ? `/accounts/${accountId}/statement`
-                : `/accounts/${accountId}`
-              : '/accounts'
-          )
-        }
+        onBack={goBack}
         title={translate('coreFinance.accounts.statement.allActivity')}
       />
       {card && scope ? (

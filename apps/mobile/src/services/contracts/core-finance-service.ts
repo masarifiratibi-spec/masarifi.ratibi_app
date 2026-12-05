@@ -95,6 +95,7 @@ export type CreditCardStatementResponse = CreditCardStatementSnapshot &
   );
 
 export interface StatementOperationsFilter {
+  closingDate?: string;
   accountId: string;
   from: string;
   before?: string;

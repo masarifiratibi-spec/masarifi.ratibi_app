@@ -2351,6 +2351,7 @@ const en = {
   'planning.obligation.balanceBefore': 'Balance before payment',
   'planning.obligation.balanceAfter': 'Balance after payment',
   'planning.obligation.previewPayment': 'Review payment',
+  'planning.obligation.pendingConfirmation': 'Confirm your previous payment',
   'planning.obligation.confirmPayment': 'Confirm payment',
   'planning.obligation.paymentCase': 'Payment type',
   'planning.obligation.paymentCase.partial': 'Partial payment',

@@ -4,8 +4,9 @@ import { useLocalSearchParams } from 'expo-router';
 import { CardStatementOperationsScreen } from '@/features/accounts/CardStatementOperationsScreen';
 
 export default function CardStatementOperationsRoute() {
-  const { id, cycle, origin } = useLocalSearchParams<{
+  const { id, cycle, origin, closingDate } = useLocalSearchParams<{
     id?: string | string[];
+    closingDate?: string;
     cycle?: string | string[];
     origin?: string | string[];
   }>();
@@ -14,7 +15,8 @@ export default function CardStatementOperationsRoute() {
   return (
     <CardStatementOperationsScreen
       accountId={accountId}
-      key={JSON.stringify([accountId, cycle, origin])}
+      closingDate={typeof closingDate === 'string' ? closingDate : undefined}
+      key={JSON.stringify([accountId, cycle, origin, closingDate])}
       cycle={
         cycle === 'completed' || cycle === 'next' || cycle === 'all'
           ? cycle

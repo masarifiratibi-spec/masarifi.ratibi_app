@@ -2,6 +2,8 @@ import { budgetAlertsSchema } from '@/services/contracts/budget-alerts';
 import { cycleForecastWireSchema } from '@/services/contracts/cycle-forecast';
 import { registerFinancialProjectionReset } from '@/storage/runtime-user-data-reset';
 import { assertBenchmarkRead } from '@/config/client-runtime';
+import { randomUUID } from 'expo-crypto';
+import { obligationPaymentJournal, type PaymentSubmission } from '@/storage/obligation-payment-journal';
 import { Platform } from 'react-native';
 import { z } from 'zod';
 
@@ -538,9 +540,54 @@ type Preview =
       >[0];
       expectedVersion: number;
       value: ObligationPaymentPreview;
-      submittedOperation?: string;
+      ownerId: string;
       direction: ObligationDetail['obligation']['direction'];
     };
+
+function preparePaymentSubmission(
+  stored: Extract<Preview, { kind: 'payment' }>,
+  allocation: Parameters<FinancialPlanningService['confirmObligationPayment']>[1],
+  operationId: string
+): PaymentSubmission {
+  const transaction = stored.input.transaction;
+  const kind =
+    stored.direction === 'payable' ? 'expense' : 'income';
+  const transactionBody =
+    transaction.kind === 'create'
+      ? {
+          transaction: {
+            kind,
+            amountMinor: transaction.input.amountMinor,
+            currency: transaction.input.currencyCode,
+            accountId: transaction.input.accountId,
+            categoryId:
+              transaction.input.categoryId ??
+              (kind === 'expense'
+                ? '04000000-0000-4000-8000-000000000019'
+                : '04000000-0000-4000-8000-000000000017'),
+            title: transaction.input.title,
+            merchant: transaction.input.merchant ?? null,
+            note: transaction.input.notes ?? null,
+            occurredAt: new Date(
+              transaction.input.occurredAt
+            ).toISOString(),
+            source: 'manual'
+          }
+        }
+      : { transactionId: transaction.transactionId };
+  return {
+    ownerId: stored.ownerId, operationId, preview: stored.value, allocations: allocation.allocations,
+    paidDate: stored.input.paidDate, currencyCode: stored.input.currencyCode,
+    scheduleItemId: stored.input.scheduleItemId, dueDay: stored.input.expectedDueDay,
+    body: {
+      ...transactionBody, expectedVersion: stored.expectedVersion, paymentMethod: null,
+      paymentCase: stored.value.case, allocationIntent: allocation.intent, source: stored.input.source,
+      allocations: allocation.allocations.map(item => ({
+        scheduleItemId: item.scheduleItemId, amountMinor: String(item.amountMinor)
+      }))
+    }
+  };
+}
 
 const unsupported = (): never => {
   throw new FinancialPlanningError('offline_unavailable');
@@ -1099,6 +1146,7 @@ export function createLiveFinancialPlanningService({
   repository = new FinancialPlanningRepository(),
   persistent = Platform.OS !== 'web' && process.env.NODE_ENV !== 'test',
   now = Date.now,
+  paymentJournal = persistent ? obligationPaymentJournal : undefined,
   categoryIds
 }: {
   baseUrl?: string;
@@ -1108,6 +1156,7 @@ export function createLiveFinancialPlanningService({
   persistent?: boolean;
   now?: () => number;
   ledger?: Pick<CoreFinanceService, 'createTransaction'>;
+  paymentJournal?: typeof obligationPaymentJournal;
   categoryIds?: {
     prepare(): Promise<void>;
     toServer(id: string): string;
@@ -1117,6 +1166,12 @@ export function createLiveFinancialPlanningService({
   if (token) configureMobileApiTokenProvider(token);
   let hydration: Promise<void> | null = null;
   const previews = new Map<string, Preview>();
+  const pendingPayments = new Map<string, PaymentSubmission>();
+  const readPayment = async (owner: Awaited<ReturnType<typeof captureLiveClerkOwner>>, id: string) => {
+    const entry = paymentJournal ? await paymentJournal.read(owner, id) : pendingPayments.get(id);
+    await owner.assertCurrent();
+    return entry?.ownerId === owner.userId ? entry : null;
+  };
   const payments = new Map<
     string,
     {
@@ -1136,6 +1191,7 @@ export function createLiveFinancialPlanningService({
   const resetRuntime = () => {
     repository.reset();
     previews.clear();
+    pendingPayments.clear();
     payments.clear();
     movements.clear();
     hydration = null;
@@ -2270,6 +2326,7 @@ export function createLiveFinancialPlanningService({
     async previewObligationPayment(input) {
       if (!Number.isSafeInteger(input.amountMinor) || input.amountMinor <= 0)
         throw new FinancialPlanningError('validation');
+      const owner = await captureLiveClerkOwner();
       const [detail, wireSchedule] = await Promise.all([
         service.getObligation(input.obligationId),
         allPages(
@@ -2277,6 +2334,7 @@ export function createLiveFinancialPlanningService({
           scheduleSchema
         )
       ]);
+      await owner.assertCurrent();
       if (detail.obligation.currencyCode !== input.currencyCode)
         throw new FinancialPlanningError('validation');
       const outstanding = requireSafeMinorSum(
@@ -2314,7 +2372,7 @@ export function createLiveFinancialPlanningService({
         });
       if (remaining !== 0) throw new FinancialPlanningError('stale_preview');
       const value: ObligationPaymentPreview = {
-        previewId: `obligation-payment-${now()}`,
+        previewId: `obligation-payment-${randomUUID()}`,
         obligationId: input.obligationId,
         amountMinor: input.amountMinor,
         allocations,
@@ -2323,6 +2381,7 @@ export function createLiveFinancialPlanningService({
       };
       previews.set(value.previewId, {
         kind: 'payment',
+        ownerId: owner.userId,
         direction: detail.obligation.direction,
         input,
         expectedVersion: detail.obligation.version,
@@ -2331,73 +2390,62 @@ export function createLiveFinancialPlanningService({
       return value;
     },
 
-    async confirmObligationPayment(previewId, allocation, operationId) {
+    async pendingObligationPayment(obligationId) {
+      const owner = await captureLiveClerkOwner();
+      const pending = await readPayment(owner, obligationId);
+      if (!pending) return null;
+      const { preview, operationId, currencyCode, dueDay, paidDate, scheduleItemId } = pending;
+      return { preview, operationId, currencyCode, dueDay, paidDate, scheduleItemId };
+    },
+
+    async confirmObligationPayment(previewId, allocation, operationId, obligationId) {
       assertBenchmarkRead('POST');
+      const identity = await captureLiveClerkIdentity();
       const stored = previews.get(previewId);
-      if (!stored || stored.kind !== 'payment')
-        throw new FinancialPlanningError('stale_preview');
-      if (stored.submittedOperation !== operationId) {
-        const current = await service.getObligation(stored.input.obligationId);
+      const id = obligationId ?? (stored?.kind === 'payment' ? stored.input.obligationId : undefined);
+      if (!id) throw new FinancialPlanningError('stale_preview');
+      let submission = await readPayment(identity, id);
+      if (submission) {
+        if (submission.preview.previewId !== previewId || submission.operationId !== operationId)
+          throw new FinancialPlanningError('stale_preview');
+      } else {
+        if (stored?.kind !== 'payment' || stored.ownerId !== identity.userId || stored.input.obligationId !== id)
+          throw new FinancialPlanningError('stale_preview');
+        const current = await service.getObligation(id);
+        await identity.assertCurrent();
         if (current.obligation.version !== stored.expectedVersion) throw new FinancialPlanningError('stale_preview');
-        stored.submittedOperation = operationId;
-      }
-      const transaction = stored.input.transaction;
-      const created = transaction.kind === 'create';
-      const kind =
-        stored.direction === 'payable' ? 'expense' : 'income';
-      const transactionBody =
-        transaction.kind === 'create'
-          ? {
-              transaction: {
-                kind,
-                amountMinor: transaction.input.amountMinor,
-                currency: transaction.input.currencyCode,
-                accountId: transaction.input.accountId,
-                categoryId:
-                  transaction.input.categoryId ??
-                  (kind === 'expense'
-                    ? '04000000-0000-4000-8000-000000000019'
-                    : '04000000-0000-4000-8000-000000000017'),
-                title: transaction.input.title,
-                merchant: transaction.input.merchant ?? null,
-                note: transaction.input.notes ?? null,
-                occurredAt: new Date(
-                  transaction.input.occurredAt
-                ).toISOString(),
-                source: 'manual'
-              }
-            }
-          : { transactionId: transaction.transactionId };
-      const response = await send(
-        'POST',
-        `/api/v1/obligations/${stored.input.obligationId}/payments`,
-        mutation(paymentSchema),
-        {
-          operationId,
-          body: {
-            ...transactionBody,
-            expectedVersion: stored.expectedVersion,
-            paymentMethod: null,
-            paymentCase: stored.value.case,
-            allocationIntent:
-              allocation.intent === 'settlement'
-                ? 'settlement'
-                : allocation.intent,
-            source: stored.input.source,
-            allocations: allocation.allocations.map((item) => ({
-              scheduleItemId: item.scheduleItemId,
-              amountMinor: String(item.amountMinor)
-            }))
-          }
+        submission = preparePaymentSubmission(stored, allocation, operationId);
+        if (paymentJournal) await paymentJournal.reserve(identity, submission);
+        else {
+          if (pendingPayments.has(id)) throw new FinancialPlanningError('stale_preview');
+          pendingPayments.set(id, submission);
         }
-      );
+      }
+      const entry = submission;
+      const clearSubmission = async (acknowledged: boolean) => {
+        if (paymentJournal) await paymentJournal.clear(identity, entry, acknowledged);
+        else if (pendingPayments.get(id) === entry) pendingPayments.delete(id);
+      };
+      const response = await send('POST', `/api/v1/obligations/${id}/payments`, mutation(paymentSchema), {
+        identity, operationId: submission.operationId, body: submission.body
+      }).catch(async error => {
+        // Only a definitive rejection can release a submission without its receipt.
+        if (error instanceof HttpError && [
+          'PLANNING_VERSION_CONFLICT', 'PLANNING_LEDGER_STATE_INVALID', 'PLANNING_ALLOCATION_INVALID',
+          'PLANNING_LIFECYCLE_INVALID', 'PLANNING_TRANSACTION_DUPLICATE', 'PLANNING_NOT_FOUND', 'VALIDATION_FAILED'
+        ].includes(error.domainCode ?? '')) {
+          await clearSubmission(false);
+          previews.delete(previewId);
+        }
+        throw error;
+      });
       const wire = response.resource;
       const payment = {
         id: wire.id,
         obligationId: wire.obligationId,
         transactionId: wire.transactionId,
         amountMinor: parsePlanningMinor(wire.amountMinor),
-        currencyCode: stored.input.currencyCode,
+        currencyCode: submission.currencyCode,
         paidDate: localDateInTimeZone(
           Date.parse(wire.paidAt),
           usePreferenceStore.getState().timeZone
@@ -2407,14 +2455,14 @@ export function createLiveFinancialPlanningService({
           wire.allocationIntent === 'prepayment'
             ? ('principal' as const)
             : wire.allocationIntent,
-        allocations: allocation.allocations,
+        allocations: submission.allocations,
         principalReductionMinor:
           wire.allocationIntent === 'prepayment' ||
           wire.allocationIntent === 'principal'
             ? Math.max(
                 0,
-                stored.value.amountMinor -
-                  allocation.allocations.reduce(
+                submission.preview.amountMinor -
+                  submission.allocations.reduce(
                     (sum, item) => sum + item.amountMinor,
                     0
                   )
@@ -2424,7 +2472,7 @@ export function createLiveFinancialPlanningService({
         source: wire.source,
         transactionOwnership:
           wire.transactionOwnership ??
-          (created ? ('created' as const) : ('linked_existing' as const)),
+          ('transaction' in submission.body ? ('created' as const) : ('linked_existing' as const)),
         status: wire.status === 'confirmed' ? ('posted' as const) : wire.status,
         operationId: wire.operationId,
         replacesPaymentId: null,
@@ -2438,11 +2486,13 @@ export function createLiveFinancialPlanningService({
         version: payment.version,
         allocations: payment.allocations
       });
+      const detail = await service.getObligation(payment.obligationId);
+      await identity.assertCurrent();
+      await clearSubmission(true);
       previews.delete(previewId);
       return scopes(
         {
-          obligation: (await service.getObligation(payment.obligationId))
-            .obligation,
+          obligation: detail.obligation,
           payment
         },
         [

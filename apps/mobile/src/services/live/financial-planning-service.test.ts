@@ -1,3 +1,9 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { TestDatabase } from '@/test-utils/planning-sqlite-database';
+import * as database from '@/storage/database';
+import { obligationPaymentJournal } from '@/storage/obligation-payment-journal';
 import { referenceCycleForecast } from '@/test-utils/cycle-forecast-fixture';
 import type { FinancialPlanningService } from '@/services/contracts/financial-planning-service';
 import { resolveReportPeriod } from '@/domain/reports';
@@ -485,6 +491,7 @@ const methods = [
   'createObligation',
   'updateObligation',
   'setObligationStatus',
+  'pendingObligationPayment',
   'previewObligationPayment',
   'confirmObligationPayment',
   'reverseObligationPayment',
@@ -641,7 +648,7 @@ describe('live financial-planning service contract', () => {
       baseUrl: 'https://api.test',
       token: async () => 'owner'
     });
-    expect(methods).toHaveLength(43);
+    expect(methods).toHaveLength(44);
     expect(service.metadata).toMatchObject({
       id: 'live-financial-planning',
       capability: 'financial-planning.records',
@@ -1162,6 +1169,7 @@ describe('live financial-planning service contract', () => {
         )
       )
     ).resolves.toMatchObject({ value: { id: obligationId } });
+    await expect(use('pendingObligationPayment', () => service.pendingObligationPayment(obligationId))).resolves.toBeNull();
     const paymentPreview = await use('previewObligationPayment', () =>
       service.previewObligationPayment({
         obligationId,
@@ -2142,7 +2150,7 @@ describe('live financial-planning service contract', () => {
     ]);
   });
 
-  it.each(['linked', 'payable', 'receivable', 'retry'] as const)(
+  it.each(['linked', 'payable', 'receivable', 'restart-full', 'restart-partial'] as const)(
     'confirms a %s payment through the live ledger and preserves the server operation id',
     async (scenario) => {
       const obligationId = '70000000-0000-4000-8000-000000000071';
@@ -2205,6 +2213,8 @@ describe('live financial-planning service contract', () => {
         updatedAt: '2026-09-01T00:00:00.000Z',
         version: 1
       };
+      const restart = scenario.startsWith('restart-');
+      const amountMinor = scenario === 'restart-partial' ? 40 : 100;
       let droppedBody: string | undefined;
       const request = jest.fn<
         ReturnType<typeof fetch>,
@@ -2273,13 +2283,17 @@ describe('live financial-planning service contract', () => {
             201
           );
         }
-        if (scenario === 'retry' && init?.method === 'POST') {
+        if (restart && init?.method === 'POST') {
           if (!droppedBody) {
             droppedBody = String(init.body);
+            expect(new Headers(init.headers).get('Idempotency-Key')).toBe('payment-client-key');
+            schedule.paidMinor = String(amountMinor);
+            schedule.status = amountMinor === 100 ? 'paid' : 'partial';
             obligation.version += 1;
             throw new TypeError('Lost response');
           }
           expect(init.body).toBe(droppedBody);
+          expect(new Headers(init.headers).get('Idempotency-Key')).toBe('payment-client-key');
         }
         if (init?.method === 'POST')
           return response(
@@ -2289,9 +2303,9 @@ describe('live financial-planning service contract', () => {
                 obligationId,
                 transactionId,
                 paidAt: '2026-09-09T00:00:00.000Z',
-                amountMinor: '100',
+                amountMinor: String(amountMinor),
                 paymentMethod: null,
-                paymentCase: 'full',
+                paymentCase: amountMinor === 100 ? 'full' : 'partial',
                 allocationIntent: 'current',
                 source: 'manual',
                 status: 'confirmed',
@@ -2314,10 +2328,10 @@ describe('live financial-planning service contract', () => {
           });
         return response(obligation);
       });
-      const service = createLiveFinancialPlanningService({
-        baseUrl: 'https://api.test',
-        request
+      const createService = () => createLiveFinancialPlanningService({
+        baseUrl: 'https://api.test', request, paymentJournal: restart ? obligationPaymentJournal : undefined
       });
+      let service = createService();
       await expect(
         service.previewObligationPayment({
           obligationId,
@@ -2330,7 +2344,8 @@ describe('live financial-planning service contract', () => {
       ).rejects.toMatchObject({ code: 'offline_unavailable' });
       const preview = await service.previewObligationPayment({
         obligationId,
-        amountMinor: 100,
+        scheduleItemId: scheduleId,
+        amountMinor,
         currencyCode: 'SAR',
         paidDate: '2026-09-09',
         source: 'manual',
@@ -2341,7 +2356,7 @@ describe('live financial-planning service contract', () => {
                 kind: 'create',
                 input: {
                   type: 'obligation_payment',
-                  amountMinor: 100,
+                  amountMinor,
                   currencyCode: 'SAR',
                   accountId: '70000000-0000-4000-8000-000000000076',
                   title: 'Loan',
@@ -2349,39 +2364,71 @@ describe('live financial-planning service contract', () => {
                 }
               }
       });
-      if (scenario === 'retry') {
-        await expect(service.confirmObligationPayment(preview.previewId, { allocations: preview.allocations, intent: 'current' }, 'payment-client-key')).rejects.toBeDefined();
+      const directory = restart ? mkdtempSync(join(tmpdir(), 'masarifi-payment-')) : null;
+      const connections = new Map<string, TestDatabase>();
+      const connect = (owner: string) => {
+        let db = connections.get(owner);
+        if (!db) {
+          db = new TestDatabase(join(directory!, owner + '.db'));
+          db.native.exec('CREATE TABLE IF NOT EXISTS planning_drafts (id TEXT PRIMARY KEY, payload TEXT, kind TEXT, status TEXT, updated_at INTEGER)');
+          connections.set(owner, db);
+        }
+        return db;
+      };
+      const open = restart ? jest.spyOn(database, 'openDatabase').mockImplementation(async owner =>
+        connect(owner!) as unknown as Awaited<ReturnType<typeof database.openDatabase>>) : null;
+      try {
+        if (restart) {
+          await expect(service.confirmObligationPayment(preview.previewId, { allocations: preview.allocations, intent: 'current' }, 'payment-client-key')).rejects.toBeDefined();
+          for (const db of connections.values()) db.native.close();
+          connections.clear();
+          service = createService();
+          registerLiveClerkBridge({ ...bridge, getSession: async () => ({ ...session, userId: 'second-owner' }) });
+          await expect(service.pendingObligationPayment(obligationId)).resolves.toBeNull();
+          await expect(service.confirmObligationPayment(preview.previewId, { allocations: preview.allocations, intent: 'current' },
+            'payment-client-key', obligationId)).rejects.toMatchObject({ code: 'stale_preview' });
+          registerLiveClerkBridge(bridge);
+          await expect(service.pendingObligationPayment(obligationId)).resolves.toMatchObject({
+            preview, operationId: 'payment-client-key', scheduleItemId: scheduleId
+          });
+        }
+        const outcome = await service.confirmObligationPayment(
+          preview.previewId,
+          { allocations: preview.allocations, intent: 'current' },
+          'payment-client-key', obligationId
+        );
+        if (restart) await expect(service.pendingObligationPayment(obligationId)).resolves.toBeNull();
+        expect(outcome.value.payment).toMatchObject({
+          transactionId,
+          operationId: serverOperationId,
+          transactionOwnership:
+            scenario === 'linked' ? 'linked_existing' : 'created',
+          amountMinor,
+          version: 1
+        });
+        const post = request.mock.calls.find(
+          ([input, init]) =>
+            init?.method === 'POST' && String(input).endsWith('/payments')
+        );
+        expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({
+          ...(scenario === 'linked' ? { transactionId } : {
+            transaction: { kind: scenario === 'receivable' ? 'income' : 'expense', amountMinor }
+          }),
+          expectedVersion: 4
+        });
+        expect(request.mock.calls.filter(([url, init]) =>
+          init?.method === 'POST' && String(url).endsWith('/api/v1/transactions')
+        )).toHaveLength(0);
+        await expect(service.getObligation(obligationId)).resolves.toMatchObject({
+          payments: [],
+          paymentHistoryState: 'unavailable'
+        });
+      } finally {
+        registerLiveClerkBridge(bridge);
+        open?.mockRestore();
+        for (const db of connections.values()) db.native.close();
+        if (directory) rmSync(directory, { recursive: true, force: true });
       }
-      const outcome = await service.confirmObligationPayment(
-        preview.previewId,
-        { allocations: preview.allocations, intent: 'current' },
-        'payment-client-key'
-      );
-      expect(outcome.value.payment).toMatchObject({
-        transactionId,
-        operationId: serverOperationId,
-        transactionOwnership:
-          scenario === 'linked' ? 'linked_existing' : 'created',
-        amountMinor: 100,
-        version: 1
-      });
-      const post = request.mock.calls.find(
-        ([input, init]) =>
-          init?.method === 'POST' && String(input).endsWith('/payments')
-      );
-      expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({
-        ...(scenario === 'linked' ? { transactionId } : {
-          transaction: { kind: scenario === 'receivable' ? 'income' : 'expense', amountMinor: 100 }
-        }),
-        expectedVersion: 4
-      });
-      expect(request.mock.calls.filter(([url, init]) =>
-        init?.method === 'POST' && String(url).endsWith('/api/v1/transactions')
-      )).toHaveLength(0);
-      await expect(service.getObligation(obligationId)).resolves.toMatchObject({
-        payments: [],
-        paymentHistoryState: 'unavailable'
-      });
     }
   );
 

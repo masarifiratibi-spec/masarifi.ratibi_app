@@ -42,7 +42,7 @@ export const notificationGroupReadiness: Readonly<
   Record<NotificationGroup, 'live' | 'upcoming'>
 > = {
   budget: 'live',
-  installments: 'upcoming',
+  installments: 'live',
   card_due: 'live',
   weekly_summary: 'live'
 };

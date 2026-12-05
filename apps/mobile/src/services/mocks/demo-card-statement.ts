@@ -134,13 +134,16 @@ export function withDemoStatement<T extends CoreFinanceService>(
   }
   return {
     ...service,
-    async getCreditCardStatement(id): Promise<CreditCardStatementResponse> {
+    async getCreditCardStatement(id, _signal, closingDate): Promise<CreditCardStatementResponse> {
       const { account, rows, ledgerVersion, unsupported } = await read(id);
       const now = Date.now();
       const period =
         account.statementDay !== null && account.paymentDueDay !== null
           ? examplePeriod(now, account.statementDay, account.paymentDueDay)
           : null;
+      if (closingDate !== undefined && (closingDate !== period?.closingDate || account.createdAt > period.start)) {
+        throw new CoreFinanceError('not_found');
+      }
       const snapshot = {
         accountId: id,
         currencyCode: account.currencyCode,

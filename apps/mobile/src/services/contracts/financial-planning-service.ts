@@ -175,6 +175,15 @@ export interface ObligationPaymentPreview {
   expectedVersion: number;
 }
 
+export interface PendingObligationPayment {
+  preview: ObligationPaymentPreview;
+  operationId: string;
+  paidDate: string;
+  scheduleItemId?: string;
+  dueDay?: string;
+  currencyCode: string;
+}
+
 export interface PaymentAllocationChoice {
   allocations: PaymentAllocation[];
   intent: ObligationPayment['allocationIntent'];
@@ -370,10 +379,12 @@ export interface FinancialPlanningService {
   previewObligationPayment(
     input: ObligationPaymentInput
   ): Promise<ObligationPaymentPreview>;
+  pendingObligationPayment(obligationId: string): Promise<PendingObligationPayment | null>;
   confirmObligationPayment(
     previewId: string,
     allocation: PaymentAllocationChoice,
-    operationId: string
+    operationId: string,
+    obligationId?: string
   ): Promise<MutationResult<ObligationPaymentOutcome>>;
   reverseObligationPayment(
     paymentId: string,
