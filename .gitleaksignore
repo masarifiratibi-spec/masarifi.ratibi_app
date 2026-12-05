@@ -160,3 +160,5 @@ f28b8c76d4c7349bd69f10d9917daa44efb5fe37:scripts/integration/fixtures/approved-i
 92d12223316317455fd1daf235d98b611a62b7b0:apps/mobile/eas.json:generic-api-key:146
 92d12223316317455fd1daf235d98b611a62b7b0:docker/testing/admin.Dockerfile:generic-api-key:15
 
+# Exact copy of the reviewed testing Clerk publishable key in the pinned Android profile.
+86b7d34225c209542000da84638d865f54439f6c:scripts/integration/fixtures/approved-testing-build-profiles.json:generic-api-key:16
