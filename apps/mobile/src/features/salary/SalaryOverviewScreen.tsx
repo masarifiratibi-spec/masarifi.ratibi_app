@@ -220,6 +220,23 @@ export function SalaryOverviewScreen({ details = false }: { details?: boolean } 
       onStageChange={setForecastStage}
     />
   ) : null;
+  const finalWeek = useConfirmedCycle && !forecastStale && forecast?.finalWeekPayments && data ? (
+    <SurfaceCard style={styles.groupCard}>
+      <StyledText variant="subtitle">{translate('planning.salary.finalWeek')}</StyledText>
+      <DetailRow label={translate('planning.forecast.available')} value={money(data.remaining)} direction={direction} />
+      <DetailRow label={translate('planning.salary.finalWeekSpent')}
+        value={forecast.todaySpendingMinor === null ? '—' : minorMoney(forecast.todaySpendingMinor,forecast.currencyCode)} direction={direction} />
+      <DetailRow label={translate('planning.salary.finalWeekLimit')}
+        value={forecast.openingThresholdMinor === null ? translate('planning.conflict.valueUnavailable') : minorMoney(forecast.openingThresholdMinor,forecast.currencyCode)} direction={direction} />
+      {forecast.finalWeekPayments.length === 0 ? <StyledText>{translate('planning.salary.finalWeekEmpty')}</StyledText> :
+        forecast.finalWeekPayments.map(payment => (
+          <Pressable key={payment.scheduleItemId} accessibilityRole="button" onPress={() => router.push(`/obligations/${payment.obligationId}`)}>
+            <DetailRow label={payment.name} note={formatLocalDate(payment.dueDay, locale)} direction={direction}
+              value={Number.isSafeInteger(Number(payment.remainingMinor)) ? minorMoney(Number(payment.remainingMinor),forecast.currencyCode) : '—'} />
+          </Pressable>
+        ))}
+    </SurfaceCard>
+  ) : null;
   const today_ = useConfirmedCycle && forecast && forecast.openingThresholdMinor !== null &&
     forecast.todaySpendingMinor !== null && !forecastStale
     ? {
@@ -374,6 +391,7 @@ export function SalaryOverviewScreen({ details = false }: { details?: boolean } 
                 } : null}
                 daily={money(data.suggestedDaily)}
               />
+              {finalWeek}
               {forecastView}
               <View style={[styles.links, { backgroundColor: theme.colors.surfaces.card, borderColor: theme.colors.borders.subtle }]}>
                 <SalaryLink
@@ -407,6 +425,7 @@ export function SalaryOverviewScreen({ details = false }: { details?: boolean } 
                 rail={details ? null : rail}
                 daily={details ? undefined : money(data?.suggestedDaily)}
               />
+              {finalWeek}
               {forecastView}
               <SurfaceCard accessibilityLabel={translate('planning.salary.cycleDetails')} style={styles.groupCard}>
                 <DetailRow label={translate('planning.salary.cycleSalary')} value={money(data?.income)} direction={direction} />

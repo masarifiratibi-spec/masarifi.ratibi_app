@@ -4,6 +4,10 @@ const integer = z.number().int().safe();
 const nonnegative = integer.nonnegative();
 
 export const cycleForecastWireSchema = z.object({
+  finalWeekPayments: z.array(z.object({
+    obligationId: z.string().uuid(), scheduleItemId: z.string().uuid(), name: z.string(),
+    dueDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), remainingMinor: z.string().regex(/^\d+$/)
+  })).optional(),
   unavailableReason: z
     .enum([
       'no-current-cycle',

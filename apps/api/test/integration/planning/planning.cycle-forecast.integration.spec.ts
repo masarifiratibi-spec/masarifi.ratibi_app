@@ -200,6 +200,21 @@ describeLiveDatabase('salary cycle forecast through the owner planning summary',
     return { owner, obligation, due, expenses };
   }
 
+  it.each([8, 7, 6])('shows all outstanding payments strictly before payday at %i days', async (days) => {
+    const { owner, obligation, due } = await seed({days, reserved: 6000});
+    await write(async (client) => {
+      await client.query("update public.obligation_schedule_items set due_at=(($2::date+1)::timestamp at time zone $3),paid_minor=2000,status='partial' where id=$1", [due,today,zone]);
+      await client.query(`insert into public.obligation_schedule_items(id,user_id,obligation_id,sequence_no,due_at,amount_minor,kind,status)
+        select gen_random_uuid(),$1,$2,k,(($3::date+case when k=103 then $4::integer else 1 end)::timestamp at time zone $5),100,'installment','due'
+        from generate_series(2,103) k`,[owner,obligation,today,days,zone]);
+    });
+    const result = await read(owner) as unknown as {cycleForecast:{finalWeekPayments?:{scheduleItemId:string;remainingMinor:string}[]}};
+    if (days === 8) expect(result.cycleForecast.finalWeekPayments).toBeUndefined();
+    else {
+      expect(result.cycleForecast.finalWeekPayments).toHaveLength(102);
+      expect(result.cycleForecast.finalWeekPayments).toContainEqual(expect.objectContaining({scheduleItemId:due,remainingMinor:'4000'}));
+    }
+  });
   it('notifies once when daily spend crosses 100 SAR, including after another expense', async () => {
     const { owner } = await seed({ opening: 100000, days: 10 });
     const accountId = randomUUID();

@@ -93,6 +93,7 @@ export class PlanningController {
             openingThresholdMinor: { type: 'integer', format: 'int64', nullable: true, minimum: 0 },
             status: { type: 'string', nullable: true, enum: ['green', 'yellow', 'red'] },
             availableMinor: { type: 'integer', format: 'int64', nullable: true },
+            finalWeekPayments: { type: 'array', items: { type: 'object', required: ['obligationId','scheduleItemId','name','dueDay','remainingMinor'], properties: { obligationId: {type:'string',format:'uuid'}, scheduleItemId: {type:'string',format:'uuid'}, name: {type:'string'}, dueDay: {type:'string',format:'date'}, remainingMinor: {type:'string',pattern:'^[0-9]+$'} } } },
             todaySpendingMinor: { type: 'integer', format: 'int64', nullable: true, minimum: 0 },
             paceNumeratorMinor: { type: 'integer', format: 'int64', nullable: true, minimum: 0 },
           },
