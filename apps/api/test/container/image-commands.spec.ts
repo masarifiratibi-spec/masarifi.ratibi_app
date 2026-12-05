@@ -56,7 +56,7 @@ describe('same-image process commands', () => {
       const crypto = require('node:crypto');
       for (const name of ['libssl3t64', 'openssl-provider-legacy']) {
         const prefix = '/var/lib/dpkg/status.d/' + name;
-        assert.match(fs.readFileSync(prefix, 'utf8'), /^Version: 3\\.5\\.7-1~deb13u3$/m);
+        assert.match(fs.readFileSync(prefix, 'utf8'), /^Version: 3\\.5\\.10-1~deb13u1$/m);
         const checksums = fs.readFileSync(prefix + '.md5sums', 'utf8').trim().split('\\n');
         for (const line of checksums) {
           const [expected, path] = line.trim().split(/\\s+/);
