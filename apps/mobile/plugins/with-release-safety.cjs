@@ -20,6 +20,10 @@ async function copyReleasePolicy(platformProjectRoot) {
       path.join(platformProjectRoot, 'app', name)
     );
   }
+  const notificationDirectory = path.join(platformProjectRoot, 'app/src/release/java/com/masarifi/notifications');
+  await mkdir(notificationDirectory, { recursive: true });
+  await copyFile(path.join(__dirname, 'NotificationLaunchActivity.kt'),
+    path.join(notificationDirectory, 'NotificationLaunchActivity.kt'));
   const releaseDirectory = path.join(
     platformProjectRoot,
     'app',

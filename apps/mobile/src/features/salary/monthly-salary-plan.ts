@@ -175,7 +175,7 @@ export async function readMonthlyPlan(
   const configuredDate = start;
   const expected =
     dates.find((date) => date === configuredDate) ??
-    dates.find((date) => date >= start && date < next);
+    dates.find((date) => date >= start && date < next) ?? configuredDate;
   const receiptId = posted?.id ?? lastReceiptId;
   const linked = !receiptId ? null : receiptData
     ? receiptData.receipts.find(item => item.id === receiptId || item.transactionId === receiptId)?.link
@@ -193,7 +193,7 @@ export async function readMonthlyPlan(
     posted,
     expected,
     ambiguous,
-    received: Boolean(confirmedThisMonth || (posted && !expected)),
+    received: Boolean(confirmedThisMonth),
     projectedNextSalaryDate: next,
     daysRemaining: days,
     income: value(profile.expectedAmountMinor),

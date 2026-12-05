@@ -950,7 +950,7 @@ export function createLiveNotificationService(
       const raw = notificationPageApiSchema.parse(
         await api.listNotifications({
           cursor: input.cursor,
-          type: input.category,
+          type: input.category === 'budget' ? 'planning.budget_category_threshold.v1' : input.category,
           unread: input.unreadOnly,
           limit: input.pageSize
         })

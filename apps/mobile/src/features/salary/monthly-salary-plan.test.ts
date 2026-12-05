@@ -47,6 +47,8 @@ it('plans from saved settings before any receipt and recomputes after an edit wi
   jest.spyOn(planning, 'listSalaryExpectedDates').mockResolvedValue([]);
   const post = jest.spyOn(ledger, 'createTransaction');
   const plan = await readMonthlyPlan(profile, today, zone);
+  expect(plan.expected).toBe('2026-11-27');
+  expect(plan.received).toBe(false);
   expect(plan.projectedNextSalaryDate).toBe('2026-12-27');
   expect(plan.remaining).toMatchObject({ value: { minorUnits: 507399 } });
   expect(plan.suggestedDaily).toMatchObject({ value: { minorUnits: 18792 } });
