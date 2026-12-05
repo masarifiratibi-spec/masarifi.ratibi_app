@@ -78,6 +78,26 @@ it.each(['2026-10-16T22:30:00Z', '2026-10-17T02:30:00Z'])(
   }
 );
 
+it('keeps the selected installment and due date visible at confirmation', async () => {
+  changeLocale('en');
+  const detail = await financialPlanningService.getObligation('obligation-car');
+  const item = detail.schedule.find(entry => entry.sequence === 2);
+  if (!item) throw new Error('Unpaid installment fixture required');
+  const screen = renderWithProviders(
+    <ObligationPaymentScreen obligationId="obligation-car" scheduleItemId={item.id} dueDay={item.dueDate} />
+  );
+  try {
+    const label = new RegExp(`Installment ${item.sequence}.*${item.dueDate}`);
+    await screen.findByText(label);
+    fireEvent.changeText(screen.getByLabelText('Payment amount'), '10');
+    fireEvent.press(screen.getByText('Review payment'));
+    await screen.findByText('Confirm payment');
+    expect(screen.getByText(label)).toBeTruthy();
+  } finally {
+    screen.unmount();
+  }
+});
+
 it('clears the previous failure after retrying the same reviewed payment', async () => {
   changeLocale('en');
   const confirm = jest.spyOn(financialPlanningService, 'confirmObligationPayment')

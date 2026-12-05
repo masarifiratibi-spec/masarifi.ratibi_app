@@ -226,9 +226,10 @@ export function createLiveAccountService({
       } : request,
       method,
       signal: options.signal,
-      headers: options.operationId
-        ? { 'Idempotency-Key': options.operationId }
-        : undefined,
+      headers: {
+        'X-Account-Response-Version': '2',
+        ...(options.operationId ? { 'Idempotency-Key': options.operationId } : {})
+      },
       body: options.body,
       token: identity.token,
       ...(options.emptyValue === undefined

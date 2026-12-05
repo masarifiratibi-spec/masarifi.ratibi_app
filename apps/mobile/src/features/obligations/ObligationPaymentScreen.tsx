@@ -196,6 +196,14 @@ export function ObligationPaymentScreen({
             currentLocale()
           );
 
+  const installmentSummary = selectedInstallment ? (
+    <StyledText>
+      {translateDynamic('planning.obligation.installmentNumber', { count: selectedInstallment.sequence })}
+      {' · '}{selectedInstallment.dueDate}
+      {' · '}{money(selectedInstallment.scheduledMinor - (selectedInstallment.paidMinor ?? 0))}
+    </StyledText>
+  ) : null;
+
   return (
     <PlanningScreen titleKey="planning.obligations.payment" hideHeader>
       {!obligationId ? (
@@ -231,6 +239,7 @@ export function ObligationPaymentScreen({
             onBack={() => router.back()}
           />
           <SurfaceCard style={styles.reviewCard}>
+            {installmentSummary}
             <PaymentDetail
               icon="calendar"
               label={translate('planning.obligation.paymentDate')}
@@ -317,9 +326,7 @@ export function ObligationPaymentScreen({
             description={obligation.data.obligation.title}
             onBack={() => router.back()}
           />
-          {selectedInstallment && (
-            <StyledText>{translateDynamic('planning.obligation.installmentNumber', { count: selectedInstallment.sequence })} · {selectedInstallment.dueDate} · {money(selectedInstallment.scheduledMinor - (selectedInstallment.paidMinor ?? 0))}</StyledText>
-          )}
+          {installmentSummary}
           <FormField
             label={translate('planning.obligation.paymentAmount')}
             onChangeText={setAmount}

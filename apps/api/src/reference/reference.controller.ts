@@ -16,7 +16,7 @@ import {
   Res,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiHeader, ApiOperation } from '@nestjs/swagger';
 import type { Response } from 'express';
 
 import { ClerkAuthGuard, type ClerkPrincipalRequest } from '../identity/clerk-auth.guard';
@@ -129,6 +129,33 @@ export const REFERENCE_ROUTES: readonly Route[] = Object.freeze(
   ),
 );
 
+const accountVersionHeader = 'X-Account-Response-Version';
+const accountResponses = new Set([
+  'listAccounts',
+  'getAccount',
+  'createAccount',
+  'updateAccount',
+  'restoreAccount',
+  'closeAccount',
+]);
+
+function legacyAccount(value: unknown): unknown {
+  if (!value || typeof value !== 'object' || !('reminderLeadDays' in value)) return value;
+  const account = { ...value } as Record<string, unknown>;
+  delete account.reminderLeadDays;
+  return account;
+}
+
+function legacyAccountResponse(operation: string, result: unknown): unknown {
+  if (result && typeof result === 'object') {
+    if (operation === 'listAccounts' && 'items' in result && Array.isArray(result.items))
+      return { ...result, items: result.items.map(legacyAccount) };
+    if (operation === 'createAccount' && 'account' in result)
+      return { ...result, account: legacyAccount(result.account) };
+  }
+  return legacyAccount(result);
+}
+
 @Controller()
 export class ReferenceController {
   constructor(private readonly reference: ReferenceService) {}
@@ -155,6 +182,11 @@ export class ReferenceController {
         response.status(304);
         return undefined;
       }
+    }
+    if (accountResponses.has(operation)) {
+      response.vary(accountVersionHeader);
+      if (request.get(accountVersionHeader) !== '2')
+        return legacyAccountResponse(operation, result);
     }
     return result;
   }
@@ -201,6 +233,13 @@ for (const route of REFERENCE_ROUTES) {
     route.operation,
     descriptor,
   );
+  if (accountResponses.has(route.operation))
+    ApiHeader({
+      name: accountVersionHeader,
+      required: false,
+      enum: ['2'],
+      description: 'Request reminderLeadDays in account responses.',
+    })(ReferenceController.prototype, route.operation, descriptor);
   ApiBearerAuth('ClerkBearer')(ReferenceController.prototype, route.operation, descriptor);
   if (route.permission) {
     adminPermission(route.permission, { recentAuth: route.recentAuth })(

@@ -131,14 +131,6 @@ export function normalizeCategoryPatch(value: unknown): Record<string, unknown> 
   ] as const)
     if (key in input) result[key] = optionalText(input[key], max);
   if ('parentId' in input) result.parentId = optionalUuid(input.parentId);
-  if ('reminderLeadDays' in input) {
-    if (
-      ![0, 3, 5].includes(input.reminderLeadDays as number) ||
-      (input.type && input.type !== 'credit_card')
-    )
-      failure();
-    result.reminderLeadDays = input.reminderLeadDays;
-  }
   if ('sortOrder' in input) result.sortOrder = integer(input.sortOrder, -100000, 100000);
   return result;
 }
@@ -183,9 +175,9 @@ export function normalizeCreateAccount(value: unknown): Record<string, unknown> 
         ? null
         : integer(input.creditLimitMinor, 0, MAX_SAFE);
   if (input.type !== 'credit_card' && credit !== undefined && credit !== null) failure();
-  const reminderLeadDays = input.reminderLeadDays ?? (input.type === 'credit_card' ? 3 : null);
+  const reminderLeadDays = input.reminderLeadDays;
   if (
-    reminderLeadDays !== null &&
+    reminderLeadDays != null &&
     (input.type !== 'credit_card' || ![0, 3, 5].includes(reminderLeadDays as number))
   )
     failure();
@@ -228,7 +220,8 @@ export function normalizeCreateAccount(value: unknown): Record<string, unknown> 
     automaticTrackingEnabled: optionalBoolean(input.automaticTrackingEnabled, true),
     statementDay,
     paymentDueDay,
-    reminderLeadDays,
+    // Omitted fields must retain the pre-upgrade idempotency hash. The database defaults cards.
+    ...(reminderLeadDays !== undefined ? { reminderLeadDays } : {}),
     monthlyInterestRateBasisPoints,
     minimumPaymentMinor,
     openedAt: input.openedAt,

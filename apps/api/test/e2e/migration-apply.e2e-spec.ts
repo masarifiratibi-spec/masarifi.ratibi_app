@@ -645,6 +645,7 @@ describeLiveDatabase('migration application', () => {
       'staging_voice_heartbeat',
       'start_security_provider_outcome',
       'statement_reminder_delivery',
+      'statement_reminder_delivery_at',
       'support_admin_attachment',
       'support_admin_workload',
       'test_ai_prompt_version',
