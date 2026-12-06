@@ -34,6 +34,7 @@ import { NetworkConnectionNotice } from '@/features/shell/NetworkConnectionNotic
 import { AppUpdateNotice } from '@/features/app-update/AppUpdateNotice';
 import { BankSmsNoticeRuntime } from '@/features/tracking/BankSmsNoticeRuntime';
 import { StartupLoading } from '@/design-system/components/feedback/StartupLoading';
+import { useOrphanBackToHome } from '@/features/shell/orphan-back';
 
 recordBenchmarkEvent({ kind: 'startup_boundary', stage: 'module' });
 
@@ -143,6 +144,7 @@ function RoutePrivacyGate({ children }: { children: React.ReactNode }) {
 
 function RootStack() {
   const theme = useTheme();
+  useOrphanBackToHome(usePathname());
 
   return (
     <Stack
