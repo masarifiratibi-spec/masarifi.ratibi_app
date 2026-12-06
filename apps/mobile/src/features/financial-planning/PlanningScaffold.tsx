@@ -11,7 +11,6 @@ import type { CalculationReason } from '@/domain/financial-planning';
 import { translate, type MessageKey } from '@/localization/i18n';
 import { usePreferenceStore } from '@/state/preferences';
 import { useKeyboardAwareScroll } from '@/design-system/useKeyboardAwareScroll';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { useTheme } from '@/state/theme-context';
 
 export function planningReason(reason: CalculationReason): string {
@@ -43,7 +42,6 @@ export function PlanningScreen({
   const rtl = usePreferenceStore((state) => state.direction === 'rtl');
   const keyboard = useKeyboardAwareScroll();
   const theme = useTheme();
-  const insets = React.useContext(SafeAreaInsetsContext);
   const scroll = (
     <ScrollView
       ref={keyboard.scrollRef}
@@ -95,7 +93,7 @@ export function PlanningScreen({
           {
             backgroundColor: theme.colors.surfaces.card,
             borderTopColor: theme.colors.borders.subtle,
-            paddingBottom: Math.max(spacing.md, (insets?.bottom ?? 0) + spacing.sm)
+            paddingBottom: spacing.md
           }
         ]}
       >

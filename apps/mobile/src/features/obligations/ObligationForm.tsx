@@ -606,7 +606,12 @@ function ObligationFormContent({
               <StyledText style={styles.fieldLabel}>
                 {translate('planning.obligation.type')}
               </StyledText>
-              <View style={styles.typeChips}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.typeChips}
+                style={styles.typeScroller}
+              >
                 {obligationTypes.map((value) => {
                   const visual = obligationVisual(value);
                   const selected = type === value;
@@ -655,7 +660,7 @@ function ObligationFormContent({
                     </Pressable>
                   );
                 })}
-              </View>
+              </ScrollView>
             </View>
           </SurfaceCard>
           <SurfaceCard style={styles.section}>
@@ -945,7 +950,7 @@ function ObligationFormContent({
           {
             backgroundColor: theme.colors.surfaces.card,
             borderTopColor: theme.colors.borders.subtle,
-            paddingBottom: Math.max(spacing.md, insets.bottom + spacing.sm)
+            paddingBottom: spacing.md
           }
         ]}
       >
@@ -998,7 +1003,8 @@ const styles = StyleSheet.create({
   section: { gap: spacing.md },
   sectionTitle: { fontWeight: '700' },
   fieldLabel: { fontWeight: '600' },
-  typeChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  typeChips: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg },
+  typeScroller: { marginHorizontal: -spacing.lg },
   typeChip: {
     alignItems: 'center',
     borderRadius: radius.pill,
