@@ -26,7 +26,7 @@ export function isCardRepayment(text: string): boolean;
 export function validateRuleSnapshot(value: unknown): RuleSnapshot;
 export function validateClassification(value: unknown): Omit<Classification, 'providerReference'>;
 /** verifiedAccountCurrency must come from a unique trusted sender/instrument account, never a profile default. */
-export function classifyFinancialMessage(input: {text: string; sender?: string; country?: string | null; timeZone?: string; locale?: string; channel?: string; receivedAt?: number; verifiedAccountCurrency?:string|null}, snapshot?: RuleSnapshot): Classification;
+export function classifyFinancialMessage(input: {text: string; sender?: string; country?: string | null; timeZone?: string; locale?: string; channel?: string; receivedAt?: number; verifiedAccountCurrency?:string|null; sourceLines?: string}, snapshot?: RuleSnapshot): Classification;
 export const defaultSnapshot: RuleSnapshot;
 export const evidenceCorpus: {id:string; evidence:string; sender:string; country:string|null; text:string; expected:Record<string,string|number|null>}[];
 
