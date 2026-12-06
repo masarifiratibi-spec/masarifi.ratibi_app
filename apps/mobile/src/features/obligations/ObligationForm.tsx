@@ -15,7 +15,7 @@ import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { FormField } from '@/design-system/components/forms/FormField';
 import { PickerField } from '@/design-system/components/forms/PickerField';
-import { SwitchRow } from '@/design-system/components/forms/SelectionControls';
+import { RadioCard, SwitchRow } from '@/design-system/components/forms/SelectionControls';
 import { AppSheet } from '@/design-system/components/overlays/AppSheet';
 import { DesignIcon } from '@/design-system/icons';
 import { radius, spacing } from '@/design-system/tokens';
@@ -629,13 +629,18 @@ function ObligationFormContent({
             errorText={fieldError('title')}
           />
           <View style={styles.fieldGroup}>
-            <StyledText>{translate('planning.installment.reminder')}</StyledText>
-            {([['due.before_2d','planning.installment.twoDays'],['due.today','coreFinance.accounts.setup.reminderDue'],[null,'planning.installment.off']] as const).map(([value,label]) => (
-              <Pressable key={label} disabled={disabled} accessibilityRole="radio" accessibilityState={{checked: reminderTiming === value}}
-                style={{minHeight: 44, justifyContent: 'center'}} onPress={() => setReminderTiming(value)}>
-                <StyledText>{reminderTiming === value ? '● ' : '○ '}{translate(label)}</StyledText>
-              </Pressable>
-            ))}
+            <View style={styles.reminderHeading}>
+              <StyledText variant="subtitle">{translate('planning.installment.reminder')}</StyledText>
+              <StyledText variant="caption" style={{ color: theme.colors.content.secondary }}>
+                {translate('planning.installment.reminderHelp')}
+              </StyledText>
+            </View>
+            <View accessibilityRole="radiogroup" style={styles.reminderOptions}>
+              {([['due.before_2d','planning.installment.twoDays'],['due.today','coreFinance.accounts.setup.reminderDue'],[null,'planning.installment.off']] as const).map(([value,label]) => (
+                <RadioCard key={label} indicator disabled={disabled} selected={reminderTiming === value}
+                  label={translate(label)} onPress={() => setReminderTiming(value)} />
+              ))}
+            </View>
           </View>
           <View style={styles.fieldGroup}>
             <StyledText>
@@ -956,6 +961,8 @@ function ObligationFormContent({
 }
 
 const styles = StyleSheet.create({
+  reminderHeading: { gap: 2 },
+  reminderOptions: { gap: spacing.sm },
   page: { flex: 1 },
   scroll: { paddingBottom: spacing.xxl },
   header: { gap: spacing.sm, padding: spacing.lg, paddingBottom: spacing.xl },

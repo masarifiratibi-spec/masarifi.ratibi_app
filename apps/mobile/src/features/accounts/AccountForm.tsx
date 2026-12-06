@@ -12,7 +12,8 @@ import {
 import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 
-import { layoutDirectionStyle } from '@/design-system/direction';
+import { layoutDirectionStyle, leadingTextStyle } from '@/design-system/direction';
+import { RadioCard } from '@/design-system/components/forms/SelectionControls';
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { StateView } from '@/design-system/components/feedback/StateView';
@@ -560,15 +561,25 @@ export function AccountForm({
                 keyboardType="number-pad"
                 errorText={errorField === 'paymentDueDay' ? error : undefined}
               />
-              <StyledText variant="subtitle">{t('coreFinance.accounts.setup.reminderTiming')}</StyledText>
-              {([5, 3, 0] as const).map((days) => (
-                <Pressable key={days} accessibilityRole="radio"
-                  accessibilityState={{ checked: reminderLeadDays === days }}
-                  style={{ minHeight: 48, justifyContent: 'center' }}
-                  onPress={() => setReminderLeadDays(days)}>
-                  <StyledText>{reminderLeadDays === days ? '● ' : '○ '}{t(days === 5 ? 'coreFinance.accounts.setup.reminderFive' : days === 3 ? 'coreFinance.accounts.setup.reminderThree' : 'coreFinance.accounts.setup.reminderDue')}</StyledText>
-                </Pressable>
-              ))}
+              <View style={styles.reminderGroup}>
+                <View style={styles.reminderHeading}>
+                  <StyledText variant="subtitle" style={leadingTextStyle(direction)}>{t('coreFinance.accounts.setup.reminderTiming')}</StyledText>
+                  <StyledText variant="caption" style={[leadingTextStyle(direction), { color: theme.colors.content.secondary }]}>
+                    {t('coreFinance.accounts.setup.reminderHelp')}
+                  </StyledText>
+                </View>
+                <View accessibilityRole="radiogroup" style={styles.reminderOptions}>
+                  {([5, 3, 0] as const).map((days) => (
+                    <RadioCard
+                      key={days}
+                      indicator
+                      selected={reminderLeadDays === days}
+                      label={t(days === 5 ? 'coreFinance.accounts.setup.reminderFive' : days === 3 ? 'coreFinance.accounts.setup.reminderThree' : 'coreFinance.accounts.setup.reminderDue')}
+                      onPress={() => setReminderLeadDays(days)}
+                    />
+                  ))}
+                </View>
+              </View>
               {directCardCreation ? (
                 <Pressable
                   accessibilityRole="button"
@@ -693,6 +704,9 @@ export function AccountForm({
 }
 
 const styles = StyleSheet.create({
+  reminderGroup: { gap: spacing.sm, marginTop: spacing.xs },
+  reminderHeading: { gap: 2 },
+  reminderOptions: { gap: spacing.sm },
   physicalLtr: {
     ...layoutDirectionStyle('ltr'),
     display: 'flex',

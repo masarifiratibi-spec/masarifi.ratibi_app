@@ -12,7 +12,7 @@ import { PickerField } from '@/design-system/components/forms/PickerField';
 import { AppSheet } from '@/design-system/components/overlays/AppSheet';
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
 import { DesignIcon } from '@/design-system/icons';
-import { spacing } from '@/design-system/tokens';
+import { radius, spacing } from '@/design-system/tokens';
 import { safeMinorSum, type Account } from '@/domain/core-finance';
 import {
   localDateInTimeZone,
@@ -226,13 +226,49 @@ function PaymentForm({
     });
   };
 
+  const installmentLabel = selectedInstallment
+    ? translateDynamic('planning.obligation.installmentNumber', { count: selectedInstallment.sequence })
+    : '';
+  const installmentDue = selectedInstallment
+    ? formatDate(Date.parse(selectedInstallment.dueDate), currentLocale(), 'UTC')
+    : '';
+  const installmentRemaining = selectedInstallment
+    ? money(selectedInstallment.scheduledMinor - (selectedInstallment.paidMinor ?? 0))
+    : '';
   const installmentSummary = selectedInstallment ? (
-    <StyledText>
-      {translateDynamic('planning.obligation.installmentNumber', { count: selectedInstallment.sequence })}
-      {' · '}{formatDate(Date.parse(selectedInstallment.dueDate), currentLocale(), 'UTC')}
-      {' · '}{money(selectedInstallment.scheduledMinor - (selectedInstallment.paidMinor ?? 0))}
-    </StyledText>
+    <View
+      accessible
+      accessibilityLabel={`${installmentLabel} · ${installmentDue} · ${installmentRemaining}`}
+      style={styles.summaryRows}
+    >
+      <PaymentDetail icon="obligation" label={translate('planning.obligation.installmentRow')} value={installmentLabel} />
+      <PaymentDetail icon="calendar" label={translate('coreFinance.accounts.statement.dueDate')} value={installmentDue} />
+      <PaymentDetail icon="wallet" label={translate('planning.obligation.installmentRemaining')} value={installmentRemaining} />
+    </View>
   ) : null;
+  const statusMessage = (tone: 'success' | 'danger', message: string) => (
+    <View
+      style={[
+        styles.status,
+        {
+          backgroundColor: tone === 'success' ? theme.colors.iconBadges.success.background : theme.colors.financial.expenseSurface
+        }
+      ]}
+    >
+      <DesignIcon
+        name={tone === 'success' ? 'checkCircle' : 'warning'}
+        size="sm"
+        color={tone === 'success' ? theme.colors.status.success : theme.colors.financial.expense}
+        decorative
+      />
+      <StyledText
+        accessibilityRole="alert"
+        style={[styles.statusText, { color: tone === 'success' ? theme.colors.status.success : theme.colors.financial.expense }]}
+      >
+        {message}
+      </StyledText>
+    </View>
+  );
 
   return (
     <PlanningScreen titleKey="planning.obligations.payment" hideHeader>
@@ -243,20 +279,35 @@ function PaymentForm({
       ) : pending.isError ? (
         <PlanningState state="error" onRetry={() => void pending.refetch()} />
       ) : pending.data ? (
-        <SurfaceCard style={styles.reviewCard}>
-          <StyledText variant="subtitle">{translate('planning.obligation.pendingConfirmation')}</StyledText>
-          <PaymentDetail icon="calendar" label={translate('planning.obligation.paymentDate')}
-            value={formatDate(Date.parse(pending.data.paidDate), currentLocale(), 'UTC')} />
-          {pending.data.dueDay ? (
-            <PaymentDetail icon="calendar" label={translate('coreFinance.accounts.statement.dueDate')}
-              value={formatDate(Date.parse(pending.data.dueDay), currentLocale(), 'UTC')} />
-          ) : null}
-          <StyledText>{hideBalances && !revealed ? translate('planning.state.hidden')
-            : formatMinorAmount(pending.data.preview.amountMinor, pending.data.currencyCode, currentLocale())}</StyledText>
+        <>
+          <View style={[styles.notice, { borderColor: theme.colors.status.info, backgroundColor: theme.colors.surfaces.card }]}>
+            <DesignIcon name="info" color={theme.colors.status.info} decorative />
+            <View style={styles.detailCopy}>
+              <StyledText variant="subtitle" accessibilityRole="header">{translate('planning.obligation.pendingConfirmation')}</StyledText>
+              <StyledText variant="caption" style={{ color: theme.colors.content.secondary }}>
+                {translate('planning.obligation.pendingConfirmationHelp')}
+              </StyledText>
+            </View>
+          </View>
+          <SurfaceCard style={styles.reviewCard}>
+            <View style={styles.amountBlock}>
+              <StyledText variant="amount" style={styles.amount}>
+                {hideBalances && !revealed ? translate('planning.state.hidden')
+                  : formatMinorAmount(pending.data.preview.amountMinor, pending.data.currencyCode, currentLocale())}
+              </StyledText>
+            </View>
+            <View style={[styles.separator, { backgroundColor: theme.colors.border }]} />
+            <PaymentDetail icon="calendar" label={translate('planning.obligation.paymentDate')}
+              value={formatDate(Date.parse(pending.data.paidDate), currentLocale(), 'UTC')} />
+            {pending.data.dueDay ? (
+              <PaymentDetail icon="calendar" label={translate('coreFinance.accounts.statement.dueDate')}
+                value={formatDate(Date.parse(pending.data.dueDay), currentLocale(), 'UTC')} />
+            ) : null}
+          </SurfaceCard>
+          {saved ? statusMessage('success', translate('planning.state.saved')) : error ? statusMessage('danger', error) : null}
           <ActionButton label={translate('planning.obligation.confirmPayment')} onPress={confirmPayment}
             loading={confirm.isPending} disabled={saved} />
-          {saved || error ? <StyledText accessibilityRole="alert">{saved ? translate('planning.state.saved') : error}</StyledText> : null}
-        </SurfaceCard>
+        </>
       ) : obligation.isLoading ||
         accounts.isLoading ||
         balances.isLoading ||
@@ -289,18 +340,15 @@ function PaymentForm({
           />
           <SurfaceCard style={styles.reviewCard}>
             {installmentSummary}
+            {installmentSummary ? (
+              <View style={[styles.separator, { backgroundColor: theme.colors.border }]} />
+            ) : null}
             <PaymentDetail
               icon="calendar"
               label={translate('planning.obligation.paymentDate')}
               value={formatDate(
                 Date.parse(paidDate), currentLocale(), 'UTC'
               )}
-            />
-            <View
-              style={[
-                styles.separator,
-                { backgroundColor: theme.colors.border }
-              ]}
             />
             <PaymentDetail
               icon="wallet"
@@ -316,23 +364,24 @@ function PaymentForm({
               ]}
             />
             <View style={styles.balanceTransition}>
-              <PaymentDetail
-                icon="salary"
-                label={translate('planning.obligation.balanceBefore')}
-                value={money(previewBalanceBefore)}
-              />
-              <DesignIcon
-                name="chevronDown"
-                decorative
-                color={theme.colors.primary}
-              />
-              <PaymentDetail
-                icon="salary"
-                label={translate('planning.obligation.balanceAfter')}
-                value={money(previewAfter)}
-              />
+              <View style={styles.balanceCell}>
+                <StyledText variant="caption" style={{ color: theme.colors.content.secondary }}>
+                  {translate('planning.obligation.balanceBefore')}
+                </StyledText>
+                <StyledText variant="subtitle" style={styles.balanceValue}>{money(previewBalanceBefore)}</StyledText>
+              </View>
+              <View style={styles.balanceCell}>
+                <StyledText variant="caption" style={{ color: theme.colors.content.secondary }}>
+                  {translate('planning.obligation.balanceAfter')}
+                </StyledText>
+                <StyledText variant="subtitle" style={[styles.balanceValue, { color: theme.colors.primary }]}>
+                  {money(previewAfter)}
+                </StyledText>
+              </View>
             </View>
           </SurfaceCard>
+          {saved ? statusMessage('success', translate('planning.state.saved')) : null}
+          {error ? statusMessage('danger', error) : null}
           <ActionButton
             label={translate('planning.obligation.confirmPayment')}
             loading={confirm.isPending}
@@ -348,14 +397,6 @@ function PaymentForm({
             }}
             variant="quiet"
           />
-          {saved ? (
-            <StyledText accessibilityRole="alert">
-              {translate('planning.state.saved')}
-            </StyledText>
-          ) : null}
-          {error ? (
-            <StyledText accessibilityRole="alert">{error}</StyledText>
-          ) : null}
         </>
       ) : (
         <>
@@ -365,7 +406,9 @@ function PaymentForm({
             description={obligation.data.obligation.title}
             onBack={() => router.back()}
           />
-          {installmentSummary}
+          {installmentSummary ? (
+            <SurfaceCard style={styles.reviewCard}>{installmentSummary}</SurfaceCard>
+          ) : null}
           <FormField
             label={translate('planning.obligation.paymentAmount')}
             onChangeText={setAmount}
@@ -422,7 +465,7 @@ function PaymentDetail({
   label,
   value
 }: {
-  icon: 'calendar' | 'wallet' | 'salary';
+  icon: 'calendar' | 'wallet' | 'salary' | 'obligation';
   label: string;
   value: string;
 }) {
@@ -431,7 +474,7 @@ function PaymentDetail({
     <View style={styles.detailRow}>
       <DesignIcon name={icon} decorative color={theme.colors.primary} />
       <View style={styles.detailCopy}>
-        <StyledText variant="caption">{label}</StyledText>
+        <StyledText variant="caption" style={{ color: theme.colors.content.secondary }}>{label}</StyledText>
         <StyledText variant="subtitle">{value}</StyledText>
       </View>
     </View>
@@ -441,7 +484,15 @@ function PaymentDetail({
 const styles = StyleSheet.create({
   reviewCard: { gap: spacing.md },
   separator: { height: 1 },
-  balanceTransition: { gap: spacing.sm },
+  balanceTransition: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
+  balanceCell: { flexGrow: 1, flexBasis: 130, gap: 2 },
+  balanceValue: { fontVariant: ['tabular-nums'] },
+  summaryRows: { gap: spacing.md },
+  notice: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, borderWidth: 1, borderRadius: radius.sm, padding: spacing.md },
+  amountBlock: { gap: spacing.xs },
+  amount: { fontSize: 32, lineHeight: 40, fontWeight: '700' },
+  status: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderRadius: 14, paddingVertical: spacing.sm + 2, paddingHorizontal: spacing.md },
+  statusText: { flexShrink: 1, fontWeight: '600' },
   detailRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.md },
   detailCopy: { flex: 1, gap: spacing.xs }
 });
