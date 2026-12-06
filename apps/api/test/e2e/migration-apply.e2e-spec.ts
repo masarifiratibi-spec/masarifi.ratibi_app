@@ -371,6 +371,7 @@ describeLiveDatabase('migration application', () => {
       'financial_export_scope',
       'financial_notification_type',
       'financial_reminder_already_delivered',
+      'financial_reminder_inbox_visible',
       'financial_reset_active',
       'financial_reset_ledger_delete',
       'financial_reset_receipt',

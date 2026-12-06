@@ -29,6 +29,7 @@ export type Theme = 'light' | 'dark' | 'system';
 export type Calendar = 'gregorian' | 'hijri';
 export type PrivacySettings = Partial<{
   hideBalances: boolean;
+  hideAmountsOnLockScreen: boolean;
   reducedMotion: boolean;
   trackingPersonalization: boolean;
   assistantPersonalization: boolean;
@@ -90,6 +91,11 @@ export class PrivacySettingsDto implements PrivacySettings {
   @IsOptional()
   @IsBoolean()
   hideBalances?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  hideAmountsOnLockScreen?: boolean;
 
   @ApiPropertyOptional()
   @IsOptional()

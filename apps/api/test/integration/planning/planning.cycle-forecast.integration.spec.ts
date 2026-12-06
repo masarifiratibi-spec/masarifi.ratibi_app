@@ -385,7 +385,8 @@ describeLiveDatabase('salary cycle forecast through the owner planning summary',
         [owner, eventType],
       );
       expect(result.rowCount).toBe(1);
-      eventId = result.rows[0]!.id;
+      if (!result.rows[0]) throw new Error('DAILY_LIMIT_EVENT_MISSING');
+      eventId = result.rows[0].id;
       await client.query("update public.profiles set locale='en' where id=$1", [owner]);
       await client.query(
         `insert into public.user_preferences(user_id,privacy_settings) values($1,'{"hideBalances":false}')
@@ -407,12 +408,13 @@ describeLiveDatabase('salary cycle forecast through the owner planning summary',
       operation: 'getNotificationPreferences',
       requestId: 'test',
     });
-    expect(prefs).toMatchObject({
-      items: expect.arrayContaining([
-        expect.objectContaining({ eventType, channel: 'push', enabled: false }),
-        expect.objectContaining({ eventType, channel: 'in_app', enabled: true }),
-      ]),
-    });
+    const matrix = prefs as { items: unknown[] };
+    expect(matrix.items).toContainEqual(
+      expect.objectContaining({ eventType, channel: 'push', enabled: false }),
+    );
+    expect(matrix.items).toContainEqual(
+      expect.objectContaining({ eventType, channel: 'in_app', enabled: true }),
+    );
     const detail = () =>
       engagement.execute(principal, {
         operation: 'getNotification',
@@ -437,6 +439,16 @@ describeLiveDatabase('salary cycle forecast through the owner planning summary',
         [owner, eventType],
       );
     });
+    await expect(engagement.dailySalaryLimitDelivery(eventId, owner)).resolves.toMatchObject({
+      eligible: true,
+      body: null,
+    });
+    await write(async (client) => {
+      await client.query(
+        `update public.user_preferences set privacy_settings=privacy_settings || '{"hideAmountsOnLockScreen":false}' where user_id=$1`,
+        [owner],
+      );
+    });
     const arabic = 'صرفت اليوم 180.00 SAR، وحدك 100.00 SAR. تجاوزت الحد بمقدار 80.00 SAR.';
     await expect(engagement.dailySalaryLimitDelivery(eventId, owner)).resolves.toMatchObject({
       eligible: true,
@@ -445,7 +457,7 @@ describeLiveDatabase('salary cycle forecast through the owner planning summary',
     await expect(detail()).resolves.toMatchObject({ body: arabic });
     await write(async (client) => {
       await client.query(
-        `update public.user_preferences set privacy_settings='{"hideBalances":true}' where user_id=$1`,
+        `update public.user_preferences set privacy_settings=privacy_settings || '{"hideBalances":true}' where user_id=$1`,
         [owner],
       );
     });

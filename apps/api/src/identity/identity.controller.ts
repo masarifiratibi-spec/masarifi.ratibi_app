@@ -66,13 +66,15 @@ function projectPreferences(
     theme: preferences.theme,
     calendar: preferences.calendar,
     weekStart: preferences.weekStart,
-    privacySettings: preferences.privacySettings,
+    privacySettings: { ...preferences.privacySettings },
     version: preferences.version,
     currencySelectionRequired: preferences.currencySelectionRequired,
   };
   // Older mobile releases strictly reject unknown preference response fields.
   if (!request.headers.accept?.includes('currency-onboarding=1'))
     delete preferencesProjection.currencySelectionRequired;
+  if (!request.headers.accept?.includes('notification-amount-privacy=1'))
+    delete preferencesProjection.privacySettings.hideAmountsOnLockScreen;
   return preferencesProjection;
 }
 

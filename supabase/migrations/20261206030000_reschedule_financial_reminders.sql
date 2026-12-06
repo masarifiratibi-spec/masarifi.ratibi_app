@@ -29,6 +29,31 @@ $$;
 revoke all on function private.financial_reminder_already_delivered(private.outbox_events,text)
  from public,anon,authenticated,service_role,masarifi_api,masarifi_worker;
 
+-- The inbox lists materialized events. Keep its list and unread badge in sync
+-- with supersession while retaining direct links to an older statement.
+create function private.financial_reminder_inbox_visible(event_id uuid)
+returns boolean language sql stable security definer set search_path='' as $$
+ select exists(
+   select 1 from public.notification_events n join private.outbox_events o on o.id=n.source_event_id
+   left join private.notification_deliveries d on d.event_id=n.id and d.user_id=n.user_id and d.channel='in_app'
+   where n.id=$1 and n.user_id=public.current_clerk_user_id()
+     and o.event_type=n.type and o.payload->>'userId'=n.user_id
+     and d.status is distinct from 'suppressed'
+     and (d.status='delivered' or (
+       not private.financial_reminder_already_delivered(o,'in_app')
+       and not exists(
+         select from private.outbox_events newer
+         where newer.event_type=o.event_type and newer.aggregate_id=o.aggregate_id
+           and newer.payload->>'userId'=n.user_id
+           and newer.payload->>'scheduledDay'>coalesce(o.payload->>'scheduledDay','')
+           and case o.event_type when 'account.credit_card_payment_due'
+             then newer.payload->>'closingDate'=o.payload->>'closingDate'
+             else (newer.payload->>'dueAt')::timestamptz=(o.payload->>'dueAt')::timestamptz end))))
+$$;
+revoke all on function private.financial_reminder_inbox_visible(uuid)
+ from public,anon,authenticated,service_role,masarifi_worker;
+grant execute on function private.financial_reminder_inbox_visible(uuid) to masarifi_api;
+
 create or replace function private.enqueue_credit_card_due_reminders(
   p_due_date date,
   p_limit integer
@@ -114,7 +139,7 @@ returns table(eligible boolean,body text) language sql stable security invoker s
    and (check_at at time zone p.timezone)::date=greatest(s.closing_date::date+1,
      s.due_date::date-coalesce(a.reminder_lead_days,0))
    and coalesce(pref.enabled,delivery_channel in ('push','in_app')),
-   case when delivery_channel='in_app' or settings.privacy_settings->'hideBalances'='false'::jsonb then
+   case when delivery_channel='in_app' or (settings.privacy_settings->'hideBalances'='false'::jsonb and settings.privacy_settings->'hideAmountsOnLockScreen'='false'::jsonb) then
      case when p.locale='en' then 'Statement payment due: ' else 'المتبقي لسداد الكشف: ' end
        ||round(s.remaining_due::numeric/power(10::numeric,c.minor_unit),c.minor_unit)::text||' '||s.currency else case when p.locale='en' then 'Review your card statement payment.' else 'راجع المبلغ المتبقي لسداد كشف بطاقتك.' end end
  from public.notification_events n join private.outbox_events o on o.id=n.source_event_id
@@ -147,7 +172,7 @@ returns table(eligible boolean,body text) language sql stable security definer s
    and coalesce(e.payload->>'scheduledDay',(((e.payload->>'expiresAt')::timestamptz at time zone c.timezone)::date-1)::text)=(c.due_day-c.lead_days)::text
    and not private.financial_reminder_already_delivered(e,delivery_channel)
    and coalesce(pref.enabled,delivery_channel in ('push','in_app')),
-   case when delivery_channel='in_app' or settings.privacy_settings->'hideBalances'='false'::jsonb then
+   case when delivery_channel='in_app' or (settings.privacy_settings->'hideBalances'='false'::jsonb and settings.privacy_settings->'hideAmountsOnLockScreen'='false'::jsonb) then
      case when c.locale='en' then 'Installment due ' else 'قسط مستحق ' end ||c.due_day::text||' · '||
      round(c.remaining_minor::numeric/power(10::numeric,cu.minor_unit),cu.minor_unit)::text||' '||cu.code end
  from public.notification_events n join private.outbox_events e on e.id=n.source_event_id

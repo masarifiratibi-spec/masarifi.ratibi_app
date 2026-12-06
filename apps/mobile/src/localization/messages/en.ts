@@ -2579,6 +2579,9 @@ const en = {
   'assistantNotifications.mixedDirection.example':
     'Review \u2068SAR 25.00\u2069 before continuing.',
   'notifications.center.unreadLabel': 'Unread notifications',
+  'notifications.privacy.showAmounts': 'Show amounts on the lock screen',
+  'notifications.privacy.showAmountsDescription': 'Include monetary amounts in push notifications when balances are visible.',
+  'notifications.privacy.syncError': 'Could not confirm notification privacy settings.',
   'notifications.fallback.title': 'Financial update',
   'notifications.fallback.body':
     'Open Masarifi & Ratibi to review the latest update.',

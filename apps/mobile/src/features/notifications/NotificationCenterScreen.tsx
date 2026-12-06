@@ -14,6 +14,7 @@ import { SensitiveValue } from '@/design-system/components/SensitiveValue';
 import { StatusBadge } from '@/design-system/components/StatusBadge';
 import { StateView } from '@/design-system/components/feedback/StateView';
 import { ConfirmationDialog } from '@/design-system/components/overlays/ConfirmationDialog';
+import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 import { translateDynamic, translateDynamicOr } from '@/localization/i18n';
 import { StyledText } from '@/components/StyledText';
@@ -253,6 +254,7 @@ function NotificationRow({
   onDelete: () => void;
 }) {
   const theme = useTheme();
+  const hideFigures = usePreferenceStore(state => !state.hydrated || state.hideBalances);
   const amount = Object.values(item.messageValues).find(
     (value) => typeof value === 'string' && /\d/.test(value)
   );
@@ -260,21 +262,19 @@ function NotificationRow({
     (action) => action.expiresAt !== null && action.expiresAt <= Date.now()
   );
   const canOpen = Boolean(routeForNotification(item));
-  const title = translateDynamicOr(
-    item.titleKey,
-    'notifications.fallback.title',
-    item.messageValues
-  );
+  // Live and cached wire records can contain complete localized sentences, with no messageValues.
+  const copy = (key: string, fallback: string) => {
+    const content = translateDynamicOr(key, fallback, item.messageValues);
+    return hideFigures && /[0-9٠-٩۰-۹]/u.test(content) ? t(fallback) : content;
+  };
+  const title = copy(item.titleKey, 'notifications.fallback.title');
+  const body = copy(item.bodyKey, 'notifications.fallback.body');
 
   return (
     <View style={[styles.card, { borderColor: theme.colors.border }]}>
       <StyledText variant="subtitle">{title}</StyledText>
       <StyledText style={{ color: theme.colors.textSecondary }}>
-        {translateDynamicOr(
-          item.bodyKey,
-          'notifications.fallback.body',
-          item.messageValues
-        )}
+        {body}
       </StyledText>
       <View style={styles.badgeRow}>
         {item.syncStatus === 'pending' ? (
@@ -296,7 +296,7 @@ function NotificationRow({
           />
         ) : null}
       </View>
-      {typeof amount === 'string' ? (
+      {!hideFigures && typeof amount === 'string' ? (
         <SensitiveValue
           value={amount}
           revealed={revealed}

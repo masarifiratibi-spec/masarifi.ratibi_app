@@ -22,6 +22,7 @@ import {
   getLiveClerkToken,
   leaveExpiredReportQaSession,
   createLiveAuthService,
+  createNotificationAmountPrivacyClient,
   createLiveIdentityService,
   registerLiveClerkBridge
 } from './auth-service';
@@ -1349,6 +1350,70 @@ describe('live profile setup', () => {
     privacySettings: {},
     version: 3
   };
+  test('merges amount privacy after a concurrent unrelated preference change', async () => {
+    const current = {
+      ...preferences,
+      defaultCurrency: 'SAR',
+      currencySelectionRequired: false,
+      privacySettings: { hideBalances: false, trackingPersonalization: true }
+    };
+    const latest = { ...current, language: 'en', version: 4 };
+    const request = jest
+      .fn()
+      .mockResolvedValueOnce(current)
+      .mockRejectedValueOnce(new HttpError('conflict', 409))
+      .mockResolvedValueOnce(latest)
+      .mockResolvedValueOnce({
+        ...latest,
+        privacySettings: {
+          ...latest.privacySettings,
+          hideAmountsOnLockScreen: false
+        },
+        version: 5
+      });
+    const client = createNotificationAmountPrivacyClient('owner', request);
+    await expect(
+      client.update({ hideAmountsOnLockScreen: false }, 'privacy-change-123')
+    ).resolves.toEqual({
+      hideBalances: false,
+      hideAmountsOnLockScreen: false
+    });
+    expect(request.mock.calls[3][1].body).toEqual({
+      defaultCurrency: 'SAR',
+      language: 'en',
+      theme: 'system',
+      calendar: 'gregorian',
+      weekStart: 6,
+      privacySettings: {
+        hideBalances: false,
+        trackingPersonalization: true,
+        hideAmountsOnLockScreen: false
+      },
+      expectedVersion: 4
+    });
+    expect(request.mock.calls[0][1].headers.Accept).toContain(
+      'notification-amount-privacy=1'
+    );
+  });
+  test('preserves a concurrent explicit hide and fails the pending opt-in', async () => {
+    const request = jest
+      .fn()
+      .mockResolvedValueOnce(preferences)
+      .mockRejectedValueOnce(new HttpError('conflict', 409))
+      .mockResolvedValueOnce({
+        ...preferences,
+        version: 4,
+        privacySettings: { hideBalances: true }
+      });
+    const client = createNotificationAmountPrivacyClient('owner', request);
+    await expect(
+      client.update(
+        { hideBalances: false, hideAmountsOnLockScreen: false },
+        'privacy-change-123'
+      )
+    ).rejects.toMatchObject({ status: 409 });
+    expect(request).toHaveBeenCalledTimes(3);
+  });
   const onboarding = {
     step: 'welcome' as const,
     completedSteps: [] as string[],

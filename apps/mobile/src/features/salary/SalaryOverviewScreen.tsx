@@ -1,3 +1,4 @@
+import { useNotificationAmountPrivacy } from '@/features/security/use-notification-amount-privacy';
 import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
 import { StyledText } from '@/components/StyledText';
 import { hasReadableSnapshot } from '@/services/read-snapshot';
@@ -155,7 +156,7 @@ export function SalaryOverviewScreen({ details = false }: { details?: boolean } 
   });
   const hideBalances = usePreferenceStore((state) => state.hideBalances);
   const { revealed, reveal, reset } = useSensitiveVisibility();
-  const toggleHideBalances = usePreferenceStore((state) => state.toggleHideBalances);
+  const privacy = useNotificationAmountPrivacy();
   const theme = useTheme();
   const storedDirection = usePreferenceStore((state) => state.direction);
   const locale = currentLocale();
@@ -295,12 +296,18 @@ export function SalaryOverviewScreen({ details = false }: { details?: boolean } 
                 accessibilityRole="button"
                 accessibilityLabel={hidden ? overviewCopy[locale].showBalances : translate('a11y.hideBalances')}
                 style={styles.topControl}
-                onPress={hidden ? reveal : hideBalances ? reset : toggleHideBalances}
+                onPress={hidden ? reveal : hideBalances ? reset : () => privacy.setBalancesHidden(true)}
               >
                 <DesignIcon name={hidden ? 'eyeSlash' : 'eye'} decorative />
               </Pressable>
             </View>
           ) : null}
+      {privacy.mutation.isError ? (
+        <>
+          <StyledText accessibilityRole="alert">{translate('notifications.privacy.syncError')}</StyledText>
+          <ActionButton variant="quiet" label={translate('planning.action.retry')} onPress={() => privacy.setBalancesHidden(true)} />
+        </>
+      ) : null}
       {readFailed ? (
         <PlanningState state="error" onRetry={retryRead} />
       ) : offlineWithoutProfile ? (

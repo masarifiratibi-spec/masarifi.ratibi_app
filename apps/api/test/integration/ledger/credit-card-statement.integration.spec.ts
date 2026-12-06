@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { LedgerRepository } from '../../../src/ledger/ledger.repository';
-import { createLivePool, describeLiveDatabase } from '../../live-database';
+import { createLivePool, describeLiveDatabase, fixtureOwnerQuery } from '../../live-database';
 
 const now = new Date('2026-09-08T09:00:00.000Z');
 const beforeCutoff = '2026-09-05T20:59:59.999Z';
@@ -164,6 +164,23 @@ describeLiveDatabase('credit card statement', () => {
     );
     expect((await eligibility('push')).rows.map((r) => r.eligible)).toEqual([false, false]);
     expect((await eligibility('in_app')).rows.map((r) => r.eligible)).toEqual([false, true]);
+    const visible = async (userId: string) =>
+      (
+        await fixtureOwnerQuery<{ visible: boolean }>(
+          pool,
+          userId,
+          'select private.financial_reminder_inbox_visible(id) as visible from unnest($1::uuid[]) with ordinality n(id,seq) order by seq',
+          [notifications.rows.map((row) => row.id)],
+        )
+      ).rows.map((row) => row.visible);
+    expect(await visible(owner.userId)).toEqual([false, true]);
+    expect(await visible(other.userId)).toEqual([false, false]);
+    await pool.query(
+      `insert into private.notification_deliveries(event_id,user_id,channel,provider,status,delivered_at)
+       values($1,$2,'in_app','database','delivered',now())`,
+      [notifications.rows[0]?.id, owner.userId],
+    );
+    expect(await visible(owner.userId)).toEqual([true, false]);
   });
 
   it.each([
@@ -321,6 +338,23 @@ describeLiveDatabase('credit card statement', () => {
     ).rejects.toMatchObject({ status: 400 });
     await expect(
       repository.listTransactions(other, { ...filters, from: cutoff }),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('keeps unissued historical closing dates unavailable regardless of the requested ledger horizon', async () => {
+    const id = randomUUID();
+    await pool.query(
+      `insert into public.accounts(id,user_id,name,type,currency_code,created_at,statement_day,payment_due_day)
+       values($1,$2,'Unissued period','credit_card','SAR','2010-01-01',5,28)`,
+      [id, owner.userId],
+    );
+    await expect(
+      repository.listTransactions(owner, {
+        accountId: id,
+        closingDate: '2012-10-05',
+        from: '2012-09-05T21:00:00.000Z',
+        asOf: '2012-10-06T12:00:00.000Z',
+      }),
     ).rejects.toMatchObject({ status: 404 });
   });
 

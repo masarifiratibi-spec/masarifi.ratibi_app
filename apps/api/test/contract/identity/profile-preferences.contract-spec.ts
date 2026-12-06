@@ -92,6 +92,22 @@ describe('profile and preferences HTTP contract', () => {
 
   afterAll(async () => app.close());
 
+  it('returns the new lock-screen privacy key only to clients requesting it', async () => {
+    const stored = {
+      ...preferences,
+      privacySettings: { hideBalances: false, hideAmountsOnLockScreen: false },
+    };
+    repository.getPreferences.mockResolvedValueOnce(stored).mockResolvedValueOnce(stored);
+    const http = request(app.getHttpServer() as Parameters<typeof request>[0]);
+    const prior = await http.get('/api/v1/me/preferences').expect(200);
+    expect(prior.body).toEqual({ ...preferences, privacySettings: { hideBalances: false } });
+    const current = await http
+      .get('/api/v1/me/preferences')
+      .set('Accept', 'application/json; notification-amount-privacy=1')
+      .expect(200);
+    expect(current.body).toEqual(stored);
+  });
+
   it('stores a decoded JPEG without its original metadata and clears the owner photo', async () => {
     const http = request(app.getHttpServer() as Parameters<typeof request>[0]);
     const source = await sharp({

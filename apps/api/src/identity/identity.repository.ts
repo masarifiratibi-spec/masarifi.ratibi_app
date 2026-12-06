@@ -772,7 +772,9 @@ export class IdentityRepository {
              theme = excluded.theme,
              calendar = excluded.calendar,
              week_start = excluded.week_start,
-             privacy_settings = excluded.privacy_settings
+             privacy_settings = case when user_preferences.privacy_settings ? 'hideAmountsOnLockScreen'
+               then jsonb_build_object('hideAmountsOnLockScreen', user_preferences.privacy_settings->'hideAmountsOnLockScreen')
+               else '{}'::jsonb end || excluded.privacy_settings
          where user_preferences.version = $8
          returning default_currency,
            ((currency_selected or exists(select 1 from public.accounts a

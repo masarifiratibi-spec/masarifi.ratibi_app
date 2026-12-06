@@ -581,8 +581,8 @@ export class LedgerRepository {
             cutoff: Date;
             next_cutoff: Date;
           }>(
-            'select period_start,cutoff,next_cutoff from private.card_statement_period($1,$2,least($3::timestamptz,now()),$4)',
-            [principal.userId, query.accountId, query.asOf, query.closingDate],
+            'select period_start,cutoff,next_cutoff from private.card_statement_period($1,$2,now(),$3)',
+            [principal.userId, query.accountId, query.closingDate],
           );
           const bounds = period.rows[0];
           if (!bounds) throw domainError('NOT_FOUND', 404);

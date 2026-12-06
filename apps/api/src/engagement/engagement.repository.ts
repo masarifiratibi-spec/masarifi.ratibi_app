@@ -981,10 +981,12 @@ export class EngagementRepository {
         return { ...cursorPage(rows.rows, limit), totalItems: count.rows[0]?.count ?? 0 };
       }
       case 'listNotifications': {
+        const visible =
+          "(source_event_id is null or type not in ('account.credit_card_payment_due','planning.obligation_due_soon.v1') or private.financial_reminder_inbox_visible(id))";
         const rows = (
           await client.query<CursorRow>(
             `select jsonb_build_object('id',id,'type',type,'title',title,'body',case when type='planning.salary_daily_limit_crossed.v1' then coalesce(private.daily_salary_limit_inbox_body(id),body_safe) else body_safe end,'dataSafe',data-'actions','readAt',read_at,'actedAt',acted_at,'expiresAt',expires_at,'actions',coalesce(data->'actions','[]'),'version',version,'createdAt',created_at) value,created_at sort_at,id::text sort_id
-             from public.notification_events where user_id=$1 and (expires_at is null or expires_at>clock_timestamp())
+             from public.notification_events where user_id=$1 and ${visible} and (expires_at is null or expires_at>clock_timestamp())
              and ($2::timestamptz is null or (created_at,id)<($2::timestamptz,$3::uuid))
              and ($4::text is null or type=$4) and ($5::boolean is null or (read_at is null)=$5)
              order by created_at desc,id desc limit $6`,
@@ -1000,7 +1002,7 @@ export class EngagementRepository {
         ).rows;
         const result = cursorPage(rows, limit);
         const unread = await client.query<{ count: string }>(
-          `select count(*)::text count from public.notification_events where user_id=$1 and read_at is null and (expires_at is null or expires_at>clock_timestamp())`,
+          `select count(*)::text count from public.notification_events where user_id=$1 and ${visible} and read_at is null and (expires_at is null or expires_at>clock_timestamp())`,
           [userId],
         );
         return { ...result, unreadCount: Number(unread.rows[0]?.count ?? 0) };

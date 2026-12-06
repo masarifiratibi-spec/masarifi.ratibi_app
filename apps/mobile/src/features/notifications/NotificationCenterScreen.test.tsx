@@ -1,10 +1,11 @@
 import React from 'react';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { PixelRatio } from 'react-native';
 import { router } from 'expo-router';
 
 import type { NotificationEvent } from '@/domain/notifications';
 import { renderWithProviders } from '@/test-utils/render';
+import { usePreferenceStore } from '@/state/preferences';
 import { changeLocale } from '@/localization/i18n';
 
 import {
@@ -144,6 +145,33 @@ it.each(['ar', 'en'] as const)(
     expect(mockMarkRead.mutate).not.toHaveBeenCalled();
   }
 );
+
+it.each([
+  ['planning.salary_daily_limit_crossed.v1', 'Daily limit 120 SAR', 'You spent 212 SAR'],
+  ['account.credit_card_payment_due', 'استحقاق البطاقة', 'المستحق ١٢٣ ريال'],
+  ['planning.obligation_due_soon.v1', 'Installment due', 'Remaining ۲۵۰ ریال']
+])('masks cached %s copy and accessibility immediately when balances are hidden', (eventType, titleKey, bodyKey) => {
+  mockUseNotifications.mockReturnValue({
+    data: { items: [notification({ eventType, titleKey, bodyKey })], total: 1 },
+    isError: true, error: Error('offline'), dataUpdatedAt: now
+  });
+  usePreferenceStore.setState({ hideBalances: false });
+  const view = renderWithProviders(<NotificationCenterScreen />);
+  try {
+    expect(view.getByText(bodyKey)).toBeTruthy();
+    act(() => usePreferenceStore.setState({ hideBalances: true }));
+    expect(view.queryByText(bodyKey)).toBeNull();
+    expect(view.queryByText('200 SAR')).toBeNull();
+    if (titleKey.includes('120')) {
+      expect(view.queryByText(titleKey)).toBeNull();
+      expect(view.queryByLabelText(/120 SAR/)).toBeNull();
+    }
+    expect(view.getByText('Open Masarifi & Ratibi to review the latest update.')).toBeTruthy();
+  } finally {
+    view.unmount();
+    usePreferenceStore.setState({ hideBalances: false });
+  }
+});
 
 it('does not present an unavailable unread count as a confirmed zero', () => {
   mockUseUnreadNotificationCount.mockReturnValue({
