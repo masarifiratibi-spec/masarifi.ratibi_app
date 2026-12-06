@@ -9,7 +9,7 @@ import { Pressable, StyleSheet, View, type DimensionValue } from 'react-native';
 
 import { StyledText } from '@/components/StyledText';
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
-import { DesignIcon, type DesignIconName } from '@/design-system/icons';
+import { DesignIcon } from '@/design-system/icons';
 import { elevation, radius, spacing } from '@/design-system/tokens';
 import {
   daysBetween,
@@ -31,9 +31,12 @@ import { useTheme } from '@/state/theme-context';
 import { formatDate, formatMinorAmount } from '@/utils/format-financial-value';
 import { useObligationsOverview } from './obligation-queries';
 import {
+  dueRelative,
   ObligationHeroHeader,
   ObligationMetricStrip,
-  ObligationSegmentedControl
+  ObligationSegmentedControl,
+  obligationVisual,
+  paymentScheduleLabel
 } from './ObligationVisuals';
 
 type Filter = 'all' | 'upcoming' | 'completed';
@@ -86,7 +89,7 @@ export function ObligationOverviewScreen() {
     : null;
 
   const nextMeta = nextDate
-    ? `${nextDate}${daysUntilNext === null ? '' : ` · ${translateDynamic(daysUntilNext < 0 ? 'planning.obligation.overdueBy' : 'planning.obligation.dueIn', { count: Math.abs(daysUntilNext) })}`}`
+    ? `${nextDate}${daysUntilNext === null ? '' : ` · ${dueRelative(daysUntilNext)}`}`
     : undefined;
   const nextDueAmount = !query.data
     ? '—'
@@ -137,12 +140,12 @@ export function ObligationOverviewScreen() {
                   icon: 'wallet'
                 },
                 {
-                  label: translate('planning.obligation.owedToMe'),
+                  label: translate('planning.obligation.owedToMeTotal'),
                   value: totals(query.data?.receivablesByCurrency),
                   icon: 'income'
                 },
                 {
-                  label: translate('planning.obligation.filter.upcoming'),
+                  label: translate('planning.obligation.upcomingCount'),
                   value: query.data
                     ? String(
                         items.filter((item) => item.status === 'active').length
@@ -169,21 +172,20 @@ export function ObligationOverviewScreen() {
             testID="obligations-filters"
           />
 
-          <View
-            style={styles.sectionHeader}
-            accessibilityState={{ busy: pending }}
-          >
-            <StyledText variant="subtitle" style={styles.sectionTitle}>
-              {translate('planning.obligation.allObligations')}
-            </StyledText>
-            <StyledText variant="caption" style={styles.sectionCount}>
-              {query.data
-                ? translateDynamic('planning.obligation.countLabel', {
-                    count: visibleItems.length
-                  })
-                : '—'}
-            </StyledText>
-          </View>
+          {query.data && !visibleItems.length ? (
+            <SurfaceCard style={styles.emptyCard}>
+              <DesignIcon
+                name="obligation"
+                decorative
+                color={theme.colors.content.secondary}
+              />
+              <StyledText
+                style={{ color: theme.colors.content.secondary, textAlign: 'center' }}
+              >
+                {translate('planning.obligation.emptyFilter')}
+              </StyledText>
+            </SurfaceCard>
+          ) : null}
           {visibleItems.map((item) => (
             <ObligationRow
               key={item.id}
@@ -247,12 +249,6 @@ function ObligationRow({
           }
         ]}
       >
-        <View
-          style={[
-            styles.itemAccent,
-            { backgroundColor: iconColors.foreground }
-          ]}
-        />
         <View style={styles.itemTop} testID={`obligation-row-${item.id}`}>
           <View style={styles.itemIdentity}>
             <View
@@ -280,9 +276,7 @@ function ObligationRow({
             </View>
             <View style={styles.itemCopy}>
               <StyledText
-                adjustsFontSizeToFit
-                minimumFontScale={0.78}
-                numberOfLines={1}
+                numberOfLines={2}
                 variant="subtitle"
                 style={[
                   styles.itemTitle,
@@ -291,18 +285,16 @@ function ObligationRow({
               >
                 {item.title}
               </StyledText>
-              {item.provider ? (
-                <StyledText
-                  numberOfLines={1}
-                  variant="caption"
-                  style={[
-                    styles.itemProvider,
-                    { color: theme.colors.content.secondary, textAlign }
-                  ]}
-                >
-                  {item.provider}
-                </StyledText>
-              ) : null}
+              <StyledText
+                numberOfLines={2}
+                variant="caption"
+                style={[
+                  styles.itemProvider,
+                  { color: theme.colors.content.secondary, textAlign }
+                ]}
+              >
+                {rowMeta(item)}
+              </StyledText>
             </View>
           </View>
           <View style={styles.itemAmountGroup}>
@@ -340,16 +332,11 @@ function ObligationRow({
                 {translate('planning.field.remaining')}
               </StyledText>
             </View>
-            <View
-              style={[
-                styles.chevronButton,
-                { backgroundColor: theme.colors.surfaceMuted }
-              ]}
-            >
+            <View style={styles.chevronButton}>
               <DesignIcon
                 name="chevronEnd"
                 decorative
-                color={theme.colors.content.primary}
+                color={theme.colors.content.secondary}
                 direction={rtl ? 'rtl' : 'ltr'}
                 size="sm"
                 weight="medium"
@@ -368,23 +355,6 @@ function ObligationRow({
             {percent}%
           </StyledText>
         </View>
-        <StyledText
-          adjustsFontSizeToFit
-          minimumFontScale={0.72}
-          numberOfLines={1}
-          style={[
-            styles.itemPaidLine,
-            { color: theme.colors.content.secondary, textAlign }
-          ]}
-          variant="caption"
-        >
-          {paid === null || item.contractedTotalMinor === null
-            ? translate('reports.state.unavailable')
-            : translateDynamic('planning.obligation.paidOfTotal', {
-                paid: money(paid),
-                total: money(item.contractedTotalMinor)
-              })}
-        </StyledText>
       </SurfaceCard>
     </Pressable>
   );
@@ -427,32 +397,20 @@ function ObligationProgress({
   );
 }
 
-function obligationVisual(type: Obligation['type']): {
-  icon: DesignIconName;
-  paletteIndex: number;
-} {
-  if (type === 'car_installment') return { icon: 'car', paletteIndex: 2 };
-  if (type === 'rent') return { icon: 'housing', paletteIndex: 1 };
-  if (type === 'subscription') return { icon: 'subscription', paletteIndex: 0 };
-  if (type === 'debt') return { icon: 'receipt', paletteIndex: 3 };
-  if (type === 'personal_loan') return { icon: 'card', paletteIndex: 2 };
-  if (type === 'credit_card_installment')
-    return { icon: 'wallet', paletteIndex: 2 };
-  if (type === 'buy_now_pay_later')
-    return { icon: 'shopping', paletteIndex: 1 };
-  if (type === 'utility') return { icon: 'bill', paletteIndex: 1 };
-  return { icon: 'obligation', paletteIndex: 4 };
+function rowMeta(item: Obligation) {
+  const side = translate(
+    item.direction === 'payable'
+      ? 'planning.obligation.iOwe'
+      : 'planning.obligation.owedToMe'
+  );
+  const parts = [side, paymentScheduleLabel(item)];
+  if (item.dueDay && item.scheduleKind !== 'irregular')
+    parts.push(translateDynamic('planning.obligation.dueDayShort', { day: item.dueDay }));
+  if (item.provider) parts.push(item.provider);
+  return parts.join(' · ');
 }
 
 const styles = StyleSheet.create({
-  sectionHeader: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingTop: spacing.xs
-  },
-  sectionTitle: { fontSize: 23, lineHeight: 30 },
-  sectionCount: { fontSize: 15 },
   itemCard: {
     ...elevation.raised,
     borderRadius: 21,
@@ -461,15 +419,6 @@ const styles = StyleSheet.create({
     paddingBottom: 15,
     paddingHorizontal: 15,
     paddingTop: 17
-  },
-  itemAccent: {
-    borderBottomEndRadius: 21,
-    borderTopEndRadius: 21,
-    bottom: 0,
-    position: 'absolute',
-    start: 0,
-    top: 0,
-    width: 5
   },
   itemTop: {
     alignItems: 'center',
@@ -516,14 +465,17 @@ const styles = StyleSheet.create({
   remainingLabel: { fontSize: 12, lineHeight: 17 },
   chevronButton: {
     alignItems: 'center',
-    borderRadius: radius.pill,
-    height: 40,
+    height: 32,
     justifyContent: 'center',
-    width: 40
+    width: 20
+  },
+  emptyCard: {
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.xl
   },
   progressRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.md },
   progressBar: { flex: 1 },
-  itemPaidLine: { fontSize: 12, lineHeight: 17 },
   percent: { fontSize: 16, lineHeight: 22, minWidth: 40, textAlign: 'center' },
   progressTrack: {
     borderRadius: radius.pill,

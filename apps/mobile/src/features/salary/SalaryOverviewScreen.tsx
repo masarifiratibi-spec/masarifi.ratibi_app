@@ -16,6 +16,7 @@ import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { StateView } from '@/design-system/components/feedback/StateView';
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
+import { StatusBadge } from '@/design-system/components/StatusBadge';
 import { DesignIcon } from '@/design-system/icons';
 import { colorTokens, spacing } from '@/design-system/tokens';
 import type { Calculation } from '@/domain/financial-planning';
@@ -222,20 +223,60 @@ export function SalaryOverviewScreen({ details = false }: { details?: boolean } 
     />
   ) : null;
   const finalWeek = useConfirmedCycle && !forecastStale && forecast?.finalWeekPayments && data ? (
-    <SurfaceCard style={styles.groupCard}>
-      <StyledText variant="subtitle">{translate('planning.salary.finalWeek')}</StyledText>
-      <DetailRow label={translate('planning.forecast.available')} value={money(data.remaining)} direction={direction} />
-      <DetailRow label={translate('planning.salary.finalWeekSpent')}
-        value={forecast.todaySpendingMinor === null ? '—' : minorMoney(forecast.todaySpendingMinor,forecast.currencyCode)} direction={direction} />
-      <DetailRow label={translate('planning.salary.finalWeekLimit')}
-        value={forecast.openingThresholdMinor === null ? translate('planning.conflict.valueUnavailable') : minorMoney(forecast.openingThresholdMinor,forecast.currencyCode)} direction={direction} />
-      {forecast.finalWeekPayments.length === 0 ? <StyledText>{translate('planning.salary.finalWeekEmpty')}</StyledText> :
-        forecast.finalWeekPayments.map(payment => (
-          <Pressable key={payment.scheduleItemId} accessibilityRole="button" onPress={() => router.push(`/obligations/${payment.obligationId}`)}>
-            <DetailRow label={payment.name} note={formatLocalDate(payment.dueDay, locale)} direction={direction}
-              value={Number.isSafeInteger(Number(payment.remainingMinor)) ? minorMoney(Number(payment.remainingMinor),forecast.currencyCode) : '—'} />
-          </Pressable>
-        ))}
+    <SurfaceCard style={styles.finalWeekCard}>
+      <View style={[styles.finalWeekHead, layoutDirectionStyle(direction)]}>
+        <StyledText variant="subtitle" accessibilityRole="header" style={[salaryTextStyle(direction), styles.shrink]}>
+          {translate('planning.salary.finalWeek')}
+        </StyledText>
+        <StatusBadge status="warning" label={translateDynamic('planning.salary.finalWeekDaysLeft', { days: dayCount(data.daysRemaining) })} />
+      </View>
+      <View style={[styles.todayTiles, layoutDirectionStyle(direction)]}>
+        <FinalWeekTile direction={direction} label={translate('planning.salary.finalWeekSpent')}
+          value={forecast.todaySpendingMinor === null ? '—' : minorMoney(forecast.todaySpendingMinor, forecast.currencyCode)} />
+        <FinalWeekTile direction={direction} label={translate('planning.salary.finalWeekLimit')}
+          value={forecast.openingThresholdMinor === null ? translate('planning.conflict.valueUnavailable') : minorMoney(forecast.openingThresholdMinor, forecast.currencyCode)} />
+      </View>
+      <View style={[styles.finalWeekLine, layoutDirectionStyle(direction)]}>
+        <StyledText style={[salaryTextStyle(direction), styles.shrink, { color: theme.colors.content.secondary }]}>{translate('planning.forecast.available')}</StyledText>
+        <StyledText variant="subtitle" style={styles.rowValue}>{money(data.remaining)}</StyledText>
+      </View>
+      <View style={[styles.finalWeekDivider, { backgroundColor: theme.colors.borders.subtle }]} />
+      {forecast.finalWeekPayments.length === 0 ? (
+        <StyledText style={[salaryTextStyle(direction), { color: theme.colors.content.secondary }]}>{translate('planning.salary.finalWeekEmpty')}</StyledText>
+      ) : (
+        <View>
+          <StyledText variant="caption" style={[salaryTextStyle(direction), styles.sectionTitle, { color: theme.colors.content.secondary }]}>
+            {translate('planning.salary.finalWeekPayments')}
+          </StyledText>
+          {forecast.finalWeekPayments.map((payment, index) => {
+            const due = formatLocalDate(payment.dueDay, locale);
+            const remaining = Number.isSafeInteger(Number(payment.remainingMinor)) ? minorMoney(Number(payment.remainingMinor), forecast.currencyCode) : '—';
+            return (
+              <Pressable
+                key={payment.scheduleItemId}
+                accessibilityRole="button"
+                accessibilityLabel={`${payment.name}, ${due}, ${remaining}`}
+                onPress={() => router.push(`/obligations/${payment.obligationId}`)}
+                style={({ pressed }) => [
+                  styles.row, styles.paymentRow, layoutDirectionStyle(direction),
+                  index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.borders.subtle },
+                  pressed && { backgroundColor: theme.colors.surfaces.inset }
+                ]}
+              >
+                <View style={[styles.linkIcon, { backgroundColor: theme.colors.surfaces.brandSubtle }]}>
+                  <DesignIcon name="obligation" color={theme.colors.primary} size="sm" decorative />
+                </View>
+                <View style={styles.rowLabel}>
+                  <StyledText style={[salaryTextStyle(direction), styles.linkTitle]}>{payment.name}</StyledText>
+                  <StyledText variant="caption" style={[salaryTextStyle(direction), { color: theme.colors.content.secondary }]}>{due}</StyledText>
+                </View>
+                <StyledText variant="subtitle" style={styles.rowValue}>{remaining}</StyledText>
+                <DesignIcon name="chevronEnd" direction={direction} color={theme.colors.content.secondary} decorative />
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
     </SurfaceCard>
   ) : null;
   const today_ = useConfirmedCycle && forecast && forecast.openingThresholdMinor !== null &&
@@ -394,7 +435,8 @@ export function SalaryOverviewScreen({ details = false }: { details?: boolean } 
                   fraction: hidden || today_.limit <= 0 ? 0 : Math.min(1, today_.spent / today_.limit),
                   over: !hidden && today_.spent > today_.limit
                     ? inlineAmount(formatMinorAmount(today_.spent - today_.limit, today_.currencyCode, locale))
-                    : null
+                    : null,
+                  hidden
                 } : null}
                 daily={money(data.suggestedDaily)}
               />
@@ -605,31 +647,40 @@ function HeroAmount({ text, direction }: { text: string; direction: 'ltr' | 'rtl
   );
 }
 
-/** Renders a template sentence with its amounts in bold white. */
-function EmphasisedSentence({ template, values, direction }: {
-  template: string;
-  values: Record<string, string>;
+function FinalWeekTile({ label, value, direction }: {
+  label: string;
+  value: string;
   direction: 'ltr' | 'rtl';
 }) {
-  const parts = template.split(/(\{\{[a-z]+\}\})/u).filter(Boolean);
+  const { colors } = useTheme();
+  const textStyle = salaryTextStyle(direction);
   return (
-    <StyledText style={[salaryTextStyle(direction), styles.heroCaption, styles.shrink]}>
-      {parts.map((part, index) => {
-        const key = /^\{\{([a-z]+)\}\}$/u.exec(part)?.[1];
-        return key && values[key] !== undefined ? (
-          <StyledText key={index} style={styles.heroStrong}>{values[key]}</StyledText>
-        ) : (
-          part
-        );
-      })}
-    </StyledText>
+    <View style={[styles.todayTile, { backgroundColor: colors.surfaces.inset }]}>
+      <StyledText variant="caption" style={[textStyle, { color: colors.content.secondary }]}>{label}</StyledText>
+      <StyledText variant="subtitle" style={[textStyle, styles.finalWeekValue]}>{value}</StyledText>
+    </View>
+  );
+}
+
+function TodayTile({ label, value, valueColor, direction }: {
+  label: string;
+  value: string;
+  valueColor?: string;
+  direction: 'ltr' | 'rtl';
+}) {
+  const textStyle = salaryTextStyle(direction);
+  return (
+    <View style={styles.todayTile}>
+      <StyledText variant="caption" style={[textStyle, styles.heroCaption]}>{label}</StyledText>
+      <StyledText style={[textStyle, styles.todayTileValue, valueColor ? { color: valueColor } : null]}>{value}</StyledText>
+    </View>
   );
 }
 
 function ConfirmedHero({ direction, amount, today, daily }: {
   direction: 'ltr' | 'rtl';
   amount: string;
-  today: { spent: string; limit: string; fraction: number; over: string | null } | null;
+  today: { spent: string; limit: string; fraction: number; over: string | null; hidden: boolean } | null;
   daily: string;
 }) {
   const { colors } = useTheme();
@@ -650,21 +701,37 @@ function ConfirmedHero({ direction, amount, today, daily }: {
       <View style={styles.heroDivider} />
       {today ? (
         <View style={styles.today}>
-          <View style={[styles.todayRow, layoutDirectionStyle(direction)]}>
-            <StyledText variant="subtitle" style={[textStyle, styles.todayLabel]}>{translate('planning.salary.todayLabel')}</StyledText>
-            <EmphasisedSentence
-              direction={direction}
-              template={translate('planning.salary.todaySpent')}
-              values={{ spent: today.spent, limit: today.limit }}
-            />
+          <StyledText variant="subtitle" style={[textStyle, styles.todayLabel]}>{translate('planning.salary.todayLabel')}</StyledText>
+          <View
+            accessible
+            accessibilityLabel={translateDynamic('planning.salary.todaySpent', { spent: today.spent, limit: today.limit })}
+            style={[styles.todayTiles, layoutDirectionStyle(direction)]}
+          >
+            <TodayTile direction={direction} label={translate('planning.salary.finalWeekSpent')} value={today.spent}
+              valueColor={today.over ? colors.financial.expenseOnHero : undefined} />
+            <TodayTile direction={direction} label={translate('planning.salary.finalWeekLimit')} value={today.limit} />
           </View>
-          <View style={[styles.meter, layoutDirectionStyle(direction)]} importantForAccessibility="no" accessibilityElementsHidden>
-            <View style={[styles.meterFill, { width: `${today.fraction * 100}%` }]} />
-          </View>
+          {today.hidden ? null : (
+            <View style={[styles.meter, layoutDirectionStyle(direction)]} importantForAccessibility="no" accessibilityElementsHidden>
+              <View style={[styles.meterFill, {
+                width: `${today.fraction * 100}%`,
+                backgroundColor: today.over ? colors.financial.expenseOnHero : colors.financial.incomeOnHero
+              }]} />
+            </View>
+          )}
+          {today.over ? (
+            <View
+              accessibilityRole="alert"
+              style={[styles.overChip, layoutDirectionStyle(direction), { backgroundColor: colors.financial.expenseSurface }]}
+            >
+              <DesignIcon name="warning" size="sm" color={colors.financial.expense} decorative />
+              <StyledText style={[textStyle, styles.overText, { color: colors.financial.expense }]}>
+                {translateDynamic('planning.salary.todayOver', { amount: today.over })}
+              </StyledText>
+            </View>
+          ) : null}
           <StyledText variant="caption" style={[textStyle, styles.heroCaption]}>
-            {today.over
-              ? translateDynamic('planning.salary.todayOver', { amount: today.over })
-              : translate('planning.salary.todayLimitHelp')}
+            {translate('planning.salary.todayLimitHelp')}
           </StyledText>
         </View>
       ) : (
@@ -793,8 +860,17 @@ const styles = StyleSheet.create({
   heroValue: { color: colorTokens.surface.white, flexShrink: 1 },
   heroAmount: { color: colorTokens.surface.white, fontSize: 40, lineHeight: 48, fontWeight: '700', fontVariant: ['tabular-nums'] },
   heroCurrency: { color: colorTokens.surface.white, fontSize: 24, fontWeight: '500', opacity: 0.85 },
-  heroStrong: { color: colorTokens.surface.white, fontWeight: '700', fontSize: 16 },
-  todayRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: spacing.sm },
+  todayTiles: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  todayTile: { flexGrow: 1, flexBasis: 140, borderRadius: 14, paddingVertical: spacing.sm + 2, paddingHorizontal: spacing.md, gap: 2, backgroundColor: colorTokens.effects.glass },
+  todayTileValue: { color: colorTokens.surface.white, fontSize: 20, lineHeight: 28, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  finalWeekCard: { gap: spacing.md },
+  finalWeekHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  finalWeekValue: { fontSize: 18, lineHeight: 26, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  finalWeekLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  finalWeekDivider: { height: StyleSheet.hairlineWidth },
+  paymentRow: { minHeight: 64, paddingVertical: spacing.sm },
+  overChip: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderRadius: 12, paddingVertical: spacing.sm, paddingHorizontal: spacing.md },
+  overText: { flexShrink: 1, fontWeight: '600' },
   todayLabel: { color: colorTokens.surface.white, fontWeight: '600' },
   heroDivider: { height: 1, backgroundColor: 'rgba(255,255,255,0.14)', marginVertical: spacing.sm },
   actualTag: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, borderRadius: 999, minHeight: 26, paddingHorizontal: spacing.sm + 2, backgroundColor: colorTokens.effects.glassStrong },

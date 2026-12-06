@@ -281,13 +281,15 @@ it.each(['android', 'ios'] as const)(
 it('shows today’s fixed limit on the main screen and keeps the deposit link in cycle details', async () => {
   const { view } = setup('monthly');
   expect(
-    await view.findByText(
+    await view.findByLabelText(
       translateDynamic('planning.salary.todaySpent', {
         spent: inlineAmount(formatMinorAmount(0, 'SAR', 'en')),
         limit: inlineAmount(formatMinorAmount(24_000, 'SAR', 'en'))
       })
     )
   ).toBeOnTheScreen();
+  expect(view.getByText(inlineAmount(formatMinorAmount(0, 'SAR', 'en')))).toBeOnTheScreen();
+  expect(view.getByText(inlineAmount(formatMinorAmount(24_000, 'SAR', 'en')))).toBeOnTheScreen();
   expect(view.queryByText(translate('planning.salary.dailyInsight'))).toBeNull();
   expect(view.queryByRole('button', { name: /Salary deposit/ })).toBeNull();
   expect(

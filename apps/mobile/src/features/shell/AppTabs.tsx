@@ -1,6 +1,5 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import { StyledText } from '@/components/StyledText';
 import { DesignIcon } from '@/design-system/icons';
@@ -37,7 +36,6 @@ export function AppTabs({ currentRoute, onSelect }: AppTabsProps) {
   const theme = useTheme();
   const locale = usePreferenceStore((state) => state.locale);
   const direction = usePreferenceStore((state) => state.direction);
-  const insets = React.useContext(SafeAreaInsetsContext);
   const routes = primaryTabRoutes;
 
   return (
@@ -50,7 +48,8 @@ export function AppTabs({ currentRoute, onSelect }: AppTabsProps) {
           backgroundColor: theme.colors.surface,
           borderTopColor: theme.colors.border,
           flexDirection: 'row',
-          paddingBottom: Math.max(insets?.bottom ?? 0, spacing.xs)
+          // The root SafeAreaView already reserves the system navigation inset.
+          paddingBottom: spacing.xs
         }
       ]}
     >

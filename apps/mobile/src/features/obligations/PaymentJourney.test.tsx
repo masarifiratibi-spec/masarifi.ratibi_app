@@ -89,11 +89,11 @@ it.each(['en', 'ar'] as const)('keeps the selected installment and localized due
   );
   try {
     const label = new RegExp(`${translateDynamic('planning.obligation.installmentNumber', { count: item.sequence })}.*${formatDate(Date.parse(item.dueDate), locale, 'UTC')}`);
-    await screen.findByText(label);
+    await screen.findByLabelText(label);
     fireEvent.changeText(screen.getByLabelText(translate('planning.obligation.paymentAmount')), '10');
     fireEvent.press(screen.getByText(translate('planning.obligation.previewPayment')));
     await screen.findByText(translate('planning.obligation.confirmPayment'));
-    expect(screen.getByText(label)).toBeTruthy();
+    expect(screen.getByLabelText(label)).toBeTruthy();
   } finally {
     screen.unmount();
   }

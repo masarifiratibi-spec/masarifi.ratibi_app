@@ -6,6 +6,7 @@ import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { StateView } from '@/design-system/components/feedback/StateView';
 import { AppBar } from '@/design-system/components/navigation/AppNavigation';
+import { DesignIcon } from '@/design-system/icons';
 import {
   layoutDirectionStyle,
   leadingTextStyle
@@ -150,7 +151,10 @@ export function CardStatementDetailScreen({
               testID="credit-card-statement-detail"
               style={[styles.panel, styles.summary, panel]}
             >
-              <StyledText variant="subtitle" style={leading}>
+              <StyledText
+                variant="caption"
+                style={[leading, styles.summaryLabel, { color: theme.colors.content.secondary }]}
+              >
                 {translate('coreFinance.accounts.statement.remainingDue')}
               </StyledText>
               <View style={row}>
@@ -161,12 +165,28 @@ export function CardStatementDetailScreen({
                   headline
                 />
               </View>
-              <StyledText
-                style={[leading, { color: theme.colors.content.secondary }]}
+              <View
+                accessible
+                accessibilityLabel={`${translate('coreFinance.accounts.statement.dueDate')}, ${date(statement.dueDate, 'UTC')}`}
+                style={[
+                  styles.dueRow,
+                  layoutDirectionStyle(direction),
+                  { backgroundColor: theme.colors.surfaces.brandSubtle }
+                ]}
               >
-                {translate('coreFinance.accounts.statement.dueDate')} ·{' '}
-                {date(statement.dueDate, 'UTC')}
-              </StyledText>
+                <DesignIcon name="calendar" size="sm" color={theme.colors.primary} decorative />
+                <View style={styles.dueText}>
+                  <StyledText
+                    variant="caption"
+                    style={[leading, { color: theme.colors.content.secondary }]}
+                  >
+                    {translate('coreFinance.accounts.statement.dueDate')}
+                  </StyledText>
+                  <StyledText variant="subtitle" style={leading}>
+                    {date(statement.dueDate, 'UTC')}
+                  </StyledText>
+                </View>
+              </View>
               {card.status === 'active' &&
               (hidden || statement.remainingDueMinor > 0) ? (
                 <ActionButton
@@ -284,7 +304,18 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   body: { padding: spacing.md, paddingBottom: spacing.xl, gap: spacing.md },
   panel: { borderWidth: 1, borderRadius: radius.card },
-  summary: { padding: spacing.lg, gap: spacing.xs },
+  summary: { padding: spacing.lg, gap: spacing.sm },
+  summaryLabel: { fontWeight: '600' },
+  dueRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    borderRadius: radius.sm,
+    paddingVertical: spacing.sm + 2,
+    paddingHorizontal: spacing.md,
+    marginBottom: spacing.xs
+  },
+  dueText: { flex: 1, gap: 2 },
   actions: { paddingHorizontal: spacing.sm },
   divider: { borderTopWidth: StyleSheet.hairlineWidth },
   entry: {

@@ -532,3 +532,26 @@ it('keeps overview row amounts masked when privacy mode is on', async () => {
   overview.unmount();
   usePreferenceStore.setState({ hideBalances: false });
 });
+
+it('shows a failed lifecycle action inside the open actions menu', async () => {
+  changeLocale('en');
+  const [item] = (
+    await financialPlanningService.listObligations({ status: 'active' })
+  ).items;
+  const fail = jest
+    .spyOn(financialPlanningService, 'setObligationStatus')
+    .mockRejectedValue(new Error('offline'));
+  try {
+    const detail = renderWithProviders(
+      <ObligationDetailScreen obligationId={item!.id} />
+    );
+    fireEvent.press(
+      await detail.findByRole('button', { name: 'More actions' })
+    );
+    fireEvent.press(detail.getByText('Pause obligation'));
+    expect(await detail.findByTestId('obligation-lifecycle-error')).toBeTruthy();
+    detail.unmount();
+  } finally {
+    fail.mockRestore();
+  }
+});

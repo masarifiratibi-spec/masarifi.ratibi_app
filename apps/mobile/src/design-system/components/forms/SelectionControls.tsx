@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { layoutDirectionStyle } from '@/design-system/direction';
+import { layoutDirectionStyle, leadingTextStyle } from '@/design-system/direction';
 import { type AppIconName, DesignIcon } from '@/design-system/icons';
 import { minTouchTarget, spacing } from '@/design-system/tokens';
 import { useTheme } from '@/state/theme-context';
@@ -255,28 +255,69 @@ export function RadioCard({
   label,
   selected,
   disabled = false,
+  indicator = false,
   onPress
 }: {
   label: string;
   selected: boolean;
   disabled?: boolean;
+  /** Shows a radio mark and a stronger selected surface, for single-choice settings lists. */
+  indicator?: boolean;
   onPress: () => void;
 }) {
   const theme = useTheme();
   const text = translateDynamic(label);
+  const direction = usePreferenceStore((state) => state.direction);
+  if (!indicator) {
+    return (
+      <Pressable
+        accessibilityRole="radio"
+        accessibilityLabel={text}
+        accessibilityState={{ selected, disabled }}
+        disabled={disabled}
+        onPress={onPress}
+        style={[
+          styles.card,
+          { borderColor: selected ? theme.colors.primary : theme.colors.border }
+        ]}
+      >
+        <Text accessible={false} style={{ color: theme.colors.textPrimary }}>
+          {text}
+        </Text>
+      </Pressable>
+    );
+  }
   return (
     <Pressable
       accessibilityRole="radio"
       accessibilityLabel={text}
-      accessibilityState={{ selected, disabled }}
+      accessibilityState={{ selected, checked: selected, disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={[
-        styles.card,
-        { borderColor: selected ? theme.colors.primary : theme.colors.border }
+      style={({ pressed }) => [
+        styles.choiceCard,
+        layoutDirectionStyle(direction),
+        {
+          borderColor: selected ? theme.colors.borders.selected : theme.colors.borders.subtle,
+          borderWidth: selected ? 2 : 1,
+          backgroundColor: selected || pressed ? theme.colors.surfaces.brandSubtle : theme.colors.surfaces.card
+        },
+        disabled && styles.toggleDisabled
       ]}
     >
-      <Text accessible={false} style={{ color: theme.colors.textPrimary }}>
+      <View
+        style={[
+          styles.radioMark,
+          {
+            borderColor: selected ? theme.colors.primary : theme.colors.borders.strong,
+            borderWidth: selected ? 6 : 2
+          }
+        ]}
+      />
+      <Text
+        accessible={false}
+        style={[styles.choiceLabel, leadingTextStyle(direction), { color: theme.colors.textPrimary, fontWeight: selected ? '600' : '400' }]}
+      >
         {text}
       </Text>
     </Pressable>
@@ -344,6 +385,25 @@ const styles = StyleSheet.create({
     gap: 8,
     justifyContent: 'space-between',
     minHeight: 48
+  },
+  choiceCard: {
+    alignItems: 'center',
+    borderRadius: 18,
+    flexDirection: 'row',
+    gap: spacing.md,
+    minHeight: Math.max(52, minTouchTarget),
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm
+  },
+  radioMark: {
+    borderRadius: 10,
+    height: 20,
+    width: 20
+  },
+  choiceLabel: {
+    flex: 1,
+    fontSize: 15,
+    lineHeight: 22
   },
   card: {
     borderRadius: 8,

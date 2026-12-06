@@ -1,7 +1,11 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { onlineManager } from '@tanstack/react-query';
 import { StyledText } from '@/components/StyledText';
+import { Pressable, StyleSheet } from 'react-native';
 import { ActionButton } from '@/design-system/components/ActionButton';
+import { DesignIcon } from '@/design-system/icons';
+import { spacing } from '@/design-system/tokens';
+import { useTheme } from '@/state/theme-context';
 import { ConfirmationDialog } from '@/design-system/components/overlays/ConfirmationDialog';
 import { FinancialPlanningError } from '@/domain/financial-planning';
 import { translate, translateDynamic } from '@/localization/i18n';
@@ -9,7 +13,11 @@ import { financialPlanningService } from '@/services/financial-planning-service'
 import { useAppShellStore } from '@/state/app-shell';
 import { usePlanningMutation } from './financial-planning-queries';
 
-type Target = { kind: 'salary' | 'obligation'; id: string; version: number; name: string; onArchived?: () => void };
+type Target = {
+  kind: 'salary' | 'obligation'; id: string; version: number; name: string; onArchived?: () => void;
+  /** 'row' draws a quiet destructive menu row instead of the filled button. */
+  appearance?: 'button' | 'row';
+};
 
 export function PlanningArchiveAction(target: Target) {
   const session = useAppShellStore((state) => state.session);
@@ -18,7 +26,8 @@ export function PlanningArchiveAction(target: Target) {
     {...target} owner={session.userId} />;
 }
 
-function OwnedArchiveAction({ kind, id, version, name, owner, onArchived }: Target & { owner: string }) {
+function OwnedArchiveAction({ kind, id, version, name, owner, onArchived, appearance = 'button' }: Target & { owner: string }) {
+  const theme = useTheme();
   const [confirming, setConfirming] = useState(false);
   const mounted = useRef(false);
   useLayoutEffect(() => {
@@ -40,8 +49,17 @@ function OwnedArchiveAction({ kind, id, version, name, owner, onArchived }: Targ
   const label = translate(`planning.${kind}.archive`);
   return (
     <>
-      <ActionButton label={label} variant="destructive" loading={mutation.isPending}
-        onPress={() => setConfirming(true)} />
+      {appearance === 'row' ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={label}
+          accessibilityState={{ disabled: mutation.isPending }} disabled={mutation.isPending}
+          onPress={() => setConfirming(true)} style={[styles.row, mutation.isPending && styles.busy]}>
+          <DesignIcon name="archive" decorative color={theme.colors.status.danger} size="sm" />
+          <StyledText style={[styles.rowLabel, { color: theme.colors.status.danger }]}>{label}</StyledText>
+        </Pressable>
+      ) : (
+        <ActionButton label={label} variant="destructive" loading={mutation.isPending}
+          onPress={() => setConfirming(true)} />
+      )}
       <ConfirmationDialog visible={confirming} title={label} confirmLabel={label}
         message={translateDynamic(`planning.${kind}.archiveConfirm`, { name })}
         destructive onCancel={() => setConfirming(false)}
@@ -50,3 +68,9 @@ function OwnedArchiveAction({ kind, id, version, name, owner, onArchived }: Targ
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  row: { alignItems: 'center', flexDirection: 'row', gap: spacing.md, minHeight: 52 },
+  rowLabel: { flex: 1, fontWeight: '600' },
+  busy: { opacity: 0.6 }
+});
