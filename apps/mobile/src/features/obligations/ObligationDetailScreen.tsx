@@ -95,6 +95,8 @@ export function ObligationDetailScreen({
   ).sort(
     (a, b) => a.dueDate.localeCompare(b.dueDate) || a.sequence - b.sequence
   );
+  const progressLabel = hidden ? translate('planning.state.hidden') : `${progress}%`;
+
   return (
     <PlanningScreen
       titleKey="planning.obligations.detail"
@@ -251,7 +253,7 @@ export function ObligationDetailScreen({
             </View>
             <View
               accessible
-              accessibilityLabel={`${translate('planning.field.remaining')}, ${money(remaining)}, ${translate('planning.obligation.total')}, ${`\u2066${money(total)}\u2069`}, ${translate('planning.field.paid')}, ${money(paid)}`}
+              accessibilityLabel={`${translate('planning.field.remaining')}, ${money(remaining)}, ${translate('planning.field.progress')}, ${progressLabel}`}
               style={styles.amountBlock}
             >
               <StyledText
@@ -275,9 +277,7 @@ export function ObligationDetailScreen({
                     { color: colorTokens.surface.white }
                   ]}
                 >
-                  {translateDynamic('planning.obligation.detail.paid', {
-                    amount: `\u2066${money(paid)}\u2069`
-                  })}
+                  {translate('planning.field.progress')}
                 </StyledText>
                 <StyledText
                   style={[
@@ -285,7 +285,7 @@ export function ObligationDetailScreen({
                     { color: colorTokens.surface.white }
                   ]}
                 >
-                  {hidden ? translate('planning.state.hidden') : `${progress}%`}
+                  {progressLabel}
                 </StyledText>
               </View>
               <View
@@ -320,6 +320,16 @@ export function ObligationDetailScreen({
             >
               {translate('planning.obligation.total')}{' '}
               {`\u2066${money(total)}\u2069`}
+            </StyledText>
+            <StyledText
+              style={[
+                styles.heroSmall,
+                { color: theme.colors.content.secondary }
+              ]}
+            >
+              {translateDynamic('planning.obligation.detail.paid', {
+                amount: `\u2066${money(paid)}\u2069`
+              })}
             </StyledText>
             {item.installmentCount &&
             item.installmentAmountMinor !== null ? (
