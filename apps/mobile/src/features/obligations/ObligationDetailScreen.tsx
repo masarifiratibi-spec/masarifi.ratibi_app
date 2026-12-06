@@ -306,37 +306,35 @@ export function ObligationDetailScreen({
                   ]}
                 />
               </View>
-              <View
+            </View>
+          </View>
+          <View
+            testID="obligation-detail-totals"
+            style={styles.totals}
+          >
+            <StyledText
+              style={[
+                styles.heroSmall,
+                { color: theme.colors.content.secondary }
+              ]}
+            >
+              {translate('planning.obligation.total')}{' '}
+              {`\u2066${money(total)}\u2069`}
+            </StyledText>
+            {item.installmentCount &&
+            item.installmentAmountMinor !== null ? (
+              <StyledText
                 style={[
-                  styles.totals,
-                  { borderTopColor: theme.colors.horizon.glow }
+                  styles.heroSmall,
+                  { color: theme.colors.content.secondary }
                 ]}
               >
-                <StyledText
-                  style={[
-                    styles.heroSmall,
-                    { color: colorTokens.surface.white }
-                  ]}
-                >
-                  {translate('planning.obligation.total')}{' '}
-                  {`\u2066${money(total)}\u2069`}
-                </StyledText>
-                {item.installmentCount &&
-                item.installmentAmountMinor !== null ? (
-                  <StyledText
-                    style={[
-                      styles.heroSmall,
-                      { color: colorTokens.surface.white }
-                    ]}
-                  >
-                    {translateDynamic('planning.obligation.detail.plan', {
-                      count: item.installmentCount,
-                      amount: `\u2066${money(item.installmentAmountMinor)}\u2069`
-                    })}
-                  </StyledText>
-                ) : null}
-              </View>
-            </View>
+                {translateDynamic('planning.obligation.detail.plan', {
+                  count: item.installmentCount,
+                  amount: `\u2066${money(item.installmentAmountMinor)}\u2069`
+                })}
+              </StyledText>
+            ) : null}
           </View>
           <AppSheet
             appearance="menu"
@@ -985,9 +983,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     justifyContent: 'space-between',
     gap: spacing.md,
-    paddingTop: spacing.md,
-    marginTop: spacing.sm,
-    borderTopWidth: 1
+    paddingHorizontal: spacing.xs
   },
   actionPanel: { gap: 0, paddingBottom: spacing.sm },
   menuRow: {
