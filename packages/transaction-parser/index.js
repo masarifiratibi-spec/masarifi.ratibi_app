@@ -94,6 +94,20 @@ function samsungReceiptMerchantHeading(text) {
       /^(?:samsung (?:wallet|pay)|recent transactions)(?:\s|$)|^wallet$/iu.test(heading)) return null;
   return heading;
 }
+// Samsung Pay posts "<card name>\n<merchant> <currency> <amount>": the merchant is
+// whatever precedes the amount on the last line (the title is the card, not a merchant).
+function samsungCardNotificationMerchant(raw, snapshot) {
+  const line = raw.split(/\r?\n/).map(normalizeFinancialText).filter(Boolean).pop();
+  if (!line) return null;
+  const token = effectiveCurrencies(snapshot.currencies).flatMap(c => c.aliases.map(normalizeFinancialText))
+    .sort((a,b) => b.length-a.length).map(escape).join('|');
+  const number = '[0-9][0-9,]*(?:\\.[0-9]+)?';
+  // "<merchant> AED 58.14" or "<merchant> 58.14 درهم"
+  const merchant = line.match(new RegExp(`^(.+?)[\\s,:\\-–·]*(?<![\\p{L}])(?:(?:${token})\\s*${number}|${number}\\s*(?:${token}))\\s*$`, 'iu'))?.[1]
+    .replace(/[\s,:\-–·]+$/u, '').trim();
+  // A labelled amount line ("Amount: AED 34.00") names no merchant.
+  return merchant && /\p{L}/u.test(merchant) && !/^(?:amount|total|المبلغ|الاجمالي)$/iu.test(merchant) ? merchant.slice(0,160) : null;
+}
 function applies(rule, input, text) {
   return rule.enabled && [['countries', input.country], ['locales', input.locale], ['providers', input.sender], ['channels', input.channel]]
     .every(([key, v]) => !rule[key]?.length || v && rule[key].some(s => s.toLowerCase() === v.toLowerCase())) &&
@@ -269,6 +283,8 @@ function classifyFinancialMessage(input, snapshot = defaultSnapshot) {
       ? samsungReceiptMerchantHeading(text)
       : merchantField?.[1].trim().slice(0,160) || null;
   }
+  if (action?.ruleKey === 'action.samsung_wallet.card_notification')
+    result.merchant = samsungCardNotificationMerchant((input.sourceLines ?? input.text).slice(0,8000), snapshot);
   if (input.channel === 'android_notification' && input.sender?.toLowerCase() === 'com.samsung.android.spay' &&
       snapshot.providers?.some(provider => provider.packages.includes('com.samsung.android.spay')) &&
       result.direction === 'outgoing' && result.status === 'completed' &&
