@@ -37,7 +37,6 @@ test('only Samsung notifications qualify for the labelled format', () => {
   for (const text of [
     payment.replace('Approved', 'Not approved'),
     payment.replace('Approved', 'Declined'),
-    payment.replace('Merchant: QA Market ', ''),
     'OTP 123456 ' + payment,
     'Card activation ' + payment
   ]) {
@@ -72,8 +71,50 @@ test('captures approved Samsung receipts with the merchant in the header and a U
     assert.equal(capture.classification.occurredAt, utc);
     assert.equal(capture.classification.disposition, 'review');
     assert.equal(parse(text, 'other.app').strong, false);
-    assert.equal(parse(text.replace(merchant, 'Samsung Wallet')).strong, false);
-    assert.equal(parse(text.replace(cardAndStatus, '')).strong, false);
+    // Any Samsung Pay amount is retained for review, but a wallet title is never the merchant.
+    const unnamed = parse(text.replace(merchant, 'Samsung Wallet'));
+    assert.equal(unnamed.strong, true);
+    assert.equal(unnamed.classification.merchant, null);
+    assert.equal(parse(text.replace(cardAndStatus, '')).classification.disposition, 'review');
   }
   assert.equal(parse('Recent transactions\nQA Shop\nAED 34.00\n26/11/2026 5:24:30 pm').strong, false);
+});
+
+test('records the real Samsung Pay purchase notification: card title, merchant and amount body', () => {
+  const real = parse('ADCB Islamic Debit Mastercard\nAD COOP-SHAMKHA BR AED 58.14');
+  assert.equal(real.eligibleSource && real.strong, true);
+  assert.equal(real.classification.merchant, 'AD COOP-SHAMKHA BR');
+  assert.equal(real.classification.amountMinor, 5814);
+  assert.equal(real.classification.currency, 'AED');
+  assert.equal(real.classification.direction, 'outgoing');
+  assert.equal(real.classification.subtype, 'purchase');
+  assert.equal(real.classification.status, 'completed');
+  assert.equal(real.classification.disposition, 'review');
+  assert.deepEqual(real.classification.reasonCodes, ['wallet_receipt_review']);
+  assert.equal(real.classification.occurredAt, new Date(receivedAt).toISOString());
+
+  for (const [text, merchant, amount, currency] of [
+    ['QA Visa Credit\nQA Market SAR 1,250.50', 'QA Market', 125050, 'SAR'],
+    ['بطاقة اختبار\nمتجر التجربة ٣٤٫٠٠ درهم', 'متجر التجربة', 3400, 'AED'],
+    ['QA Debit\nAED 12.00', null, 1200, 'AED']
+  ]) {
+    const result = parse(text);
+    assert.equal(result.strong, true, text);
+    assert.equal(result.classification.merchant, merchant, text);
+    assert.equal(result.classification.amountMinor, amount, text);
+    assert.equal(result.classification.currency, currency, text);
+  }
+});
+
+test('Samsung Pay notifications without a purchase amount, or from other apps, are not recorded', () => {
+  for (const text of [
+    'Samsung Rewards\nYou earned 5 points. Tap here to check your Samsung Rewards points.',
+    'Samsung Rewards\nYou earned 5 points worth AED 0.50',
+    'QA Debit\nQA Market AED 58.14 declined',
+    'QA Debit\nYour OTP is 123456 for AED 58.14',
+    'QA Debit\nCard activation AED 1.00'
+  ]) assert.equal(parse(text).strong, false, text);
+  const real = 'ADCB Islamic Debit Mastercard\nAD COOP-SHAMKHA BR AED 58.14';
+  assert.equal(parse(real, 'example.wallet').strong, false);
+  assert.equal(parse(real, samsung, 'android_sms').strong, false);
 });

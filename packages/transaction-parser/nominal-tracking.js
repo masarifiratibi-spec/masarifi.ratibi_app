@@ -237,7 +237,8 @@ module.exports = (parser) => {
         ? normalized.replace(/\byou have received\b/giu, "transfer received")
         : normalized;
     const found = parser.discoverFinancialMessage(
-      { ...input, text },
+      // Line structure is kept for layout-based fields (Samsung Pay: title = card, body = merchant).
+      { ...input, text, sourceLines: input.text },
       snapshot,
       overrides,
     );

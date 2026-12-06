@@ -27,9 +27,28 @@ class FinancialDiscoveryPolicyTest {
     val wallet = "com.samsung.android.spay"
     val fields = "Date: 26/11/2026 5:24:30 pm Card name: QA Debit Mastercard Status: Approved Amount: AED 34.00"
     assertTrue(policy.isStrong("QA Market " + fields, wallet))
-    assertFalse(policy.isStrong("Samsung Wallet " + fields, wallet))
+    // Any Samsung Pay amount is admitted; the shared parser never takes the wallet title as merchant.
+    assertTrue(policy.isStrong("Samsung Wallet " + fields, wallet))
     assertFalse(policy.isStrong("QA Market " + fields, "example.other.wallet"))
     assertFalse(policy.isStrong("Recent transactions QA Market AED 34.00", wallet))
+  }
+
+  @Test fun samsungPayCardNotificationIsAdmittedAndRewardsAreNot() {
+    val policy = policy()
+    val wallet = "com.samsung.android.spay"
+    val real = "ADCB Islamic Debit Mastercard\nAD COOP-SHAMKHA BR AED 58.14"
+    assertTrue(policy.isStrong(real, wallet))
+    assertTrue(policy.isStrong("بطاقة اختبار\nمتجر التجربة ٣٤٫٠٠ درهم", wallet))
+    assertEquals(NotificationAdmission.DISCOVERED, notificationAdmission(
+      wallet,"com.masarifi.mobile",true,emptySet(),emptySet(),policy,real))
+    assertFalse(policy.isStrong(real, "example.wallet"))
+    assertFalse(policy.isStrong(real, wallet, "android_sms"))
+    for (text in listOf(
+      "Samsung Rewards\nYou earned 5 points. Tap here to check your Samsung Rewards points.",
+      "Samsung Rewards\nYou earned 5 points worth AED 0.50",
+      "QA Debit\nQA Market AED 58.14 declined",
+      "QA Debit\nYour OTP is 123456 for AED 58.14"
+    )) assertFalse(text, policy.isStrong(text, wallet))
   }
 
   @Test fun nominalBalanceNoticesRequireMoneyAndRespectExclusions() {
