@@ -2351,6 +2351,7 @@ const en = {
   'planning.obligation.balanceBefore': 'Balance before payment',
   'planning.obligation.balanceAfter': 'Balance after payment',
   'planning.obligation.previewPayment': 'Review payment',
+  'planning.obligation.pendingConfirmation': 'Confirm your previous payment',
   'planning.obligation.confirmPayment': 'Confirm payment',
   'planning.obligation.paymentCase': 'Payment type',
   'planning.obligation.paymentCase.partial': 'Partial payment',
@@ -2578,6 +2579,9 @@ const en = {
   'assistantNotifications.mixedDirection.example':
     'Review \u2068SAR 25.00\u2069 before continuing.',
   'notifications.center.unreadLabel': 'Unread notifications',
+  'notifications.privacy.showAmounts': 'Show amounts on the lock screen',
+  'notifications.privacy.showAmountsDescription': 'Include monetary amounts in push notifications when balances are visible.',
+  'notifications.privacy.syncError': 'Could not confirm notification privacy settings.',
   'notifications.fallback.title': 'Financial update',
   'notifications.fallback.body':
     'Open Masarifi & Ratibi to review the latest update.',

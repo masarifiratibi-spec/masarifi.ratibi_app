@@ -192,7 +192,8 @@ export function CardStatementDetailScreen({
                     params: {
                       id: accountId,
                       cycle: 'completed',
-                      origin: 'statement'
+                      origin: 'statement',
+                      ...(closingDate ? { closingDate } : {})
                     }
                   })
                 }

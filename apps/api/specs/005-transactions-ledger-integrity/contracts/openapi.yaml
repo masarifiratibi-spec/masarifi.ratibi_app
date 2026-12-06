@@ -61,6 +61,7 @@ paths:
         - { name: from, in: query, schema: { type: string, format: date-time } }
         - { name: to, in: query, schema: { type: string, format: date-time } }
         - { name: before, in: query, schema: { type: string, format: date-time }, description: Exclusive upper bound. }
+        - { name: closingDate, in: query, schema: { type: string, format: date }, description: With asOf the server validates the selected card statement and bounds the completed or following cycle. }
         - { name: asOf, in: query, schema: { type: string, format: date-time }, description: Inclusive statement horizon over effective card effects. Requires accountId and from. The selected effective window is limited to 32 days. }
         - { name: query, in: query, schema: { type: string, minLength: 1, maxLength: 100 } }
       responses:
@@ -234,6 +235,10 @@ paths:
           in: path
           required: true
           schema: { $ref: '#/components/schemas/Uuid' }
+        - name: closingDate
+          in: query
+          description: The latest completed closing date or a closing date recorded by a payment reminder for this card.
+          schema: { type: string, format: date }
       responses:
         '200':
           description: Statement estimate and current recorded position evaluated at calculatedAt.

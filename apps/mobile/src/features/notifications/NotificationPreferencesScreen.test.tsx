@@ -161,9 +161,9 @@ it('shows the four choices, the email copy and the rows to quiet hours and other
   expect(switchState('Card payment due')).toBe(false);
   expect(switchState('Weekly summary')).toBe(true);
   expect(switchState('Email copy')).toBe(false);
-  expect(screen.getByText('Soon')).toBeTruthy();
+  expect(screen.queryByText('Soon')).toBeNull();
   expect(
-    screen.getByRole('switch', { name: /^Installment reminders, Soon, .*starts with the next update$/ })
+    screen.getByRole('switch', { name: /^Installment reminders,/ })
   ).toBeTruthy();
   expect(screen.getByText('By email')).toBeTruthy();
   expect(screen.getByText('Timing and other types')).toBeTruthy();

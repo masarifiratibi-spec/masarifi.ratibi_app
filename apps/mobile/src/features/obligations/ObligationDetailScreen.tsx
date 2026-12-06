@@ -756,7 +756,7 @@ function paymentScheduleLabel(item: Obligation) {
 }
 
 function formatLocalDate(value: string) {
-  return formatDate(Date.parse(`${value}T00:00:00Z`), currentLocale());
+  return formatDate(Date.parse(`${value}T00:00:00Z`), currentLocale(), 'UTC');
 }
 function displaySchedule(
   schedule: readonly ObligationScheduleItem[],

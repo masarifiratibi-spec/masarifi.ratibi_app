@@ -18,6 +18,7 @@ import { useAppShellStore } from '@/state/app-shell';
 import { SyncRepository } from '@/storage/sync-repository';
 import { resetRuntimeIdentityData } from '@/storage/runtime-user-data-reset';
 import { AppState, type AppStateStatus } from 'react-native';
+import { statementFixture } from '@/test-utils/credit-card-statement-fixture';
 import { fixtureTransactions } from '@/test-utils/core-finance-fixtures';
 import { createLiveCategoryLifecycleService } from './category-lifecycle-service';
 
@@ -1209,6 +1210,16 @@ it('reads a card statement for the authenticated owner and rejects another accou
   await expect(service.getCreditCardStatement(accountId)).rejects.toMatchObject({ code: 'contract_mismatch' });
 });
 
+it('rejects a statement response for a different closing date on the same card', async () => {
+  const snapshot = { ...statementFixture(), accountId };
+  const request = jest.fn(async () => response(snapshot));
+  const service = createLiveLedgerService({ baseUrl: 'https://inert.invalid', request });
+  await expect(service.getCreditCardStatement(accountId, undefined, '2026-10-05')).rejects.toMatchObject({
+    code: 'contract_mismatch'
+  });
+  await expect(service.getCreditCardStatement(accountId, undefined, snapshot.statement.closingDate)).resolves.toEqual(snapshot);
+});
+
 it('reads statement operations at the exact snapshot horizon and maps the server account effect', async () => {
   const request = jest.fn(async (_url, _init) => response({
     items: [summary(transactionId, { kind: 'transfer', accountIds: [destinationId, accountId],
@@ -1220,12 +1231,13 @@ it('reads statement operations at the exact snapshot horizon and maps the server
   const from = '2026-09-01T21:00:00.000Z';
   const before = '2026-10-01T21:00:00.000Z';
   const asOf = '2026-10-02T21:00:00.000Z';
-  const page = await service.listStatementOperations({ accountId, from, before, asOf }, 'first-page');
+  const closingDate = '2026-10-01';
+  const page = await service.listStatementOperations({ accountId, from, before, asOf, closingDate }, 'first-page');
   expect(page).toMatchObject({ ledgerVersion: 7, nextCursor: 'next-page', items: [
     { id: transactionId, accountId: destinationId, destinationAccountId: accountId, statementSignedMinor: 1_000 }
   ] });
   expect(Object.fromEntries(new URL(String(request.mock.calls[0]?.[0])).searchParams)).toEqual({
-    accountId, from, before, asOf, limit: '25', cursor: 'first-page'
+    accountId, from, before, asOf, closingDate, limit: '25', cursor: 'first-page'
   });
   expect(request).toHaveBeenCalledTimes(1);
 });

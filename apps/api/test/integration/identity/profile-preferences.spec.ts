@@ -155,6 +155,28 @@ describeLiveDatabase('profile and preferences repository', () => {
     });
   });
 
+  it('retains lock-screen consent when an older client replaces its known preference fields', async () => {
+    const current = await repository.getPreferences(owner);
+    const settings = {
+      defaultCurrency: current.defaultCurrency,
+      language: current.language,
+      theme: current.theme,
+      calendar: current.calendar,
+      weekStart: current.weekStart,
+      privacySettings: { hideBalances: false, hideAmountsOnLockScreen: false },
+      expectedVersion: current.version,
+    };
+    const optedIn = await repository.replacePreferences(owner, settings);
+    if (!optedIn) throw new Error('PREFERENCE_WRITE_CONFLICT');
+    expect(optedIn.privacySettings.hideAmountsOnLockScreen).toBe(false);
+    const older = await repository.replacePreferences(owner, {
+      ...settings,
+      privacySettings: { hideBalances: true },
+      expectedVersion: optedIn.version,
+    });
+    expect(older?.privacySettings).toEqual({ hideBalances: true, hideAmountsOnLockScreen: false });
+  });
+
   it('enqueues one safe profile event and none for the stale retry', async () => {
     const events = await asRole('masarifi_migration', (client) =>
       client.query<{ aggregate_id: string | null; payload: Record<string, unknown> }>(

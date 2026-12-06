@@ -310,6 +310,7 @@ export interface LedgerReadQuery {
   to: string | null;
   before: string | null;
   asOf: string | null;
+  closingDate?: string;
   query: string | null;
 }
 
@@ -343,6 +344,14 @@ function readTimestamp(value: unknown): string {
   return value;
 }
 
+export function normalizeStatementClosingDate(value: unknown): string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) invalid();
+  const parsed = new Date(value);
+  if (!Number.isFinite(parsed.valueOf()) || value.startsWith('0000')) invalid();
+  if (parsed.toISOString().slice(0, 10) !== value) invalid();
+  return value;
+}
+
 function optionalUuid(value: unknown): string | null {
   return value === undefined ? null : normalizeTransactionId(value);
 }
@@ -366,6 +375,7 @@ export function normalizeLedgerRead(value: unknown): LedgerReadQuery {
     'to',
     'before',
     'asOf',
+    'closingDate',
     'query',
   ]);
   const limitValue = input.limit === undefined ? 25 : Number(input.limit);
@@ -374,6 +384,9 @@ export function normalizeLedgerRead(value: unknown): LedgerReadQuery {
   const to = input.to === undefined ? null : readTimestamp(input.to);
   const before = input.before === undefined ? null : readTimestamp(input.before);
   const asOf = input.asOf === undefined ? null : readTimestamp(input.asOf);
+  const closingDate =
+    input.closingDate === undefined ? undefined : normalizeStatementClosingDate(input.closingDate);
+  if (closingDate && !asOf) invalid();
   const accountId = optionalUuid(input.accountId);
   if (from && to && from > to) invalid();
   if (from && before && from >= before) invalid();
@@ -384,7 +397,7 @@ export function normalizeLedgerRead(value: unknown): LedgerReadQuery {
       before === null ? Infinity : Date.parse(before),
       to === null ? Infinity : Date.parse(to),
     );
-    if (end - Date.parse(from) > MAX_STATEMENT_PAGE_MS) invalid();
+    if (!closingDate && end - Date.parse(from) > MAX_STATEMENT_PAGE_MS) invalid();
   }
   if (input.kind !== undefined && (typeof input.kind !== 'string' || !KINDS.has(input.kind)))
     invalid();
@@ -407,6 +420,7 @@ export function normalizeLedgerRead(value: unknown): LedgerReadQuery {
     to,
     before,
     asOf,
+    ...(closingDate ? { closingDate } : {}),
     query: optionalReadText(input.query, 100),
   };
 }

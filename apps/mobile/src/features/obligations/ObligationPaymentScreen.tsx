@@ -1,4 +1,6 @@
 import { parseUserAmountToMinor as parseAmountToMinor } from '@/domain/user-amount';
+import { useQuery } from '@tanstack/react-query';
+import { useAppShellStore } from '@/state/app-shell';
 import React, { useState } from 'react';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
@@ -43,11 +45,23 @@ import { useObligation } from './obligation-queries';
 import { ObligationHeroHeader } from './ObligationVisuals';
 import { usePlanningMutation } from './payment-queries';
 
-export function ObligationPaymentScreen({
-  obligationId = '', scheduleItemId, dueDay
-}: {
-  obligationId?: string; scheduleItemId?: string; dueDay?: string;
-}) {
+type PaymentRoute = { obligationId?: string; scheduleItemId?: string; dueDay?: string };
+
+export function ObligationPaymentScreen(props: PaymentRoute) {
+  const ownerId = useAppShellStore(state => state.session?.userId);
+  return <PaymentForm key={JSON.stringify([ownerId, props.obligationId, props.scheduleItemId, props.dueDay])}
+    {...props} ownerId={ownerId} />;
+}
+
+function PaymentForm({
+  obligationId = '', scheduleItemId, dueDay, ownerId
+}: PaymentRoute & { ownerId?: string | null }) {
+  const pending = useQuery({
+    queryKey: ['pending-obligation-payment', ownerId, obligationId],
+    queryFn: () => financialPlanningService.pendingObligationPayment(obligationId),
+    enabled: Boolean(obligationId), gcTime: 0, staleTime: 0, networkMode: 'always'
+  });
+
   const obligation = useObligation(obligationId);
   const selectedInstallment = obligation.data?.schedule.find(item => item.id === scheduleItemId);
   const staleInstallment = Boolean(scheduleItemId && (!selectedInstallment || selectedInstallment.dueDate !== dueDay ||
@@ -71,14 +85,14 @@ export function ObligationPaymentScreen({
   const [previewing, setPreviewing] = useState(false);
   const [error, setError] = useState<string>();
   const [saved, setSaved] = useState(false);
-  const confirm = usePlanningMutation((value: ObligationPaymentPreview) =>
+  const confirm = usePlanningMutation(({ value, key }: { value: ObligationPaymentPreview; key: string }) =>
     financialPlanningService.confirmObligationPayment(
       value.previewId,
       { allocations: value.allocations, intent: 'current' },
-      `obligation-payment:${value.previewId}`
+      key, obligationId
     )
   );
-  const draftEnabled = Boolean(obligation.data);
+  const draftEnabled = Boolean(obligation.data && pending.isSuccess && !pending.data);
   const { draftReady, discardDraft } = usePlanningFormDraft({
     id: `planning-form-payment:${obligationId}${scheduleItemId ? ":"+scheduleItemId : ""}`,
     kind: 'payment',
@@ -196,10 +210,26 @@ export function ObligationPaymentScreen({
             currentLocale()
           );
 
+  const reviewed = pending.data?.preview ?? preview;
+  const confirmPayment = () => {
+    if (!reviewed) return;
+    confirm.mutate({ value: reviewed, key: pending.data?.operationId ?? `obligation-payment:${reviewed.previewId}` }, {
+      onSuccess: () => {
+        setError(undefined);
+        setSaved(true);
+        if (!pending.data) void discardDraft();
+      },
+      onError: () => {
+        setError(translate('planning.state.error'));
+        void pending.refetch();
+      }
+    });
+  };
+
   const installmentSummary = selectedInstallment ? (
     <StyledText>
       {translateDynamic('planning.obligation.installmentNumber', { count: selectedInstallment.sequence })}
-      {' · '}{selectedInstallment.dueDate}
+      {' · '}{formatDate(Date.parse(selectedInstallment.dueDate), currentLocale(), 'UTC')}
       {' · '}{money(selectedInstallment.scheduledMinor - (selectedInstallment.paidMinor ?? 0))}
     </StyledText>
   ) : null;
@@ -208,6 +238,25 @@ export function ObligationPaymentScreen({
     <PlanningScreen titleKey="planning.obligations.payment" hideHeader>
       {!obligationId ? (
         <PlanningState state="empty" />
+      ) : pending.isPending ? (
+        <PlanningState state="loading" />
+      ) : pending.isError ? (
+        <PlanningState state="error" onRetry={() => void pending.refetch()} />
+      ) : pending.data ? (
+        <SurfaceCard style={styles.reviewCard}>
+          <StyledText variant="subtitle">{translate('planning.obligation.pendingConfirmation')}</StyledText>
+          <PaymentDetail icon="calendar" label={translate('planning.obligation.paymentDate')}
+            value={formatDate(Date.parse(pending.data.paidDate), currentLocale(), 'UTC')} />
+          {pending.data.dueDay ? (
+            <PaymentDetail icon="calendar" label={translate('coreFinance.accounts.statement.dueDate')}
+              value={formatDate(Date.parse(pending.data.dueDay), currentLocale(), 'UTC')} />
+          ) : null}
+          <StyledText>{hideBalances && !revealed ? translate('planning.state.hidden')
+            : formatMinorAmount(pending.data.preview.amountMinor, pending.data.currencyCode, currentLocale())}</StyledText>
+          <ActionButton label={translate('planning.obligation.confirmPayment')} onPress={confirmPayment}
+            loading={confirm.isPending} disabled={saved} />
+          {saved || error ? <StyledText accessibilityRole="alert">{saved ? translate('planning.state.saved') : error}</StyledText> : null}
+        </SurfaceCard>
       ) : obligation.isLoading ||
         accounts.isLoading ||
         balances.isLoading ||
@@ -244,8 +293,7 @@ export function ObligationPaymentScreen({
               icon="calendar"
               label={translate('planning.obligation.paymentDate')}
               value={formatDate(
-                Date.parse(`${paidDate}T00:00:00Z`),
-                currentLocale()
+                Date.parse(paidDate), currentLocale(), 'UTC'
               )}
             />
             <View
@@ -289,16 +337,7 @@ export function ObligationPaymentScreen({
             label={translate('planning.obligation.confirmPayment')}
             loading={confirm.isPending}
             disabled={saved}
-            onPress={() =>
-              confirm.mutate(preview, {
-                onSuccess: () => {
-                  setError(undefined);
-                  setSaved(true);
-                  void discardDraft();
-                },
-                onError: () => setError(translate('planning.state.error'))
-              })
-            }
+            onPress={confirmPayment}
           />
           <ActionButton
             label={translate('planning.action.edit')}

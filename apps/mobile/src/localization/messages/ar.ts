@@ -2276,6 +2276,7 @@ const ar: MessageCatalog = {
   'planning.obligation.balanceBefore': 'الرصيد قبل الدفع',
   'planning.obligation.balanceAfter': 'الرصيد بعد الدفع',
   'planning.obligation.previewPayment': 'مراجعة الدفعة',
+  'planning.obligation.pendingConfirmation': 'تأكيد الدفعة السابقة',
   'planning.obligation.confirmPayment': 'تأكيد الدفعة',
   'planning.obligation.paymentCase': 'نوع الدفعة',
   'planning.obligation.paymentCase.partial': 'دفعة جزئية',
@@ -2488,6 +2489,9 @@ const ar: MessageCatalog = {
   'assistantNotifications.mixedDirection.example':
     'راجع \u2068SAR 25.00\u2069 قبل المتابعة.',
   'notifications.center.unreadLabel': 'الإشعارات غير المقروءة',
+  'notifications.privacy.showAmounts': 'إظهار المبالغ على شاشة القفل',
+  'notifications.privacy.showAmountsDescription': 'تظهر المبالغ في إشعارات الهاتف عندما تكون الأرصدة ظاهرة.',
+  'notifications.privacy.syncError': 'تعذّر تأكيد إعدادات خصوصية الإشعارات.',
   'notifications.fallback.title': 'تحديث مالي',
   'notifications.fallback.body': 'افتح مصاريفي وراتبي لمراجعة آخر تحديث.',
   'notifications.center.markAllRead': 'تحديد الكل كمقروء',

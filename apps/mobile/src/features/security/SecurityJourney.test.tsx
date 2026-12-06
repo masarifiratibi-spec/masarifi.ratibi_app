@@ -22,8 +22,14 @@ import {
 } from '@/test-utils/app-shell-fixtures';
 import { AppPrivacyGate } from './AppPrivacyGate';
 import { UnlockScreen } from './UnlockScreen';
+import * as auth from '@/services/live/auth-service';
+import { usePreferenceStore } from '@/state/preferences';
 import * as demoMode from '@/config/demo-mode';
 
+jest.mock('expo-crypto', () => ({
+  ...jest.requireActual('expo-crypto'),
+  randomUUID: () => jest.requireActual<typeof import('node:crypto')>('node:crypto').randomUUID()
+}));
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn() }
 }));
@@ -88,6 +94,55 @@ describe('security journey', () => {
       platform.restore();
     }
   });
+  it('writes distinct owner choices for lock-screen amounts and hidden balances', async () => {
+    const platform = jest.replaceProperty(Platform, 'OS', 'android');
+    const fixture = jest.spyOn(demoMode, 'isFixtureModeEnabled').mockReturnValue(false);
+    const owner = authenticatedSession.userId!;
+    useAppShellStore.setState({ session: authenticatedSession });
+    usePreferenceStore.setState({ hideBalances: false });
+    let server: Awaited<ReturnType<typeof auth.readNotificationAmountPrivacy>> = {};
+    const read = jest.spyOn(auth, 'readNotificationAmountPrivacy').mockImplementation(async () => server);
+    const write = jest.spyOn(auth, 'updateNotificationAmountPrivacy').mockImplementation(async (_owner, patch) => {
+      server = { ...server, ...patch };
+      return server;
+    });
+    const view = renderWithProviders(<SecuritySettingsRoute />);
+    try {
+      const lock = () => view.getByRole('switch', { name: new RegExp(translate('notifications.privacy.showAmounts')) });
+      const balances = () => view.getByRole('switch', { name: translate('appShell.security.hideBalances') });
+      await waitFor(() => expect(lock()).toBeEnabled());
+      expect(lock().props.accessibilityState.checked).toBe(false);
+      expect(write).not.toHaveBeenCalled();
+      fireEvent.press(lock());
+      await waitFor(() => expect(lock().props.accessibilityState.checked).toBe(true));
+      expect(write).toHaveBeenLastCalledWith(owner, { hideBalances: false, hideAmountsOnLockScreen: false }, expect.any(String));
+      fireEvent.press(lock());
+      await waitFor(() => expect(lock().props.accessibilityState.checked).toBe(false));
+      expect(write).toHaveBeenLastCalledWith(owner, { hideAmountsOnLockScreen: true }, expect.any(String));
+      write.mockRejectedValueOnce(Error('offline'));
+      fireEvent.press(balances());
+      expect(usePreferenceStore.getState().hideBalances).toBe(true);
+      await view.findByText(translate('notifications.privacy.syncError'));
+      expect(lock()).toBeDisabled();
+      const retry = () => view.getByRole('button', { name: translate('planning.action.retry') });
+      await waitFor(() => expect(retry()).toBeEnabled());
+      fireEvent.press(retry());
+      await waitFor(() => expect(view.queryByText(translate('notifications.privacy.syncError'))).toBeNull());
+      expect(write).toHaveBeenLastCalledWith(owner, { hideBalances: true }, expect.any(String));
+      fireEvent.press(balances());
+      await waitFor(() => expect(usePreferenceStore.getState().hideBalances).toBe(false));
+      expect(write).toHaveBeenLastCalledWith(owner, { hideBalances: false }, expect.any(String));
+      expect(lock().props.accessibilityState.checked).toBe(false);
+    } finally {
+      view.unmount();
+      write.mockRestore();
+      read.mockRestore();
+      fixture.mockRestore();
+      platform.restore();
+      usePreferenceStore.setState({ hideBalances: false });
+    }
+  });
+
   it('hides Security Events and Active Sessions in live settings', () => {
     const fixtureMode = jest.spyOn(demoMode, 'isFixtureModeEnabled').mockReturnValue(false);
     try {

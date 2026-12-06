@@ -1168,6 +1168,94 @@ async function defaultIdentityRequest(
   return result;
 }
 
+type NotificationAmountPrivacy = {
+  hideBalances?: boolean;
+  hideAmountsOnLockScreen?: boolean;
+};
+
+export function createNotificationAmountPrivacyClient(
+  ownerId: string,
+  request: IdentityRequest = (path, options) =>
+    defaultIdentityRequest(path, options, ownerId)
+) {
+  if (!ownerId) throw new HttpError('session_expired', 401);
+  const path = '/api/v1/me/preferences';
+  const headers = {
+    Accept:
+      'application/json; currency-onboarding=1; notification-amount-privacy=1'
+  };
+  const read = async () =>
+    preferencesSchema.parse(await request(path, { headers }));
+  const privacy = (
+    record: Record<string, boolean>
+  ): NotificationAmountPrivacy => ({
+    hideBalances: record.hideBalances,
+    hideAmountsOnLockScreen: record.hideAmountsOnLockScreen
+  });
+  return {
+    read: async () => privacy((await read()).privacySettings),
+    async update(patch: NotificationAmountPrivacy, operationId: string) {
+      let snapshot = await read();
+      const original = privacy(snapshot.privacySettings);
+      for (let attempt = 0; ; attempt++) {
+        if (
+          patch.hideAmountsOnLockScreen === false &&
+          snapshot.privacySettings.hideBalances === true
+        )
+          throw new HttpError('conflict', 409);
+        const {
+          version,
+          currencySelectionRequired: _currencySelectionRequired,
+          ...settings
+        } = snapshot;
+        try {
+          const updated = preferencesSchema.parse(
+            await request(path, {
+              method: 'PUT',
+              headers: { ...headers, 'Idempotency-Key': operationId },
+              body: {
+                ...settings,
+                privacySettings: { ...snapshot.privacySettings, ...patch },
+                expectedVersion: version
+              }
+            })
+          );
+          return privacy(updated.privacySettings);
+        } catch (error) {
+          if (
+            !(error instanceof HttpError) ||
+            error.status !== 409 ||
+            attempt > 0
+          )
+            throw error;
+          snapshot = await read();
+          const latest = privacy(snapshot.privacySettings);
+          if (
+            latest.hideBalances !== original.hideBalances ||
+            latest.hideAmountsOnLockScreen !== original.hideAmountsOnLockScreen
+          )
+            throw error;
+        }
+      }
+    }
+  };
+}
+
+export function readNotificationAmountPrivacy(ownerId: string) {
+  return createNotificationAmountPrivacyClient(ownerId).read();
+}
+
+export function updateNotificationAmountPrivacy(
+  ownerId: string,
+  patch: NotificationAmountPrivacy,
+  operationId: string
+) {
+  return createNotificationAmountPrivacyClient(ownerId).update(
+    patch,
+    operationId
+  );
+}
+
 async function parsedRequest<T>(
   request: IdentityRequest,
   path: string,

@@ -3,6 +3,8 @@ import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 
 import { StyledText } from '@/components/StyledText';
+import { ActionButton } from '@/design-system/components/ActionButton';
+import { useNotificationAmountPrivacy } from '@/features/security/use-notification-amount-privacy';
 import { SwitchRow } from '@/design-system/components/forms/SelectionControls';
 import { AppBar } from '@/design-system/components/navigation/AppNavigation';
 import {
@@ -43,10 +45,7 @@ export default function SecuritySettingsRoute() {
   const [biometricMessage, setBiometricMessage] = useState<MessageKey>();
   const privacyLock = useAppShellStore((state) => state.privacyLock);
   const setPrivacyLock = useAppShellStore((state) => state.setPrivacyLock);
-  const hideBalances = usePreferenceStore((state) => state.hideBalances);
-  const toggleHideBalances = usePreferenceStore(
-    (state) => state.toggleHideBalances
-  );
+
 
   useEffect(() => {
     if (!appLockEnabled) return;
@@ -148,20 +147,46 @@ export default function SecuritySettingsRoute() {
         </StyledText>
       )}
 
-      <GroupedList label={translate('appShell.security.hideBalances')}>
-        <View style={styles.insetRow}>
-          <SwitchRow
-            icon="eyeSlash"
-            label="appShell.security.hideBalances"
-            value={hideBalances}
-            onValueChange={toggleHideBalances}
-          />
-        </View>
-      </GroupedList>
+      <AmountPrivacyControls key={session?.userId ?? 'guest'} />
 
       <AppUpdateSettingsEntry />
 
     </ScrollView>
+  );
+}
+
+function AmountPrivacyControls() {
+  const privacy = useNotificationAmountPrivacy(true);
+  const { settings, mutation } = privacy;
+  const localHide = usePreferenceStore(s => s.hideBalances);
+  const unsyncedHide = privacy.liveOwner && localHide && settings.data?.hideBalances === false;
+  const failed = !mutation.isPending && (mutation.isError || settings.isError || unsyncedHide);
+  const retry = () => {
+    if (mutation.isError && mutation.variables) mutation.mutate(mutation.variables);
+    else if (unsyncedHide) privacy.setBalancesHidden(true);
+    else void settings.refetch();
+  };
+  return (
+    <GroupedList label={translate('appShell.security.hideBalances')}>
+      <View style={styles.insetRow}>
+        <SwitchRow icon="eyeSlash" label="appShell.security.hideBalances"
+          value={privacy.balancesHidden} disabled={mutation.isPending}
+          onValueChange={privacy.setBalancesHidden} />
+        {privacy.liveOwner ? (
+          <SwitchRow icon="phone" label="notifications.privacy.showAmounts"
+            subtext="notifications.privacy.showAmountsDescription"
+            value={privacy.lockScreenAllowed}
+            disabled={!settings.isSuccess || mutation.isPending || (privacy.balancesHidden && !privacy.lockScreenAllowed)}
+            onValueChange={privacy.setLockScreenAllowed} />
+        ) : null}
+        {failed ? (
+          <>
+            <StyledText accessibilityRole="alert">{translate('notifications.privacy.syncError')}</StyledText>
+            <ActionButton variant="quiet" label={translate('planning.action.retry')} disabled={settings.isFetching || mutation.isPending} onPress={retry} />
+          </>
+        ) : null}
+      </View>
+    </GroupedList>
   );
 }
 

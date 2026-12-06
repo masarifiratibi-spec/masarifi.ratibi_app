@@ -4,7 +4,8 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { Account, AccountBalanceProjection } from '@/domain/core-finance';
 import { coreFinanceKeys } from '@/features/core-finance/core-finance-queries';
 
-import { changeLocale } from '@/localization/i18n';
+import { formatDate } from '@/utils/format-financial-value';
+import { changeLocale, translate, translateDynamic } from '@/localization/i18n';
 import { financialPlanningService } from '@/services/financial-planning-service';
 import { renderWithProviders } from '@/test-utils/render';
 import { ObligationDetailScreen } from './ObligationDetailScreen';
@@ -78,8 +79,8 @@ it.each(['2026-10-16T22:30:00Z', '2026-10-17T02:30:00Z'])(
   }
 );
 
-it('keeps the selected installment and due date visible at confirmation', async () => {
-  changeLocale('en');
+it.each(['en', 'ar'] as const)('keeps the selected installment and localized due date visible in %s', async locale => {
+  changeLocale(locale);
   const detail = await financialPlanningService.getObligation('obligation-car');
   const item = detail.schedule.find(entry => entry.sequence === 2);
   if (!item) throw new Error('Unpaid installment fixture required');
@@ -87,14 +88,50 @@ it('keeps the selected installment and due date visible at confirmation', async 
     <ObligationPaymentScreen obligationId="obligation-car" scheduleItemId={item.id} dueDay={item.dueDate} />
   );
   try {
-    const label = new RegExp(`Installment ${item.sequence}.*${item.dueDate}`);
+    const label = new RegExp(`${translateDynamic('planning.obligation.installmentNumber', { count: item.sequence })}.*${formatDate(Date.parse(item.dueDate), locale, 'UTC')}`);
     await screen.findByText(label);
-    fireEvent.changeText(screen.getByLabelText('Payment amount'), '10');
-    fireEvent.press(screen.getByText('Review payment'));
-    await screen.findByText('Confirm payment');
+    fireEvent.changeText(screen.getByLabelText(translate('planning.obligation.paymentAmount')), '10');
+    fireEvent.press(screen.getByText(translate('planning.obligation.previewPayment')));
+    await screen.findByText(translate('planning.obligation.confirmPayment'));
     expect(screen.getByText(label)).toBeTruthy();
   } finally {
     screen.unmount();
+  }
+});
+
+it('restores a submitted installment even when the current schedule already marks it paid', async () => {
+  changeLocale('en');
+  const detail = await financialPlanningService.getObligation('obligation-car');
+  const item = detail.schedule[0];
+  if (!item) throw new Error('Installment fixture required');
+  const paidDetail = jest.spyOn(financialPlanningService, 'getObligation').mockResolvedValue({
+    ...detail, schedule: detail.schedule.map(row => row.id === item.id ? { ...row, status: 'paid', paidMinor: row.scheduledMinor } : row)
+  });
+  const preview = {
+    obligationId: detail.obligation.id, previewId: 'reviewed-before-restart', amountMinor: 1000,
+    allocations: [{ scheduleItemId: item.id, amountMinor: 1000 }], case: 'full' as const, expectedVersion: 1
+  };
+  const restore = jest.spyOn(financialPlanningService, 'pendingObligationPayment').mockResolvedValue({
+    preview, operationId: 'original-key', paidDate: item.dueDate, currencyCode: 'SAR',
+    scheduleItemId: item.id, dueDay: item.dueDate
+  });
+  const confirm = jest.spyOn(financialPlanningService, 'confirmObligationPayment')
+    .mockRejectedValue(new TypeError('Response lost'));
+  const screen = renderWithProviders(
+    <ObligationPaymentScreen obligationId={detail.obligation.id} scheduleItemId={item.id} dueDay={item.dueDate} />
+  );
+  try {
+    await screen.findByText('Confirm your previous payment');
+    expect(screen.queryByLabelText('Payment amount')).toBeNull();
+    fireEvent.press(screen.getByText('Confirm payment'));
+    await screen.findByRole('alert');
+    expect(confirm).toHaveBeenCalledWith(preview.previewId, { allocations: preview.allocations, intent: 'current' },
+      'original-key', detail.obligation.id);
+  } finally {
+    screen.unmount();
+    paidDetail.mockRestore();
+    restore.mockRestore();
+    confirm.mockRestore();
   }
 });
 

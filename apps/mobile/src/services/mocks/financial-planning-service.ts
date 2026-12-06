@@ -625,6 +625,9 @@ export function createMockFinancialPlanningService(
       await persistIfNeeded();
       return result(value, [...obligationScopes(id), 'planning.salary.overview']);
     },
+    async pendingObligationPayment() {
+      return null;
+    },
     async previewObligationPayment(input: ObligationPaymentInput) {
       await ensureReady();
       const obligation = repository.requireObligation(input.obligationId);
