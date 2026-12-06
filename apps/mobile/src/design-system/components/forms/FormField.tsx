@@ -23,6 +23,8 @@ export interface FormFieldProps extends TextInputProps {
   helperText?: string;
   errorText?: string;
   labelPlacement?: 'above' | 'accessibility-only';
+  /** Short unit shown inside the field, such as a currency code. Opt-in. */
+  suffix?: string;
 }
 
 export function FormField({
@@ -34,6 +36,7 @@ export function FormField({
   labelPlacement = 'above',
   keyboardType: requestedKeyboardType,
   style,
+  suffix,
   ...props
 }: FormFieldProps) {
   const theme = useTheme();
@@ -63,6 +66,30 @@ export function FormField({
     writingDirection: direction
   };
 
+  const input = (
+    <TextInput
+      ref={inputRef}
+      accessibilityLabel={localizedLabel}
+      keyboardType={keyboardType}
+      placeholderTextColor={theme.colors.textSecondary}
+      style={[
+        styles.input,
+        {
+          backgroundColor: theme.colors.surfaces.card,
+          borderColor: errorText
+            ? theme.colors.borders.error
+            : theme.colors.borders.subtle,
+          color: theme.colors.textPrimary,
+          textAlign: direction === 'rtl' ? 'right' : 'left',
+          writingDirection: physicalLtr ? 'ltr' : direction
+        },
+        suffix ? styles.inputInFrame : null,
+        style
+      ]}
+      {...props}
+    />
+  );
+
   return (
     <View style={styles.stack}>
       {labelPlacement === 'above' ? (
@@ -76,26 +103,26 @@ export function FormField({
           {localizedLabel}
         </Text>
       ) : null}
-      <TextInput
-        ref={inputRef}
-        accessibilityLabel={localizedLabel}
-        keyboardType={keyboardType}
-        placeholderTextColor={theme.colors.textSecondary}
-        style={[
-          styles.input,
-          {
-            backgroundColor: theme.colors.surfaces.card,
-            borderColor: errorText
-              ? theme.colors.borders.error
-              : theme.colors.borders.subtle,
-            color: theme.colors.textPrimary,
-            textAlign: direction === 'rtl' ? 'right' : 'left',
-            writingDirection: physicalLtr ? 'ltr' : direction
-          },
-          style
-        ]}
-        {...props}
-      />
+      {suffix ? (
+        <View
+          style={[
+            styles.frame,
+            {
+              backgroundColor: theme.colors.surfaces.card,
+              borderColor: errorText
+                ? theme.colors.borders.error
+                : theme.colors.borders.subtle
+            }
+          ]}
+        >
+          {input}
+          <Text style={[styles.suffix, { color: theme.colors.textSecondary }]}>
+            {suffix}
+          </Text>
+        </View>
+      ) : (
+        input
+      )}
       {localizedHelper ? (
         <Text style={[directionalText, { color: theme.colors.textSecondary }]}>
           {localizedHelper}
@@ -120,6 +147,17 @@ const styles = StyleSheet.create({
   label: {
     fontWeight: '600'
   },
+  frame: {
+    alignItems: 'center',
+    borderRadius: radius.control,
+    borderWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    gap: 8,
+    minHeight: 48,
+    paddingEnd: 12
+  },
+  inputInFrame: { borderWidth: 0, flex: 1, backgroundColor: 'transparent' },
+  suffix: { fontWeight: '600' },
   input: {
     borderRadius: radius.control,
     borderWidth: StyleSheet.hairlineWidth,

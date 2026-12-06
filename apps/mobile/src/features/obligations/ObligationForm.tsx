@@ -49,6 +49,8 @@ import { normalizeLocalizedNumber } from '@/domain/localized-number';
 import { useTheme } from '@/state/theme-context';
 import { formatDate, formatMinorAmount } from '@/utils/format-financial-value';
 import { useObligation, usePlanningMutation } from './obligation-queries';
+import { ObligationHeroHeader, obligationVisual } from './ObligationVisuals';
+import { SurfaceCard } from '@/design-system/components/SurfaceCard';
 
 const obligationTypes: Obligation['type'][] = [
   'custom',
@@ -117,7 +119,6 @@ function ObligationFormContent({
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const currencyCode = usePreferenceStore((state) => state.baseCurrencyCode);
-  const direction = usePreferenceStore((state) => state.direction);
   const existing = useObligation(obligationId);
   const accounts = useAccounts();
   const readableItem = hasReadableSnapshot(existing)
@@ -145,7 +146,6 @@ function ObligationFormContent({
   const [automaticMatchingEnabled, setAutomaticMatchingEnabled] =
     useState(false);
   const [optionalOpen, setOptionalOpen] = useState(false);
-  const [typePickerOpen, setTypePickerOpen] = useState(false);
   const [accountPickerOpen, setAccountPickerOpen] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [error, setError] = useState<string>();
@@ -525,47 +525,17 @@ function ObligationFormContent({
         contentContainerStyle={styles.scroll}
         style={{ backgroundColor: theme.colors.surfaces.page }}
       >
-        <View
-          testID="obligation-form-header"
-          style={[
-            styles.header,
-            { backgroundColor: theme.colors.horizon.referenceEnd }
-          ]}
-        >
-          <View style={styles.headerTop}>
-            <StyledText
-              variant="caption"
-              style={{ color: theme.colors.textInverse }}
-            >
-              {translate('googleAuth.brand')}
-            </StyledText>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={translate('common.back')}
-              onPress={back}
-              style={styles.back}
-            >
-              <DesignIcon
-                name="back"
-                decorative
-                direction={direction}
-                color={theme.colors.textInverse}
-              />
-            </Pressable>
-          </View>
-          <StyledText
-            variant="title"
-            style={{ color: theme.colors.textInverse }}
-          >
-            {translate(
+        <View testID="obligation-form-header" style={styles.headerWrap}>
+          <ObligationHeroHeader
+            variant="compact"
+            title={translate(
               obligationId
                 ? 'planning.obligations.edit'
                 : 'planning.obligation.form.title'
             )}
-          </StyledText>
-          <StyledText style={{ color: theme.colors.textInverse }}>
-            {translate('planning.obligation.form.subtitle')}
-          </StyledText>
+            description={translate('planning.obligation.form.subtitle')}
+            onBack={back}
+          />
         </View>
         <View style={styles.form}>
           <View
@@ -616,19 +586,254 @@ function ObligationFormContent({
               </Pressable>
             ))}
           </View>
-          <FormField
-            label={translate('planning.obligation.form.name')}
-            placeholder={translate('planning.obligation.form.namePlaceholder')}
-            value={title}
-            maxLength={120}
-            editable={!disabled}
-            onChangeText={(value) => {
-              setTitle(value);
-              clearErrors();
-            }}
-            errorText={fieldError('title')}
-          />
-          <View style={styles.fieldGroup}>
+          <SurfaceCard style={styles.section}>
+            <StyledText variant="caption" style={[styles.sectionTitle, { color: theme.colors.content.secondary }]}>
+              {translate('planning.obligation.section.basics')}
+            </StyledText>
+            <FormField
+              label={translate('planning.obligation.form.name')}
+              placeholder={translate('planning.obligation.form.namePlaceholder')}
+              value={title}
+              maxLength={120}
+              editable={!disabled}
+              onChangeText={(value) => {
+                setTitle(value);
+                clearErrors();
+              }}
+              errorText={fieldError('title')}
+            />
+            <View style={styles.fieldGroup}>
+              <StyledText style={styles.fieldLabel}>
+                {translate('planning.obligation.type')}
+              </StyledText>
+              <View style={styles.typeChips}>
+                {obligationTypes.map((value) => {
+                  const visual = obligationVisual(value);
+                  const selected = type === value;
+                  const colors = theme.colors.iconBadges.category[visual.paletteIndex];
+                  return (
+                    <Pressable
+                      key={value}
+                      disabled={disabled}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected, disabled }}
+                      accessibilityLabel={translate(
+                        `planning.obligation.type.${value}` as MessageKey
+                      )}
+                      onPress={() => setType(value)}
+                      style={[
+                        styles.typeChip,
+                        {
+                          backgroundColor: selected
+                            ? theme.colors.surfaces.brandSubtle
+                            : theme.colors.surfaces.card,
+                          borderColor: selected
+                            ? theme.colors.primary
+                            : theme.colors.borders.subtle
+                        }
+                      ]}
+                    >
+                      <DesignIcon
+                        name={visual.icon}
+                        decorative
+                        size="sm"
+                        color={colors.foreground}
+                      />
+                      <StyledText
+                        variant="caption"
+                        style={{
+                          color: selected
+                            ? theme.colors.primary
+                            : theme.colors.content.primary,
+                          fontWeight: selected ? '700' : '500'
+                        }}
+                      >
+                        {translate(
+                          `planning.obligation.type.${value}` as MessageKey
+                        )}
+                      </StyledText>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          </SurfaceCard>
+          <SurfaceCard style={styles.section}>
+            <StyledText variant="caption" style={[styles.sectionTitle, { color: theme.colors.content.secondary }]}>
+              {translate('planning.obligation.section.payment')}
+            </StyledText>
+            <View style={styles.fieldGroup}>
+              <StyledText style={styles.fieldLabel}>
+                {translate('planning.obligation.form.paymentMethod')}
+              </StyledText>
+              <View style={styles.choiceRow}>
+                {choices.map((kind) => (
+                  <Pressable
+                    key={kind}
+                    disabled={disabled}
+                    accessibilityRole="button"
+                    accessibilityState={{
+                      selected: paymentKind === kind,
+                      disabled
+                    }}
+                    accessibilityLabel={translate(
+                      `planning.obligation.form.kind.${kind}` as MessageKey
+                    )}
+                    onPress={() => {
+                      setPaymentKind(kind);
+                      if (kind !== paymentKind) setFrequency('monthly');
+                      clearErrors();
+                    }}
+                    style={[
+                      styles.choice,
+                      {
+                        borderColor:
+                          paymentKind === kind
+                            ? theme.colors.primary
+                            : theme.colors.borders.subtle,
+                        backgroundColor:
+                          paymentKind === kind
+                            ? theme.colors.surfaces.brandSubtle
+                            : theme.colors.surfaces.card
+                      }
+                    ]}
+                  >
+                    <StyledText
+                      variant="caption"
+                      style={{
+                        color:
+                          paymentKind === kind
+                            ? theme.colors.primary
+                            : theme.colors.textSecondary
+                      }}
+                    >
+                      {translate(
+                        `planning.obligation.form.kind.${kind}` as MessageKey
+                      )}
+                    </StyledText>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+            <FormField
+              label={amountLabel}
+              placeholder={translate(
+                'planning.obligation.form.amountPlaceholder'
+              )}
+              suffix={owningCurrencyCode}
+              value={amount}
+              variant="amount"
+              editable={!disabled}
+              onChangeText={(value) => {
+                setAmount(value);
+                clearErrors();
+              }}
+              errorText={fieldError('amount')}
+            />
+            {paymentKind === 'installments' ? (
+              <>
+                <FormField
+                  label={translate(
+                    frequency === 'monthly'
+                      ? 'planning.obligation.form.monthlyInstallment'
+                      : 'planning.obligation.installment'
+                  )}
+                  suffix={owningCurrencyCode}
+                  value={installment}
+                  variant="amount"
+                  editable={!disabled}
+                  onChangeText={(value) => {
+                    setInstallment(value);
+                    clearErrors();
+                  }}
+                  errorText={fieldError('installment')}
+                />
+                <StyledText
+                  variant="caption"
+                  style={[
+                    styles.planNote,
+                    validInstallments
+                      ? {
+                          backgroundColor: theme.colors.surfaces.brandSubtle,
+                          color: theme.colors.content.primary
+                        }
+                      : { color: theme.colors.textSecondary }
+                  ]}
+                >
+                  {validInstallments
+                    ? translateDynamic(
+                        'planning.obligation.form.calculatedPlan',
+                        { count: installmentCount, amount: money(finalPayment) }
+                      )
+                    : translate('planning.obligation.form.installmentHint')}
+                </StyledText>
+              </>
+            ) : null}
+            {paymentKind === 'recurring' ? (
+              <View style={styles.fieldGroup}>
+                <StyledText>
+                  {translate('planning.obligation.form.repeat')}
+                </StyledText>
+                <View style={styles.choiceRow}>
+                  {frequencyChoices.map((value) => (
+                    <Pressable
+                      key={value}
+                      disabled={disabled}
+                      accessibilityRole="button"
+                      accessibilityState={{
+                        selected: frequency === value,
+                        disabled
+                      }}
+                      accessibilityLabel={translate(
+                        `planning.obligation.form.frequency.${value}` as MessageKey
+                      )}
+                      onPress={() => {
+                        setFrequency(value);
+                        clearErrors();
+                      }}
+                      style={[
+                        styles.choice,
+                        {
+                          borderColor:
+                            frequency === value
+                              ? theme.colors.primary
+                              : theme.colors.borders.subtle,
+                          backgroundColor:
+                            frequency === value
+                              ? theme.colors.surfaces.brandSubtle
+                              : theme.colors.surfaces.card
+                        }
+                      ]}
+                    >
+                      <StyledText>
+                        {translate(
+                          `planning.obligation.form.frequency.${value}` as MessageKey
+                        )}
+                      </StyledText>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+            <TransactionDateField
+              label={dateLabel}
+              value={Date.parse(`${startDate}T12:00:00`)}
+              disabled={disabled}
+              onChange={(value) => {
+                setStartDate(localDateFromTimestamp(value));
+                clearErrors();
+              }}
+            />
+            {fieldError('date') ? (
+              <StyledText
+                accessibilityRole="alert"
+                style={{ color: theme.colors.status.danger }}
+              >
+                {fieldError('date')}
+              </StyledText>
+            ) : null}
+          </SurfaceCard>
+          <SurfaceCard style={styles.section}>
             <View style={styles.reminderHeading}>
               <StyledText variant="subtitle">{translate('planning.installment.reminder')}</StyledText>
               <StyledText variant="caption" style={{ color: theme.colors.content.secondary }}>
@@ -641,169 +846,7 @@ function ObligationFormContent({
                   label={translate(label)} onPress={() => setReminderTiming(value)} />
               ))}
             </View>
-          </View>
-          <View style={styles.fieldGroup}>
-            <StyledText>
-              {translate('planning.obligation.form.paymentMethod')}
-            </StyledText>
-            <View style={styles.choiceRow}>
-              {choices.map((kind) => (
-                <Pressable
-                  key={kind}
-                  disabled={disabled}
-                  accessibilityRole="button"
-                  accessibilityState={{
-                    selected: paymentKind === kind,
-                    disabled
-                  }}
-                  accessibilityLabel={translate(
-                    `planning.obligation.form.kind.${kind}` as MessageKey
-                  )}
-                  onPress={() => {
-                    setPaymentKind(kind);
-                    if (kind !== paymentKind) setFrequency('monthly');
-                    clearErrors();
-                  }}
-                  style={[
-                    styles.choice,
-                    {
-                      borderColor:
-                        paymentKind === kind
-                          ? theme.colors.primary
-                          : theme.colors.borders.subtle,
-                      backgroundColor:
-                        paymentKind === kind
-                          ? theme.colors.surfaces.brandSubtle
-                          : theme.colors.surfaces.card
-                    }
-                  ]}
-                >
-                  <StyledText
-                    variant="caption"
-                    style={{
-                      color:
-                        paymentKind === kind
-                          ? theme.colors.primary
-                          : theme.colors.textSecondary
-                    }}
-                  >
-                    {translate(
-                      `planning.obligation.form.kind.${kind}` as MessageKey
-                    )}
-                  </StyledText>
-                </Pressable>
-              ))}
-            </View>
-          </View>
-          <FormField
-            label={amountLabel}
-            placeholder={translate(
-              'planning.obligation.form.amountPlaceholder'
-            )}
-            helperText={owningCurrencyCode}
-            value={amount}
-            variant="amount"
-            editable={!disabled}
-            onChangeText={(value) => {
-              setAmount(value);
-              clearErrors();
-            }}
-            errorText={fieldError('amount')}
-          />
-          {paymentKind === 'installments' ? (
-            <>
-              <FormField
-                label={translate(
-                  frequency === 'monthly'
-                    ? 'planning.obligation.form.monthlyInstallment'
-                    : 'planning.obligation.installment'
-                )}
-                helperText={owningCurrencyCode}
-                value={installment}
-                variant="amount"
-                editable={!disabled}
-                onChangeText={(value) => {
-                  setInstallment(value);
-                  clearErrors();
-                }}
-                errorText={fieldError('installment')}
-              />
-              <StyledText
-                variant="caption"
-                style={{ color: theme.colors.textSecondary }}
-              >
-                {validInstallments
-                  ? translateDynamic(
-                      'planning.obligation.form.calculatedPlan',
-                      { count: installmentCount, amount: money(finalPayment) }
-                    )
-                  : translate('planning.obligation.form.installmentHint')}
-              </StyledText>
-            </>
-          ) : null}
-          {paymentKind === 'recurring' ? (
-            <View style={styles.fieldGroup}>
-              <StyledText>
-                {translate('planning.obligation.form.repeat')}
-              </StyledText>
-              <View style={styles.choiceRow}>
-                {frequencyChoices.map((value) => (
-                  <Pressable
-                    key={value}
-                    disabled={disabled}
-                    accessibilityRole="button"
-                    accessibilityState={{
-                      selected: frequency === value,
-                      disabled
-                    }}
-                    accessibilityLabel={translate(
-                      `planning.obligation.form.frequency.${value}` as MessageKey
-                    )}
-                    onPress={() => {
-                      setFrequency(value);
-                      clearErrors();
-                    }}
-                    style={[
-                      styles.choice,
-                      {
-                        borderColor:
-                          frequency === value
-                            ? theme.colors.primary
-                            : theme.colors.borders.subtle,
-                        backgroundColor:
-                          frequency === value
-                            ? theme.colors.surfaces.brandSubtle
-                            : theme.colors.surfaces.card
-                      }
-                    ]}
-                  >
-                    <StyledText>
-                      {translate(
-                        `planning.obligation.form.frequency.${value}` as MessageKey
-                      )}
-                    </StyledText>
-                  </Pressable>
-                ))}
-              </View>
-            </View>
-          ) : null}
-          <TransactionDateField
-            label={dateLabel}
-            value={Date.parse(`${startDate}T12:00:00`)}
-            disabled={disabled}
-            onChange={(value) => {
-              setStartDate(localDateFromTimestamp(value));
-              clearErrors();
-            }}
-          />
-          {fieldError('date') ? (
-            <StyledText
-              accessibilityRole="alert"
-              style={{ color: theme.colors.status.danger }}
-            >
-              {fieldError('date')}
-            </StyledText>
-          ) : null}
+          </SurfaceCard>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={translate('planning.obligation.form.optional')}
@@ -814,9 +857,16 @@ function ObligationFormContent({
               { borderTopColor: theme.colors.borders.subtle }
             ]}
           >
-            <StyledText style={{ color: theme.colors.primary }}>
-              {translate('planning.obligation.form.optional')}
-            </StyledText>
+            <View style={styles.optionalCopy}>
+              <StyledText style={{ color: theme.colors.primary, fontWeight: '600' }}>
+                {translate('planning.obligation.form.optional')}
+              </StyledText>
+              {!optionalOpen ? (
+                <StyledText variant="caption" style={{ color: theme.colors.content.secondary }}>
+                  {translate('planning.obligation.optionalHint')}
+                </StyledText>
+              ) : null}
+            </View>
             <View
               style={
                 optionalOpen ? { transform: [{ rotate: '180deg' }] } : undefined
@@ -837,13 +887,6 @@ function ObligationFormContent({
                 maxLength={120}
                 editable={!disabled}
                 onChangeText={setProvider}
-              />
-              <PickerField
-                label={translate('planning.obligation.type')}
-                value={translate(
-                  `planning.obligation.type.${type}` as MessageKey
-                )}
-                onPress={() => !disabled && setTypePickerOpen(true)}
               />
               <PickerField
                 label={translate('voice.review.account')}
@@ -894,46 +937,32 @@ function ObligationFormContent({
               {translate('planning.state.saved')}
             </StyledText>
           ) : null}
-          <ActionButton
-            label={translate('planning.obligation.form.save')}
-            loading={save.isPending}
-            disabled={saved}
-            onPress={submit}
-            icon={
-              <DesignIcon
-                name="check"
-                decorative
-                color={theme.colors.textInverse}
-              />
-            }
-          />
         </View>
       </ScrollView>
-      <AppSheet
-        title={translate('planning.obligation.type')}
-        visible={typePickerOpen}
-        onDismiss={() => setTypePickerOpen(false)}
+      <View
+        style={[
+          styles.dock,
+          {
+            backgroundColor: theme.colors.surfaces.card,
+            borderTopColor: theme.colors.borders.subtle,
+            paddingBottom: Math.max(spacing.md, insets.bottom + spacing.sm)
+          }
+        ]}
       >
-        <View style={styles.sheetOptions}>
-          {obligationTypes.map((value) => (
-            <Pressable
-              key={value}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: type === value }}
-              onPress={() => {
-                setType(value);
-                setTypePickerOpen(false);
-              }}
-              style={styles.sheetOption}
-            >
-              <StyledText>
-                {translate(`planning.obligation.type.${value}` as MessageKey)}
-              </StyledText>
-              {type === value ? <DesignIcon name="check" decorative /> : null}
-            </Pressable>
-          ))}
-        </View>
-      </AppSheet>
+        <ActionButton
+          label={translate('planning.obligation.form.save')}
+          loading={save.isPending}
+          disabled={saved}
+          onPress={submit}
+          icon={
+            <DesignIcon
+              name="check"
+              decorative
+              color={theme.colors.textInverse}
+            />
+          }
+        />
+      </View>
       <AppSheet
         title={translate('voice.review.account')}
         visible={accountPickerOpen}
@@ -964,18 +993,27 @@ const styles = StyleSheet.create({
   reminderHeading: { gap: 2 },
   reminderOptions: { gap: spacing.sm },
   page: { flex: 1 },
-  scroll: { paddingBottom: spacing.xxl },
-  header: { gap: spacing.sm, padding: spacing.lg, paddingBottom: spacing.xl },
-  headerTop: {
+  scroll: { paddingBottom: spacing.xl },
+  headerWrap: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg },
+  section: { gap: spacing.md },
+  sectionTitle: { fontWeight: '700' },
+  fieldLabel: { fontWeight: '600' },
+  typeChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  typeChip: {
     alignItems: 'center',
+    borderRadius: radius.pill,
+    borderWidth: 1,
     flexDirection: 'row',
-    justifyContent: 'space-between'
+    gap: 6,
+    minHeight: 44,
+    paddingHorizontal: spacing.md
   },
-  back: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 48,
-    minWidth: 48
+  planNote: { borderRadius: radius.control, overflow: 'hidden', padding: spacing.sm },
+  optionalCopy: { flex: 1, gap: 2 },
+  dock: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md
   },
   form: { gap: spacing.lg, padding: spacing.lg },
   direction: {

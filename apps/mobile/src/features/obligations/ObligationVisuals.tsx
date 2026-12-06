@@ -11,7 +11,9 @@ import Svg, {
 import { StyledText } from '@/components/StyledText';
 import { DesignIcon, type DesignIconName } from '@/design-system/icons';
 import { colorTokens, minTouchTarget, radius, spacing } from '@/design-system/tokens';
-import { translate } from '@/localization/i18n';
+import { translate, translateDynamic, type MessageKey } from '@/localization/i18n';
+import type { Obligation } from '@/domain/financial-planning';
+import { dayCount } from '@/features/salary/salary-text';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 
@@ -41,55 +43,26 @@ export function ObligationHeroHeader({
   children?: React.ReactNode;
   accessibilityLabel?: string;
   testID?: string;
-  variant?: 'default' | 'overview';
+  variant?: 'default' | 'overview' | 'compact';
 }) {
-  const theme = useTheme();
   const direction = usePreferenceStore((state) => state.direction);
   const textDirection = { writingDirection: direction } as const;
   const overview = variant === 'overview';
+  const compact = variant === 'compact';
 
   return (
     <View
       accessible={Boolean(accessibilityLabel)}
       accessibilityLabel={accessibilityLabel}
-      style={[styles.header, overview && styles.headerOverview, { backgroundColor: theme.colors.horizon.referenceStart }]}
+      style={[
+        styles.header,
+        overview && styles.headerOverview,
+        compact && styles.headerCompact,
+        { backgroundColor: colorTokens.obligationDetail.heroDark }
+      ]}
       testID={testID}
     >
-      <Svg pointerEvents="none" style={StyleSheet.absoluteFill}>
-        <Defs>
-          <LinearGradient id="obligationHeader" x1="0" x2="1" y1="0" y2="1">
-            <Stop offset="0" stopColor={theme.colors.horizon.referenceStart} />
-            <Stop offset="0.58" stopColor={colorTokens.obligationDetail.heroDark} />
-            <Stop
-              offset="1"
-              stopColor={
-                overview
-                  ? theme.colors.horizon.referenceStart
-                  : colorTokens.obligationDetail.heroDark
-              }
-            />
-          </LinearGradient>
-        </Defs>
-        <Rect
-          fill="url(#obligationHeader)"
-          height="100%"
-          width="100%"
-          x="0"
-          y="0"
-        />
-        <Circle
-          cx={overview ? '7%' : -18}
-          cy={overview ? '-20%' : -62}
-          fill="rgba(0,0,0,0.08)"
-          r={overview ? 170 : 190}
-        />
-        <Circle
-          cx={overview ? '22%' : 118}
-          cy={overview ? '82%' : 260}
-          fill="rgba(0,0,0,0.06)"
-          r={overview ? 92 : 92}
-        />
-      </Svg>
+      <ObligationHeroBackdrop variant={overview ? 'overview' : 'default'} />
       <View style={[styles.headerTop, overview && styles.headerTopOverview]}>
         {onBack ? (
           <View style={styles.headerButtonStart}>
@@ -105,6 +78,7 @@ export function ObligationHeroHeader({
           style={[
             styles.headerTitle,
             overview && styles.headerTitleOverview,
+            compact && styles.headerTitleCompact,
             { color: colorTokens.surface.white },
             textDirection
           ]}
@@ -117,12 +91,12 @@ export function ObligationHeroHeader({
               icon="add"
               label={translate('planning.obligations.new')}
               onPress={onAction}
-              variant={variant}
+              variant={overview ? 'overview' : 'default'}
             />
           </View>
         ) : null}
       </View>
-      <View style={[styles.heroRow, overview && styles.heroRowOverview]}>
+      <View style={[styles.heroRow, overview && styles.heroRowOverview, compact && styles.heroRowCompact]}>
         <View
           style={[
             styles.heroCopy,
@@ -157,6 +131,7 @@ export function ObligationHeroHeader({
           {description ? (
             <StyledText
               variant="subtitle"
+              numberOfLines={2}
               style={[
                 styles.description,
                 overview && styles.descriptionOverview,
@@ -192,6 +167,90 @@ export function ObligationHeroHeader({
         </View>
       ) : null}
     </View>
+  );
+}
+
+/** The journey's shared green gradient with its two soft circles. */
+export function ObligationHeroBackdrop({
+  variant = 'default'
+}: {
+  variant?: 'default' | 'overview';
+}) {
+  const theme = useTheme();
+  const overview = variant === 'overview';
+  const id = overview ? 'obligationHeaderOverview' : 'obligationHeader';
+  return (
+    <Svg pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Defs>
+        <LinearGradient id={id} x1="0" x2="1" y1="0" y2="1">
+          <Stop offset="0" stopColor={theme.colors.horizon.referenceStart} />
+          <Stop offset="0.58" stopColor={colorTokens.obligationDetail.heroDark} />
+          <Stop
+            offset="1"
+            stopColor={
+              overview
+                ? theme.colors.horizon.referenceStart
+                : colorTokens.obligationDetail.heroDark
+            }
+          />
+        </LinearGradient>
+      </Defs>
+      <Rect fill={`url(#${id})`} height="100%" width="100%" x="0" y="0" />
+      <Circle
+        cx={overview ? '7%' : -18}
+        cy={overview ? '-20%' : -62}
+        fill="rgba(0,0,0,0.08)"
+        r={overview ? 170 : 190}
+      />
+      <Circle
+        cx={overview ? '22%' : 118}
+        cy={overview ? '82%' : 260}
+        fill="rgba(0,0,0,0.06)"
+        r={92}
+      />
+    </Svg>
+  );
+}
+
+export type ObligationTypeVisual = { icon: DesignIconName; paletteIndex: number };
+
+export function obligationVisual(
+  type: Obligation['type']
+): ObligationTypeVisual {
+  if (type === 'car_installment') return { icon: 'car', paletteIndex: 2 };
+  if (type === 'rent') return { icon: 'housing', paletteIndex: 1 };
+  if (type === 'subscription') return { icon: 'subscription', paletteIndex: 0 };
+  if (type === 'debt') return { icon: 'receipt', paletteIndex: 3 };
+  if (type === 'personal_loan') return { icon: 'card', paletteIndex: 2 };
+  if (type === 'credit_card_installment')
+    return { icon: 'wallet', paletteIndex: 2 };
+  if (type === 'buy_now_pay_later')
+    return { icon: 'shopping', paletteIndex: 1 };
+  if (type === 'utility') return { icon: 'bill', paletteIndex: 1 };
+  return { icon: 'obligation', paletteIndex: 4 };
+}
+
+/** "Installments every month", "One payment", "Recurring · Year". */
+export function paymentScheduleLabel(item: Obligation) {
+  if (item.scheduleKind === 'irregular')
+    return translate('planning.obligation.form.kind.irregular');
+  if (item.scheduleKind === 'fixed_term' && item.installmentCount === 1)
+    return translate('planning.obligation.form.kind.once');
+  const period = translate(
+    `planning.obligation.form.frequency.${item.frequency ?? 'monthly'}` as MessageKey
+  );
+  return item.scheduleKind === 'fixed_term'
+    ? translateDynamic('planning.obligation.detail.installments', { period })
+    : `${translate('planning.obligation.form.kind.recurring')} · ${period}`;
+}
+
+/** "Today", "Tomorrow", "In 3 days", "2 days overdue" with Arabic plurals. */
+export function dueRelative(days: number): string {
+  if (days === 0) return translate('planning.obligation.due.today');
+  if (days === 1) return translate('planning.obligation.due.tomorrow');
+  return translateDynamic(
+    days < 0 ? 'planning.obligation.due.overdue' : 'planning.obligation.due.in',
+    { days: dayCount(Math.abs(days)) }
   );
 }
 
@@ -384,6 +443,9 @@ const styles = StyleSheet.create({
     minHeight: minTouchTarget
   },
   headerTopOverview: { minHeight: 46 },
+  headerCompact: { gap: spacing.sm, minHeight: 0, paddingBottom: spacing.lg },
+  headerTitleCompact: { fontSize: 20, lineHeight: 28 },
+  heroRowCompact: { minHeight: 0 },
   headerTitle: { flex: 1, flexShrink: 1, fontSize: 24, lineHeight: 32 },
   headerTitleOverview: { fontSize: 24, lineHeight: 30 },
   headerButtonStart: { flexShrink: 0 },

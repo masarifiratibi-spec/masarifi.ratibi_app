@@ -32,6 +32,12 @@ import { useTheme } from '@/state/theme-context';
 import { formatDate, formatMinorAmount } from '@/utils/format-financial-value';
 import { useObligationDetail, usePlanningMutation } from './obligation-queries';
 import { PlanningArchiveAction } from '@/features/financial-planning/PlanningArchiveAction';
+import { AppSheet } from '@/design-system/components/overlays/AppSheet';
+import {
+  ObligationHeroBackdrop,
+  obligationVisual,
+  paymentScheduleLabel
+} from './ObligationVisuals';
 
 export function ObligationDetailScreen({
   obligationId = ''
@@ -94,6 +100,62 @@ export function ObligationDetailScreen({
       titleKey="planning.obligations.detail"
       hideHeader
       backgroundColor={theme.colors.surfaces.page}
+      footer={
+        obligationId && item && !query.isLoading && hasReadableSnapshot(query) ? (
+            <View style={styles.footer}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={translate(
+                  'planning.obligation.recordPayment'
+                )}
+                onPress={() =>
+                  router.push(`/obligations/${obligationId}/payment`)
+                }
+                style={[
+                  styles.primaryPayment,
+                  {
+                    backgroundColor:
+                      theme.mode === 'dark'
+                        ? colorTokens.obligationDetail.heroDark
+                        : colorTokens.obligationDetail.hero
+                  }
+                ]}
+              >
+                <DesignIcon
+                  name="add"
+                  decorative
+                  color={colorTokens.surface.white}
+                  size="sm"
+                />
+                <StyledText
+                  variant="subtitle"
+                  style={{ color: colorTokens.surface.white }}
+                >
+                  {translate('planning.obligation.recordPayment')}
+                </StyledText>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={translate('planning.action.edit')}
+                onPress={() => router.push(`/obligations/${obligationId}/edit`)}
+                style={[
+                  styles.secondaryAction,
+                  { borderColor: theme.colors.borders.default }
+                ]}
+              >
+                <DesignIcon
+                  name="edit"
+                  decorative
+                  color={theme.colors.primary}
+                  size="sm"
+                />
+                <StyledText style={{ color: theme.colors.primary, fontWeight: '600' }}>
+                  {translate('planning.action.edit')}
+                </StyledText>
+              </Pressable>
+            </View>
+        ) : undefined
+      }
     >
       <FinancialRefreshStatus
         query={{ ...query, isFetching: query.isFetching || query.isRefetching }}
@@ -110,14 +172,10 @@ export function ObligationDetailScreen({
             testID="obligation-detail-hero"
             style={[
               styles.hero,
-              {
-                backgroundColor:
-                  theme.mode === 'dark'
-                    ? colorTokens.obligationDetail.heroDark
-                    : colorTokens.obligationDetail.hero
-              }
+              { backgroundColor: colorTokens.obligationDetail.heroDark }
             ]}
           >
+            <ObligationHeroBackdrop />
             <View style={styles.navigation}>
               <IconButton
                 icon="back"
@@ -148,7 +206,7 @@ export function ObligationDetailScreen({
                 ]}
               >
                 <DesignIcon
-                  name={item.type === 'car_installment' ? 'car' : 'wallet'}
+                  name={obligationVisual(item.type).icon}
                   decorative
                   color={colorTokens.surface.white}
                 />
@@ -174,10 +232,13 @@ export function ObligationDetailScreen({
                   {item.title}
                 </StyledText>
                 <StyledText
-                  style={{
-                    color: colorTokens.surface.white,
-                    textAlign: rtl ? 'right' : 'left'
-                  }}
+                  style={[
+                    styles.subtitle,
+                    {
+                      color: colorTokens.surface.white,
+                      textAlign: rtl ? 'right' : 'left'
+                    }
+                  ]}
                 >
                   {translate(
                     item.direction === 'payable'
@@ -277,35 +338,52 @@ export function ObligationDetailScreen({
               </View>
             </View>
           </View>
-          {moreOpen ? (
-            <SurfaceCard style={styles.actionPanel}>
+          <AppSheet
+            appearance="menu"
+            title={item.title}
+            visible={moreOpen}
+            onDismiss={() => setMoreOpen(false)}
+          >
+            <View style={styles.actionPanel}>
               {item.status === 'active' ? (
-                <QuietButton
+                <MenuRow
+                  icon="pending"
                   label={translate('planning.obligation.pause')}
                   loading={lifecycle.isPending}
                   onPress={() => lifecycle.mutate('paused')}
                 />
               ) : null}
               {item.status === 'paused' ? (
-                <QuietButton
+                <MenuRow
+                  icon="sync"
                   label={translate('planning.obligation.resume')}
                   loading={lifecycle.isPending}
                   onPress={() => lifecycle.mutate('active')}
                 />
               ) : null}
               {!['completed', 'closed', 'archived'].includes(item.status) ? (
-                <QuietButton
+                <MenuRow
+                  icon="checkCircle"
                   label={translate('planning.obligation.complete')}
                   loading={lifecycle.isPending}
                   onPress={() => lifecycle.mutate('completed')}
                 />
               ) : null}
               {item.status !== 'archived' && !query.isError ? (
-                <PlanningArchiveAction kind="obligation" id={item.id} version={item.version} name={item.title}
-                  onArchived={() => router.replace('/obligations')} />
+                <PlanningArchiveAction
+                  appearance="row"
+                  kind="obligation"
+                  id={item.id}
+                  version={item.version}
+                  name={item.title}
+                  onArchived={() => {
+                    setMoreOpen(false);
+                    router.replace('/obligations');
+                  }}
+                />
               ) : null}
-            </SurfaceCard>
-          ) : null}
+            </View>
+          </AppSheet>
           {lifecycle.isError || reverse.isError ? (
             <StyledText
               accessibilityRole="alert"
@@ -328,7 +406,7 @@ export function ObligationDetailScreen({
               retrying={query.isFetching}
             />
           )}
-          <View>
+          <SurfaceCard style={styles.disclosures}>
             <Disclosure
               label={translate('planning.obligation.detail.details')}
               icon="folder"
@@ -393,6 +471,19 @@ export function ObligationDetailScreen({
                 ) : (
                   query.data.payments.map((payment) => (
                     <View key={payment.id} style={styles.historyRow}>
+                      <View
+                        style={[
+                          styles.historyIcon,
+                          { backgroundColor: theme.colors.surfaceMuted }
+                        ]}
+                      >
+                        <DesignIcon
+                          name="transfer"
+                          decorative
+                          size="sm"
+                          color={theme.colors.content.secondary}
+                        />
+                      </View>
                       <View style={styles.historyCopy}>
                         <StyledText>
                           {translate(
@@ -410,8 +501,8 @@ export function ObligationDetailScreen({
                           </StyledText>
                         ) : null}
                       </View>
-                      <View>
-                        <StyledText>{money(payment.amountMinor)}</StyledText>
+                      <View style={styles.historyAmount}>
+                        <StyledText variant="subtitle">{money(payment.amountMinor)}</StyledText>
                         {payment.status === 'posted' ? (
                           <QuietButton
                             label={translate('planning.action.undo')}
@@ -425,45 +516,7 @@ export function ObligationDetailScreen({
                 )}
               </View>
             </Disclosure>
-          </View>
-          <View style={styles.footer}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={translate(
-                'planning.obligation.recordPayment'
-              )}
-              onPress={() =>
-                router.push(`/obligations/${obligationId}/payment`)
-              }
-              style={[
-                styles.primaryPayment,
-                {
-                  backgroundColor:
-                    theme.mode === 'dark'
-                      ? colorTokens.obligationDetail.heroDark
-                      : colorTokens.obligationDetail.hero
-                }
-              ]}
-            >
-              <DesignIcon
-                name="add"
-                decorative
-                color={colorTokens.surface.white}
-                size="sm"
-              />
-              <StyledText
-                variant="subtitle"
-                style={{ color: colorTokens.surface.white }}
-              >
-                {translate('planning.obligation.recordPayment')}
-              </StyledText>
-            </Pressable>
-            <QuietButton
-              icon="edit"
-              label={translate('planning.action.edit')}
-              onPress={() => router.push(`/obligations/${obligationId}/edit`)}
-            />
-          </View>
+          </SurfaceCard>
         </>
       )}
     </PlanningScreen>
@@ -590,12 +643,27 @@ function ScheduleCard({
   const [expanded, setExpanded] = React.useState(false);
   const visible = expanded ? schedule : schedule.slice(0, 4);
   const theme = useTheme();
+  const nextId = schedule.find((entry) =>
+    ['upcoming', 'overdue', 'partial'].includes(entry.status)
+  )?.id;
+  const paidCount = schedule.filter((entry) => entry.status === 'paid').length;
   return (
     <View style={styles.scheduleSection}>
       <View style={styles.sectionHeader}>
-        <StyledText variant="subtitle">
+        <StyledText variant="subtitle" style={styles.sectionTitle}>
           {translate('planning.obligation.installmentSchedule')}
         </StyledText>
+        {schedule.length ? (
+          <StyledText
+            variant="caption"
+            style={{ color: theme.colors.content.secondary }}
+          >
+            {translateDynamic('planning.obligation.paidCount', {
+              paid: paidCount,
+              total: schedule.length
+            })}
+          </StyledText>
+        ) : null}
         {!expanded && schedule.length > 4 ? (
           <QuietButton
             label={translate('planning.obligation.showAll')}
@@ -629,6 +697,8 @@ function ScheduleCard({
         ) : (
           visible.map((entry, index) => {
             const status = scheduleStatusVisual(entry.status, theme.colors);
+            const next = entry.id === nextId;
+            const settled = entry.status === 'paid' || entry.status === 'cancelled';
             return (
               <Pressable
                 key={entry.id}
@@ -643,25 +713,57 @@ function ScheduleCard({
                   {
                     borderTopWidth: index ? 1 : 0,
                     borderTopColor: theme.colors.borders.subtle
-                  }
+                  },
+                  next && [
+                    styles.nextRow,
+                    {
+                      backgroundColor: theme.colors.surfaces.brandSubtle,
+                      borderStartColor: theme.colors.primary
+                    }
+                  ],
+                  settled && styles.settledRow
                 ]}
               >
-                <DesignIcon
-                  name="calendar"
-                  decorative
-                  color={theme.colors.primary}
-                  size="sm"
-                />
+                <View
+                  style={[
+                    styles.scheduleIcon,
+                    {
+                      backgroundColor:
+                        entry.status === 'paid'
+                          ? theme.colors.iconBadges.success.background
+                          : theme.colors.surfaces.card
+                    }
+                  ]}
+                >
+                  <DesignIcon
+                    name={entry.status === 'paid' ? 'check' : 'calendar'}
+                    decorative
+                    color={
+                      entry.status === 'paid'
+                        ? theme.colors.iconBadges.success.foreground
+                        : theme.colors.primary
+                    }
+                    size="sm"
+                  />
+                </View>
                 <View
                   style={[
                     styles.scheduleCopy,
                     { alignItems: rtl ? 'flex-end' : 'flex-start' }
                   ]}
                 >
-                  <StyledText style={{ textAlign: rtl ? 'right' : 'left' }}>
+                  <StyledText
+                    style={{
+                      textAlign: rtl ? 'right' : 'left',
+                      fontWeight: next ? '700' : undefined
+                    }}
+                  >
                     {translateDynamic('planning.obligation.installmentNumber', {
                       count: entry.sequence
                     })}
+                    {next
+                      ? ` · ${translate('planning.obligation.nextInstallment')}`
+                      : ''}
                   </StyledText>
                   <StyledText
                     variant="caption"
@@ -709,6 +811,37 @@ function ScheduleCard({
   );
 }
 
+function MenuRow({
+  icon,
+  label,
+  onPress,
+  loading
+}: {
+  icon: DesignIconName;
+  label: string;
+  onPress: () => void;
+  loading?: boolean;
+}) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: loading }}
+      disabled={loading}
+      onPress={onPress}
+      style={[
+        styles.menuRow,
+        { borderBottomColor: theme.colors.borders.subtle },
+        loading && { opacity: 0.6 }
+      ]}
+    >
+      <DesignIcon name={icon} decorative color={theme.colors.content.primary} size="sm" />
+      <StyledText style={styles.menuLabel}>{label}</StyledText>
+    </Pressable>
+  );
+}
+
 function QuietButton({
   label,
   onPress,
@@ -742,19 +875,6 @@ function QuietButton({
     </Pressable>
   );
 }
-function paymentScheduleLabel(item: Obligation) {
-  if (item.scheduleKind === 'irregular')
-    return translate('planning.obligation.form.kind.irregular');
-  if (item.scheduleKind === 'fixed_term' && item.installmentCount === 1)
-    return translate('planning.obligation.form.kind.once');
-  const period = translate(
-    `planning.obligation.form.frequency.${item.frequency ?? 'monthly'}` as MessageKey
-  );
-  return item.scheduleKind === 'fixed_term'
-    ? translateDynamic('planning.obligation.detail.installments', { period })
-    : `${translate('planning.obligation.form.kind.recurring')} · ${period}`;
-}
-
 function formatLocalDate(value: string) {
   return formatDate(Date.parse(`${value}T00:00:00Z`), currentLocale(), 'UTC');
 }
@@ -802,11 +922,14 @@ function scheduleStatusVisual(
       ? colors.iconBadges.warning
       : status === 'cancelled'
         ? colors.iconBadges.neutral
-        : colors.iconBadges.primary;
+        : status === 'paid'
+          ? colors.iconBadges.success
+          : colors.iconBadges.info;
 }
 
 const styles = StyleSheet.create({
   hero: {
+    overflow: 'hidden',
     marginHorizontal: -spacing.lg,
     marginTop: -spacing.lg,
     borderBottomLeftRadius: 26,
@@ -838,6 +961,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs
   },
   title: { width: '100%', fontSize: 26, lineHeight: 36 },
+  subtitle: { width: '100%' },
   amountBlock: { gap: spacing.sm },
   heroLabel: { fontSize: 14 },
   remaining: { fontSize: 42, lineHeight: 58, width: '100%', textAlign: 'auto' },
@@ -865,7 +989,53 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
     borderTopWidth: 1
   },
-  actionPanel: { padding: spacing.md, gap: spacing.xs },
+  actionPanel: { gap: 0, paddingBottom: spacing.sm },
+  menuRow: {
+    alignItems: 'center',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    gap: spacing.md,
+    minHeight: 52
+  },
+  menuLabel: { flex: 1, fontWeight: '500' },
+  sectionTitle: { flex: 1 },
+  nextRow: {
+    borderStartWidth: 3,
+    borderRadius: 12,
+    marginHorizontal: -spacing.sm,
+    paddingHorizontal: spacing.sm
+  },
+  settledRow: { opacity: 0.72 },
+  scheduleIcon: {
+    alignItems: 'center',
+    borderRadius: 10,
+    height: 34,
+    justifyContent: 'center',
+    width: 34
+  },
+  disclosures: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: 0,
+    gap: 0
+  },
+  historyIcon: {
+    alignItems: 'center',
+    borderRadius: 10,
+    height: 34,
+    justifyContent: 'center',
+    width: 34
+  },
+  historyAmount: { alignItems: 'flex-end' },
+  secondaryAction: {
+    alignItems: 'center',
+    borderRadius: 13,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: spacing.xs,
+    justifyContent: 'center',
+    minHeight: 52,
+    paddingHorizontal: spacing.md
+  },
   scheduleSection: { gap: spacing.sm, marginTop: spacing.sm },
   sectionHeader: {
     flexDirection: 'row',
@@ -926,8 +1096,9 @@ const styles = StyleSheet.create({
   history: { gap: spacing.md },
   historyRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   historyCopy: { flex: 1, minWidth: 0 },
-  footer: { gap: spacing.xs, marginTop: spacing.sm },
+  footer: { flexDirection: 'row', gap: spacing.sm },
   primaryPayment: {
+    flex: 1,
     minHeight: 52,
     padding: spacing.md,
     flexDirection: 'row',

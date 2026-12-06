@@ -11,6 +11,8 @@ import type { CalculationReason } from '@/domain/financial-planning';
 import { translate, type MessageKey } from '@/localization/i18n';
 import { usePreferenceStore } from '@/state/preferences';
 import { useKeyboardAwareScroll } from '@/design-system/useKeyboardAwareScroll';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { useTheme } from '@/state/theme-context';
 
 export function planningReason(reason: CalculationReason): string {
   return translate(`planning.reason.${reason}` as MessageKey);
@@ -24,7 +26,8 @@ export function PlanningScreen({
   backgroundColor,
   onBack,
   centeredTitle = false,
-  hideHeader = false
+  hideHeader = false,
+  footer
 }: {
   titleKey: MessageKey;
   title?: string;
@@ -34,10 +37,14 @@ export function PlanningScreen({
   onBack?: () => void;
   centeredTitle?: boolean;
   hideHeader?: boolean;
+  /** Actions pinned under the scrolling content. Opt-in: screens without it are unchanged. */
+  footer?: React.ReactNode;
 }) {
   const rtl = usePreferenceStore((state) => state.direction === 'rtl');
   const keyboard = useKeyboardAwareScroll();
-  return (
+  const theme = useTheme();
+  const insets = React.useContext(SafeAreaInsetsContext);
+  const scroll = (
     <ScrollView
       ref={keyboard.scrollRef}
       {...keyboard.scrollProps}
@@ -76,6 +83,25 @@ export function PlanningScreen({
         <ActionButton label={translate(action.labelKey)} onPress={action.onPress} />
       ) : null}
     </ScrollView>
+  );
+  if (!footer) return scroll;
+  return (
+    <View style={[styles.framed, backgroundColor ? { backgroundColor } : null]}>
+      {scroll}
+      <View
+        testID="planning-screen-footer"
+        style={[
+          styles.footer,
+          {
+            backgroundColor: theme.colors.surfaces.card,
+            borderTopColor: theme.colors.borders.subtle,
+            paddingBottom: Math.max(spacing.md, (insets?.bottom ?? 0) + spacing.sm)
+          }
+        ]}
+      >
+        {footer}
+      </View>
+    </View>
   );
 }
 
@@ -124,6 +150,13 @@ export function PlanningMetric({
 }
 
 const styles = StyleSheet.create({
+  framed: { flex: 1 },
+  footer: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md
+  },
   stack: {
     gap: spacing.md,
     padding: spacing.lg,

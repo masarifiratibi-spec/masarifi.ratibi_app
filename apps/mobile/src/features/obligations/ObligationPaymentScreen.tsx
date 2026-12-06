@@ -211,6 +211,10 @@ function PaymentForm({
           );
 
   const reviewed = pending.data?.preview ?? preview;
+  const remainingStatus = obligation.data?.status.remainingMinor;
+  const remainingMinor =
+    remainingStatus?.status === 'available' ? remainingStatus.value : null;
+
   const confirmPayment = () => {
     if (!reviewed) return;
     confirm.mutate({ value: reviewed, key: pending.data?.operationId ?? `obligation-payment:${reviewed.previewId}` }, {
@@ -225,6 +229,15 @@ function PaymentForm({
       }
     });
   };
+
+  const confirmButton = (
+    <ActionButton
+      label={translate('planning.obligation.confirmPayment')}
+      loading={confirm.isPending}
+      disabled={saved}
+      onPress={confirmPayment}
+    />
+  );
 
   const installmentLabel = selectedInstallment
     ? translateDynamic('planning.obligation.installmentNumber', { count: selectedInstallment.sequence })
@@ -270,8 +283,57 @@ function PaymentForm({
     </View>
   );
 
+  const formReady =
+    Boolean(obligationId) &&
+    pending.isSuccess &&
+    !pending.data &&
+    !obligation.isLoading &&
+    !accounts.isLoading &&
+    !balances.isLoading &&
+    !(draftEnabled && !draftReady) &&
+    !obligation.isError &&
+    !accounts.isError &&
+    !balances.isError &&
+    Boolean(obligation.data) &&
+    !(staleInstallment && !preview && !saved);
+  const footer = pending.data ? (
+    <>
+      {saved
+        ? statusMessage('success', translate('planning.state.saved'))
+        : error
+          ? statusMessage('danger', error)
+          : null}
+      {confirmButton}
+    </>
+  ) : formReady && preview ? (
+    <>
+      {saved ? statusMessage('success', translate('planning.state.saved')) : null}
+      {error ? statusMessage('danger', error) : null}
+      {confirmButton}
+      <ActionButton
+        label={translate('planning.action.edit')}
+        disabled={saved || confirm.isPending}
+        onPress={() => {
+          setPreview(undefined);
+          setSaved(false);
+        }}
+        variant="quiet"
+      />
+    </>
+  ) : formReady ? (
+    <ActionButton
+      label={translate('planning.obligation.previewPayment')}
+      loading={previewing}
+      onPress={() => void buildPreview()}
+    />
+  ) : undefined;
+
   return (
-    <PlanningScreen titleKey="planning.obligations.payment" hideHeader>
+    <PlanningScreen
+      titleKey="planning.obligations.payment"
+      hideHeader
+      footer={footer}
+    >
       {!obligationId ? (
         <PlanningState state="empty" />
       ) : pending.isPending ? (
@@ -304,9 +366,6 @@ function PaymentForm({
                 value={formatDate(Date.parse(pending.data.dueDay), currentLocale(), 'UTC')} />
             ) : null}
           </SurfaceCard>
-          {saved ? statusMessage('success', translate('planning.state.saved')) : error ? statusMessage('danger', error) : null}
-          <ActionButton label={translate('planning.obligation.confirmPayment')} onPress={confirmPayment}
-            loading={confirm.isPending} disabled={saved} />
         </>
       ) : obligation.isLoading ||
         accounts.isLoading ||
@@ -330,6 +389,7 @@ function PaymentForm({
       ) : preview ? (
         <>
           <ObligationHeroHeader
+            variant="compact"
             title={translate('planning.obligation.previewPayment')}
             eyebrow={translate(
               `planning.obligation.paymentCase.${preview.case}` as MessageKey
@@ -380,30 +440,18 @@ function PaymentForm({
               </View>
             </View>
           </SurfaceCard>
-          {saved ? statusMessage('success', translate('planning.state.saved')) : null}
-          {error ? statusMessage('danger', error) : null}
-          <ActionButton
-            label={translate('planning.obligation.confirmPayment')}
-            loading={confirm.isPending}
-            disabled={saved}
-            onPress={confirmPayment}
-          />
-          <ActionButton
-            label={translate('planning.action.edit')}
-            disabled={saved || confirm.isPending}
-            onPress={() => {
-              setPreview(undefined);
-              setSaved(false);
-            }}
-            variant="quiet"
-          />
         </>
       ) : (
         <>
           <ObligationHeroHeader
+            variant="compact"
             title={translate('planning.obligations.payment')}
-            eyebrow={translate('planning.obligation.recordPayment')}
             description={obligation.data.obligation.title}
+            meta={
+              remainingMinor === null
+                ? undefined
+                : `${translate('planning.field.remaining')} ⁦${money(remainingMinor)}⁩`
+            }
             onBack={() => router.back()}
           />
           {installmentSummary ? (
@@ -414,27 +462,32 @@ function PaymentForm({
             onChangeText={setAmount}
             value={amount}
             variant="amount"
+            placeholder="0.00"
+            suffix={obligation.data.obligation.currencyCode}
+            style={styles.amountInput}
           />
-          <TransactionDateField
-            label={translate('planning.obligation.paymentDate')}
-            value={Date.parse(`${paidDate}T12:00:00`)}
-            onChange={(timestamp) =>
-              setPaidDate(localDateFromTimestamp(timestamp))
-            }
-          />
-          {error ? (
-            <StyledText accessibilityRole="alert">{error}</StyledText>
-          ) : null}
-          <PickerField
-            label={translate('voice.review.account')}
-            value={
-              accounts.data?.find(
-                (account: Account) => account.id === selectedAccountId
-              )?.name
-            }
-            placeholder={translate('reports.state.unavailable')}
-            onPress={() => setAccountPickerOpen(true)}
-          />
+          <SurfaceCard style={styles.reviewCard}>
+            <TransactionDateField
+              label={translate('planning.obligation.paymentDate')}
+              value={Date.parse(`${paidDate}T12:00:00`)}
+              onChange={(timestamp) =>
+                setPaidDate(localDateFromTimestamp(timestamp))
+              }
+            />
+            {error ? (
+              <StyledText accessibilityRole="alert">{error}</StyledText>
+            ) : null}
+            <PickerField
+              label={translate('voice.review.account')}
+              value={
+                accounts.data?.find(
+                  (account: Account) => account.id === selectedAccountId
+                )?.name
+              }
+              placeholder={translate('reports.state.unavailable')}
+              onPress={() => setAccountPickerOpen(true)}
+            />
+          </SurfaceCard>
           <AppSheet
             title={translate('voice.review.account')}
             visible={accountPickerOpen}
@@ -449,11 +502,6 @@ function PaymentForm({
               }}
             />
           </AppSheet>
-          <ActionButton
-            label={translate('planning.obligation.previewPayment')}
-            loading={previewing}
-            onPress={() => void buildPreview()}
-          />
         </>
       )}
     </PlanningScreen>
@@ -494,5 +542,6 @@ const styles = StyleSheet.create({
   status: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderRadius: 14, paddingVertical: spacing.sm + 2, paddingHorizontal: spacing.md },
   statusText: { flexShrink: 1, fontWeight: '600' },
   detailRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.md },
-  detailCopy: { flex: 1, gap: spacing.xs }
+  detailCopy: { flex: 1, gap: spacing.xs },
+  amountInput: { fontSize: 24, fontWeight: '700', minHeight: 60 }
 });
