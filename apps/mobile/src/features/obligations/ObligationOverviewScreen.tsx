@@ -172,21 +172,6 @@ export function ObligationOverviewScreen() {
             testID="obligations-filters"
           />
 
-          <View
-            style={styles.sectionHeader}
-            accessibilityState={{ busy: pending }}
-          >
-            <StyledText variant="subtitle" style={styles.sectionTitle}>
-              {translate('planning.obligation.allObligations')}
-            </StyledText>
-            <StyledText variant="caption" style={styles.sectionCount}>
-              {query.data
-                ? translateDynamic('planning.obligation.countLabel', {
-                    count: visibleItems.length
-                  })
-                : '—'}
-            </StyledText>
-          </View>
           {query.data && !visibleItems.length ? (
             <SurfaceCard style={styles.emptyCard}>
               <DesignIcon
@@ -370,23 +355,6 @@ function ObligationRow({
             {percent}%
           </StyledText>
         </View>
-        <StyledText
-          adjustsFontSizeToFit
-          minimumFontScale={0.72}
-          numberOfLines={1}
-          style={[
-            styles.itemPaidLine,
-            { color: theme.colors.content.secondary, textAlign }
-          ]}
-          variant="caption"
-        >
-          {paid === null || item.contractedTotalMinor === null
-            ? translate('reports.state.unavailable')
-            : translateDynamic('planning.obligation.paidOfTotal', {
-                paid: money(paid),
-                total: money(item.contractedTotalMinor)
-              })}
-        </StyledText>
       </SurfaceCard>
     </Pressable>
   );
@@ -443,14 +411,6 @@ function rowMeta(item: Obligation) {
 }
 
 const styles = StyleSheet.create({
-  sectionHeader: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingTop: spacing.xs
-  },
-  sectionTitle: { fontSize: 23, lineHeight: 30 },
-  sectionCount: { fontSize: 15 },
   itemCard: {
     ...elevation.raised,
     borderRadius: 21,
@@ -516,7 +476,6 @@ const styles = StyleSheet.create({
   },
   progressRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.md },
   progressBar: { flex: 1 },
-  itemPaidLine: { fontSize: 12, lineHeight: 17 },
   percent: { fontSize: 16, lineHeight: 22, minWidth: 40, textAlign: 'center' },
   progressTrack: {
     borderRadius: radius.pill,

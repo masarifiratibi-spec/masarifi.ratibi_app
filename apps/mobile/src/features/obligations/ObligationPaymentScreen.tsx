@@ -466,7 +466,7 @@ function PaymentForm({
             suffix={obligation.data.obligation.currencyCode}
             style={styles.amountInput}
           />
-          <SurfaceCard style={styles.reviewCard}>
+          <View style={styles.fields}>
             <TransactionDateField
               label={translate('planning.obligation.paymentDate')}
               value={Date.parse(`${paidDate}T12:00:00`)}
@@ -487,7 +487,7 @@ function PaymentForm({
               placeholder={translate('reports.state.unavailable')}
               onPress={() => setAccountPickerOpen(true)}
             />
-          </SurfaceCard>
+          </View>
           <AppSheet
             title={translate('voice.review.account')}
             visible={accountPickerOpen}
@@ -531,6 +531,7 @@ function PaymentDetail({
 
 const styles = StyleSheet.create({
   reviewCard: { gap: spacing.md },
+  fields: { gap: spacing.lg },
   separator: { height: 1 },
   balanceTransition: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   balanceCell: { flexGrow: 1, flexBasis: 130, gap: 2 },

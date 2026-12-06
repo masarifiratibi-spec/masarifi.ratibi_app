@@ -533,7 +533,6 @@ function ObligationFormContent({
                 ? 'planning.obligations.edit'
                 : 'planning.obligation.form.title'
             )}
-            description={translate('planning.obligation.form.subtitle')}
             onBack={back}
           />
         </View>
@@ -587,9 +586,6 @@ function ObligationFormContent({
             ))}
           </View>
           <SurfaceCard style={styles.section}>
-            <StyledText variant="caption" style={[styles.sectionTitle, { color: theme.colors.content.secondary }]}>
-              {translate('planning.obligation.section.basics')}
-            </StyledText>
             <FormField
               label={translate('planning.obligation.form.name')}
               placeholder={translate('planning.obligation.form.namePlaceholder')}
@@ -664,9 +660,6 @@ function ObligationFormContent({
             </View>
           </SurfaceCard>
           <SurfaceCard style={styles.section}>
-            <StyledText variant="caption" style={[styles.sectionTitle, { color: theme.colors.content.secondary }]}>
-              {translate('planning.obligation.section.payment')}
-            </StyledText>
             <View style={styles.fieldGroup}>
               <StyledText style={styles.fieldLabel}>
                 {translate('planning.obligation.form.paymentMethod')}
@@ -1001,7 +994,6 @@ const styles = StyleSheet.create({
   scroll: { paddingBottom: spacing.xl },
   headerWrap: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg },
   section: { gap: spacing.md },
-  sectionTitle: { fontWeight: '700' },
   fieldLabel: { fontWeight: '600' },
   typeChips: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg },
   typeScroller: { marginHorizontal: -spacing.lg },
