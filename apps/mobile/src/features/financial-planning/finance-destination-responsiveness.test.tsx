@@ -50,9 +50,8 @@ it('keeps category search mounted after a first read fails and through retry', a
     ).toBeNull();
     read.mockResolvedValue(fixtureCategories);
     fireEvent.press(view.getByText(translate('coreFinance.action.retry')));
-    await waitFor(() =>
-      expect(view.queryByText(translate('coreFinance.state.error'))).toBeNull()
-    );
+    await view.findByText('Housing');
+    expect(view.queryByText(translate('coreFinance.state.error'))).toBeNull();
     expect(view.getByDisplayValue('housing')).toBeOnTheScreen();
   } finally {
     view.unmount();
