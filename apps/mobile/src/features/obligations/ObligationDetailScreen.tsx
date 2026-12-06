@@ -343,6 +343,15 @@ export function ObligationDetailScreen({
             onDismiss={() => setMoreOpen(false)}
           >
             <View style={styles.actionPanel}>
+              {lifecycle.isError ? (
+                <StyledText
+                  testID="obligation-lifecycle-error"
+                  accessibilityRole="alert"
+                  style={{ color: theme.colors.status.danger }}
+                >
+                  {translate('planning.state.error')}
+                </StyledText>
+              ) : null}
               {item.status === 'active' ? (
                 <MenuRow
                   icon="pending"
@@ -382,7 +391,8 @@ export function ObligationDetailScreen({
               ) : null}
             </View>
           </AppSheet>
-          {lifecycle.isError || reverse.isError ? (
+          {/* The menu shows its own lifecycle failure while it is open. */}
+          {(lifecycle.isError && !moreOpen) || reverse.isError ? (
             <StyledText
               accessibilityRole="alert"
               style={{ color: theme.colors.status.danger }}

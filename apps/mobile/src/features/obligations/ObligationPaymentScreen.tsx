@@ -462,7 +462,7 @@ function PaymentForm({
             onChangeText={setAmount}
             value={amount}
             variant="amount"
-            placeholder="0.00"
+            placeholder={translate('common.amountPlaceholder')}
             suffix={obligation.data.obligation.currencyCode}
             style={styles.amountInput}
           />

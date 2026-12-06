@@ -1,5 +1,6 @@
 import React from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
@@ -40,8 +41,14 @@ export function PlanningScreen({
   footer?: React.ReactNode;
 }) {
   const rtl = usePreferenceStore((state) => state.direction === 'rtl');
-  const keyboard = useKeyboardAwareScroll();
+  // A pinned footer rises with the keyboard, so the focused field needs to
+  // clear the footer too, not only the keyboard.
+  const keyboard = useKeyboardAwareScroll(footer ? 128 : undefined);
   const theme = useTheme();
+  // The root view already keeps clear of the system navigation bar, which the
+  // keyboard also covers.
+  const bottomInset = React.useContext(SafeAreaInsetsContext)?.bottom ?? 0;
+  const footerLift = Math.max(0, keyboard.keyboardInset - bottomInset);
   const scroll = (
     <ScrollView
       ref={keyboard.scrollRef}
@@ -49,7 +56,7 @@ export function PlanningScreen({
       style={backgroundColor ? { backgroundColor } : undefined}
       contentContainerStyle={[
         styles.stack,
-        keyboard.keyboardInset
+        keyboard.keyboardInset && !footer
           ? { paddingBottom: spacing.xxl + keyboard.keyboardInset }
           : null
       ]}
@@ -84,7 +91,15 @@ export function PlanningScreen({
   );
   if (!footer) return scroll;
   return (
-    <View style={[styles.framed, backgroundColor ? { backgroundColor } : null]}>
+    <View
+      style={[
+        styles.framed,
+        backgroundColor ? { backgroundColor } : null,
+        // Android draws edge to edge, so the window does not shrink for the
+        // keyboard: lift the pinned footer above it.
+        footerLift ? { paddingBottom: footerLift } : null
+      ]}
+    >
       {scroll}
       <View
         testID="planning-screen-footer"
