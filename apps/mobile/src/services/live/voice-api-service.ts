@@ -807,9 +807,12 @@ export function createLiveVoiceApiService(
           binding.ownerId === (await owner()) &&
           isCurrentBinding(refreshed) &&
           !(await loadVoiceOperation(binding.ownerId)) &&
-          (automaticCapture || !(await loadPendingVoiceSession(binding.ownerId))) &&
+          (automaticCapture ||
+            !(await loadPendingVoiceSession(binding.ownerId))) &&
           isCurrentBinding(refreshed)
-        ) return null;
+        ) {
+          return null;
+        }
       }
       admitBinding(binding);
       // Legacy Async sessions have no frozen confirmation to resume.
