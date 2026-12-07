@@ -281,6 +281,10 @@ describe('live reports strict mapping', () => {
       new URL(String(request.mock.calls[1]?.[0])).searchParams.get('accountIds')
     ).toBe('account-1');
     expect(scoped.key).not.toBe(other.key);
+    expect(scoped.breakdowns[0].items[0]).toMatchObject({
+      label: 'Food',
+      labelAr: 'طعام'
+    });
     expect(scoped.breakdowns[0].items[0].drillDown).toMatchObject({
       filters: {
         accountIds: ['account-1'],

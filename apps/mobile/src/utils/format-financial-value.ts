@@ -8,6 +8,7 @@
  * label so the value is unambiguous in both Arabic and English.
  */
 
+import { translate } from '@/localization/i18n';
 import type { Locale } from '@/domain/foundation';
 import { getDateFormatter, getNumberFormatter } from './intl-formatters';
 import {
@@ -106,7 +107,7 @@ export function formatFinancialDisplayValue({
   if (state === 'hidden') {
     return {
       text: `\u2066•••• ${currencyCode}\u2069`,
-      accessibilityLabel: 'Value hidden'
+      accessibilityLabel: translate('designSystem.privacy.hidden', locale)
     };
   }
   if (state === 'unknown') {

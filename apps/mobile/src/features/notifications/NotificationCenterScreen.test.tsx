@@ -7,6 +7,7 @@ import type { NotificationEvent } from '@/domain/notifications';
 import { renderWithProviders } from '@/test-utils/render';
 import { usePreferenceStore } from '@/state/preferences';
 import { changeLocale } from '@/localization/i18n';
+import { EngagementApiError } from '@/services/live/engagement-service';
 
 import {
   buildNotificationCenterRows,
@@ -275,11 +276,30 @@ it('keeps dense notification rows grouped with stable unique keys', () => {
   expect(screen.getByText('Dense alert 0')).toBeTruthy();
 });
 
+it('shows a retryable service error while keeping all filters accessible', () => {
+  const refetch = jest.fn();
+  mockUseNotifications.mockReturnValueOnce({
+    data: undefined,
+    isError: true,
+    error: new EngagementApiError('unavailable'),
+    refetch
+  });
+  renderWithProviders(<NotificationCenterScreen />);
+
+  expect(screen.getByText('Notifications are unavailable')).toBeTruthy();
+  expect(screen.queryByText('Notifications are unavailable offline')).toBeNull();
+  fireEvent.press(screen.getByText('Retry'));
+  expect(refetch).toHaveBeenCalledTimes(1);
+  fireEvent.press(screen.getByText('Unread'));
+  expect(mockUseNotifications).toHaveBeenLastCalledWith({ unreadOnly: true });
+});
+
 it('shows offline, sync, deleted-target, and expired-action recovery states without unsafe navigation', () => {
   mockUseNotifications.mockReturnValueOnce({
     data: undefined,
     isLoading: false,
     isError: true,
+    error: new EngagementApiError('offline'),
     refetch: jest.fn()
   });
   const offline = renderWithProviders(<NotificationCenterScreen />);

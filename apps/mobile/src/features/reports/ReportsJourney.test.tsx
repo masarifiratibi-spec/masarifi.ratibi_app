@@ -116,8 +116,7 @@ test.each(['ar', 'en'] as const)(
         direction: 'ltr',
         alignItems: Platform.OS === 'ios' && locale === 'ar' ? 'flex-start' : 'flex-end'
       });
-      const bottomClearance = (StyleSheet.flatten(scroll.props.style).marginBottom ?? 0)
-        + StyleSheet.flatten(scroll.props.contentContainerStyle).paddingBottom;
+      const bottomClearance = StyleSheet.flatten(scroll.props.style).marginBottom;
       expect(bottomClearance).toBeGreaterThanOrEqual(72);
       expect(bottomClearance).toBeLessThanOrEqual(88);
       expect(view.queryByTestId('reports-pdf-dock')).toBeNull();
@@ -318,7 +317,7 @@ test('2026-08-23 approved analytics screen exposes the reference hierarchy in Ar
   ]) {
     expect(screen.getByText(suggestion)).toHaveStyle({ textAlign: 'center' });
   }
-  for (const timeframe of ['1W', '1M', '3M', '1Y', 'All']) {
+  for (const timeframe of ['أسبوع', 'شهر', '3 أشهر', 'سنة', 'الكل']) {
     expect(screen.getByRole('button', { name: timeframe })).toBeTruthy();
   }
 });

@@ -32,6 +32,7 @@ import { useTheme } from '@/state/theme-context';
 import { formatDate, formatMinorAmount } from '@/utils/format-financial-value';
 import { useObligationDetail, usePlanningMutation } from './obligation-queries';
 import { PlanningArchiveAction } from '@/features/financial-planning/PlanningArchiveAction';
+import { ActionButton } from '@/design-system/components/ActionButton';
 import { AppSheet } from '@/design-system/components/overlays/AppSheet';
 import {
   ObligationHeroBackdrop,
@@ -54,6 +55,10 @@ export function ObligationDetailScreen({
   const rtl = direction === 'rtl';
   const item = query.data?.obligation;
   const [moreOpen, setMoreOpen] = React.useState(false);
+  const [paymentToReverse, setPaymentToReverse] = React.useState<string | null>(null);
+  const postedPayment = query.data?.payments.find(
+    (payment) => payment.id === paymentToReverse && payment.status === 'posted'
+  );
   const lifecycle = usePlanningMutation((status: ObligationLifecycle) =>
     financialPlanningService.setObligationStatus(
       obligationId,
@@ -401,6 +406,30 @@ export function ObligationDetailScreen({
               ) : null}
             </View>
           </AppSheet>
+          <AppSheet
+            visible={Boolean(postedPayment)}
+            title={translate('planning.obligation.reversePayment')}
+            onDismiss={() => setPaymentToReverse(null)}
+          >
+            <View style={{ gap: spacing.md }}>
+              <StyledText>{translate('planning.obligation.reversePaymentConfirm')}</StyledText>
+              <ActionButton
+                testID="obligation-confirm-reverse"
+                label="planning.obligation.reversePayment"
+                variant="destructive"
+                onPress={() => {
+                  if (!postedPayment || reverse.isPending) return;
+                  setPaymentToReverse(null);
+                  reverse.mutate(postedPayment.id);
+                }}
+              />
+              <ActionButton
+                label="coreFinance.cancel"
+                variant="secondary"
+                onPress={() => setPaymentToReverse(null)}
+              />
+            </View>
+          </AppSheet>
           {/* The menu shows its own lifecycle failure while it is open. */}
           {(lifecycle.isError && !moreOpen) || reverse.isError ? (
             <StyledText
@@ -523,9 +552,9 @@ export function ObligationDetailScreen({
                         <StyledText variant="subtitle">{money(payment.amountMinor)}</StyledText>
                         {payment.status === 'posted' ? (
                           <QuietButton
-                            label={translate('planning.action.undo')}
+                            label={translate('planning.obligation.reversePayment')}
                             loading={reverse.isPending}
-                            onPress={() => reverse.mutate(payment.id)}
+                            onPress={() => setPaymentToReverse(payment.id)}
                           />
                         ) : null}
                       </View>

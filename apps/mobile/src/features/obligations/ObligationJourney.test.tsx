@@ -445,7 +445,7 @@ it.each(['empty', 'reversed', 'unavailable'] as const)(
       expect(detail.getByText('No payments yet')).toBeTruthy();
     if (state === 'reversed') {
       expect(detail.getByText('Reversed')).toBeTruthy();
-      expect(detail.queryByRole('button', { name: 'Undo' })).toBeNull();
+      expect(detail.queryByRole('button', { name: 'Reverse payment' })).toBeNull();
     }
     if (state === 'unavailable') {
       expect(detail.getByRole('button', { name: 'Retry' })).toBeTruthy();
@@ -453,6 +453,35 @@ it.each(['empty', 'reversed', 'unavailable'] as const)(
     }
   }
 );
+
+it('only reverses a posted payment after confirming the financial effect', async () => {
+  changeLocale('en');
+  const existing = await financialPlanningService.getObligation('obligation-car');
+  const reverse = jest.spyOn(financialPlanningService, 'reverseObligationPayment')
+    .mockImplementation(() => new Promise<never>(() => {}));
+  const detail = renderWithQueryData(
+    <ObligationDetailScreen obligationId="obligation-car" />,
+    [[financialPlanningKeys.obligation('obligation-car'), {
+      ...existing,
+      paymentHistoryState: 'available',
+      payments: [{ ...fixturePayment, status: 'posted' }]
+    }]]
+  );
+  try {
+    fireEvent.press(detail.getByRole('button', { name: 'Payment history' }));
+    fireEvent.press(detail.getByRole('button', { name: 'Reverse payment' }));
+    expect(detail.getByText(translate('planning.obligation.reversePaymentConfirm'))).toBeTruthy();
+    expect(reverse).not.toHaveBeenCalled();
+    fireEvent.press(detail.getByRole('button', { name: 'Cancel' }));
+    expect(reverse).not.toHaveBeenCalled();
+    fireEvent.press(detail.getByRole('button', { name: 'Reverse payment' }));
+    fireEvent.press(detail.getByTestId('obligation-confirm-reverse'));
+    await waitFor(() => expect(reverse).toHaveBeenCalledTimes(1));
+    expect(reverse.mock.calls[0][0]).toBe(fixturePayment.id);
+  } finally {
+    reverse.mockRestore();
+  }
+});
 
 it('masks all obligation detail amounts in privacy mode', async () => {
   changeLocale('en');

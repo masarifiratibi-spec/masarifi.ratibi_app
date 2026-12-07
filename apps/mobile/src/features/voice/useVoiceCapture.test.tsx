@@ -1623,6 +1623,66 @@ function renderVoiceHook(
   };
 }
 
+it('resumes a backgrounded startup check without initiating an audio upload', async () => {
+  useAppShellStore.setState({ session: authenticatedSession });
+  const previousRecovery = voiceAnalyzerService.recoverPending;
+  const previousPause = voiceAnalyzerService.pausePending;
+  const previousKind = voiceAnalyzerService.metadata.kind;
+  let rejectInterrupted!: (error: Error) => void;
+  const recover = jest.fn()
+    .mockImplementationOnce(() => new Promise((_resolve, reject) => {
+      rejectInterrupted = reject;
+    }))
+    .mockRejectedValueOnce(new VoiceCaptureError('pending_audio'));
+  const pause = jest.fn();
+  voiceAnalyzerService.recoverPending = recover;
+  voiceAnalyzerService.pausePending = pause;
+  voiceAnalyzerService.metadata.kind = 'live';
+  let change!: (state: AppStateStatus) => void;
+  const listener = jest.spyOn(AppState, 'addEventListener')
+    .mockImplementation((_event, callback) => {
+      change = callback;
+      return { remove: jest.fn() };
+    });
+  const { result, unmount } = renderVoiceHook('on-demand');
+  try {
+    await waitFor(() => expect(recover).toHaveBeenCalledTimes(1));
+    act(() => change('background'));
+    expect(pause).toHaveBeenCalledTimes(1);
+    expect(recover).toHaveBeenCalledTimes(1);
+    await act(async () => change('active'));
+    expect(recover.mock.calls).toEqual([[], []]);
+    expect(result.current.session.errorCode).toBe('pending_audio');
+    await act(async () => rejectInterrupted(new VoiceCaptureError('operation_cancelled')));
+    expect(result.current.session.errorCode).toBe('pending_audio');
+  } finally {
+    unmount();
+    listener.mockRestore();
+    voiceAnalyzerService.recoverPending = previousRecovery;
+    voiceAnalyzerService.pausePending = previousPause;
+    voiceAnalyzerService.metadata.kind = previousKind;
+  }
+});
+
+it('returns to idle when passive startup recovery is interrupted twice', async () => {
+  useAppShellStore.setState({ session: authenticatedSession });
+  const previousRecovery = voiceAnalyzerService.recoverPending;
+  const recover = jest.fn().mockRejectedValue(new VoiceCaptureError('operation_cancelled'));
+  voiceAnalyzerService.recoverPending = recover;
+  jest.spyOn(AppState, 'addEventListener').mockReturnValue({ remove: jest.fn() });
+  const { result, unmount } = renderVoiceHook('on-demand');
+  try {
+    await waitFor(() => expect(recover.mock.calls).toEqual([[], []]));
+    await waitFor(() =>
+      expect(['idle', 'ready', 'permission_required']).toContain(result.current.session.state)
+    );
+    expect(result.current.session.errorCode).toBeNull();
+  } finally {
+    unmount();
+    voiceAnalyzerService.recoverPending = previousRecovery;
+  }
+});
+
 it('recovers the authenticated operation from idle Home before allowing another recorder', async () => {
   useAppShellStore.setState({ session: authenticatedSession });
   const previousRecovery = voiceAnalyzerService.recoverPending;

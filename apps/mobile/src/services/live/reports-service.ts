@@ -833,6 +833,7 @@ function categoryBreakdown(
     .map((row) => ({
       id: String(row.categoryId),
       label: String(row.labelEn),
+      labelAr: typeof row.labelAr === 'string' ? row.labelAr : undefined,
       value: available(money(integer(row.expenseMinor), currencyCode)),
       metricKind: 'category_spend' as const,
       transactionIds: [],

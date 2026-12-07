@@ -18,10 +18,8 @@ import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 import { translateDynamic, translateDynamicOr } from '@/localization/i18n';
 import { StyledText } from '@/components/StyledText';
-import {
-  hasReadableSnapshot,
-  isAuthoritativeReadDenial
-} from '@/services/read-snapshot';
+import { EngagementApiError } from '@/services/live/engagement-service';
+import { hasReadableSnapshot } from '@/services/read-snapshot';
 import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
 
 import {
@@ -84,6 +82,11 @@ export function NotificationCenterScreen() {
   const markAllRead = useMarkAllNotificationsRead();
   const remove = useDeleteNotification();
   const resolveOpen = useResolveNotificationOpen();
+  const hasSnapshot = hasReadableSnapshot(notifications);
+  const offline =
+    notifications.fetchStatus === 'paused' ||
+    (notifications.error instanceof EngagementApiError &&
+      notifications.error.code === 'offline');
 
   const legacyData = notifications.data as unknown as
     { items?: NotificationEvent[]; total?: number } | undefined;
@@ -122,9 +125,7 @@ export function NotificationCenterScreen() {
         <ActionButton
           label={t('notifications.center.markAllRead')}
           variant="secondary"
-          disabled={
-            !hasReadableSnapshot(notifications) || markAllRead.isPending
-          }
+          disabled={!hasSnapshot || markAllRead.isPending}
           onPress={() =>
             markAllRead.mutate({
               filter: query,
@@ -141,7 +142,7 @@ export function NotificationCenterScreen() {
         }
       />
       <Text style={[styles.count, { color: theme.colors.textSecondary }]}>
-        {`${hasReadableSnapshot(notifications) ? total.toLocaleString('en-US') : '—'} ${t('notifications.center.countSuffix')}`}
+        {`${hasSnapshot ? total.toLocaleString('en-US') : '—'} ${t('notifications.center.countSuffix')}`}
       </Text>
       <FinancialRefreshStatus query={notifications} />
       {resolveOpen.isError ||
@@ -155,34 +156,24 @@ export function NotificationCenterScreen() {
     </View>
   );
 
-  if (!hasReadableSnapshot(notifications) && notifications.isError) {
-    return (
-      <StateView
-        state={
-          isAuthoritativeReadDenial(notifications.error) ? 'error' : 'offline'
-        }
-        title={t(
-          isAuthoritativeReadDenial(notifications.error)
-            ? 'notifications.center.unavailable'
-            : 'notifications.center.offline'
-        )}
-        actionLabel={t('notifications.center.retry')}
-        onAction={() => notifications.refetch()}
-      />
-    );
-  }
-
   return (
     <View style={styles.container}>
       <FlatList
-        data={rows}
+        data={hasSnapshot ? rows : []}
         keyExtractor={(item) => item.id}
         ListHeaderComponent={listHeader}
         ListEmptyComponent={
-          !hasReadableSnapshot(notifications) ? (
-            <View accessibilityState={{ busy: true }} />
-          ) : (
+          hasSnapshot ? (
             <StateView state="empty" title={t('notifications.center.empty')} />
+          ) : notifications.isError || offline ? (
+            <StateView
+              state={offline ? 'offline' : 'error'}
+              title={t(offline ? 'notifications.center.offline' : 'notifications.center.loadError')}
+              actionLabel={t('notifications.center.retry')}
+              onAction={() => notifications.refetch()}
+            />
+          ) : (
+            <View accessibilityState={{ busy: true }} />
           )
         }
         renderItem={({ item }) =>

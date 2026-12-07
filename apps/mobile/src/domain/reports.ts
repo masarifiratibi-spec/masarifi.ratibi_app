@@ -110,12 +110,14 @@ export interface ReportComparison {
 export interface ReportBreakdownItem {
   id: string;
   label: string;
+  labelAr?: string;
   value: ReportValue<MoneyValue>;
   metricKind: ReportMetricKind;
   transactionIds: string[];
   transactionCount?: number;
   memberIds?: string[];
   memberLabels?: string[];
+  memberLabelsAr?: string[];
   drillDown: ReportDrillDown;
 }
 
@@ -983,11 +985,11 @@ function buildCategoryBreakdown(
   summary: ReportRangeSummary
 ): ReportBreakdown {
   const labels = new Map(
-    categories.map((category) => [category.id, category.labelEn])
+    categories.map((category) => [category.id, category])
   );
   const groups = new Map<
     string,
-    { label: string; total: number; ids: string[] }
+    { total: number; ids: string[] }
   >();
   for (const entry of entries) {
     const { transaction } = entry;
@@ -995,7 +997,6 @@ function buildCategoryBreakdown(
     if (value <= 0) continue;
     const id = transaction.categoryId ?? 'uncategorized';
     const group = groups.get(id) ?? {
-      label: labels.get(id) ?? 'Uncategorized',
       total: 0,
       ids: []
     };
@@ -1005,21 +1006,20 @@ function buildCategoryBreakdown(
   }
   const items = [...groups.entries()]
     .sort((a, b) => b[1].total - a[1].total || a[0].localeCompare(b[0]))
-    .map(([id, group]) =>
-      withDimensionFilter(
-        breakdownItem(
-          id,
-          group.label,
-          group.total,
-          group.ids,
-          period,
-          currencyCode,
-          'category_spend',
-          summary
-        ),
-        'category'
-      )
-    );
+    .map(([id, group]) => {
+      const category = labels.get(id);
+      const item = breakdownItem(
+        id,
+        category?.labelEn ?? 'Uncategorized',
+        group.total,
+        group.ids,
+        period,
+        currencyCode,
+        'category_spend',
+        summary
+      );
+      return withDimensionFilter({ ...item, labelAr: category?.labelAr }, 'category');
+    });
   return {
     dimension: 'category',
     questionKey: 'reports.chart.categories',
@@ -1508,6 +1508,7 @@ function groupOther(
       ),
       memberIds: rest.map((item) => item.id),
       memberLabels: rest.map((item) => item.label),
+      memberLabelsAr: rest.map((item) => item.labelAr ?? item.label),
       drillDown: {
         kind: 'other_categories',
         memberIds: rest.map((item) => item.id),

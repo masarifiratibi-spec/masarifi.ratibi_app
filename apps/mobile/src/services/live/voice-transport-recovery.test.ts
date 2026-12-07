@@ -164,6 +164,7 @@ it('journals stable create identity before dispatch and retains it after respons
 
 it.each([
   { caseName: 'an empty journal', shouldRecover: true },
+  { caseName: 'a second refresh and an empty journal', secondRefresh: true, shouldRecover: true },
   { caseName: 'a pending operation', pendingOperation: true },
   { caseName: 'a legacy pending session', legacySession: true },
   { caseName: 'a changed owner', changedOwner: true },
@@ -171,6 +172,7 @@ it.each([
   { caseName: 'an explicit retry', retryAudio: true }
 ])('handles a provider refresh during startup binding with $caseName', async ({
   shouldRecover,
+  secondRefresh,
   pendingOperation,
   legacySession,
   changedOwner,
@@ -215,7 +217,10 @@ it.each([
   const result = service.recoverPending!(retryAudio);
   if (pausedOperation) service.pausePending!();
   configureVoiceApiTokenProvider(token);
-  configureVoiceApiOwnerProvider(async () => (changedOwner ? 'owner-b' : mockOwner));
+  configureVoiceApiOwnerProvider(async () => {
+    if (secondRefresh) configureVoiceApiOwnerProvider(async () => mockOwner);
+    return changedOwner ? 'owner-b' : mockOwner;
+  });
   releaseOwner(mockOwner);
 
   if (shouldRecover) await expect(result).resolves.toBeNull();

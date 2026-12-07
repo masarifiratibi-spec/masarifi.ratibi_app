@@ -134,7 +134,7 @@ function useOwnedVoiceCapture() {
   const captureAccountId = useRef<string | null>(null);
   const reRecordInFlight = useRef(false);
   const saveInFlight = useRef(false);
-  const suspendedTransport = useRef(false);
+  const suspendedTransport = useRef<'startup' | 'interactive' | null>(null);
   const foreground = useRef(
     AppState.currentState !== 'background' &&
       AppState.currentState !== 'inactive'
@@ -143,7 +143,11 @@ function useOwnedVoiceCapture() {
   const emittedNotifications = useRef(new Set<string>());
   const pendingNotifications = useRef(new Map<string, Promise<void>>());
   const recoveryAttempted = useRef(false);
-  const startupRecovery = useRef<Promise<void> | null>(null);
+  const recoverStartup = useRef<(() => void) | null>(null);
+  const startupRecovery = useRef<{
+    task: Promise<void>;
+    isCurrent: () => boolean;
+  } | null>(null);
   const ownedAudio = useRef<string | null>(null);
   const batchHandoff = useRef<{ uri: string; task: Promise<string> } | null>(
     null
@@ -262,7 +266,7 @@ function useOwnedVoiceCapture() {
   const start = async () => {
     const tapTime = performance.now();
     if (!voiceAnalyzerService.queueBatch && startupRecovery.current)
-      await startupRecovery.current;
+      await startupRecovery.current.task;
     const current = useVoiceCaptureStore.getState();
     if (
       current.state === 'failed' &&
@@ -510,14 +514,18 @@ function useOwnedVoiceCapture() {
     }
   };
 
-  useEffect(() => {
+  recoverStartup.current = () => {
+    const current = useVoiceCaptureStore.getState();
+    const recover = voiceAnalyzerService.recoverPending;
     if (
       isBenchmarkReadOnly() ||
-      restoration === 'local' ||
+      useAppShellStore.getState().session?.restoration === 'local' ||
+      !foreground.current ||
+      suspendedTransport.current === 'startup' ||
       recoveryAttempted.current ||
-      !['idle', 'ready', 'permission_required'].includes(session.state) ||
-      !authenticatedOwner ||
-      !voiceAnalyzerService.recoverPending
+      !['idle', 'ready', 'permission_required'].includes(current.state) ||
+      !ownerId() ||
+      !recover
     )
       return;
     recoveryAttempted.current = true;
@@ -526,8 +534,22 @@ function useOwnedVoiceCapture() {
       void batches.recover();
     }
     if (!voiceAnalyzerService.queueBatch) session.transition('recovering');
-    const recovering = voiceAnalyzerService
-      .recoverPending()
+    const recoverPassively = async () => {
+      try {
+        return await recover.call(voiceAnalyzerService);
+      } catch (error) {
+        if (safeError(error) !== 'operation_cancelled') throw error;
+        if (!valid(attempt) || !foreground.current) return null;
+        // Auth provider and lifecycle interruptions do not indicate a failed recording.
+        try {
+          return await recover.call(voiceAnalyzerService);
+        } catch (retryError) {
+          if (safeError(retryError) !== 'operation_cancelled') throw retryError;
+          return null;
+        }
+      }
+    };
+    const recovering = recoverPassively()
       .then(async (pending) => {
         if (!valid(attempt)) return;
         if (!pending) {
@@ -564,14 +586,15 @@ function useOwnedVoiceCapture() {
         await analyzeTranscript(pending.transcript, attempt);
       })
       .catch((error) => fail(error, attempt));
-    startupRecovery.current = recovering;
+    startupRecovery.current = { task: recovering, isCurrent: () => valid(attempt) };
     void recovering.finally(() => {
-      if (startupRecovery.current === recovering)
+      if (startupRecovery.current?.task === recovering)
         startupRecovery.current = null;
     });
-    // Recovery is intentionally one-shot for this mounted authenticated session.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fail, session.state, authenticatedOwner, restoration]);
+  };
+  useEffect(() => {
+    recoverStartup.current?.();
+  }, [session.state, authenticatedOwner, restoration]);
 
   const stop = async (
     recordingId = useVoiceCaptureStore.getState().recordingId
@@ -731,9 +754,31 @@ function useOwnedVoiceCapture() {
         canRefreshPermissionState(current.state, current.errorCode)
       )
         void syncPermission();
-      if (state === 'active' && suspendedTransport.current) {
-        suspendedTransport.current = false;
-        void resumeTransport.current?.();
+      if (state === 'active') {
+        const suspended = suspendedTransport.current;
+        suspendedTransport.current = null;
+        if (suspended === 'interactive') void resumeTransport.current?.();
+        else recoverStartup.current?.();
+      } else if (
+        state === 'background' &&
+        startupRecovery.current?.isCurrent() &&
+        !batchHandoff.current &&
+        [
+          'idle',
+          'ready',
+          'permission_required',
+          'recovering',
+          'transcribing',
+          'analyzing'
+        ].includes(current.state)
+      ) {
+        suspendedTransport.current = 'startup';
+        revision.current += 1;
+        voiceAnalyzerService.pausePending?.();
+        startupRecovery.current = null;
+        recoveryAttempted.current = false;
+        if (['recovering', 'transcribing', 'analyzing'].includes(current.state))
+          current.patch({ state: 'idle', errorCode: null, transcript: null });
       } else if (
         state === 'background' &&
         ['recording', 'preparing'].includes(current.state)
@@ -750,7 +795,7 @@ function useOwnedVoiceCapture() {
           'saving'
         ].includes(current.state)
       ) {
-        suspendedTransport.current = true;
+        suspendedTransport.current = 'interactive';
         revision.current += 1;
         voiceAnalyzerService.pausePending?.();
         current.patch({
@@ -770,6 +815,9 @@ function useOwnedVoiceCapture() {
       revision.current += 1;
       clearTimer();
       recoveryAttempted.current = false;
+      const wasRecoveringAtStartup = startupRecovery.current !== null;
+      startupRecovery.current = null;
+      suspendedTransport.current = null;
       emittedNotifications.current.clear();
       pendingNotifications.current.clear();
       voiceAnalyzerService.pausePending?.();
@@ -777,6 +825,8 @@ function useOwnedVoiceCapture() {
       const handoffAudio = batchHandoff.current?.uri;
       ownedAudio.current = null;
       const current = useVoiceCaptureStore.getState();
+      if (wasRecoveringAtStartup && current.state === 'recovering')
+        current.patch({ state: 'idle', errorCode: null, transcript: null });
       if (['recording', 'preparing', 'stopping'].includes(current.state))
         current.patch({
           recordingId: null,

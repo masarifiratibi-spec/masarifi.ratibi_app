@@ -164,6 +164,7 @@ const BODY_SHAPES: Readonly<Record<string, readonly [readonly string[], readonly
 };
 
 export function validateEngagementCommand(command: EngagementCommand): EngagementCommand {
+  let unread: boolean | undefined;
   if (READS.has(command.operation)) {
     const supportList = ['adminListSupportTickets', 'adminSupportOverview'].includes(
       command.operation,
@@ -181,6 +182,7 @@ export function validateEngagementCommand(command: EngagementCommand): Engagemen
     );
     if (!command.operation.startsWith('admin') && page.limit > 100)
       throw new Error('ENGAGEMENT_INPUT_INVALID');
+    if (command.operation === 'listNotifications') unread = page.unread;
   }
   const query = (command.query ?? {}) as Record<string, unknown>;
   if (
@@ -245,7 +247,7 @@ export function validateEngagementCommand(command: EngagementCommand): Engagemen
     (!command.idempotencyKey || !/^[A-Za-z0-9._:-]{8,128}$/.test(command.idempotencyKey))
   )
     throw new Error('IDEMPOTENCY_KEY_INVALID');
-  return command;
+  return unread === undefined ? command : { ...command, query: { ...query, unread } };
 }
 
 function validateSupportQuery(query: Record<string, unknown>): void {
