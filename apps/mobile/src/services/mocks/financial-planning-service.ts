@@ -660,6 +660,13 @@ export function createMockFinancialPlanningService(
         | undefined;
       if (!preview) throw new FinancialPlanningError('stale_preview');
       const obligation = repository.requireObligation(preview.obligationId);
+      if (obligation.version !== preview.expectedVersion) {
+        const receipt = repository.operationResult<ObligationPayment>(operationId);
+        if (!receipt || receipt.operationId !== operationId || receipt.obligationId !== obligation.id) {
+          throw new FinancialPlanningError('stale_preview');
+        }
+        return result({ obligation, payment: receipt }, paymentScopes(obligation.id, receipt.id));
+      }
       const transactionId =
         preview.input.transaction.kind === 'link'
           ? preview.input.transaction.transactionId

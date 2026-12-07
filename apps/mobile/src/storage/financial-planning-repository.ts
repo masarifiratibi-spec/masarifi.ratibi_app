@@ -758,6 +758,9 @@ export class FinancialPlanningRepository {
     if (existing) return existing;
     const index = this.payments.findIndex((item) => item.id === id);
     if (index < 0) throw new FinancialPlanningError('not_found');
+    if (this.payments[index].status === 'undone' || this.payments[index].status === 'reversed') {
+      return this.setOperation(operationId, this.payments[index]);
+    }
     const next = {
       ...this.payments[index],
       status: 'undone' as const,

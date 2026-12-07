@@ -236,6 +236,15 @@ it('keeps previews side-effect free and confirms with operation IDs', async () =
     'op-confirm-payment'
   );
   expect(confirmed.value.payment.transactionOwnership).toBe('linked_existing');
+  await service.setObligationStatus(fixtureObligation.id, preview.expectedVersion, 'archived', 'op-archive');
+  const allocation = { allocations: preview.allocations, intent: 'current' as const };
+  await expect(service.confirmObligationPayment(preview.previewId, allocation, 'op-fresh'))
+    .rejects.toMatchObject({ code: 'stale_preview' });
+  const replay = await service.confirmObligationPayment(preview.previewId, allocation, 'op-confirm-payment');
+  expect(replay.value.payment).toEqual(confirmed.value.payment);
+  const undo = await service.reverseObligationPayment(confirmed.value.payment.id, 'undo-once');
+  const repeatedUndo = await service.reverseObligationPayment(confirmed.value.payment.id, 'undo-again');
+  expect(repeatedUndo.value.payment).toEqual(undo.value.payment);
   await expect(
     service.confirmObligationPayment(
       'missing-preview',
