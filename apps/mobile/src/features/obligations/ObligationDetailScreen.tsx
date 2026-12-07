@@ -95,6 +95,8 @@ export function ObligationDetailScreen({
   ).sort(
     (a, b) => a.dueDate.localeCompare(b.dueDate) || a.sequence - b.sequence
   );
+  const progressLabel = hidden ? translate('planning.state.hidden') : `${progress}%`;
+
   return (
     <PlanningScreen
       titleKey="planning.obligations.detail"
@@ -251,7 +253,7 @@ export function ObligationDetailScreen({
             </View>
             <View
               accessible
-              accessibilityLabel={`${translate('planning.field.remaining')}, ${money(remaining)}, ${translate('planning.obligation.total')}, ${`\u2066${money(total)}\u2069`}, ${translate('planning.field.paid')}, ${money(paid)}`}
+              accessibilityLabel={`${translate('planning.field.remaining')}, ${money(remaining)}, ${translate('planning.field.progress')}, ${progressLabel}`}
               style={styles.amountBlock}
             >
               <StyledText
@@ -275,9 +277,7 @@ export function ObligationDetailScreen({
                     { color: colorTokens.surface.white }
                   ]}
                 >
-                  {translateDynamic('planning.obligation.detail.paid', {
-                    amount: `\u2066${money(paid)}\u2069`
-                  })}
+                  {translate('planning.field.progress')}
                 </StyledText>
                 <StyledText
                   style={[
@@ -285,7 +285,7 @@ export function ObligationDetailScreen({
                     { color: colorTokens.surface.white }
                   ]}
                 >
-                  {hidden ? translate('planning.state.hidden') : `${progress}%`}
+                  {progressLabel}
                 </StyledText>
               </View>
               <View
@@ -320,6 +320,16 @@ export function ObligationDetailScreen({
             >
               {translate('planning.obligation.total')}{' '}
               {`\u2066${money(total)}\u2069`}
+            </StyledText>
+            <StyledText
+              style={[
+                styles.heroSmall,
+                { color: theme.colors.content.secondary }
+              ]}
+            >
+              {translateDynamic('planning.obligation.detail.paid', {
+                amount: `\u2066${money(paid)}\u2069`
+              })}
             </StyledText>
             {item.installmentCount &&
             item.installmentAmountMinor !== null ? (
@@ -707,6 +717,10 @@ function ScheduleCard({
             const status = scheduleStatusVisual(entry.status, theme.colors);
             const next = entry.id === nextId;
             const settled = entry.status === 'paid' || entry.status === 'cancelled';
+            const installmentLabel = translateDynamic('planning.obligation.installmentNumber', { count: entry.sequence });
+            const dueDateLabel = formatLocalDate(entry.dueDate);
+            const amountLabel = money(entry.scheduledMinor);
+            const statusLabel = translate(`planning.obligation.scheduleStatus.${entry.status}` as MessageKey);
             return (
               <Pressable
                 key={entry.id}
@@ -714,7 +728,7 @@ function ScheduleCard({
                 accessibilityRole="button"
                 onPress={() => router.push({pathname:'/obligations/[obligationId]/payment',params:{obligationId:item.id,scheduleItemId:entry.id,dueDay:entry.dueDate}})}
                 accessible
-                accessibilityLabel={`${translateDynamic('planning.obligation.installmentNumber', { count: entry.sequence })}, ${formatLocalDate(entry.dueDate)}, ${money(entry.scheduledMinor)}, ${translate(`planning.obligation.scheduleStatus.${entry.status}` as MessageKey)}`}
+                accessibilityLabel={`${installmentLabel}, ${dueDateLabel}, ${amountLabel}, ${statusLabel}`}
                 testID={`obligation-detail-schedule-row-${entry.sequence}`}
                 style={[
                   styles.scheduleRow,
@@ -766,9 +780,7 @@ function ScheduleCard({
                       fontWeight: next ? '700' : undefined
                     }}
                   >
-                    {translateDynamic('planning.obligation.installmentNumber', {
-                      count: entry.sequence
-                    })}
+                    {installmentLabel}
                     {next
                       ? ` · ${translate('planning.obligation.nextInstallment')}`
                       : ''}
@@ -777,7 +789,7 @@ function ScheduleCard({
                     variant="caption"
                     style={{ color: theme.colors.content.secondary }}
                   >
-                    {formatLocalDate(entry.dueDate)}
+                    {dueDateLabel}
                   </StyledText>
                 </View>
                 <View
@@ -792,7 +804,7 @@ function ScheduleCard({
                     minimumFontScale={0.7}
                     numberOfLines={1}
                   >
-                    {money(entry.scheduledMinor)}
+                    {amountLabel}
                   </StyledText>
                   <View
                     style={[
@@ -804,9 +816,7 @@ function ScheduleCard({
                       variant="caption"
                       style={{ color: status.foreground }}
                     >
-                      {translate(
-                        `planning.obligation.scheduleStatus.${entry.status}` as MessageKey
-                      )}
+                      {statusLabel}
                     </StyledText>
                   </View>
                 </View>

@@ -2734,7 +2734,7 @@ const en = {
   'notifications.groups.installments.label': 'Installment reminders',
   'notifications.groups.installments.description': 'Two days before the due date',
   'notifications.groups.card_due.label': 'Card payment due',
-  'notifications.groups.card_due.description': 'On the due date',
+  'notifications.groups.card_due.description': 'Timing is set for each card',
   'notifications.groups.weekly_summary.label': 'Weekly summary',
   'notifications.groups.weekly_summary.description': 'Every Friday at 10 AM',
   'notifications.groups.upcoming': 'We save your choice and it starts with the next update',

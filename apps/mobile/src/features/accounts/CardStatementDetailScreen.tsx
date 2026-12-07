@@ -95,6 +95,7 @@ export function CardStatementDetailScreen({
   );
   const date = (value: string, timeZone?: string) =>
     formatDate(Date.parse(value), locale, timeZone);
+  const dueDateLabel = statement && date(statement.dueDate, 'UTC');
   const canRetryAccount =
     account.isError && !isAuthoritativeReadDenial(account.error);
   const leading = leadingTextStyle(direction);
@@ -167,7 +168,7 @@ export function CardStatementDetailScreen({
               </View>
               <View
                 accessible
-                accessibilityLabel={`${translate('coreFinance.accounts.statement.dueDate')}, ${date(statement.dueDate, 'UTC')}`}
+                accessibilityLabel={`${translate('coreFinance.accounts.statement.dueDate')}, ${dueDateLabel}`}
                 style={[
                   styles.dueRow,
                   layoutDirectionStyle(direction),
@@ -183,7 +184,7 @@ export function CardStatementDetailScreen({
                     {translate('coreFinance.accounts.statement.dueDate')}
                   </StyledText>
                   <StyledText variant="subtitle" style={leading}>
-                    {date(statement.dueDate, 'UTC')}
+                    {dueDateLabel}
                   </StyledText>
                 </View>
               </View>

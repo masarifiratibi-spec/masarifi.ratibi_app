@@ -13,10 +13,9 @@ type DeliveryDecision =
   | { outcome: 'defer'; until: Date }
   | { outcome: 'suppress'; reason: 'disabled' | 'expired' | 'expires_in_quiet_hours' };
 
-function localClock(at: Date, timeZone: string): { weekday: number; minutes: number } {
-  let parts: Intl.DateTimeFormatPart[];
+function clockFormatter(timeZone: string) {
   try {
-    parts = new Intl.DateTimeFormat('en-CA-u-ca-iso8601', {
+    return new Intl.DateTimeFormat('en-CA-u-ca-iso8601', {
       timeZone,
       year: 'numeric',
       month: '2-digit',
@@ -24,7 +23,16 @@ function localClock(at: Date, timeZone: string): { weekday: number; minutes: num
       hour: '2-digit',
       minute: '2-digit',
       hourCycle: 'h23',
-    }).formatToParts(at);
+    });
+  } catch {
+    throw new Error('NOTIFICATION_TIMEZONE_INVALID');
+  }
+}
+
+function localClock(at: Date, formatter: Intl.DateTimeFormat) {
+  let parts: Intl.DateTimeFormatPart[];
+  try {
+    parts = formatter.formatToParts(at);
   } catch {
     throw new Error('NOTIFICATION_TIMEZONE_INVALID');
   }
@@ -45,8 +53,8 @@ function parseMinute(value: string): number {
   return Number(match[1]) * 60 + Number(match[2]);
 }
 
-export function isQuietAt(at: Date, quiet: QuietHours): boolean {
-  if (!quiet.enabled || quiet.weekdays.length === 0) return false;
+function quietWindow(quiet: QuietHours) {
+  if (!quiet.enabled || quiet.weekdays.length === 0) return undefined;
   if (
     quiet.weekdays.some((day) => !Number.isInteger(day) || day < 0 || day > 6) ||
     new Set(quiet.weekdays).size !== quiet.weekdays.length
@@ -54,14 +62,23 @@ export function isQuietAt(at: Date, quiet: QuietHours): boolean {
     throw new Error('NOTIFICATION_QUIET_HOURS_INVALID');
   const start = parseMinute(quiet.start),
     end = parseMinute(quiet.end);
-  const local = localClock(at, quiet.timeZone);
-  if (start === end) return quiet.weekdays.includes(local.weekday);
-  if (start < end)
-    return quiet.weekdays.includes(local.weekday) && local.minutes >= start && local.minutes < end;
-  return (
-    (quiet.weekdays.includes(local.weekday) && local.minutes >= start) ||
-    (quiet.weekdays.includes((local.weekday + 6) % 7) && local.minutes < end)
-  );
+  const formatter = clockFormatter(quiet.timeZone);
+  return (at: Date) => {
+    const local = localClock(at, formatter);
+    if (start === end) return quiet.weekdays.includes(local.weekday);
+    if (start < end)
+      return (
+        quiet.weekdays.includes(local.weekday) && local.minutes >= start && local.minutes < end
+      );
+    return (
+      (quiet.weekdays.includes(local.weekday) && local.minutes >= start) ||
+      (quiet.weekdays.includes((local.weekday + 6) % 7) && local.minutes < end)
+    );
+  };
+}
+
+export function isQuietAt(at: Date, quiet: QuietHours): boolean {
+  return quietWindow(quiet)?.(at) ?? false;
 }
 
 export function evaluateDelivery(input: {
@@ -76,12 +93,13 @@ export function evaluateDelivery(input: {
     return { outcome: 'suppress', reason: 'expired' };
   if (input.channel === 'in_app' || input.securityCritical) return { outcome: 'deliver' };
   if (!input.enabled) return { outcome: 'suppress', reason: 'disabled' };
-  if (!input.quietHours || !isQuietAt(input.now, input.quietHours)) return { outcome: 'deliver' };
+  const isQuiet = input.quietHours && quietWindow(input.quietHours);
+  if (!isQuiet || !isQuiet(input.now)) return { outcome: 'deliver' };
   const until = new Date(input.now);
   until.setUTCSeconds(0, 0);
   for (let minute = 1; minute <= 8 * 24 * 60; minute += 1) {
     until.setTime(until.getTime() + 60_000);
-    if (!isQuietAt(until, input.quietHours)) {
+    if (!isQuiet(until)) {
       return input.expiresAt && until >= input.expiresAt
         ? { outcome: 'suppress', reason: 'expires_in_quiet_hours' }
         : { outcome: 'defer', until: new Date(until) };

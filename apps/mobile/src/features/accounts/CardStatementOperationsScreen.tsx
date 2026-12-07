@@ -90,6 +90,16 @@ export function CardStatementOperationsScreen({
     () => usableOperations?.pages.flatMap((page) => page.items) ?? [],
     [usableOperations]
   );
+  // Adjacent virtualized rows compare the same dates to group operations by day.
+  const dateLabels = new Map<number, string>();
+  function operationDate(timestamp: number) {
+    let label = dateLabels.get(timestamp);
+    if (label === undefined) {
+      label = formatDate(timestamp, locale, snapshot?.timeZone ?? undefined);
+      dateLabels.set(timestamp, label);
+    }
+    return label;
+  }
   const refreshStatement = () => void statement.refetch();
   const loading = Boolean(
     accountId &&
@@ -257,15 +267,14 @@ export function CardStatementOperationsScreen({
           onRefresh={refreshStatement}
           refreshing={statement.isRefetching}
           renderItem={({ item, index }) => {
-            const zone = snapshot.timeZone ?? undefined;
-            const date = formatDate(item.occurredAt, locale, zone);
+            const date = operationDate(item.occurredAt);
             const previous = entries[index - 1];
             const next = entries[index + 1];
             const first =
               !previous ||
-              formatDate(previous.occurredAt, locale, zone) !== date;
+              operationDate(previous.occurredAt) !== date;
             const last =
-              !next || formatDate(next.occurredAt, locale, zone) !== date;
+              !next || operationDate(next.occurredAt) !== date;
             return (
               <>
                 {first ? (

@@ -3,7 +3,7 @@ import type {
   NotificationPermissionState,
   NotificationPreferences
 } from '@/domain/notifications';
-import { calendarDateTimeParts } from '@/utils/intl-formatters';
+import { calendarDateTimeParts, getDateFormatter } from '@/utils/intl-formatters';
 
 export type NotificationPolicyOutcome =
   | 'present_local'
@@ -99,7 +99,7 @@ function isQuietNow(
   now: number
 ) {
   if (!quietHours.enabled) return false;
-  const formatter = new Intl.DateTimeFormat('en-US', {
+  const formatter = getDateFormatter('en-US', {
     timeZone: quietHours.timeZone,
     hour: '2-digit',
     minute: '2-digit',

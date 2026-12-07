@@ -276,7 +276,6 @@ function ObligationRow({
             </View>
             <View style={styles.itemCopy}>
               <StyledText
-                numberOfLines={2}
                 variant="subtitle"
                 style={[
                   styles.itemTitle,
@@ -344,17 +343,19 @@ function ObligationRow({
             </View>
           </View>
         </View>
-        <View style={styles.progressRow}>
-          <View style={styles.progressBar}>
-            <ObligationProgress percent={percent} rtl={rtl} />
+        {!hidden && (
+          <View style={styles.progressRow}>
+            <View style={styles.progressBar}>
+              <ObligationProgress percent={percent} rtl={rtl} />
+            </View>
+            <StyledText
+              variant="subtitle"
+              style={[styles.percent, { color: theme.colors.primary }]}
+            >
+              {percent}%
+            </StyledText>
           </View>
-          <StyledText
-            variant="subtitle"
-            style={[styles.percent, { color: theme.colors.primary }]}
-          >
-            {percent}%
-          </StyledText>
-        </View>
+        )}
       </SurfaceCard>
     </Pressable>
   );

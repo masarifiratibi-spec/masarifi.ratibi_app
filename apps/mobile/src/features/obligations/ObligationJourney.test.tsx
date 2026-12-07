@@ -1,7 +1,7 @@
 import React from 'react';
 import { Dimensions } from 'react-native';
 import { router } from 'expo-router';
-import { fireEvent, waitFor } from '@testing-library/react-native';
+import { within, fireEvent, waitFor } from '@testing-library/react-native';
 
 import { changeLocale, translate } from '@/localization/i18n';
 import { financialPlanningKeys } from '@/features/financial-planning/financial-planning-queries';
@@ -165,7 +165,7 @@ it('renders obligation overview, form, and detail states', async () => {
   );
   expect(await detail.findByText('Home appliance')).toBeTruthy();
   expect(
-    (await detail.findAllByLabelText(/Contracted total/)).length
+    (await detail.findAllByText(/Contracted total/)).length
   ).toBeGreaterThan(0);
   fireEvent.press(detail.getByRole('button', { name: 'More actions' }));
   fireEvent.press(detail.getByText('Pause obligation'));
@@ -469,6 +469,9 @@ it('masks all obligation detail amounts in privacy mode', async () => {
 
   expect(await detail.findAllByText('Values are hidden')).toBeTruthy();
   expect(detail.queryByText(/48,000\.00/)).toBeNull();
+  expect(detail.queryByText(/\d+%/)).toBeNull();
+  expect(detail.queryByLabelText(/\d+%/)).toBeNull();
+  expect(detail.getByTestId('obligation-detail-progress-fill')).toHaveStyle({ width: '0%' });
   expect(detail.queryByText(/60,000\.00/)).toBeNull();
   expect(detail.queryByText(/12,000\.00/)).toBeNull();
   expect(detail.queryByText(/2,000\.00/)).toBeNull();
@@ -508,10 +511,13 @@ it.each([
     expect(
       detail.getByLabelText(
         new RegExp(
-          `^${translate('planning.field.remaining')}.*48,000\\.00.*SAR.*${translate('planning.obligation.total')}.*60,000\\.00.*SAR.*${translate('planning.field.paid')}.*12,000\\.00.*SAR$`
+          `^${translate('planning.field.remaining')}.*48,000\\.00.*SAR.*${translate('planning.field.progress')}.*20%$`
         )
       )
     ).toBeTruthy();
+    const totals = within(detail.getByTestId('obligation-detail-totals'));
+    expect(totals.getByText(/60,000\.00/)).toBeOnTheScreen();
+    expect(totals.getByText(/12,000\.00/)).toBeOnTheScreen();
   }
 );
 
@@ -528,6 +534,8 @@ it('keeps overview row amounts masked when privacy mode is on', async () => {
 
   expect(await overview.findAllByText('Values are hidden')).toBeTruthy();
   expect(overview.queryByText(/48,000\.00/)).toBeNull();
+  expect(overview.queryByText(/\d+%/)).toBeNull();
+  expect(overview.queryByRole('progressbar', { includeHiddenElements: true })).toBeNull();
 
   overview.unmount();
   usePreferenceStore.setState({ hideBalances: false });
