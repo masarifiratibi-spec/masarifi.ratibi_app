@@ -136,6 +136,7 @@ export function BudgetCategoryAlerts({
   }
 
   const { items, alerts, salaryDays } = query.data;
+  const hasAllocationChoices = items.length >= 2;
   const alert = alerts.find((a) => a.id === selected) ?? alerts[0];
   const category = items.find((i) => i.categoryId === alert?.categoryId);
   const donor = items.find((i) => i.categoryId === alert?.donorId);
@@ -503,9 +504,11 @@ export function BudgetCategoryAlerts({
               ]}
             >
               <StyledText style={styles.bold}>{t('noDonor')}</StyledText>
-              <StyledText variant="caption" style={{ color: theme.colors.content.secondary }}>
-                {t('noDonorHint')}
-              </StyledText>
+              {hasAllocationChoices ? (
+                <StyledText variant="caption" style={{ color: theme.colors.content.secondary }}>
+                  {t('noDonorHint')}
+                </StyledText>
+              ) : null}
             </View>
           ) : null}
 
@@ -523,14 +526,14 @@ export function BudgetCategoryAlerts({
                 disabled={busy}
                 onPress={() => (masked ? reveal() : act('apply'))}
               />
-            ) : (
+            ) : hasAllocationChoices ? (
               <ActionButton
                 variant="secondary"
                 label={t('manual')}
                 disabled={busy}
                 onPress={() => router.push(`/budgets/allocation/${budget.id}`)}
               />
-            )}
+            ) : null}
             {canMove && donor && alert.amount !== null ? (
               <ActionButton
                 variant="secondary"

@@ -122,6 +122,18 @@ it('keeps dismissal available without a donor', async () => {
   );
 });
 
+it('omits the manual move and hint for a single-category budget', async () => {
+  jest.mocked(financialPlanningService.getBudgetAlerts!).mockResolvedValue({
+    ...data,
+    items: [data.items[0]],
+    alerts: [{ ...alert, donorId: null, amount: null }]
+  });
+  const view = renderWithProviders(<BudgetCategoryAlerts budget={fixtureBudget} />);
+  expect(await view.findByLabelText('Dismiss')).toBeTruthy();
+  expect(view.queryByLabelText('Choose a category to move from')).toBeNull();
+  expect(view.queryByText('You can pick a category yourself and move a smaller amount.')).toBeNull();
+});
+
 it('shows the poster figures, then the result of the move from the server read', async () => {
   const view = renderWithProviders(<BudgetCategoryAlerts budget={fixtureBudget} />);
   expect(await view.findByText('Food budget is running low')).toBeTruthy();

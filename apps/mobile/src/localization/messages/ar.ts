@@ -2626,7 +2626,7 @@ const ar: MessageCatalog = {
   'notifications.groups.installments.label': 'تذكير الأقساط',
   'notifications.groups.installments.description': 'قبل الموعد بيومين',
   'notifications.groups.card_due.label': 'موعد سداد البطاقة',
-  'notifications.groups.card_due.description': 'يوم الاستحقاق',
+  'notifications.groups.card_due.description': 'حسب موعد التذكير المحدد لكل بطاقة',
   'notifications.groups.weekly_summary.label': 'الملخص الأسبوعي',
   'notifications.groups.weekly_summary.description': 'كل جمعة الساعة ١٠ الصبح',
   'notifications.groups.upcoming': 'يبدأ مع التحديث القادم',
