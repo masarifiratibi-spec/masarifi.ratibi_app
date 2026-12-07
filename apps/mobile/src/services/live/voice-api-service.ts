@@ -257,27 +257,33 @@ export function createLiveVoiceApiService(
     epoch += 1;
     controllers.forEach((controller) => controller.abort());
   };
-  const bind = async (): Promise<Binding> => {
+  const captureBinding = async (): Promise<Binding> => {
     // Voice analysis/recovery is outside the benchmark read sample.
     assertBenchmarkRead('POST');
     const revision = providerRevision;
     const operationEpoch = epoch;
     const ownerId = await owner();
     if (!ownerId) throw new VoiceCaptureError('session_expired');
-    if (operationEpoch !== epoch || revision !== providerRevision)
+    return { ownerId, epoch: operationEpoch, providerRevision: revision };
+  };
+  const isCurrentBinding = (binding: Binding) =>
+    binding.epoch === epoch && binding.providerRevision === providerRevision;
+  const admitBinding = (binding: Binding) => {
+    if (!isCurrentBinding(binding))
       throw new VoiceCaptureError('operation_cancelled');
-    if (cachedOwner !== ownerId) {
+    if (cachedOwner !== binding.ownerId) {
       analyzed.clear();
       serverProposals.clear();
-      cachedOwner = ownerId;
+      cachedOwner = binding.ownerId;
     }
-    return { ownerId, epoch, providerRevision: revision };
+    return binding;
   };
+  const bind = async () => admitBinding(await captureBinding());
   const check = async (binding: Binding) => {
     if (
-      binding.epoch !== epoch ||
-      binding.providerRevision !== providerRevision ||
-      binding.ownerId !== (await owner())
+      !isCurrentBinding(binding) ||
+      binding.ownerId !== (await owner()) ||
+      !isCurrentBinding(binding)
     )
       throw new VoiceCaptureError('operation_cancelled');
   };
@@ -792,7 +798,20 @@ export function createLiveVoiceApiService(
       ).transcript;
     },
     async recoverPending(retryAudio = false) {
-      const binding = await bind();
+      const binding = await captureBinding();
+      if (!retryAudio && binding.epoch === epoch && !isCurrentBinding(binding)) {
+        // A provider refresh can interrupt cold-start recovery before it checks
+        // for local work. Only an empty journal can bypass that fence.
+        const refreshed = { ...binding, providerRevision };
+        if (
+          binding.ownerId === (await owner()) &&
+          isCurrentBinding(refreshed) &&
+          !(await loadVoiceOperation(binding.ownerId)) &&
+          (automaticCapture || !(await loadPendingVoiceSession(binding.ownerId))) &&
+          isCurrentBinding(refreshed)
+        ) return null;
+      }
+      admitBinding(binding);
       // Legacy Async sessions have no frozen confirmation to resume.
       // Automatic startup must leave their original storage untouched.
       let operation = automaticCapture
@@ -815,7 +834,7 @@ export function createLiveVoiceApiService(
         if (retryAudio) return uploadAndProcess(binding, capture);
         // Startup can inspect pending audio. Only an explicit retry may send it.
         if (capture.audioReference && capture.createBody)
-          throw new VoiceCaptureError('operation_cancelled');
+          throw new VoiceCaptureError('pending_audio');
         await discard(binding, capture);
         throw new VoiceCaptureError('re_record_required');
       };

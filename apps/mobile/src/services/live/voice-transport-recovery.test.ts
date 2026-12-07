@@ -10,8 +10,17 @@ const { DatabaseSync } = require('node:sqlite') as {
     };
   };
 };
-import { createLiveVoiceApiService } from './voice-api-service';
-import { loadVoiceOperation } from '@/storage/voice-pending-session';
+import {
+  configureVoiceApiOwnerProvider,
+  configureVoiceApiTokenProvider,
+  createLiveVoiceApiService
+} from './voice-api-service';
+import {
+  clearPendingVoiceSession,
+  loadPendingVoiceSession,
+  loadVoiceOperation,
+  savePendingVoiceSession
+} from '@/storage/voice-pending-session';
 import { loadVoiceBatches } from '@/storage/voice-batch-journal';
 
 jest.mock('expo-crypto', () => ({
@@ -54,7 +63,10 @@ beforeEach(() => {
   );
   mockNative.exec('CREATE TABLE voice_batch_operations(id TEXT PRIMARY KEY,revision INTEGER NOT NULL,payload TEXT NOT NULL)');
 });
-afterEach(() => mockNative.close());
+afterEach(async () => {
+  mockNative.close();
+  await clearPendingVoiceSession('owner-a');
+});
 
 it('automatically resumes the same one-minute capture after upload interruption and a lost posting response', async () => {
   const previous = process.env.EXPO_PUBLIC_VOICE_AUTOMATIC_POSTING;
@@ -148,6 +160,69 @@ it('journals stable create identity before dispatch and retains it after respons
     request.mock.calls[1]?.[1]?.headers['Idempotency-Key']
   );
   expect(pending?.audioReference).toBe('file:///voice.m4a');
+});
+
+it.each([
+  { caseName: 'an empty journal', shouldRecover: true },
+  { caseName: 'a pending operation', pendingOperation: true },
+  { caseName: 'a legacy pending session', legacySession: true },
+  { caseName: 'a changed owner', changedOwner: true },
+  { caseName: 'a paused operation', pausedOperation: true },
+  { caseName: 'an explicit retry', retryAudio: true }
+])('handles a provider refresh during startup binding with $caseName', async ({
+  shouldRecover,
+  pendingOperation,
+  legacySession,
+  changedOwner,
+  pausedOperation,
+  retryAudio
+}) => {
+  if (pendingOperation) {
+    const capture = createLiveVoiceApiService({
+      baseUrl: 'https://api.test',
+      owner: async () => mockOwner,
+      token: async () => 'capture-token',
+      request: jest.fn()
+        .mockResolvedValueOnce(new Response(new Uint8Array([1, 2, 3])))
+        .mockRejectedValueOnce(new Error('response lost'))
+    });
+    await expect(capture.transcribe('file:///voice.m4a', 'clear_en', 3000, 'en'))
+      .rejects.toMatchObject({ code: 'offline' });
+  }
+  const pendingSession = {
+    sessionId: '11111111-1111-4111-8111-111111111111',
+    sessionVersion: 1,
+    recordedAt: 1000,
+    timezoneOffsetMinutes: 0,
+    createdAt: 1000
+  };
+  if (legacySession) await savePendingVoiceSession(mockOwner, pendingSession);
+
+  let releaseOwner!: (ownerId: string) => void;
+  configureVoiceApiOwnerProvider(() => new Promise((resolve) => {
+    releaseOwner = resolve;
+  }));
+  const token = jest.fn(async () => 'refreshed-token');
+  const request = jest.fn();
+  const service = createLiveVoiceApiService({ baseUrl: 'https://api.test', request });
+  const result = service.recoverPending!(retryAudio);
+  if (pausedOperation) service.pausePending!();
+  configureVoiceApiTokenProvider(token);
+  configureVoiceApiOwnerProvider(async () => changedOwner ? 'owner-b' : mockOwner);
+  releaseOwner(mockOwner);
+
+  if (shouldRecover) await expect(result).resolves.toBeNull();
+  else await expect(result).rejects.toMatchObject({ code: 'operation_cancelled' });
+  expect(token).not.toHaveBeenCalled();
+  expect(request).not.toHaveBeenCalled();
+  if (pendingOperation)
+    expect(await loadVoiceOperation(mockOwner)).toMatchObject({
+      phase: 'creating', audioReference: 'file:///voice.m4a'
+    });
+  if (legacySession) {
+    expect(await loadPendingVoiceSession(mockOwner)).toEqual(pendingSession);
+    expect(await loadVoiceOperation(mockOwner)).toBeNull();
+  }
 });
 
 it('does not dispatch old-owner work after delayed token acquisition', async () => {

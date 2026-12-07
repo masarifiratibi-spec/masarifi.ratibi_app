@@ -163,9 +163,18 @@ export const HomeSummary = React.memo(function HomeSummary({
     voice.session.errorCode !== 'save_failed'
       ? voice.session.errorCode
       : null;
+  const pendingAudio = voiceError === 'pending_audio';
+  const [openedDraft, setOpenedDraft] = useState<string | null>(null);
+  const voiceLabel = translate(
+    pendingAudio ? 'voice.pendingAudio' : 'voice.mode.voice'
+  );
   const voiceElapsed = formatVoiceDuration(voice.session.durationMs);
 
   const startVoice = async () => {
+    if (pendingAudio) {
+      setOpenedDraft(voice.session.id);
+      return;
+    }
     await voice.start();
   };
 
@@ -391,13 +400,11 @@ export const HomeSummary = React.memo(function HomeSummary({
                   : 'home-quick-action-voice'
               }
               icon={voiceRecording ? 'stop' : 'voice'}
-              label={
-                voiceRecording ? voiceElapsed : translate('voice.mode.voice')
-              }
+              label={voiceRecording ? voiceElapsed : voiceLabel}
               accessibilityLabel={
                 voiceRecording
                   ? `${translate('voice.record.active')}. ${translate('voice.record.stop')}, ${voiceElapsed}`
-                  : translate('voice.mode.voice')
+                  : voiceLabel
               }
               active={voiceRecording}
               onPress={voiceRecording ? stopVoice : () => void startVoice()}
@@ -510,7 +517,7 @@ export const HomeSummary = React.memo(function HomeSummary({
           />
         ) : null}
         <VoiceAnalysisResults />
-        {voiceError ? (
+        {voiceError && (!pendingAudio || openedDraft === voice.session.id) ? (
           <SurfaceCard
             testID="home-voice-error-card"
             style={[
@@ -539,7 +546,9 @@ export const HomeSummary = React.memo(function HomeSummary({
                 label={
                   voiceError === 'permission_permanent'
                     ? 'voice.permission.settings'
-                    : 'voice.action.retry'
+                    : pendingAudio
+                      ? 'voice.action.resumeUpload'
+                      : 'voice.action.retry'
                 }
                 onPress={recoverVoice}
                 testID="home-voice-error-action"

@@ -1762,6 +1762,9 @@ const ar: MessageCatalog = {
   'assistant.state.trafficBusy': 'استنى لحظة وحاول تاني.',
   'voice.error.quota_exhausted':
     'وصل التحليل الصوتي إلى حد الاستخدام الحالي. حاول لاحقًا.',
+  'voice.pendingAudio': 'تسجيل معلّق',
+  'voice.action.resumeUpload': 'متابعة إرسال التسجيل',
+  'voice.error.pending_audio': 'لديك تسجيل صوتي سابق ينتظر الإرسال.',
   'voice.error.operation_cancelled':
     'تم إيقاف العملية مؤقتًا. تحقق من نتيجتها قبل التسجيل مجددًا.',
   'voice.error.re_record_required':

@@ -59,6 +59,7 @@ export type VoiceErrorCode =
   | 'traffic_busy'
   | 'quota_exhausted'
   | 'processing_timed_out'
+  | 'pending_audio'
   | 'operation_cancelled'
   | 're_record_required'
   | 'recovery_required'
