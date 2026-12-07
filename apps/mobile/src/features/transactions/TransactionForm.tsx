@@ -180,6 +180,7 @@ function TransactionFormContent({
   const theme = useTheme();
   const direction = usePreferenceStore((state) => state.direction);
   const hideBalances = usePreferenceStore((state) => state.hideBalances);
+  const preferredAccountId = usePreferenceStore((state) => state.defaultAccountId);
   const { revealed } = useSensitiveVisibility();
   const locale = currentLocale();
   const repaymentReturnTo =
@@ -449,8 +450,11 @@ function TransactionFormContent({
       draftReady
     ])
   );
+  const fallbackAccount = accounts.data?.find((account) => account.id === preferredAccountId) ??
+    accounts.data?.find((account) => account.isDefault) ??
+    accounts.data?.[0];
   const sourceAccountId = purchaseCardId || lockedAccountId || accountId ||
-    (repaymentCardId ? undefined : accounts.data?.[0]?.id);
+    (repaymentCardId ? undefined : fallbackAccount?.id);
   const resolvedCategoryId =
     type === 'transfer'
       ? ''
@@ -1491,7 +1495,7 @@ function TransactionFormContent({
                 }}
                 placeholder={EMPTY_AMOUNT_PLACEHOLDER}
                 placeholderTextColor={cardEntryId ? colorTokens.teal[100] : theme.colors.content.muted}
-                secureTextEntry={Boolean(cardEntryId && hideBalances && !revealed)}
+                secureTextEntry={Boolean((cardEntryId || transaction) && hideBalances && !revealed)}
                 selectTextOnFocus
                 style={[
                   cardEntryId ? styles.cardAmountInput : styles.amountInput,

@@ -25,7 +25,7 @@ import { currentLocale, translate, translateDynamic } from '@/localization/i18n'
 import { useSensitiveVisibility } from '@/state/SensitiveVisibilityProvider';
 import { useTheme } from '@/state/theme-context';
 import { usePreferenceStore } from '@/state/preferences';
-import { formatMinorAmount } from '@/utils/format-financial-value';
+import { formatDate, formatMinorAmount } from '@/utils/format-financial-value';
 import { useBudgetById } from './budget-queries';
 import { leaveBudgetScreen } from './budget-navigation';
 import { BudgetProgressSummary, budgetProgressView } from './BudgetProgressSummary';
@@ -125,7 +125,12 @@ export function BudgetTransactionsScreen({
             >
               {[
                 query.data.budget.name,
-                formatMonthPeriod(query.data.budget.periodKey, currentLocale())
+                query.data.budget.periodStart && query.data.budget.periodEnd && period
+                  ? [
+                      formatDate(period.periodStart, locale, timeZone),
+                      formatDate(period.periodEnd, locale, timeZone)
+                    ].join(' – ')
+                  : formatMonthPeriod(query.data.budget.periodKey, locale)
               ]
                 .filter(Boolean)
                 .join(' · ')}

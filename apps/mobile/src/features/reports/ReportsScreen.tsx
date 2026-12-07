@@ -2,8 +2,7 @@ import { getDateFormatter } from '@/utils/intl-formatters';
 import { useScreenPerformance } from '@/features/shell/useScreenPerformance';
 import { getCurrencyMinorUnitScale } from '@/domain/currencies';
 import { useReportAnchorDate } from './useReportAnchorDate';
-import React, { useContext, useEffect, useMemo, useState } from 'react';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import React, { useEffect, useMemo, useState } from 'react';
 import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
 import {
   hasReadableSnapshot,
@@ -70,19 +69,14 @@ import {
   useReport,
   useReportInput
 } from './report-queries';
-import { ReportPdfExport } from './ReportPdfExport';
+import { ReportPdfExport, useReportPdfClearance } from './ReportPdfExport';
 import { ReportLocalStatus } from './ReportLocalStatus';
 
-const timeframeOptions: readonly [ReportTimeframe, string][] = [
-  ['week', '1W'],
-  ['month', '1M'],
-  ['quarter', '3M'],
-  ['year', '1Y'],
-  ['all', 'All']
+const timeframeOptions: readonly ReportTimeframe[] = [
+  'week', 'month', 'quarter', 'year', 'all'
 ];
 
 export function ReportsScreen({ onBack }: { onBack?: () => void } = {}) {
-  const insets = useContext(SafeAreaInsetsContext);
   const anchorDate = useReportAnchorDate();
   const theme = useTheme();
   const locale = usePreferenceStore((state) => state.locale);
@@ -98,8 +92,7 @@ export function ReportsScreen({ onBack }: { onBack?: () => void } = {}) {
   );
   const { scrollOffset, setPeriod, setScrollOffset } = useReportsViewState();
   const { fontScale, width } = useWindowDimensions();
-  const reservePdfSpace = (width > 0 && width < 350 && fontScale >= 1.2) || fontScale >= 1.4;
-  const pdfClearance = Math.max(insets?.bottom ?? 0, spacing.sm) + 56 + spacing.sm;
+  const pdfClearance = useReportPdfClearance();
   const stackMetrics = width < 350 || fontScale >= 1.6;
   const [accountSheetOpen, setAccountSheetOpen] = useState(false);
   const [dateSheetOpen, setDateSheetOpen] = useState(false);
@@ -167,14 +160,12 @@ export function ReportsScreen({ onBack }: { onBack?: () => void } = {}) {
       style={{ flex: 1, backgroundColor: theme.colors.surfaces.page }}
     >
       <ScrollView
-        style={{ backgroundColor: theme.colors.surfaces.page, ...(reservePdfSpace && { marginBottom: pdfClearance }) }}
+        style={{
+          backgroundColor: theme.colors.surfaces.page,
+          marginBottom: pdfClearance
+        }}
         contentOffset={{ x: 0, y: scrollOffset }}
-        contentContainerStyle={[
-          styles.page,
-          {
-            paddingBottom: reservePdfSpace ? spacing.sm : pdfClearance
-          }
-        ]}
+        contentContainerStyle={styles.page}
         onMomentumScrollEnd={(event) =>
           setScrollOffset(event.nativeEvent.contentOffset.y)
         }
@@ -648,7 +639,8 @@ function NetWorthCard({
           }
         ]}
       >
-        {timeframeOptions.map(([value, label]) => {
+        {timeframeOptions.map((value) => {
+          const label = translate(`reports.timeframe.${value}`);
           const selected = timeframe === value;
           return (
             <Pressable
@@ -668,6 +660,7 @@ function NetWorthCard({
                 style={[
                   styles.timeframeText,
                   {
+                    writingDirection: direction,
                     color: selected
                       ? theme.colors.content.inverse
                       : theme.colors.content.secondary
@@ -1396,7 +1389,7 @@ function moneyInline(value: number, currency: string) {
 const styles = StyleSheet.create({
   page: {
     flexGrow: 1,
-    paddingBottom: spacing.xxl,
+    paddingBottom: spacing.sm,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg
   },
@@ -1531,8 +1524,7 @@ const styles = StyleSheet.create({
   },
   timeframeText: {
     fontSize: 15,
-    fontWeight: '700',
-    writingDirection: 'ltr'
+    fontWeight: '700'
   },
   sectionTitle: {
     fontSize: 25,

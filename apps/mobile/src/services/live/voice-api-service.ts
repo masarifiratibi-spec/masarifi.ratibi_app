@@ -802,14 +802,14 @@ export function createLiveVoiceApiService(
       if (!retryAudio && binding.epoch === epoch && !isCurrentBinding(binding)) {
         // A provider refresh can interrupt cold-start recovery before it checks
         // for local work. Only an empty journal can bypass that fence.
-        const refreshed = { ...binding, providerRevision };
         if (
           binding.ownerId === (await owner()) &&
-          isCurrentBinding(refreshed) &&
+          binding.epoch === epoch &&
           !(await loadVoiceOperation(binding.ownerId)) &&
           (automaticCapture ||
             !(await loadPendingVoiceSession(binding.ownerId))) &&
-          isCurrentBinding(refreshed)
+          binding.ownerId === (await owner()) &&
+          binding.epoch === epoch
         ) {
           return null;
         }

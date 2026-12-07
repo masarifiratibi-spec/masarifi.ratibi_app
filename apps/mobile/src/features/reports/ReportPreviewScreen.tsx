@@ -26,13 +26,15 @@ import {
   useReportSchedule
 } from './report-queries';
 import { outputStateTitle, reportStateTitle } from './report-state';
-import { ReportPdfExport } from './ReportPdfExport';
+import { ReportPdfExport, useReportPdfClearance } from './ReportPdfExport';
+import { reportBreakdownItemLabel } from './report-labels';
 
 type OutputRequest = Parameters<typeof reportsService.requestOutput>[0];
 let outputOperationSequence = 0;
 
 export function ReportPreviewScreen() {
   const fixtureMode = isFixtureModeEnabled();
+  const pdfClearance = useReportPdfClearance();
   const anchorDate = useReportAnchorDate();
   const baseCurrencyCode = usePreferenceStore(
     (state) => state.baseCurrencyCode
@@ -171,7 +173,8 @@ export function ReportPreviewScreen() {
   return (
     <View style={styles.screen}>
       <ScrollView
-        contentContainerStyle={[styles.stack, !fixtureMode && styles.liveStack]}
+        style={!fixtureMode ? { marginBottom: pdfClearance } : undefined}
+        contentContainerStyle={styles.stack}
       >
         <StyledText variant="title">
           {translate('reports.preview.title')}
@@ -206,10 +209,15 @@ export function ReportPreviewScreen() {
               </StyledText>
             ))}
             {snapshot.breakdowns
-              .flatMap((group) => group.items)
-              .map((item) => (
-                <StyledText key={item.id}>
-                  {item.label}:{' '}
+              .flatMap(({ dimension, items }) =>
+                items.map((item) => ({ dimension, item }))
+              )
+              .map(({ dimension, item }) => (
+                <StyledText key={`${dimension}:${item.id}`}>
+                  {dimension === 'category'
+                    ? reportBreakdownItemLabel(item, snapshot.language)
+                    : item.label}
+                  {': '}
                   {hideBalances
                     ? '••••'
                     : item.value.value
@@ -325,6 +333,5 @@ export function ReportPreviewScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   stack: { gap: 12, padding: 16 },
-  liveStack: { paddingBottom: 88 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }
 });

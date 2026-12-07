@@ -40,6 +40,16 @@ import { pdfFailureMessage } from './report-state';
 import { StagingReportFiles } from './StagingReportFiles';
 import { stagingReportFilesEnabled } from '@/config/staging-report-files';
 
+const pdfButtonSize = 56;
+
+export function useReportPdfClearance() {
+  return useReportPdfBottomOffset() + pdfButtonSize + spacing.sm;
+}
+
+function useReportPdfBottomOffset() {
+  return Math.max(useContext(SafeAreaInsetsContext)?.bottom ?? 0, spacing.sm);
+}
+
 type Pending = { operationId: string; previewId?: string; attemptId?: string };
 type Feedback =
   'review' | 'requesting' | 'queued' | { error: MessageKey } | null;
@@ -85,7 +95,7 @@ function OwnedReportPdfExport({
   offline: boolean;
 }) {
   const theme = useTheme();
-  const insets = useContext(SafeAreaInsetsContext);
+  const bottom = useReportPdfBottomOffset();
   const locale = usePreferenceStore((state) => state.locale);
   const reducedMotion = usePreferenceStore((state) => state.reducedMotion);
   const [busy, setBusy] = useState(false);
@@ -239,7 +249,7 @@ function OwnedReportPdfExport({
         style={[
           styles.export,
           Platform.OS === 'ios' && locale === 'ar' && styles.iosRtlExport,
-          { bottom: Math.max(insets?.bottom ?? 0, spacing.sm) }
+          { bottom }
         ]}
       >
         <Pressable
@@ -385,9 +395,9 @@ const styles = StyleSheet.create({
   },
   iosRtlExport: { alignItems: 'flex-start' },
   fab: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: pdfButtonSize,
+    height: pdfButtonSize,
+    borderRadius: pdfButtonSize / 2,
     alignItems: 'center',
     justifyContent: 'center',
     ...elevation.raised

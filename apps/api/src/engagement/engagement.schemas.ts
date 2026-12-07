@@ -52,7 +52,7 @@ export function safeVersion(value: unknown): number {
   return Number(value);
 }
 
-export function safePageQuery(value: unknown): { limit: number; cursor?: string } {
+export function safePageQuery(value: unknown): { limit: number; cursor?: string; unread?: boolean } {
   const query = value === undefined ? {} : engagementRecord(value);
   exactKeys(query, ['limit', 'cursor', 'locale', 'type', 'query', 'status', 'unread']);
   const limit = query.limit === undefined ? 50 : Number(query.limit);
@@ -65,7 +65,9 @@ export function safePageQuery(value: unknown): { limit: number; cursor?: string 
     (typeof query.locale !== 'string' || !['ar', 'en'].includes(query.locale))
   )
     throw new Error('ENGAGEMENT_INPUT_INVALID');
-  if (query.unread !== undefined && typeof query.unread !== 'boolean')
+  // Express query parameters arrive as strings; accept only the exact wire booleans.
+  const unread = query.unread === 'true' ? true : query.unread === 'false' ? false : query.unread;
+  if (unread !== undefined && typeof unread !== 'boolean')
     throw new Error('ENGAGEMENT_INPUT_INVALID');
   if (
     query.status !== undefined &&
@@ -84,7 +86,11 @@ export function safePageQuery(value: unknown): { limit: number; cursor?: string 
       CONTROL_OR_BIDI.test(query.query))
   )
     throw new Error('ENGAGEMENT_INPUT_INVALID');
-  return { limit, ...(query.cursor ? { cursor: query.cursor } : {}) };
+  return {
+    limit,
+    ...(query.cursor ? { cursor: query.cursor } : {}),
+    ...(unread !== undefined ? { unread } : {}),
+  };
 }
 
 export function safeJsonObject(value: unknown, maximumBytes = 8_192): Record<string, unknown> {
