@@ -14,7 +14,12 @@ import { SecurityRepository } from '../../../src/security/security.repository';
 
 describe('notification HTTP contract', () => {
   it('passes only canonical unread query booleans to the repository', async () => {
-    const execute = jest.fn().mockResolvedValue({ items: [], unreadCount: 0 });
+    const execute = jest
+      .fn<
+        ReturnType<EngagementRepository['execute']>,
+        Parameters<EngagementRepository['execute']>
+      >()
+      .mockResolvedValue({ items: [], unreadCount: 0 });
     const module = await Test.createTestingModule({
       controllers: [EngagementController],
       providers: [
@@ -46,7 +51,7 @@ describe('notification HTTP contract', () => {
       await client.get('/api/v1/notifications?unread=1').expect(400);
       await client.get('/api/v1/notifications?unread=true&unread=false').expect(400);
 
-      expect(execute.mock.calls.map(([, command]) => command.query.unread)).toEqual([
+      expect(execute.mock.calls.map(([, command]) => command.query?.unread)).toEqual([
         true,
         false,
         undefined,
