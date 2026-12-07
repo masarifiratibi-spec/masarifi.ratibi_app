@@ -762,6 +762,7 @@ function useOwnedVoiceCapture() {
       } else if (
         state === 'background' &&
         startupRecovery.current?.isCurrent() &&
+        !batchHandoff.current &&
         [
           'idle',
           'ready',
