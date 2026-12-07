@@ -52,7 +52,11 @@ export function safeVersion(value: unknown): number {
   return Number(value);
 }
 
-export function safePageQuery(value: unknown): { limit: number; cursor?: string; unread?: boolean } {
+export function safePageQuery(value: unknown): {
+  limit: number;
+  cursor?: string;
+  unread?: boolean;
+} {
   const query = value === undefined ? {} : engagementRecord(value);
   exactKeys(query, ['limit', 'cursor', 'locale', 'type', 'query', 'status', 'unread']);
   const limit = query.limit === undefined ? 50 : Number(query.limit);
