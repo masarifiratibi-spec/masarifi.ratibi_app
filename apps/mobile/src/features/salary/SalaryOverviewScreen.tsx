@@ -38,6 +38,7 @@ import {
 import { useSensitiveVisibility } from '@/state/SensitiveVisibilityProvider';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
+import { getDateFormatter } from '@/utils/intl-formatters';
 import { formatMinorAmount } from '@/utils/format-financial-value';
 import { useSalaryOverview, useSalaryProfile } from './salary-queries';
 import { dayCount, inlineAmount } from './salary-text';
@@ -63,22 +64,24 @@ function formatMoney(
 }
 
 function formatLocalDate(isoDate: string, locale: string): string {
-  const date = new Date(`${isoDate}T00:00:00`);
+  const date = new Date(`${isoDate}T00:00:00Z`);
   const tag = locale === 'ar' ? 'ar-u-nu-latn' : 'en-US-u-nu-latn';
-  return new Intl.DateTimeFormat(tag, {
+  return getDateFormatter(tag, {
     year: 'numeric',
+    timeZone: 'UTC',
     month: 'long',
     day: 'numeric'
   }).format(date);
 }
 
 function formatCycleDates(start: string, end: string, locale: string): string {
-  const formatter = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-u-nu-latn' : 'en-US', {
+  const formatter = getDateFormatter(locale === 'ar' ? 'ar-u-nu-latn' : 'en-US', {
+    timeZone: 'UTC',
     month: 'long',
     day: 'numeric'
   });
-  const startDate = new Date(`${start}T00:00:00`);
-  const endDate = new Date(`${end}T00:00:00`);
+  const startDate = new Date(`${start}T00:00:00Z`);
+  const endDate = new Date(`${end}T00:00:00Z`);
   return typeof formatter.formatRange === 'function'
     ? formatter.formatRange(startDate, endDate)
     : [formatter.format(startDate), formatter.format(endDate)].join(' – ');
@@ -541,10 +544,11 @@ function daysBetween(start: string, end: string): number {
 }
 
 function formatShortDate(isoDate: string, locale: string): string {
-  return new Intl.DateTimeFormat(locale === 'ar' ? 'ar-u-nu-latn' : 'en-US-u-nu-latn', {
+  return getDateFormatter(locale === 'ar' ? 'ar-u-nu-latn' : 'en-US-u-nu-latn', {
+    timeZone: 'UTC',
     month: 'long',
     day: 'numeric'
-  }).format(new Date(`${isoDate}T00:00:00`));
+  }).format(new Date(`${isoDate}T00:00:00Z`));
 }
 
 function salaryTextStyle(direction: 'ltr' | 'rtl') {
