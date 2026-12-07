@@ -1823,6 +1823,9 @@ const en = {
   'assistant.state.trafficBusy': 'Please wait a moment and try again.',
   'voice.error.quota_exhausted':
     'Voice analysis has reached its current usage limit. Try again later.',
+  'voice.pendingAudio': 'Pending audio',
+  'voice.action.resumeUpload': 'Resume upload',
+  'voice.error.pending_audio': 'A previous voice recording is waiting to be sent.',
   'voice.error.operation_cancelled':
     'Voice was paused. Check the existing operation before recording again.',
   'voice.error.re_record_required':

@@ -240,7 +240,7 @@ it.each(['create', 'upload', 'upload receipt'] as const)('recovers a 60-second r
       await expect(restored.recoverPending?.()).resolves.toMatchObject(review);
       expect(request.mock.calls.filter(([url]) => String(url).endsWith('/audio'))).toHaveLength(1);
     } else {
-      await expect(restored.recoverPending?.()).rejects.toMatchObject({ code: 'operation_cancelled' });
+      await expect(restored.recoverPending?.()).rejects.toMatchObject({ code: 'pending_audio' });
       expect(request.mock.calls.slice(previousRequests).every(([, init]) => init?.method === 'GET')).toBe(true);
       await expect(restored.recoverPending?.(true)).resolves.toMatchObject(review);
     }

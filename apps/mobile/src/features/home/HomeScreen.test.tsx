@@ -673,6 +673,17 @@ it('starts recording on the first tap after a granted-permission foreground resu
   expect(voiceRecorderService.requestPermission).not.toHaveBeenCalled();
 });
 
+it('opens retained audio only when requested and waits for explicit upload', () => {
+  useVoiceCaptureStore.getState().patch({ state: 'failed', errorCode: 'pending_audio' });
+  renderWithProviders(<HomeScreen summary={summary} />);
+  expect(screen.queryByTestId('home-voice-error-card')).toBeNull();
+  fireEvent.press(screen.getByLabelText(translate('voice.pendingAudio')));
+  expect(screen.getByText(translate('voice.action.resumeUpload'))).toBeTruthy();
+  expect(screen.getByTestId('home-voice-error-cancel')).toBeTruthy();
+  expect(voiceRecorderService.start).not.toHaveBeenCalled();
+  expect(useVoiceCaptureStore.getState().errorCode).toBe('pending_audio');
+});
+
 it('keeps a denied microphone permission recoverable on Home', async () => {
   changeLocale('en');
   jest

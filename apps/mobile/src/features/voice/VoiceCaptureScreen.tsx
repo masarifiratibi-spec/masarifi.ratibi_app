@@ -233,7 +233,11 @@ export function VoiceCaptureScreen({
             <StateView
               state={session.errorCode === 'offline' ? 'offline' : 'error'}
               title={translate(errorKey as never)}
-              actionLabel={translate('voice.action.retry')}
+              actionLabel={translate(
+                session.errorCode === 'pending_audio'
+                  ? 'voice.action.resumeUpload'
+                  : 'voice.action.retry'
+              )}
               onAction={() => void voice.retry()}
             />
             {session.errorCode === 'permission_permanent' ? (
