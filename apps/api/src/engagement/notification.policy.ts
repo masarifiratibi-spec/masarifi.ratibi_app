@@ -67,7 +67,9 @@ function quietWindow(quiet: QuietHours) {
     const local = localClock(at, formatter);
     if (start === end) return quiet.weekdays.includes(local.weekday);
     if (start < end)
-      return quiet.weekdays.includes(local.weekday) && local.minutes >= start && local.minutes < end;
+      return (
+        quiet.weekdays.includes(local.weekday) && local.minutes >= start && local.minutes < end
+      );
     return (
       (quiet.weekdays.includes(local.weekday) && local.minutes >= start) ||
       (quiet.weekdays.includes((local.weekday + 6) % 7) && local.minutes < end)
