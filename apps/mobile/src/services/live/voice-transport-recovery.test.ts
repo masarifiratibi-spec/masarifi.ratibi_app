@@ -182,12 +182,14 @@ it.each([
       baseUrl: 'https://api.test',
       owner: async () => mockOwner,
       token: async () => 'capture-token',
-      request: jest.fn()
+      request: jest
+        .fn()
         .mockResolvedValueOnce(new Response(new Uint8Array([1, 2, 3])))
         .mockRejectedValueOnce(new Error('response lost'))
     });
-    await expect(capture.transcribe('file:///voice.m4a', 'clear_en', 3000, 'en'))
-      .rejects.toMatchObject({ code: 'offline' });
+    await expect(
+      capture.transcribe('file:///voice.m4a', 'clear_en', 3000, 'en')
+    ).rejects.toMatchObject({ code: 'offline' });
   }
   const pendingSession = {
     sessionId: '11111111-1111-4111-8111-111111111111',
@@ -199,26 +201,33 @@ it.each([
   if (legacySession) await savePendingVoiceSession(mockOwner, pendingSession);
 
   let releaseOwner!: (ownerId: string) => void;
-  configureVoiceApiOwnerProvider(() => new Promise((resolve) => {
-    releaseOwner = resolve;
-  }));
+  configureVoiceApiOwnerProvider(
+    () => new Promise((resolve) => {
+      releaseOwner = resolve;
+    })
+  );
   const token = jest.fn(async () => 'refreshed-token');
   const request = jest.fn();
-  const service = createLiveVoiceApiService({ baseUrl: 'https://api.test', request });
+  const service = createLiveVoiceApiService({
+    baseUrl: 'https://api.test',
+    request
+  });
   const result = service.recoverPending!(retryAudio);
   if (pausedOperation) service.pausePending!();
   configureVoiceApiTokenProvider(token);
-  configureVoiceApiOwnerProvider(async () => changedOwner ? 'owner-b' : mockOwner);
+  configureVoiceApiOwnerProvider(async () => (changedOwner ? 'owner-b' : mockOwner));
   releaseOwner(mockOwner);
 
   if (shouldRecover) await expect(result).resolves.toBeNull();
   else await expect(result).rejects.toMatchObject({ code: 'operation_cancelled' });
   expect(token).not.toHaveBeenCalled();
   expect(request).not.toHaveBeenCalled();
-  if (pendingOperation)
+  if (pendingOperation) {
     expect(await loadVoiceOperation(mockOwner)).toMatchObject({
-      phase: 'creating', audioReference: 'file:///voice.m4a'
+      phase: 'creating',
+      audioReference: 'file:///voice.m4a'
     });
+  }
   if (legacySession) {
     expect(await loadPendingVoiceSession(mockOwner)).toEqual(pendingSession);
     expect(await loadVoiceOperation(mockOwner)).toBeNull();
