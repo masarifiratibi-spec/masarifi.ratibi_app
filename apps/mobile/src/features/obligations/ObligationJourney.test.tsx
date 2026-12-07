@@ -469,6 +469,9 @@ it('masks all obligation detail amounts in privacy mode', async () => {
 
   expect(await detail.findAllByText('Values are hidden')).toBeTruthy();
   expect(detail.queryByText(/48,000\.00/)).toBeNull();
+  expect(detail.queryByText(/\d+%/)).toBeNull();
+  expect(detail.queryByLabelText(/\d+%/)).toBeNull();
+  expect(detail.getByTestId('obligation-detail-progress-fill')).toHaveStyle({ width: '0%' });
   expect(detail.queryByText(/60,000\.00/)).toBeNull();
   expect(detail.queryByText(/12,000\.00/)).toBeNull();
   expect(detail.queryByText(/2,000\.00/)).toBeNull();
@@ -531,6 +534,8 @@ it('keeps overview row amounts masked when privacy mode is on', async () => {
 
   expect(await overview.findAllByText('Values are hidden')).toBeTruthy();
   expect(overview.queryByText(/48,000\.00/)).toBeNull();
+  expect(overview.queryByText(/\d+%/)).toBeNull();
+  expect(overview.queryByRole('progressbar', { includeHiddenElements: true })).toBeNull();
 
   overview.unmount();
   usePreferenceStore.setState({ hideBalances: false });
