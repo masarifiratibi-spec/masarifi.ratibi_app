@@ -51,11 +51,11 @@ describe('notification HTTP contract', () => {
       await client.get('/api/v1/notifications?unread=1').expect(400);
       await client.get('/api/v1/notifications?unread=true&unread=false').expect(400);
 
-      expect(execute.mock.calls.map(([, command]) => command.query?.unread)).toEqual([
-        true,
-        false,
-        undefined,
-      ]);
+      expect(
+        execute.mock.calls.map(([, { query }]) =>
+          query && typeof query === 'object' && 'unread' in query ? query.unread : undefined,
+        ),
+      ).toEqual([true, false, undefined]);
     } finally {
       await app.close();
     }
