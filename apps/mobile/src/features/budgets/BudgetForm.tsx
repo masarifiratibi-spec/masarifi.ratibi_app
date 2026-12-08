@@ -48,6 +48,7 @@ import {
   usePlanningMutation
 } from './budget-queries';
 import { leaveBudgetScreen } from './budget-navigation';
+import { BudgetMonthPicker } from './BudgetMonthPicker';
 
 interface BudgetFormProps {
   budgetId?: string;
@@ -69,7 +70,6 @@ export function BudgetForm({
   const owningCurrencyCode = existing.data?.budget.currencyCode ?? currencyCode;
   const [name, setName] = useState('');
   const nameInput = useRef<TextInput>(null);
-  const periodInput = useRef<TextInput>(null);
   const amountInput = useRef<TextInput>(null);
   const categoryAmountInput = useRef<TextInput>(null);
   const [errorField, setErrorField] = useState<
@@ -278,12 +278,8 @@ export function BudgetForm({
           ? 'period'
           : 'amount';
       setErrorField(field);
-      (field === 'name'
-        ? nameInput
-        : field === 'period'
-          ? periodInput
-          : amountInput
-      ).current?.focus();
+      if (field === 'name') nameInput.current?.focus();
+      if (field === 'amount') amountInput.current?.focus();
       setError(translate('planning.validation.required'));
       return;
     }
@@ -447,12 +443,15 @@ export function BudgetForm({
           onChangeText={setName}
           value={name}
         />
-        <FormField
-          inputRef={periodInput}
-          errorText={errorField === 'period' ? (error ?? undefined) : undefined}
-          label={translate('planning.budget.period')}
-          onChangeText={setPeriodKey}
-          value={periodKey}
+        <BudgetMonthPicker
+          periodKey={periodKey}
+          onSelect={(month) => {
+            setPeriodKey(month);
+            if (errorField === 'period') {
+              setErrorField(null);
+              setError(undefined);
+            }
+          }}
         />
         <FormField
           inputRef={amountInput}

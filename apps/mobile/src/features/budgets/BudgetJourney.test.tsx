@@ -268,11 +268,38 @@ it('identifies and excludes categories owned by another monthly budget', async (
   ).toEqual(expect.arrayContaining(['housing']));
 });
 
+it('selects a localized budget month across the year boundary without a text field', async () => {
+  changeLocale('en');
+  const form = renderWithProviders(<BudgetForm initialPeriodKey="2037-12" />);
+  const trigger = await form.findByRole('button', { name: 'Budget month December 2037' });
+  fireEvent.press(trigger);
+  expect(form.getByRole('button', { name: 'December 2037', selected: true })).toBeTruthy();
+  fireEvent.press(form.getByRole('button', { name: 'Next year' }));
+  fireEvent.press(form.getByRole('button', { name: 'January 2038' }));
+  expect(form.getByRole('button', { name: 'Budget month January 2038' })).toHaveAccessibilityState({ expanded: false });
+
+  fireEvent.changeText(form.getByLabelText('Budget name'), 'New year');
+  fireEvent.changeText(form.getByLabelText('Expense limit'), '1000');
+  fireEvent.press(form.getByRole('button', { name: 'Save' }));
+  expect(await form.findByText('Saved')).toBeTruthy();
+  expect((await financialPlanningService.getBudget('2038-01'))?.budget.name).toBe('New year');
+});
+
+it('lets the user choose a month by its Arabic name', async () => {
+  changeLocale('ar');
+  const form = renderWithProviders(<BudgetForm initialPeriodKey="2039-12" />);
+  fireEvent.press(await form.findByRole('button', { name: /^شهر الميزانية.*ديسمبر/ }));
+  fireEvent.press(form.getByRole('button', { name: 'السنة التالية' }));
+  fireEvent.press(form.getByRole('button', { name: /^يناير/ }));
+  expect(form.getByRole('button', { name: /^شهر الميزانية.*يناير/ })).toHaveAccessibilityState({ expanded: false });
+});
+
 it('shows validation when saving an incomplete month', async () => {
   changeLocale('en');
-  const form = renderWithProviders(<BudgetForm />);
+  const form = renderWithProviders(<BudgetForm initialPeriodKey="2042-" />);
 
-  fireEvent.changeText(await form.findByLabelText('Budget month'), '2042-');
+  fireEvent.changeText(await form.findByLabelText('Budget name'), 'Incomplete');
+  fireEvent.changeText(form.getByLabelText('Expense limit'), '1000');
   expect(
     form.getByRole('button', { name: 'Save' }).props.accessibilityState
   ).toMatchObject({ disabled: false });
@@ -280,7 +307,7 @@ it('shows validation when saving an incomplete month', async () => {
   expect(
     await form.findAllByText('Complete the required fields with valid values.')
   ).not.toHaveLength(0);
-  expect(form.getByLabelText('Budget month')).toBeTruthy();
+  expect(form.getByRole('button', { name: 'Budget month Choose a month' })).toBeTruthy();
 });
 
 it('renders every budget saved in the selected month', async () => {
@@ -366,15 +393,11 @@ it.each([
   async (currencyCode, periodKey, majorAmount) => {
     changeLocale('en');
     usePreferenceStore.setState({ baseCurrencyCode: currencyCode });
-    const createForm = renderWithProviders(<BudgetForm />);
+    const createForm = renderWithProviders(<BudgetForm initialPeriodKey={periodKey} />);
 
     fireEvent.changeText(
       await createForm.findByLabelText('Budget name'),
       `${currencyCode} precision`
-    );
-    fireEvent.changeText(
-      await createForm.findByLabelText('Budget month'),
-      periodKey
     );
     fireEvent.changeText(
       createForm.getByLabelText('Expense limit'),
@@ -504,23 +527,23 @@ it.each(['2026-13', '2026-', ''])('keeps editable draft fields when the month is
   let mountedForm: ReturnType<typeof renderWithProviders> | undefined;
   try {
     await financialPlanningService.discardDraft('planning-form-budget:new');
-    const form = renderWithProviders(<BudgetForm initialPeriodKey="2038-04" />);
+    const form = renderWithProviders(<BudgetForm initialPeriodKey={invalidPeriod} />);
     mountedForm = form;
     fireEvent.changeText(await form.findByLabelText('Budget name'), 'Retained correction');
     fireEvent.changeText(form.getByLabelText('Expense limit'), '1000');
     fireEvent.changeText(form.getByLabelText('Category limit'), '125');
-    fireEvent.changeText(form.getByLabelText('Budget month'), invalidPeriod);
     await waitFor(() => {
       expect(list).not.toHaveBeenCalledWith(invalidPeriod);
-      expect(form.getByLabelText('Budget month')).toHaveProp('value', invalidPeriod);
+      expect(form.getByRole('button', { name: 'Budget month Choose a month' })).toBeTruthy();
       expect(form.getByLabelText('Budget name')).toHaveProp('value', 'Retained correction');
       expect(form.getByLabelText('Expense limit')).toHaveProp('value', '1000');
       expect(form.getByLabelText('Category limit')).toHaveProp('value', '125');
     });
     fireEvent.press(form.getByText('Save'));
     expect(await form.findAllByText('Complete the required fields with valid values.')).not.toHaveLength(0);
-    fireEvent.changeText(form.getByLabelText('Budget month'), '2038-05');
-    await waitFor(() => expect(list).toHaveBeenCalledWith('2038-05'));
+    fireEvent.press(form.getByRole('button', { name: 'Budget month Choose a month' }));
+    fireEvent.press(form.getByRole('button', { name: /^May [0-9]{4}$/ }));
+    await waitFor(() => expect(list).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-05$/)));
     expect(form.getByLabelText('Budget name')).toHaveProp('value', 'Retained correction');
     expect(form.getByLabelText('Category limit')).toHaveProp('value', '125');
   } finally {
@@ -544,10 +567,11 @@ it('recovers an invalid retained month even when a prior query failure is cached
   const form = render(<FoundationProviders client={client}><BudgetForm initialPeriodKey="2026-13" /></FoundationProviders>);
   try {
     expect(await form.findByLabelText('Budget name')).toHaveProp('value', 'Retained invalid month');
-    expect(form.getByLabelText('Budget month')).toHaveProp('value', '2026-13');
+    expect(form.getByRole('button', { name: 'Budget month Choose a month' })).toBeTruthy();
     expect(form.getByLabelText('Expense limit')).toHaveProp('value', '1000');
     expect(form.getByLabelText('Category limit')).toHaveProp('value', '125');
-    fireEvent.changeText(form.getByLabelText('Budget month'), '2038-06');
+    fireEvent.press(form.getByRole('button', { name: 'Budget month Choose a month' }));
+    fireEvent.press(form.getByRole('button', { name: 'June 2026' }));
     await waitFor(() => expect(form.getByLabelText('Budget name')).toHaveProp('value', 'Retained invalid month'));
     expect(form.getByLabelText('Expense limit')).toHaveProp('value', '1000');
   } finally {
@@ -675,7 +699,7 @@ it('recovers an existing-budget edit draft while its canonical record is unavail
       'value',
       'Retained edit'
     );
-    expect(view.getByLabelText('Budget month')).toHaveProp('value', '2026-13');
+    expect(view.getByRole('button', { name: 'Budget month Choose a month' })).toBeTruthy();
     expect(view.getByLabelText('Expense limit')).toHaveProp('value', '1234');
     expect(view.getByRole('button', { name: 'Save' })).toBeDisabled();
     expect(await financialPlanningService.loadDraft(id)).toEqual(original);

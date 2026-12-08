@@ -1,6 +1,6 @@
 import { beginScreenNavigation } from '@/services/platform/screen-performance';
 import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 
 import { layoutDirectionStyle } from '@/design-system/direction';
@@ -8,6 +8,7 @@ import { DesignIcon } from '@/design-system/icons';
 import { StyledText } from '@/components/StyledText';
 import { radius, spacing } from '@/design-system/tokens';
 import { useSettingsProfile } from '@/features/settings/settings-queries';
+import { useProfilePhoto } from '@/features/settings/profile-photo';
 import { translate } from '@/localization/i18n';
 import { useAppShellStore } from '@/state/app-shell';
 import { usePreferenceStore } from '@/state/preferences';
@@ -39,6 +40,8 @@ export function PrimaryShellHeader({
     state.session?.status === 'authenticated' ? state.session.userId : null
   );
   const profile = useSettingsProfile(showAvatar && userId !== null);
+  const { query: photo } = useProfilePhoto(showAvatar);
+  const avatarPhoto = userId && !photo.isError ? photo.data : null;
   useInitialHomeReadiness(
     'header',
     origin === '/(tabs)/home'
@@ -164,6 +167,16 @@ export function PrimaryShellHeader({
             >
               {profileInitials(publicName)}
             </StyledText>
+            {avatarPhoto ? (
+              <Image
+                accessible={false}
+                importantForAccessibility="no"
+                resizeMode="cover"
+                source={{ uri: avatarPhoto }}
+                style={StyleSheet.absoluteFillObject}
+                testID="primary-shell-avatar-photo"
+              />
+            ) : null}
           </View>
         </Pressable>
       ) : null}
@@ -194,6 +207,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     height: 40,
     justifyContent: 'center',
+    overflow: 'hidden',
     width: 40
   },
   initials: { fontSize: 15, fontWeight: '700', lineHeight: 20 },
