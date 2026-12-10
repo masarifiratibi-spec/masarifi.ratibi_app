@@ -1168,6 +1168,13 @@ const en = {
   'tracking.history.importUndone': 'Removed {{count}} transactions',
   'tracking.history.importFailed':
     "We couldn't finish. Check your internet and try again.",
+  'reports.topExpenses.open': 'Top 10 expenses',
+  'reports.topExpenses.title': 'Top 10 expenses',
+  'reports.topExpenses.current': 'This cycle',
+  'reports.topExpenses.previous': 'Previous cycle',
+  'reports.topExpenses.hint': 'Single transactions after refunds, without transfers or card payments.',
+  'reports.topExpenses.empty': 'No expenses in this cycle.',
+  'reports.topExpenses.error': "We couldn't load your transactions. Try again.",
   'coreFinance.accounts.create': 'Create Account',
   'coreFinance.accounts.addCard': 'Add card',
   'coreFinance.accounts.cardBalance': 'Current card balance',

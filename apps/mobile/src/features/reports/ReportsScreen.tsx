@@ -281,6 +281,12 @@ export function ReportsScreen({ onBack }: { onBack?: () => void } = {}) {
               localDateInTimeZone(period.periodEnd, timeZone)
             }
           />
+          <ActionButton
+            testID="reports-top-expenses"
+            variant="secondary"
+            label={translate('reports.topExpenses.open')}
+            onPress={() => router.push('/reports/top-expenses')}
+          />
           <AssistantActions
             accountName={selectedAccountId ? selectedAccount?.name : null}
             direction={direction}
