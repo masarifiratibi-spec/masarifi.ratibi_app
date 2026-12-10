@@ -584,6 +584,15 @@ describeLiveDatabase('production installation explicit source consent', () => {
     const command = await captureCommand(old, { receivedAt: Date.parse('2026-01-01T01:00:00Z') });
     await expect(submit(command)).rejects.toMatchObject({ status: 409 });
   });
+  it('requires an enrolled SMS installation for a historical import', async () => {
+    const config = await consent();
+    deviceId = randomUUID();
+    const boundary = Date.parse(config.installation.sources.smsActivatedAt!);
+    const command = await captureCommand(config, {
+      proof: false, receivedAt: boundary - 1000, history: { activatedAt: boundary - 2000 }
+    });
+    await expect(submit(command)).rejects.toMatchObject({ status: 409 });
+  });
   it('admits an explicitly requested old SMS from the 186 days before consent', async () => {
     const config = await consent();
     const day = 24 * 60 * 60 * 1000;
