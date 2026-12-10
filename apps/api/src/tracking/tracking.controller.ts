@@ -7,6 +7,7 @@ import {
   HttpCode,
   HttpException,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Put,
@@ -22,7 +23,6 @@ import {
   type ClerkPrincipalRequest,
 } from '../identity/clerk-auth.guard';
 import { hashIdempotencyKey } from '../ledger/idempotency';
-import { normalizeTrackingId } from './tracking.dto';
 import { TrackingService } from './tracking.service';
 
 type Request = ClerkPrincipalRequest & { requestId?: string; body?: unknown };
@@ -186,15 +186,15 @@ export class TrackingController {
 
   @Get('api/v1/tracking/sms-history/:runId')
   @ApiOperation({ operationId: 'getSmsHistoryProgress' })
-  smsHistoryProgress(@Req() request: Request, @Param('runId') runId: string) {
-    return this.tracking.repository.smsHistoryProgress(this.principal(request), normalizeTrackingId(runId));
+  smsHistoryProgress(@Req() request: Request, @Param('runId', ParseUUIDPipe) runId: string) {
+    return this.tracking.repository.smsHistoryProgress(this.principal(request), runId);
   }
 
   @Post('api/v1/tracking/sms-history/:runId/undo')
   @HttpCode(200)
   @ApiOperation({ operationId: 'undoSmsHistory' })
-  undoSmsHistory(@Req() request: Request, @Param('runId') runId: string) {
-    return this.tracking.repository.undoSmsHistory(this.principal(request), normalizeTrackingId(runId));
+  undoSmsHistory(@Req() request: Request, @Param('runId', ParseUUIDPipe) runId: string) {
+    return this.tracking.repository.undoSmsHistory(this.principal(request), runId);
   }
 
   @Post('api/v1/imports')
