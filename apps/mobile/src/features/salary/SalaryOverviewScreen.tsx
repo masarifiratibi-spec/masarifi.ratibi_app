@@ -225,6 +225,15 @@ export function SalaryOverviewScreen({ details = false }: { details?: boolean } 
       onStageChange={setForecastStage}
     />
   ) : null;
+  // T47: check a purchase against this cycle without recording it.
+  const canAfford = useConfirmedCycle ? (
+    <ActionButton
+      variant="secondary"
+      testID="salary-can-afford"
+      label={translate('planning.canAfford.open')}
+      onPress={() => router.push('/salary/can-afford')}
+    />
+  ) : null;
   const finalWeek = useConfirmedCycle && !forecastStale && forecast?.finalWeekPayments && data ? (
     <SurfaceCard style={styles.finalWeekCard}>
       <View style={[styles.finalWeekHead, layoutDirectionStyle(direction)]}>
@@ -445,6 +454,7 @@ export function SalaryOverviewScreen({ details = false }: { details?: boolean } 
               />
               {finalWeek}
               {forecastView}
+              {canAfford}
               <View style={[styles.links, { backgroundColor: theme.colors.surfaces.card, borderColor: theme.colors.borders.subtle }]}>
                 <SalaryLink
                   direction={direction}
@@ -479,6 +489,7 @@ export function SalaryOverviewScreen({ details = false }: { details?: boolean } 
               />
               {finalWeek}
               {forecastView}
+              {canAfford}
               <SurfaceCard accessibilityLabel={translate('planning.salary.cycleDetails')} style={styles.groupCard}>
                 <DetailRow label={translate('planning.salary.cycleSalary')} value={money(data?.income)} direction={direction} />
                 <DetailRow label={translate('planning.salary.spent')} value={money(data?.expenses)} direction={direction} />

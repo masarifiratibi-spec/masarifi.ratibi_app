@@ -110,6 +110,10 @@ type TransactionFormProps = {
   purchaseCardId?: string;
   originalTransactionId?: string;
   transaction?: Transaction;
+  /** Prefill for a new expense (T47 "I bought it"); applied once. */
+  initialAmount?: string;
+  initialTitle?: string;
+  initialCategoryId?: string;
 };
 
 type TransactionFormContentProps = TransactionFormProps & {
@@ -170,6 +174,9 @@ function TransactionFormContent({
   purchaseCardId = '',
   originalTransactionId = '',
   transaction,
+  initialAmount = '',
+  initialTitle = '',
+  initialCategoryId = '',
   refundOriginal = null,
   refundOriginalError = false,
   refundOriginalLoading = false,
@@ -208,9 +215,9 @@ function TransactionFormContent({
           transaction.amountMinor,
           transaction.currencyCode
         )
-      : initialRepaymentAmount
+      : initialRepaymentAmount || initialAmount
   );
-  const [title, setTitle] = useState(transaction?.title ?? '');
+  const [title, setTitle] = useState(transaction?.title ?? initialTitle);
   const [accountId, setAccountId] = useState(
     transaction?.accountId ?? (repaymentCardId ? '' : initialAccountId)
   );
@@ -218,7 +225,12 @@ function TransactionFormContent({
     transaction?.destinationAccountId ?? ''
   );
   const destinationAccountId = purchaseCardId ? '' : repaymentCardId || enteredDestination;
-  const [categoryId, setCategoryId] = useState(transaction?.categoryId ?? '');
+  const [categoryId, setCategoryId] = useState(
+    transaction?.categoryId ?? initialCategoryId
+  );
+  const prefillPending = useRef(
+    !transaction && Boolean(initialAmount || initialTitle || initialCategoryId)
+  );
   const [notes, setNotes] = useState(transaction?.notes ?? '');
   const [occurredAt, setOccurredAt] = useState(
     transaction?.occurredAt ?? Date.now()
@@ -645,6 +657,14 @@ function TransactionFormContent({
               }
             }
           }
+          // The prefill wins over a saved draft, but never over a submission
+          // being recovered.
+          if (prefillPending.current && !draft?.submission) {
+            if (initialAmount) setAmount(initialAmount);
+            if (initialTitle) setTitle(initialTitle);
+            if (initialCategoryId) setCategoryId(initialCategoryId);
+          }
+          prefillPending.current = false;
           setRestoredDraft({ owner: expectedOwner, id: draftId });
           setDraftReady(true);
         })
@@ -661,7 +681,7 @@ function TransactionFormContent({
       return () => {
         current = false;
       };
-    }, [initialType, draftId, transaction, owner, draftLoadAttempt, repaymentCardId, purchaseCardId])
+    }, [initialType, draftId, transaction, owner, draftLoadAttempt, repaymentCardId, purchaseCardId, initialAmount, initialTitle, initialCategoryId])
   );
 
   useEffect(() => {

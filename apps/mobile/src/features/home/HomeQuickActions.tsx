@@ -13,6 +13,7 @@ const actions = [
   ['coreFinance.action.income', '/(tabs)/add?type=income'],
   ['coreFinance.action.transfer', '/(tabs)/add?type=transfer'],
   ['coreFinance.action.obligation', '/obligations'],
+  ['planning.canAfford.open', '/salary/can-afford'],
   ['coreFinance.action.assistant', '/assistant']
 ] as const;
 

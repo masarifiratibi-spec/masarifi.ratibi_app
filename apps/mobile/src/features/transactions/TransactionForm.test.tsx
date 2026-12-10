@@ -3405,3 +3405,22 @@ it('completes a confirmed edit even when the reports refresh fails', async () =>
   fireEvent.press(screen.getByLabelText('Save transaction'));
   await waitFor(() => expect(coreFinanceService.updateTransaction).toHaveBeenCalledTimes(2));
 });
+
+it('opens filled in from "I bought it" and the prefill wins over a saved draft (T47)', async () => {
+  const restoredDraft = Promise.resolve(requiredDraft());
+  jest.mocked(coreFinanceService.loadDraft).mockReturnValue(restoredDraft);
+  jest
+    .mocked(useLocalSearchParams)
+    .mockReturnValue({ type: 'expense', amount: '120.5', title: 'Headphones' });
+  renderWithQueryData(<AddRoute />, [
+    [coreFinanceKeys.accounts(false), fixtureAccounts],
+    [coreFinanceKeys.categories(false), fixtureCategories]
+  ]);
+  await act(async () => {
+    await restoredDraft;
+  });
+  await waitFor(() =>
+    expect(screen.getByLabelText('Description').props.value).toBe('Headphones')
+  );
+  expect(String(screen.getByLabelText('Amount').props.value)).toMatch(/120|١٢٠/);
+});
