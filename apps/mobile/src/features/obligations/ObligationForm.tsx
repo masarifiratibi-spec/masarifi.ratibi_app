@@ -147,6 +147,7 @@ function ObligationFormContent({
   const [reminderTiming, setReminderTiming] = useState<string | null>(null);
   const [automaticMatchingEnabled, setAutomaticMatchingEnabled] =
     useState(false);
+  const [autoPost, setAutoPost] = useState(false);
   const [optionalOpen, setOptionalOpen] = useState(false);
   const [accountPickerOpen, setAccountPickerOpen] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -204,6 +205,7 @@ function ObligationFormContent({
     setAccountId(initialItem.fundingAccountId ?? '');
     setReminderTiming(initialItem.reminderTiming ?? null);
     setAutomaticMatchingEnabled(initialItem.automaticMatchingEnabled);
+    setAutoPost(initialItem.autoPost ?? false);
     setItem(initialItem);
   }, [item, readableItem, obligationId]);
 
@@ -225,7 +227,8 @@ function ObligationFormContent({
       startDate,
       accountId,
       reminderTiming,
-      automaticMatchingEnabled
+      automaticMatchingEnabled,
+      autoPost
     },
     meaningful:
       !saved &&
@@ -305,6 +308,7 @@ function ObligationFormContent({
       if (typeof draft.reminderTiming === 'string' || draft.reminderTiming === null) setReminderTiming(draft.reminderTiming);
       if (typeof draft.automaticMatchingEnabled === 'boolean')
         setAutomaticMatchingEnabled(draft.automaticMatchingEnabled);
+      if (typeof draft.autoPost === 'boolean') setAutoPost(draft.autoPost);
     },
     onError: () => setError(translate('planning.state.error'))
   });
@@ -445,6 +449,9 @@ function ObligationFormContent({
         endDate,
         fundingAccountId: accountId || null,
         automaticMatchingEnabled,
+        // T12/T13: added by itself on its due day; needs an account to pay from.
+        autoPost:
+          autoPost && Boolean(accountId) && obligationDirection === 'payable',
         providerKeywords: item?.providerKeywords,
         reminderTiming,
         notes: item?.notes
@@ -922,6 +929,23 @@ function ObligationFormContent({
                   if (!disabled) setAutomaticMatchingEnabled(value);
                 }}
               />
+              {obligationDirection === 'payable' ? (
+                <SwitchRow
+                  icon="calendar"
+                  label="planning.obligation.autoPost"
+                  subtext={
+                    accountId
+                      ? 'planning.obligation.autoPostSubtitle'
+                      : 'planning.obligation.autoPostNeedsAccount'
+                  }
+                  value={autoPost && Boolean(accountId)}
+                  onValueChange={(value) => {
+                    if (disabled) return;
+                    setAutoPost(value);
+                    if (value && !accountId) setAccountPickerOpen(true);
+                  }}
+                />
+              ) : null}
             </View>
           ) : null}
           {title.trim() && amountMinor && amountMinor > 0 ? (
@@ -1000,6 +1024,7 @@ function ObligationFormContent({
           label={translate('planning.obligation.form.noAccount')}
           onPress={() => {
             setAccountId('');
+            setAutoPost(false);
             setAccountPickerOpen(false);
           }}
         />

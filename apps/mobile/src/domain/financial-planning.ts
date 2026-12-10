@@ -168,6 +168,8 @@ export interface Obligation extends RecordMetadata {
   endDate: LocalDate | null;
   fundingAccountId: string | null;
   automaticMatchingEnabled: boolean;
+  /** T12/T13: the due payment is added to the ledger by itself on its day. */
+  autoPost?: boolean;
   providerKeywords: string[];
   reminderTiming: string | null;
   notes: string | null;

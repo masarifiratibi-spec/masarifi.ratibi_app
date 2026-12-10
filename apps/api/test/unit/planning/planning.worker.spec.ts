@@ -19,6 +19,7 @@ describe('PlanningWorker', () => {
     'planning.payment-match.propose',
     'planning.overdue.mark',
     'planning.reminders.emit',
+    'planning.auto-payments.post',
   ] as PlanningJob[])('claims and atomically executes and completes %s', async (job) => {
     const repository = {
       claimPlanning: jest.fn().mockResolvedValue([claim]),
@@ -29,6 +30,24 @@ describe('PlanningWorker', () => {
     await expect(worker.runJob(job)).resolves.toBe(1);
     expect(repository.executePlanningClaim).toHaveBeenCalledWith(job, claim);
     expect(repository.completePlanningClaim).not.toHaveBeenCalled();
+  });
+
+  it('adds due automatic payments before marking anything overdue (T12)', async () => {
+    const order: string[] = [];
+    const repository = {
+      claimPlanning: jest.fn((job: string) => {
+        order.push(job);
+        return Promise.resolve([]);
+      }),
+      executePlanningClaim: jest.fn(),
+      completePlanningClaim: jest.fn(),
+      reconcilePlanning: jest.fn().mockResolvedValue([]),
+    };
+    await new PlanningWorker(repository as never).runOnce();
+    expect(order.indexOf('planning.auto-payments.post')).toBeGreaterThan(-1);
+    expect(order.indexOf('planning.auto-payments.post')).toBeLessThan(
+      order.indexOf('planning.overdue.mark'),
+    );
   });
 
   it('retries failures and exhausts poison claims at attempt eight', async () => {

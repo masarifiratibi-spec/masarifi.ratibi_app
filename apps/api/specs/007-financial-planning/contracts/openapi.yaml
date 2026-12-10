@@ -678,6 +678,7 @@ components:
         endDate: { oneOf: [{ $ref: '#/components/schemas/Date' }, { type: 'null' }] }
         defaultAccountId: { oneOf: [{ $ref: '#/components/schemas/Uuid' }, { type: 'null' }] }
         automaticMatchingEnabled: { type: boolean, default: false }
+        autoPost: { type: boolean, default: false, description: 'Add each due payment to the ledger by itself on its due day (needs defaultAccountId, payable only).' }
         provider: { oneOf: [{ type: string, maxLength: 120 }, { type: 'null' }] }
         providerKeywords: { type: array, maxItems: 20, uniqueItems: true, items: { type: string, minLength: 1, maxLength: 80 } }
         reminderTiming: { oneOf: [{ type: string, maxLength: 80 }, { type: 'null' }] }
@@ -814,6 +815,7 @@ components:
             endDate: { oneOf: [{ $ref: '#/components/schemas/Date' }, { type: 'null' }] }
             defaultAccountId: { oneOf: [{ $ref: '#/components/schemas/Uuid' }, { type: 'null' }] }
             automaticMatchingEnabled: { type: boolean }
+            autoPost: { type: boolean }
             provider: { oneOf: [{ type: string, maxLength: 120 }, { type: 'null' }] }
             providerKeywords: { type: array, maxItems: 20, uniqueItems: true, items: { type: string, minLength: 1, maxLength: 80 } }
             reminderTiming: { oneOf: [{ type: string, maxLength: 80 }, { type: 'null' }] }

@@ -1,0 +1,126 @@
+import { randomUUID } from 'node:crypto';
+
+import { PlanningRepository } from '../../../src/planning/planning.repository';
+import { PlanningWorker } from '../../../src/planning/planning.worker';
+import { createLivePool, describeLiveDatabase } from '../../live-database';
+import { planningOwnerQuery } from './planning.integration-harness';
+
+// T12/T13: rent, subscriptions and one-time future payments added by themselves
+// on their due day in the owner's time zone, once, with undo restoring the balance.
+describeLiveDatabase('obligation auto-post live', () => {
+  const pool = createLivePool();
+  const worker = new PlanningWorker(new PlanningRepository(pool));
+  const owner = `planning_auto_post_${randomUUID()}`;
+  const accountId = randomUUID();
+  const obligationId = randomUUID();
+  const dueTodayId = randomUUID();
+  const dueTomorrowId = randomUUID();
+
+  const posted = async () =>
+    (
+      await pool.query<{ id: string; version: string; amount_minor: string; source: string }>(
+        `select t.id,t.version::text,t.amount_minor::text,t.source from public.transactions t
+         where t.user_id=$1 and t.deleted_at is null and t.status='confirmed' order by t.created_at`,
+        [owner],
+      )
+    ).rows;
+  const balance = async () =>
+    (
+      await pool.query<{ confirmed: string }>(
+        `select coalesce((select confirmed_minor from public.account_balances where account_id=$1),0)::text confirmed`,
+        [accountId],
+      )
+    ).rows[0]?.confirmed;
+  const item = async (id: string) =>
+    (
+      await pool.query<{ paid_minor: string; status: string }>(
+        'select paid_minor::text,status from public.obligation_schedule_items where id=$1',
+        [id],
+      )
+    ).rows[0];
+
+  beforeAll(async () =>
+    pool.withClient(async (client) => {
+      await client.query('begin');
+      await client.query('set local role masarifi_migration');
+      await client.query(
+        "insert into public.profiles(id,status,timezone) values($1,'active','Asia/Dubai')",
+        [owner],
+      );
+      await client.query(
+        "insert into public.accounts(id,user_id,name,type,currency_code) values($1,$2,'Rent account','bank','SAR')",
+        [accountId, owner],
+      );
+      await client.query(
+        `insert into public.obligations(id,user_id,name,direction,type,schedule_kind,currency_code,
+           principal_minor,installment_amount_minor,frequency,expected_day,start_date,default_account_id,auto_post)
+         values($1,$2,'Rent','payable','rent','open_ended','SAR',0,100,'monthly',1,current_date,$3,true)`,
+        [obligationId, owner, accountId],
+      );
+      // Local midnight in Dubai today (already started) and tomorrow (not yet).
+      await client.query(
+        `insert into public.obligation_schedule_items(id,user_id,obligation_id,due_at,amount_minor,sequence_no)
+         values
+           ($1,$3,$4,(timezone('Asia/Dubai',clock_timestamp())::date)::timestamp at time zone 'Asia/Dubai',100,1),
+           ($2,$3,$4,(timezone('Asia/Dubai',clock_timestamp())::date+1)::timestamp at time zone 'Asia/Dubai',100,2)`,
+        [dueTodayId, dueTomorrowId, owner, obligationId],
+      );
+      await client.query('commit');
+    }),
+  );
+
+  afterAll(async () => {
+    await worker.stop();
+    await pool.onModuleDestroy();
+  });
+
+  it('adds the due payment once, from its account, and not the one due tomorrow', async () => {
+    await worker.runJob('planning.auto-payments.post');
+    await worker.runJob('planning.auto-payments.post');
+
+    const rows = await posted();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ amount_minor: '100', source: 'automatic' });
+    expect(await balance()).toBe('-100');
+    expect(await item(dueTodayId)).toMatchObject({ paid_minor: '100', status: 'paid' });
+    expect(await item(dueTomorrowId)).toMatchObject({ paid_minor: '0' });
+    const notified = await pool.query(
+      "select 1 from private.outbox_events where aggregate_id=$1 and event_type='transaction.created'",
+      [rows[0]?.id],
+    );
+    expect(notified.rowCount).toBe(1);
+  });
+
+  it('undo removes it, restores the balance and it is not added again', async () => {
+    const [row] = await posted();
+    await planningOwnerQuery(
+      pool,
+      owner,
+      'select private.soft_delete_transaction($1,$2::uuid,$3,$4)',
+      [owner, row?.id, Number(row?.version), 'Undo automatic payment'],
+    );
+    expect(await balance()).toBe('0');
+    expect(await item(dueTodayId)).toMatchObject({ paid_minor: '0' });
+
+    await worker.runJob('planning.auto-payments.post');
+    expect(await posted()).toHaveLength(0);
+  });
+
+  it('stops when the obligation is paused', async () => {
+    await pool.withClient(async (client) => {
+      await client.query('begin');
+      await client.query('set local role masarifi_migration');
+      // The next item is now due, but the obligation is paused.
+      await client.query(
+        "update public.obligation_schedule_items set due_at=clock_timestamp()-interval '1 minute' where id=$1",
+        [dueTomorrowId],
+      );
+      await client.query("update public.obligations set status='paused' where id=$1", [
+        obligationId,
+      ]);
+      await client.query('commit');
+    });
+    await worker.runJob('planning.auto-payments.post');
+    expect(await posted()).toHaveLength(0);
+  });
+});

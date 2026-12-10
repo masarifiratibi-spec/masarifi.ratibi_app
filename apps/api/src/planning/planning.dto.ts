@@ -520,6 +520,7 @@ function obligationMetadata(input: Record<string, unknown>): Record<string, unkn
     providerKeywords,
     reminderTiming,
     notes: nullableText(input.notes, 1000),
+    autoPost: boolean(input.autoPost, false),
   };
 }
 
@@ -544,6 +545,7 @@ const OBLIGATION_CREATE_FIELDS = [
   'providerKeywords',
   'reminderTiming',
   'notes',
+  'autoPost',
 ] as const;
 
 export function normalizeObligationCreate(value: unknown): Record<string, unknown> {
@@ -605,6 +607,7 @@ export function normalizeObligationPatch(value: unknown): {
   if ('defaultAccountId' in source) patch.defaultAccountId = optionalId(source.defaultAccountId);
   if ('automaticMatchingEnabled' in source)
     patch.automaticMatchingEnabled = boolean(source.automaticMatchingEnabled);
+  if ('autoPost' in source) patch.autoPost = boolean(source.autoPost);
   if ('provider' in source) patch.provider = nullableText(source.provider, 120);
   if ('providerKeywords' in source)
     patch.providerKeywords = normalizeStringArray(source.providerKeywords, 20, 80);

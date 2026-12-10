@@ -136,6 +136,7 @@ const obligation = z.object({
   endDate: localDate.nullable(),
   fundingAccountId: z.string().nullable(),
   automaticMatchingEnabled: z.boolean(),
+  autoPost: z.boolean().optional(),
   providerKeywords: z.array(z.string()),
   reminderTiming: z.string().nullable(),
   notes: z.string().nullable(),

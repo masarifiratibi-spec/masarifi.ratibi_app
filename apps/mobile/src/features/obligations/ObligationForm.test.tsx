@@ -389,3 +389,35 @@ it.each([
     });
   }
 );
+
+it('adds a payable obligation automatically on its due day once an account is chosen (T12)', async () => {
+  const { coreFinanceService } = jest.requireMock<
+    typeof import('@/services/mocks/core-finance-service')
+  >('@/services/mocks/core-finance-service');
+  const account = (await coreFinanceService.listAccounts()).find(
+    (candidate) => candidate.currencyCode === 'SAR' && candidate.status === 'active'
+  );
+  expect(account).toBeTruthy();
+  const screen = renderWithProviders(<ObligationForm />);
+  fireEvent.changeText(await screen.findByLabelText('Obligation name'), 'Rent auto');
+  fireEvent.changeText(screen.getByLabelText('Amount'), '2000');
+  fireEvent.press(screen.getByRole('button', { name: 'Optional details' }));
+  const toggle = await screen.findByRole('switch', {
+    name: /^Add it automatically on its due day/
+  });
+  expect(toggle.props.accessibilityLabel).toContain('Choose the account you pay from');
+  fireEvent.press(toggle);
+  fireEvent.press((await screen.findAllByText(account!.name)).at(-1)!);
+  await waitFor(() =>
+    expect(
+      screen.getByRole('switch', { name: /^Add it automatically on its due day/ }).props
+        .accessibilityState
+    ).toMatchObject({ checked: true })
+  );
+  fireEvent.press(screen.getByRole('button', { name: 'Save obligation' }));
+  await screen.findByText('Saved');
+  const item = (await financialPlanningService.listObligations({})).items.find(
+    (candidate) => candidate.title === 'Rent auto'
+  );
+  expect(item).toMatchObject({ autoPost: true, fundingAccountId: account!.id });
+});
