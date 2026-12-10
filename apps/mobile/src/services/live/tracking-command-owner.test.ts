@@ -12,6 +12,33 @@ jest.mock('expo-secure-store', () => ({
   deleteItemAsync: jest.fn()
 }));
 
+it('sends JSON for each page of an authenticated SMS history undo', async () => {
+  const previous = useAppShellStore.getState().session;
+  useAppShellStore.setState({ session: {
+    userId: 'a', status: 'authenticated', method: 'google',
+    restoration: 'restored', issuedAt: 1, expiresAt: 9999999999999
+  } });
+  jest.mocked(captureLiveClerkIdentity).mockResolvedValue({
+    userId: 'a', sessionId: 'session-a', token: 'token', assertCurrent: async () => undefined
+  });
+  const runId = '757b441f-c284-48ab-bdbd-947d22e71a13';
+  let pages = 0;
+  const request = jest.fn(async (url: unknown, options?: RequestInit) => {
+    expect(String(url)).toContain(`/sms-history/${runId}/undo`);
+    expect(options?.method).toBe('POST');
+    expect(new Headers(options?.headers).get('content-type')).toBe('application/json');
+    expect(options?.body).toBe('{}');
+    return new Response(JSON.stringify({ complete: ++pages === 2, removed: pages }));
+  });
+  try {
+    const service = createLiveAutomaticTrackingService({ request: request as typeof fetch });
+    await expect(service.undoSmsHistory?.('a', runId)).resolves.toBe(2);
+    expect(request).toHaveBeenCalledTimes(2);
+  } finally {
+    useAppShellStore.setState({ session: previous });
+  }
+});
+
 it.each(
   (['clear', 'mode', 'keywords', 'sender'] as const).flatMap((kind) =>
     (['read', 'token'] as const).map((stage) => [kind, stage] as const)
