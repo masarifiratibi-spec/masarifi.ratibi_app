@@ -35,17 +35,24 @@ type Phase =
 
 const monthOptions: SmsHistoryMonths[] = [1, 3, 6];
 
-export function SmsHistoryImportScreen({
-  run = runSmsHistoryImport,
-  undo = undoSmsHistoryImport
-}: {
+type HistoryScreenProps = {
   run?: typeof runSmsHistoryImport;
   undo?: typeof undoSmsHistoryImport;
-}) {
+};
+
+export function SmsHistoryImportScreen(props: HistoryScreenProps) {
+  const session = useAppShellStore(state => state.session);
+  const ownerId = session?.status === 'authenticated' ? session.userId : null;
+  return <SmsHistoryImportForOwner key={ownerId} ownerId={ownerId} {...props} />;
+}
+
+function SmsHistoryImportForOwner({
+  ownerId,
+  run = runSmsHistoryImport,
+  undo = undoSmsHistoryImport
+}: HistoryScreenProps & { ownerId: string | null }) {
   const theme = useTheme();
   const direction = usePreferenceStore((state) => state.direction);
-  const session = useAppShellStore((state) => state.session);
-  const ownerId = session?.status === 'authenticated' ? session.userId : null;
   const status = useTrackingStatus();
   const queryClient = useQueryClient();
   const [months, setMonths] = useState<SmsHistoryMonths>(3);
@@ -89,9 +96,9 @@ export function SmsHistoryImportScreen({
   };
 
   const undoRun = async () => {
-    if (!ownerId || phase.kind !== 'done') return;
+    if (!ownerId || phase.kind !== 'done' || !phase.runId) return;
     setPhase({ kind: 'undoing' });
-    const removed = await undo(ownerId).catch(() => null);
+    const removed = await undo(ownerId, phase.runId).catch(() => null);
     setPhase(
       removed === null ? { ...phase, undoFailed: true } : { kind: 'undone', removed }
     );

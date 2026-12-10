@@ -78,5 +78,5 @@ it('imports the last 3 months by default, then offers undo', async () => {
       )
     ).toBeTruthy()
   );
-  expect(undo).toHaveBeenCalledWith('owner-1');
+  expect(undo).toHaveBeenCalledWith('owner-1', done.runId);
 });

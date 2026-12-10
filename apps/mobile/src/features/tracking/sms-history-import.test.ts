@@ -116,7 +116,7 @@ describe('undoSmsHistoryImport', () => {
   it('uses the server receipt for this owner and run', async () => {
     const store = memoryStore(finished);
     const undo = jest.fn(async () => 2);
-    expect(await undoSmsHistoryImport('owner-1', deps({ store, undo }))).toBe(2);
+    expect(await undoSmsHistoryImport('owner-1', finished.runId!, deps({ store, undo }))).toBe(2);
     expect(undo).toHaveBeenCalledWith('owner-1', finished.runId);
     expect(store.current()?.status).toBe('undone');
   });
@@ -124,10 +124,12 @@ describe('undoSmsHistoryImport', () => {
   it('keeps the run retryable after a failed response and protects legacy runs', async () => {
     const undo = jest.fn(async () => { throw new Error('offline'); });
     const store = memoryStore(finished);
-    await expect(undoSmsHistoryImport('owner-1', deps({ store, undo }))).rejects.toThrow('offline');
+    await expect(undoSmsHistoryImport('owner-1', 'other-run', deps({ store, undo }))).rejects.toThrow('unavailable');
+    expect(undo).not.toHaveBeenCalled();
+    await expect(undoSmsHistoryImport('owner-1', finished.runId!, deps({ store, undo }))).rejects.toThrow('offline');
     expect(store.current()?.status).toBe('done');
     await store.save({ ...finished, runId: undefined });
-    await expect(undoSmsHistoryImport('owner-1', deps({ store, undo }))).rejects.toThrow('unavailable');
+    await expect(undoSmsHistoryImport('owner-1', finished.runId!, deps({ store, undo }))).rejects.toThrow('unavailable');
     expect(undo).toHaveBeenCalledTimes(1);
   });
 });

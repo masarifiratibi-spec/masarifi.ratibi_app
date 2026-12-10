@@ -71,12 +71,13 @@ export async function runSmsHistoryImport(
 
 export async function undoSmsHistoryImport(
   ownerId: string,
+  expectedRunId: string,
   injected?: SmsHistoryImportDependencies
 ): Promise<number> {
   const deps = injected ?? (await productionDependencies());
   const run = await deps.store.load(ownerId);
-  if (!run || run.status === 'undone' || run.status === 'running') return 0;
-  if (!run.runId) throw new Error('tracking_history_undo_unavailable');
+  if (!run?.runId || run.runId !== expectedRunId || run.status === 'running') throw new Error('tracking_history_undo_unavailable');
+  if (run.status === 'undone') return 0;
   const removed = await deps.undo(ownerId, run.runId);
   if ((await deps.store.load(ownerId))?.runId === run.runId)
     await deps.store.save({ ...run, status: 'undone', completedAt: deps.now() });
