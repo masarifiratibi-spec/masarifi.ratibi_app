@@ -37,3 +37,4 @@ end $$;
 revoke all on function private.tracking_installation_event_admitted(text,jsonb) from public,anon,authenticated,masarifi_api,masarifi_worker;
 
 reset role;
+revoke masarifi_migration from current_user granted by current_user;

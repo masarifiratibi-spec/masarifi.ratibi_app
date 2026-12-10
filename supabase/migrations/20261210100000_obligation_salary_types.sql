@@ -10,3 +10,4 @@ alter table public.obligations add constraint obligations_type_check check(type 
 ));
 
 reset role;
+revoke masarifi_migration from current_user granted by current_user;
