@@ -79,6 +79,20 @@ begin
     '''planning.overdue.mark'',''planning.reminders.emit'',''planning.auto-payments.post'')');
 end $migration$;
 
+-- Workers bind a claim's owner and financial-reset generation before running it.
+-- An auto-payment claim's resource is a schedule item, like the overdue job.
+do $migration$
+declare
+  definition text:=pg_get_functiondef('private.bind_financial_worker_generation(text,uuid,uuid)'::regprocedure);
+  anchor text:='when ''planning.overdue.mark'',''planning.reminders.emit'' then';
+begin
+  if length(definition)-length(replace(definition,anchor,''))<>length(anchor) then
+    raise exception 'OBLIGATION_AUTO_POST_BIND_PRECONDITION';
+  end if;
+  execute replace(definition,anchor,
+    'when ''planning.overdue.mark'',''planning.reminders.emit'',''planning.auto-payments.post'' then');
+end $migration$;
+
 -- Due items of auto-posting obligations, from the owner's local day the option was turned on.
 create function private.claim_planning_auto_payments(p_after uuid,p_limit integer,p_lease_seconds integer)
 returns setof private.planning_job_claims language plpgsql security definer set search_path='' as $$
