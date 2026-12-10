@@ -1,3 +1,4 @@
+jest.mock('expo-crypto', () => ({ randomUUID: jest.requireActual('node:crypto').randomUUID }));
 import type { Account } from '@/domain/core-finance';
 
 import { quickSaveRoute, quickSaveSources } from './quick-save';
@@ -20,6 +21,7 @@ describe('quick save to a goal (T30)', () => {
     ).toEqual({
       pathname: '/(tabs)/add',
       params: {
+        prefillId: expect.any(String),
         type: 'transfer',
         goalId: 'goal-1',
         goalAccountId: 'savings',

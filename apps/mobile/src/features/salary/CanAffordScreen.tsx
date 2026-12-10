@@ -1,3 +1,4 @@
+import { randomUUID } from 'expo-crypto';
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
@@ -86,6 +87,7 @@ export function CanAffordScreen() {
     router.push({
       pathname: '/(tabs)/add',
       params: {
+        prefillId: randomUUID(),
         type: 'expense',
         amount: minorToMajorAmountText(minor, affordCheck.currencyCode),
         ...(description.trim() ? { title: description.trim() } : {}),

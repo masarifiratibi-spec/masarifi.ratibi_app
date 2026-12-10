@@ -112,6 +112,7 @@ type TransactionFormProps = {
   transaction?: Transaction;
   /** Prefill for a new expense (T47 "I bought it"); applied once. */
   initialAmount?: string;
+  prefillId?: string;
   initialTitle?: string;
   initialCategoryId?: string;
   /** T30: a transfer into this goal's account; the goal links it once saved. */
@@ -177,6 +178,7 @@ function TransactionFormContent({
   originalTransactionId = '',
   transaction,
   initialAmount = '',
+  prefillId,
   initialTitle = '',
   initialCategoryId = '',
   savingsGoal,
@@ -233,10 +235,10 @@ function TransactionFormContent({
   );
   const savingsGoalId = savingsGoal?.goalId ?? '';
   const savingsAccountId = savingsGoal?.accountId ?? '';
-  const prefillPending = useRef(
-    !transaction &&
-      Boolean(initialAmount || initialTitle || initialCategoryId || savingsGoal)
-  );
+  const prefillKey = !transaction && (initialAmount || initialTitle || initialCategoryId || savingsGoal)
+    ? prefillId ?? JSON.stringify([initialType, initialAmount, initialTitle, initialCategoryId, initialAccountId, savingsGoalId, savingsAccountId])
+    : null;
+  const appliedPrefill = useRef<string | null>(null);
   const [notes, setNotes] = useState(transaction?.notes ?? '');
   const [occurredAt, setOccurredAt] = useState(
     transaction?.occurredAt ?? Date.now()
@@ -590,7 +592,7 @@ function TransactionFormContent({
     useCallback(() => {
       if (transaction || savingRef.current || submission.current) return;
       const expectedOwner = owner;
-      if (skipNextDraftReload.current) {
+      if (skipNextDraftReload.current && prefillKey === appliedPrefill.current) {
         skipNextDraftReload.current = false;
         return;
       }
@@ -665,17 +667,17 @@ function TransactionFormContent({
           }
           // The prefill wins over a saved draft, but never over a submission
           // being recovered.
-          if (prefillPending.current && !draft?.submission) {
+          if (prefillKey && appliedPrefill.current !== prefillKey && !draft?.submission) {
             setType(initialType);
-            if (initialAmount) setAmount(initialAmount);
-            if (initialTitle) setTitle(initialTitle);
-            if (initialCategoryId) setCategoryId(initialCategoryId);
-            if (savingsAccountId) {
-              if (initialAccountId) setAccountId(initialAccountId);
-              setDestination(savingsAccountId);
-            }
+            setAmount(initialAmount);
+            setTitle(initialTitle);
+            setCategoryId(initialCategoryId);
+            setAccountId(initialAccountId);
+            setDestination(savingsAccountId);
+            setNotes('');
+            setOccurredAt(Date.now());
           }
-          prefillPending.current = false;
+          appliedPrefill.current = prefillKey;
           setRestoredDraft({ owner: expectedOwner, id: draftId });
           setDraftReady(true);
         })
@@ -692,7 +694,7 @@ function TransactionFormContent({
       return () => {
         current = false;
       };
-    }, [initialType, draftId, transaction, owner, draftLoadAttempt, repaymentCardId, purchaseCardId, initialAmount, initialTitle, initialCategoryId, savingsAccountId, initialAccountId])
+    }, [initialType, draftId, transaction, owner, draftLoadAttempt, repaymentCardId, purchaseCardId, initialAmount, initialTitle, initialCategoryId, savingsAccountId, initialAccountId, prefillKey])
   );
 
   useEffect(() => {

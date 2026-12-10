@@ -1,3 +1,4 @@
+jest.mock('expo-crypto', () => ({ randomUUID: jest.requireActual('node:crypto').randomUUID }));
 import React from 'react';
 import { fireEvent, screen, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
@@ -87,7 +88,7 @@ it('"I bought it" opens the add screen filled in', async () => {
   );
   expect(router.push).toHaveBeenCalledWith({
     pathname: '/(tabs)/add',
-    params: { type: 'expense', amount: '120.5', title: 'Headphones' }
+    params: { prefillId: expect.any(String), type: 'expense', amount: '120.5', title: 'Headphones' }
   });
 });
 

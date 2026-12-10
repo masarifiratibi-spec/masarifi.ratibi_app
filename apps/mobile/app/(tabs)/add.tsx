@@ -17,7 +17,8 @@ export default function AddRoute() {
     title,
     categoryId,
     goalId,
-    goalAccountId
+    goalAccountId,
+    prefillId
   } = useLocalSearchParams<{
     from?: string;
     type?: string;
@@ -29,6 +30,7 @@ export default function AddRoute() {
     categoryId?: string;
     goalId?: string;
     goalAccountId?: string;
+    prefillId?: string;
   }>();
   const initialType =
     type === 'refund' && originalTransactionId
@@ -73,6 +75,7 @@ export default function AddRoute() {
       reviewSalaryIncome={from === 'salary' && initialType === 'income'}
       originalTransactionId={originalTransactionId}
       savingsGoal={savingsGoal}
+      prefillId={safeId(prefillId)}
       // T47 "I bought it": a plain amount, a short title and a category id only.
       initialAmount={
         typeof amount === 'string' && /^\d{1,12}(\.\d{1,3})?$/.test(amount)

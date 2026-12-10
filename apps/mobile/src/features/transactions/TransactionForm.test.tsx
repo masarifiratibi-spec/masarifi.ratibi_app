@@ -3406,6 +3406,25 @@ it('completes a confirmed edit even when the reports refresh fails', async () =>
   await waitFor(() => expect(coreFinanceService.updateTransaction).toHaveBeenCalledTimes(2));
 });
 
+it('applies a new request immediately on the mounted tab even with the same purchase details', async () => {
+  const params = { type: 'expense', amount: '120', title: 'Headphones', prefillId: 'first' };
+  jest.mocked(useLocalSearchParams).mockReturnValue(params);
+  let refreshRoute!: () => void;
+  function RetainedTab() {
+    [, refreshRoute] = React.useReducer((n: number) => n + 1, 0);
+    return <AddRoute />;
+  }
+  renderWithQueryData(<RetainedTab />, [
+    [coreFinanceKeys.accounts(false), fixtureAccounts],
+    [coreFinanceKeys.categories(false), fixtureCategories]
+  ]);
+  await waitFor(() => expect(screen.getByLabelText('Description').props.value).toBe('Headphones'));
+  fireEvent.changeText(screen.getByLabelText('Description'), 'My edit');
+  jest.mocked(useLocalSearchParams).mockReturnValue({ ...params, prefillId: 'second' });
+  act(() => refreshRoute());
+  await waitFor(() => expect(screen.getByLabelText('Description').props.value).toBe('Headphones'));
+});
+
 it('opens filled in from "I bought it" and the prefill wins over a saved draft (T47)', async () => {
   const restoredDraft = Promise.resolve({
     ...requiredDraft(),

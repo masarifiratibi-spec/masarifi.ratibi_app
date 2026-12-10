@@ -1,3 +1,4 @@
+import { randomUUID } from 'expo-crypto';
 import type { Account } from '@/domain/core-finance';
 import { minorToMajorAmountText } from '@/domain/currencies';
 import type { SavingsGoal } from '@/domain/financial-planning';
@@ -35,6 +36,7 @@ export function quickSaveRoute(input: {
 }) {
   const { goal } = input;
   const params: Record<string, string> = {
+    prefillId: randomUUID(),
     type: 'transfer',
     goalId: goal.id,
     goalAccountId: goal.linkedAccountId ?? '',
