@@ -2741,6 +2741,7 @@ const ar: MessageCatalog = {
   'assistant.action.enable': 'أوافق وأفعّل المساعد',
   'assistant.consent.enabled': 'تم تفعيل التخصيص الذكي',
   'assistant.hero.title': 'المساعد الذكي',
+  'assistant.hero.headingNamed': 'هلا {{name}}، كيف أقدر أساعدك؟',
   'assistant.hero.heading': 'كيف أقدر أساعدك؟',
   'assistant.history.empty': 'لسه ما عندك محادثات.',
   'assistant.history.more': 'عرض المزيد',

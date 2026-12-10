@@ -2848,6 +2848,7 @@ const en = {
   'assistant.action.enable': 'Agree and enable assistant',
   'assistant.consent.enabled': 'Smart personalization is active',
   'assistant.hero.title': 'AI Assistant',
+  'assistant.hero.headingNamed': 'Hi {{name}}, how can I help?',
   'assistant.hero.heading': 'How can I help?',
   'assistant.history.empty': 'No conversations yet.',
   'assistant.history.more': 'Show more',
