@@ -271,7 +271,12 @@ describeLiveDatabase('DEV financial content authority and correspondence', () =>
       values($1,$2,now()-interval '4 days',200,1)`,[owner,obligation]);
     const planning = new PlanningWorker(new PlanningRepository(pool));
     try {
-      if (order === 'bank first') await capture({reference:'RENT123456'});
+      if (order === 'bank first') {
+        await capture({reference:'RENT123456'});
+        // An ordinary match can pre-date the schedule item it will eventually pay.
+        await pool.query(`insert into public.payment_matches(user_id,transaction_id,obligation_id,confidence,evidence)
+          select $1,t.id,$2,.80,'{"amountMatch":true}' from public.transactions t where t.user_id=$1`,[owner,obligation]);
+      }
       await planning.runJob('planning.auto-payments.post');
       if (order === 'obligation first') await capture({reference:'RENT123456'});
       await planning.runJob('planning.auto-payments.post');
@@ -279,6 +284,16 @@ describeLiveDatabase('DEV financial content authority and correspondence', () =>
         ? "select id from public.payment_matches where user_id=$1 and status='proposed'"
         : "select id from public.review_items where user_id=$1 and reason='duplicate_candidate'";
       expect((await pool.query(review,[owner])).rowCount).toBe(1);
+      if (order === 'obligation first') {
+        const candidate = (await pool.query('select * from public.duplicate_candidates where user_id=$1',[owner])).rows[0]!;
+        const token = randomUUID();
+        await repository.claimDuplicate(principal(),candidate.id,'keep_existing',candidate.version,token);
+        await repository.decideDuplicate(principal(),candidate.id,{resolution:'keep_existing'},token,null,candidate.right_transaction_id,randomUUID(),randomUUID());
+        const retry = await capture({reference:'RENT123456'});
+        expect((await pool.query('select status from public.import_items where session_id=$1',[retry])).rows[0]?.status).toBe('duplicate');
+        const ambiguous = await capture({ text:'Paid SAR2' });
+        expect((await pool.query('select status from public.import_items where session_id=$1',[ambiguous])).rows[0]?.status).toBe('review');
+      }
       expect((await pool.query("select confirmed_minor::text balance from public.account_balances where account_id=$1",[account])).rows[0]?.balance).toBe('-200');
     } finally {
       await planning.stop();
