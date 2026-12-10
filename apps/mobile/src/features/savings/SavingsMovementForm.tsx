@@ -124,18 +124,22 @@ export function SavingsMovementForm({
     id: `planning-form-goal-movement:${goalId}`,
     kind: 'goal_movement',
     entityId: goalId || null,
-    payload: { kind, amount, movementDate },
-    meaningful: !saved && !confirm.isPending && Boolean(amount),
+    payload: { kind, amount: linkedId ? '' : amount, movementDate, linkedId },
+    meaningful: !saved && !confirm.isPending && Boolean(amount || linkedId),
     enabled: draftEnabled,
     restore: (payload) => {
+      if (transactionId) return;
       const draft = payload as Partial<{
+        linkedId: string;
         kind: MovementKind;
         amount: string;
         movementDate: LocalDate;
       }>;
       if (draft.kind === 'contribution' || draft.kind === 'withdrawal')
         setKind(draft.kind);
-      if (typeof draft.amount === 'string') setAmount(draft.amount);
+      if (typeof draft.linkedId === 'string') setLinkedId(draft.linkedId);
+      // Older live drafts may contain a copied bank amount without its transaction.
+      if (!live && !draft.linkedId && typeof draft.amount === 'string') setAmount(draft.amount);
       if (typeof draft.movementDate === 'string')
         setMovementDate(draft.movementDate);
     },
@@ -191,7 +195,7 @@ export function SavingsMovementForm({
   const select = (item: Transaction) => {
     setError(undefined);
     setLinkedId(item.id);
-    setAmount(minorToMajorAmountText(item.amountMinor, item.currencyCode));
+    setAmount('');
     setMovementDate(linkedDate(item));
   };
 
@@ -406,7 +410,9 @@ export function SavingsMovementForm({
             <FormField
               label={translate('planning.savings.movementAmount')}
               onChangeText={setAmount}
-              value={amount}
+              value={linked
+                ? hideBalances && !revealed ? translate('planning.state.hidden') : minorToMajorAmountText(linked.amountMinor, linked.currencyCode)
+                : amount}
               variant="amount"
               helperText={goal.data.goal.currencyCode}
               editable={!previewing && !linked}

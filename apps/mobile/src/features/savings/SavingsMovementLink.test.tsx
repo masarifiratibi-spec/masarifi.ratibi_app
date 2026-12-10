@@ -82,6 +82,21 @@ describe('linking a transaction to a goal movement', () => {
     ).toBeTruthy();
   });
 
+  it('keeps the selected amount hidden during entry, review, and changing movement kind', async () => {
+    usePreferenceStore.setState({ hideBalances: true });
+    Object.assign(financialPlanningService.metadata, { kind: 'live' });
+    const preview = jest.spyOn(financialPlanningService, 'previewGoalMovement');
+    const screen = renderWithProviders(<SavingsMovementForm goalId="goal-emergency" />);
+    fireEvent.press(await screen.findByTestId('savings-link-tx-into-goal'));
+    expect(screen.getByLabelText('Movement amount').props.value).not.toContain('250');
+    fireEvent.press(screen.getByText('Review movement'));
+    await screen.findByText('Confirm movement');
+    expect(preview).toHaveBeenCalledWith(expect.objectContaining({ amountMinor: 25_000 }));
+    fireEvent.press(screen.getByText('Edit'));
+    fireEvent.press(screen.getByText('Withdrawal'));
+    expect(screen.getByLabelText('Movement amount').props.value).not.toContain('250');
+  });
+
   it('opens on the review when it arrives with the transfer a quick save recorded', async () => {
     const preview = jest.spyOn(financialPlanningService, 'previewGoalMovement');
     const screen = renderWithProviders(
