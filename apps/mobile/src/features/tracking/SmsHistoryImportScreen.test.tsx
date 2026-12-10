@@ -15,6 +15,7 @@ jest.mock('./useAutomaticTracking', () => ({
 
 const done: SmsHistoryImportState = {
   version: 1,
+  runId: 'be3456e1-62db-43c7-9cb0-a99c24cb73b5',
   ownerId: 'owner-1',
   status: 'done',
   months: 3,

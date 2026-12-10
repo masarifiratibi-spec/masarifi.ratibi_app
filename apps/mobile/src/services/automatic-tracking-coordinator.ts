@@ -438,7 +438,7 @@ export function createAutomaticTrackingCoordinator(
         inputs: Parameters<typeof prepareFinancialMessageImport>[0],
         source: 'sms' | 'provider',
         scanned?: { receivedAt: number; id: string },
-        history?: { activatedAt: number }
+        history?: { activatedAt: number; runId?: string }
       ): Promise<number> => {
         phase = `prepare_${source}`;
         const prepared = await dependencies.prepare(inputs, {
@@ -468,7 +468,7 @@ export function createAutomaticTrackingCoordinator(
             : source === 'sms'
               ? activation.smsActivatedAt
               : activation.notificationActivatedAt,
-          ...(history ? { captureMode: SMS_HISTORY_CAPTURE_MODE } : {})
+          ...(history ? { captureMode: SMS_HISTORY_CAPTURE_MODE, historyRunId: history.runId } : {})
         });
         if (config.installation) {
           for (const event of prepared.events) {
@@ -649,6 +649,8 @@ export function createAutomaticTrackingCoordinator(
             until: history.until ?? activation.smsActivatedAt
           };
           try {
+            if (progress.runId && config.accountingPolicy !== 'default_account_nominal_v1')
+              throw new Error('tracking_nominal_policy_required');
             if (!dependencies.inbox.readHistoryPage)
               throw new Error('tracking_native_upgrade_required');
             for (let page = 0; page < SMS_HISTORY_PAGES_PER_SYNC; page++) {
@@ -663,7 +665,7 @@ export function createAutomaticTrackingCoordinator(
                 historyPage.messages,
                 'sms',
                 undefined,
-                { activatedAt: progress.from }
+                { activatedAt: progress.from, runId: progress.runId }
               );
               const moved =
                 historyPage.lastScanned.receivedAt !== progress.cursor ||

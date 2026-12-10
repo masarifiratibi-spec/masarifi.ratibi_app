@@ -371,7 +371,13 @@ function normalizeEvent(value: unknown): NormalizedTrackingEvent {
   }
   if (input.merchant != null) result.merchant = text(input.merchant, 1, 200);
   if (input.occurredAt != null) result.occurredAt = instant(input.occurredAt);
-  if (input.metadata != null) result.metadata = normalizeMetadata(input.metadata);
+  if (input.metadata != null) {
+    result.metadata = normalizeMetadata(input.metadata);
+    if (result.metadata.historyRunId !== undefined) {
+      if (result.metadata.captureMode !== 'sms_history_v1' || input.accountingPolicy !== 'default_account_nominal_v1') invalid();
+      result.metadata.historyRunId = normalizeTrackingId(result.metadata.historyRunId);
+    }
+  }
   if (input.kind != null) {
     if (
       typeof input.kind !== 'string' ||

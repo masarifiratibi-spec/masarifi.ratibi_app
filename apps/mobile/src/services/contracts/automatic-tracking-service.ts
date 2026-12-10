@@ -98,6 +98,7 @@ export interface AutomaticTrackingService {
     expectedOwnerId?: string,
     signal?: AbortSignal
   ): Promise<TrackingImportSession>;
+  undoSmsHistory?(ownerId: string, runId: string): Promise<number>;
   listImportItemIds(sessionId: string): Promise<string[]>;
   listImportOutcomes?(sessionId: string): Promise<
     {

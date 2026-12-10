@@ -22,6 +22,7 @@ import {
   type ClerkPrincipalRequest,
 } from '../identity/clerk-auth.guard';
 import { hashIdempotencyKey } from '../ledger/idempotency';
+import { normalizeTrackingId } from './tracking.dto';
 import { TrackingService } from './tracking.service';
 
 type Request = ClerkPrincipalRequest & { requestId?: string; body?: unknown };
@@ -181,6 +182,13 @@ export class TrackingController {
   @ApiOperation({ operationId: 'listImportSessions' })
   imports(@Req() request: Request, @Query() query: Record<string, unknown>): Promise<unknown> {
     return this.tracking.list(this.principal(request), 'sessions', query);
+  }
+
+  @Post('api/v1/tracking/sms-history/:runId/undo')
+  @HttpCode(200)
+  @ApiOperation({ operationId: 'undoSmsHistory' })
+  undoSmsHistory(@Req() request: Request, @Param('runId') runId: string) {
+    return this.tracking.repository.undoSmsHistory(this.principal(request), normalizeTrackingId(runId));
   }
 
   @Post('api/v1/imports')

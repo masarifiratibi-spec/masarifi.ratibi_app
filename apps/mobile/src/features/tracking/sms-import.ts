@@ -37,6 +37,7 @@ interface Options {
   activatedAt?: number;
   /** Marks events read from SMS older than the live consent boundary. */
   captureMode?: 'sms_history_v1';
+  historyRunId?: string;
   keywordRules: readonly KeywordRule[];
   senderRules: readonly SenderRule[];
   accounts: readonly Account[];
@@ -317,7 +318,7 @@ export async function prepareFinancialMessageImport(
               ? { sourceAdmissionPolicy: options.sourceAdmissionPolicy }
               : {}),
             ...(sms && options.captureMode
-              ? { captureMode: options.captureMode }
+              ? { captureMode: options.captureMode, ...(options.historyRunId ? { historyRunId: options.historyRunId } : {}) }
               : {}),
             ...(movement.component
               ? { movementComponent: movement.component }

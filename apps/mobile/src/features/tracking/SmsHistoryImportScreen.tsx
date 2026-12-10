@@ -28,7 +28,7 @@ import { useTrackingStatus } from './useAutomaticTracking';
 type Phase =
   | { kind: 'idle' }
   | { kind: 'running'; found: number }
-  | { kind: 'done'; found: number }
+  | { kind: 'done'; found: number; canUndo: boolean; undoFailed?: boolean }
   | { kind: 'failed' }
   | { kind: 'undoing' }
   | { kind: 'undone'; removed: number };
@@ -56,8 +56,8 @@ export function SmsHistoryImportScreen({
     if (!ownerId) return;
     let active = true;
     void smsHistoryImportStore.load(ownerId).then((last) => {
-      if (active && last?.status === 'done')
-        setPhase({ kind: 'done', found: last.found });
+      if (active && last && (last.status === 'done' || (last.status === 'failed' && last.found > 0)))
+        setPhase({ kind: 'done', found: last.found, canUndo: Boolean(last.runId) });
     });
     return () => {
       active = false;
@@ -79,19 +79,19 @@ export function SmsHistoryImportScreen({
       (progress) => setPhase({ kind: 'running', found: progress.found })
     ).catch(() => ({ status: 'failed' }) as SmsHistoryImportState);
     setPhase(
-      result.status === 'done'
-        ? { kind: 'done', found: result.found }
+      result.status === 'done' || (result.status === 'failed' && result.found > 0)
+        ? { kind: 'done', found: result.found, canUndo: Boolean(result.runId) }
         : { kind: 'failed' }
     );
     void refresh();
   };
 
   const undoRun = async () => {
-    if (!ownerId) return;
+    if (!ownerId || phase.kind !== 'done') return;
     setPhase({ kind: 'undoing' });
     const removed = await undo(ownerId).catch(() => null);
     setPhase(
-      removed === null ? { kind: 'failed' } : { kind: 'undone', removed }
+      removed === null ? { ...phase, undoFailed: true } : { kind: 'undone', removed }
     );
     void refresh();
   };
@@ -190,7 +190,8 @@ export function SmsHistoryImportScreen({
               label={translate('tracking.history.importOpenTransactions')}
               onPress={() => router.push('/(tabs)/transactions')}
             />
-            {phase.found ? (
+            {phase.undoFailed ? <StyledText variant="body">{translate('tracking.history.importFailed')}</StyledText> : null}
+            {phase.canUndo && phase.found ? (
               <ActionButton
                 variant="secondary"
                 label={translate('tracking.history.importUndo')}

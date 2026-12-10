@@ -701,6 +701,17 @@ export function createLiveAutomaticTrackingService({
           )
         )
       ),
+    async undoSmsHistory(ownerId, runId) {
+      const owner = captureCommandOwner();
+      if (owner.userId !== ownerId) throw new TrackingError('permission_required');
+      for (;;) {
+        const page = record(await sendCommand(owner, 'POST',
+          `/api/v1/tracking/sms-history/${encodeURIComponent(runId)}/undo`));
+        if (typeof page.complete !== 'boolean' || !Number.isSafeInteger(page.removed))
+          throw new TrackingError('unknown');
+        if (page.complete) return Number(page.removed);
+      }
+    },
     async listImportItemIds(sessionId) {
       return (
         await allPages(`/api/v1/imports/${encodeURIComponent(sessionId)}/items`)

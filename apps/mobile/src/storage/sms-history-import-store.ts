@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { randomUUID } from 'expo-crypto';
 import { z } from 'zod';
 
 /**
@@ -8,6 +9,7 @@ import { z } from 'zod';
  */
 const historyImportSchema = z.object({
   version: z.literal(1),
+  runId: z.string().uuid().optional(),
   ownerId: z.string().min(1),
   status: z.enum(['running', 'done', 'undone', 'failed']),
   months: z.union([z.literal(1), z.literal(3), z.literal(6)]),
@@ -71,6 +73,7 @@ export function newSmsHistoryImport(
   const from = Math.max(0, now - months * 31 * 24 * 60 * 60 * 1000);
   return {
     version: 1,
+    runId: randomUUID(),
     ownerId,
     status: 'running',
     months,

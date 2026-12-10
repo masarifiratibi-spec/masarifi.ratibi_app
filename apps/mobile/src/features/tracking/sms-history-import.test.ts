@@ -1,8 +1,7 @@
-import type { Transaction } from '@/domain/core-finance';
+jest.mock('expo-crypto', () => ({ randomUUID: () => jest.requireActual('node:crypto').randomUUID() }));
 import type { SmsHistoryImportState } from '@/storage/sms-history-import-store';
 
 import {
-  addedByHistoryImport,
   runSmsHistoryImport,
   undoSmsHistoryImport,
   type SmsHistoryImportDependencies
@@ -29,24 +28,11 @@ function deps(
 ): SmsHistoryImportDependencies {
   return {
     sync: jest.fn(async () => ({ status: 'idle' })),
-    finance: {
-      listTransactions: jest.fn(async () => ({ items: [], nextCursor: null })),
-      deleteTransaction: jest.fn(async () => ({}) as never)
-    },
+    undo: jest.fn(async () => 0),
     now: () => NOW,
     ...overrides
   };
 }
-
-const transaction = (patch: Partial<Transaction>): Transaction =>
-  ({
-    id: 't',
-    source: 'automatic',
-    status: 'posted',
-    occurredAt: NOW - 30 * day,
-    createdAt: NOW + 1000,
-    ...patch
-  }) as Transaction;
 
 describe('runSmsHistoryImport', () => {
   it('keeps syncing until the coordinator finishes the run', async () => {
@@ -114,6 +100,7 @@ describe('runSmsHistoryImport', () => {
 describe('undoSmsHistoryImport', () => {
   const finished: SmsHistoryImportState = {
     version: 1,
+    runId: 'cc8fb40d-b496-4416-a90d-b41d7adc63dc',
     ownerId: 'owner-1',
     status: 'done',
     months: 3,
@@ -126,68 +113,21 @@ describe('undoSmsHistoryImport', () => {
     completedAt: NOW + 5000
   };
 
-  it('only matches automatic transactions dated before tracking and created by this run', () => {
-    expect(addedByHistoryImport(transaction({}), finished)).toBe(true);
-    expect(
-      addedByHistoryImport(transaction({ source: 'manual' }), finished)
-    ).toBe(false);
-    expect(
-      addedByHistoryImport(transaction({ createdAt: NOW - 1 }), finished)
-    ).toBe(false);
-    expect(
-      addedByHistoryImport(transaction({ occurredAt: NOW + day }), finished)
-    ).toBe(false);
-  });
-
-  it('deletes what the run added and marks it undone', async () => {
+  it('uses the server receipt for this owner and run', async () => {
     const store = memoryStore(finished);
-    const listTransactions = jest.fn(async () => ({
-      items: [
-        transaction({ id: 'old-1' }),
-        transaction({ id: 'live', createdAt: NOW - day }),
-        transaction({ id: 'old-2' })
-      ],
-      nextCursor: null
-    }));
-    const deleteTransaction = jest.fn(async (_id: string) => ({}) as never);
-
-    const removed = await undoSmsHistoryImport(
-      'owner-1',
-      deps({ store, finance: { listTransactions, deleteTransaction } })
-    );
-
-    expect(removed).toBe(2);
-    expect(deleteTransaction.mock.calls.map(([id]) => id)).toEqual([
-      'old-1',
-      'old-2'
-    ]);
-    expect(listTransactions).toHaveBeenCalledWith(
-      expect.objectContaining({
-        periodStart: finished.from,
-        periodEnd: finished.until,
-        sources: ['automatic']
-      }),
-      null,
-      100
-    );
+    const undo = jest.fn(async () => 2);
+    expect(await undoSmsHistoryImport('owner-1', deps({ store, undo }))).toBe(2);
+    expect(undo).toHaveBeenCalledWith('owner-1', finished.runId);
     expect(store.current()?.status).toBe('undone');
   });
 
-  it('does nothing for a run that is still in progress', async () => {
-    const store = memoryStore({ ...finished, status: 'running' });
-    const deleteTransaction = jest.fn();
-    expect(
-      await undoSmsHistoryImport(
-        'owner-1',
-        deps({
-          store,
-          finance: {
-            listTransactions: jest.fn(),
-            deleteTransaction
-          } as never
-        })
-      )
-    ).toBe(0);
-    expect(deleteTransaction).not.toHaveBeenCalled();
+  it('keeps the run retryable after a failed response and protects legacy runs', async () => {
+    const undo = jest.fn(async () => { throw new Error('offline'); });
+    const store = memoryStore(finished);
+    await expect(undoSmsHistoryImport('owner-1', deps({ store, undo }))).rejects.toThrow('offline');
+    expect(store.current()?.status).toBe('done');
+    await store.save({ ...finished, runId: undefined });
+    await expect(undoSmsHistoryImport('owner-1', deps({ store, undo }))).rejects.toThrow('unavailable');
+    expect(undo).toHaveBeenCalledTimes(1);
   });
 });

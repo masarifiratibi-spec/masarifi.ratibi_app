@@ -165,6 +165,7 @@ describeLiveDatabase('DEV financial content authority and correspondence', () =>
       native?: string;
       receivedAt?: number;
       marker?: boolean;
+      historyRunId?: string;
       accountId?: string;
       preferredAccountId?: string;
       sourceDisplayName?: string;
@@ -221,6 +222,7 @@ describeLiveDatabase('DEV financial content authority and correspondence', () =>
             revisionDigest: hash(text),
           },
           metadata: {
+            ...(options.historyRunId ? { captureMode: 'sms_history_v1', historyRunId: options.historyRunId } : {}),
             ...(options.preferredAccountId
               ? { preferredAccountId: options.preferredAccountId }
               : {}),
@@ -281,6 +283,19 @@ describeLiveDatabase('DEV financial content authority and correspondence', () =>
     } finally {
       await planning.stop();
     }
+  });
+
+  it('undoes only fresh postings of the history run, including replay and late delivery', async () => {
+    const run = randomUUID();
+    await capture({ reference: 'LIVE12345' });
+    await capture({ reference: 'LIVE12345', historyRunId: run });
+    await capture({ reference: 'OLD12345', historyRunId: run });
+    await capture({ reference: 'OTHER12345', historyRunId: randomUUID() });
+    expect(await repository.undoSmsHistory(principal(), run)).toEqual({ removed: 1, complete: true });
+    expect(await repository.undoSmsHistory(principal(), run)).toEqual({ removed: 1, complete: true });
+    const late = await capture({ reference: 'LATE12345', historyRunId: run });
+    expect((await pool.query('select status from public.import_items where session_id=$1', [late])).rows[0]?.status).toBe('rejected');
+    expect((await pool.query('select confirmed_minor::text balance from public.account_balances where account_id=$1',[account])).rows[0]?.balance).toBe('-400');
   });
 
   async function effects() {

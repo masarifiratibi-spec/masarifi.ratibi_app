@@ -1110,7 +1110,7 @@ const ar: MessageCatalog = {
   'tracking.history.importStart': 'ابدأ',
   'tracking.history.importRunning': 'نقرا الرسائل…',
   'tracking.history.importFoundSoFar': 'لقينا {{count}} عملية لين الحين',
-  'tracking.history.importDone': 'انضافت {{count}} عملية من رسائلك القديمة',
+  'tracking.history.importDone': 'لقينا {{count}} حركة في رسائلك القديمة وبعتناها للمعالجة',
   'tracking.history.importNothing': 'ما لقينا عمليات جديدة في الرسائل القديمة',
   'tracking.history.importReviewHint': 'إذا فيه رسالة مو واضحة تلقاها في المراجعة.',
   'tracking.history.importOpenTransactions': 'شوف العمليات',

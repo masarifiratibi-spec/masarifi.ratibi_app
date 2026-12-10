@@ -1,9 +1,4 @@
 import {
-  emptyTransactionFilters,
-  type Transaction
-} from '@/domain/core-finance';
-import type { CoreFinanceService } from '@/services/contracts/core-finance-service';
-import {
   newSmsHistoryImport,
   smsHistoryImportStore,
   type SmsHistoryImportState,
@@ -15,7 +10,7 @@ export interface SmsHistoryImportDependencies {
   store: Pick<SmsHistoryImportStore, 'load' | 'save'>;
   /** One tracking sync pass; it advances a running history import by a few pages. */
   sync(): Promise<{ status: string }>;
-  finance: Pick<CoreFinanceService, 'listTransactions' | 'deleteTransaction'>;
+  undo(ownerId: string, runId: string): Promise<number>;
   now(): number;
 }
 
@@ -23,16 +18,17 @@ export interface SmsHistoryImportDependencies {
 const MAX_SYNC_PASSES = 60;
 
 async function productionDependencies(): Promise<SmsHistoryImportDependencies> {
-  const [{ syncAutomaticTracking }, { coreFinanceService }] = await Promise.all(
-    [
-      import('@/services/automatic-tracking-coordinator'),
-      import('@/services/mocks/core-finance-service')
-    ]
-  );
+  const [{ syncAutomaticTracking }, { automaticTrackingService }] = await Promise.all([
+    import('@/services/automatic-tracking-coordinator'),
+    import('@/services/automatic-tracking-service')
+  ]);
   return {
     store: smsHistoryImportStore,
     sync: syncAutomaticTracking,
-    finance: coreFinanceService,
+    undo(ownerId, runId) {
+      if (!automaticTrackingService.undoSmsHistory) throw new Error('tracking_history_undo_unavailable');
+      return automaticTrackingService.undoSmsHistory(ownerId, runId);
+    },
     now: Date.now
   };
 }
@@ -73,19 +69,6 @@ export async function runSmsHistoryImport(
   return state;
 }
 
-/** Transactions this run added: automatic, dated before tracking began, created after the run started. */
-export function addedByHistoryImport(
-  transaction: Transaction,
-  run: SmsHistoryImportState
-): boolean {
-  return (
-    transaction.source === 'automatic' &&
-    transaction.status !== 'deleted' &&
-    transaction.createdAt >= run.startedAt &&
-    transaction.occurredAt <= (run.until ?? run.startedAt)
-  );
-}
-
 export async function undoSmsHistoryImport(
   ownerId: string,
   injected?: SmsHistoryImportDependencies
@@ -93,28 +76,9 @@ export async function undoSmsHistoryImport(
   const deps = injected ?? (await productionDependencies());
   const run = await deps.store.load(ownerId);
   if (!run || run.status === 'undone' || run.status === 'running') return 0;
-  const added: string[] = [];
-  let cursor: string | null = null;
-  const seen = new Set<string>();
-  do {
-    const page = await deps.finance.listTransactions(
-      {
-        ...emptyTransactionFilters,
-        periodStart: run.from,
-        periodEnd: run.until ?? run.startedAt,
-        sources: ['automatic'],
-        sort: 'oldest'
-      },
-      cursor,
-      100
-    );
-    for (const transaction of page.items)
-      if (addedByHistoryImport(transaction, run)) added.push(transaction.id);
-    cursor = page.nextCursor;
-    if (cursor && seen.has(cursor)) break;
-    if (cursor) seen.add(cursor);
-  } while (cursor);
-  for (const id of added) await deps.finance.deleteTransaction(id);
-  await deps.store.save({ ...run, status: 'undone', completedAt: deps.now() });
-  return added.length;
+  if (!run.runId) throw new Error('tracking_history_undo_unavailable');
+  const removed = await deps.undo(ownerId, run.runId);
+  if ((await deps.store.load(ownerId))?.runId === run.runId)
+    await deps.store.save({ ...run, status: 'undone', completedAt: deps.now() });
+  return removed;
 }
