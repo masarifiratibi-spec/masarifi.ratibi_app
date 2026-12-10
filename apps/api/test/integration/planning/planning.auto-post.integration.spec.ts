@@ -20,7 +20,7 @@ describeLiveDatabase('obligation auto-post live', () => {
     (
       await pool.query<{ id: string; version: string; amount_minor: string; source: string }>(
         `select t.id,t.version::text,t.amount_minor::text,t.source from public.transactions t
-where t.user_id=$1 and t.kind='expense' and t.deleted_at is null and t.status='confirmed' order by t.created_at`,
+         where t.user_id=$1 and t.kind='expense' and t.deleted_at is null and t.status='confirmed' order by t.created_at`,
         [owner],
       )
     ).rows;
@@ -108,6 +108,22 @@ where t.user_id=$1 and t.kind='expense' and t.deleted_at is null and t.status='c
 
     await worker.runJob('planning.auto-payments.post');
     expect(await posted()).toHaveLength(0);
+  });
+
+  it('rechecks the local activation day after claiming an older item', async () => {
+    const repository = new PlanningRepository(pool);
+    const id = randomUUID();
+    await pool.query("update public.obligations set auto_post_since=now()-interval '3 days' where id=$1", [obligationId]);
+    await pool.query(`insert into public.obligation_schedule_items(id,user_id,obligation_id,due_at,amount_minor,sequence_no)
+      values($1,$2,$3,now()-interval '2 days',100,3)`, [id, owner, obligationId]);
+    const claimed = await repository.claimPlanning('planning.auto-payments.post');
+    const claim = claimed.find(row => row.resourceId === id);
+    if (!claim) throw new Error('Auto-payment not claimed');
+    await pool.query('update public.obligations set auto_post=false where id=$1', [obligationId]);
+    await pool.query('update public.obligations set auto_post=true where id=$1', [obligationId]);
+    await repository.executePlanningClaim('planning.auto-payments.post', claim);
+    expect(await item(id)).toMatchObject({paid_minor:'0'});
+    expect(await balance()).toBe('0');
   });
 
   it('stops when the obligation is paused', async () => {
