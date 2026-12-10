@@ -296,7 +296,8 @@ describeLiveDatabase('salary cycle forecast through the owner planning summary',
       cycleForecast: { openingThresholdMinor: null, finalWeekPayments: [] },
     });
   });
-  it('notifies once when daily spend crosses 100 SAR, including after another expense', async () => {
+  // T7 week-one fix: the alert comes early, once today's spend passes 80% of the limit.
+  it('notifies once when daily spend passes 80% of the 100 SAR limit, including after another expense', async () => {
     const { owner } = await seed({ opening: 100000, days: 10 });
     const accountId = randomUUID();
     await write(async (client) => {
@@ -313,9 +314,9 @@ describeLiveDatabase('salary cycle forecast through the owner planning summary',
     });
     const ledger = new LedgerRepository(fixturePool);
     for (const [source, expense, spent, alerts] of [
-      ['manual', 10000, 10000, 0],
-      ['tracking-import', 100, 10100, 1],
-      ['voice', 500, 10600, 1],
+      ['manual', 8000, 8000, 0],
+      ['tracking-import', 100, 8100, 1],
+      ['voice', 500, 8600, 1],
     ] as const) {
       await ledger.mutate({
         operation: 'createTransaction',
@@ -423,8 +424,17 @@ describeLiveDatabase('salary cycle forecast through the owner planning summary',
       });
     const list = () =>
       engagement.execute(principal, { operation: 'listNotifications', requestId: 'test' });
+    // At today's rate (180 SAR on every day left after today) against what is left now.
+    const forecast = (
+      (await read(owner)) as { cycleForecast: { availableMinor: number; remainingDays: number } }
+    ).cycleForecast;
+    const overshoot = 18000 * Math.max(forecast.remainingDays - 1, 0) - forecast.availableMinor;
+    const overshootText = `${(overshoot / 100).toFixed(2)} SAR`;
     const english =
-      'You spent 180.00 SAR today. Your limit was 100.00 SAR, so you are 80.00 SAR over.';
+      'You spent 180.00 SAR today. Your limit was 100.00 SAR, so you are 80.00 SAR over.' +
+      (overshoot > 0
+        ? ` At this rate you would go over this month's budget by ${overshootText}.`
+        : '');
     await expect(detail()).resolves.toMatchObject({ body: english });
     await expect(list()).resolves.toMatchObject({
       items: [expect.objectContaining({ body: english })],
@@ -449,7 +459,9 @@ describeLiveDatabase('salary cycle forecast through the owner planning summary',
         [owner],
       );
     });
-    const arabic = 'صرفت اليوم 180.00 SAR، وحدك 100.00 SAR. تجاوزت الحد بمقدار 80.00 SAR.';
+    const arabic =
+      'صرفت اليوم 180.00 SAR، وحدك 100.00 SAR. تجاوزت الحد بمقدار 80.00 SAR.' +
+      (overshoot > 0 ? ` لو كمّلت بهالمعدل تتجاوز ميزانية الشهر بـ${overshootText}.` : '');
     await expect(engagement.dailySalaryLimitDelivery(eventId, owner)).resolves.toMatchObject({
       eligible: true,
       body: arabic,
@@ -484,7 +496,7 @@ describeLiveDatabase('salary cycle forecast through the owner planning summary',
     };
     let changed = '';
     await write(async (client) => {
-      changed = await transaction(client, owner, 'expense', 3000, 0);
+      changed = await transaction(client, owner, 'expense', 1000, 0);
       await transaction(client, owner, 'expense', 6000, 0);
       const linked = await transaction(client, owner, 'expense', 90000, 0);
       await client.query(
@@ -498,13 +510,14 @@ describeLiveDatabase('salary cycle forecast through the owner planning summary',
       await client.query('update public.transactions set amount_minor=12000 where id=$1', [
         changed,
       ]);
-      await client.query('update public.transactions set amount_minor=4000 where id=$1', [changed]);
+      await client.query('update public.transactions set amount_minor=1500 where id=$1', [changed]);
     });
     await expect(flush()).resolves.toEqual([]);
     await write(async (client) => {
-      await client.query('update public.transactions set amount_minor=4100 where id=$1', [changed]);
+      await client.query('update public.transactions set amount_minor=2100 where id=$1', [changed]);
     });
-    await expect(flush()).resolves.toEqual(['10100']);
+    // 8100 is past 80% of the 100 SAR limit.
+    await expect(flush()).resolves.toEqual(['8100']);
   });
 
   it.each([
