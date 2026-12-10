@@ -978,6 +978,13 @@ describe('live financial-planning service contract', () => {
       repository: new FinancialPlanningRepository(financialPlanningSeed),
       persistent: false,
       now: () => Date.parse('2026-09-09T00:00:00.000Z'),
+      transactionAliases: async (ownerId: string) => {
+        expect(ownerId).toBe(session.userId);
+        return {
+          localId: async (_domain: string, id: string) => id === transactionId ? 'offline-income' : id,
+          serverId: async (_domain: string, id: string) => id === 'offline-income' ? transactionId : id
+        };
+      },
       ledger: { createTransaction }
     } as never);
     const covered = new Set<keyof FinancialPlanningService>();
@@ -1272,7 +1279,7 @@ describe('live financial-planning service contract', () => {
     ).resolves.toHaveLength(1);
     await expect(
       use('getGoal', () => service.getGoal(savingsGoalWireFixture.id))
-    ).resolves.toMatchObject({ progress: { currentMinor: { value: 550000 } } });
+    ).resolves.toMatchObject({ movements: [{ linkedTransactionId: 'offline-income' }], progress: { currentMinor: { value: 550000 } } });
     await expect(
       use('createGoal', () => service.createGoal(goalInput, 'goal-create'))
     ).resolves.toMatchObject({ value: { id: savingsGoalWireFixture.id } });
@@ -1302,7 +1309,7 @@ describe('live financial-planning service contract', () => {
         kind: 'contribution',
         amountMinor: 50000,
         movementDate: '2026-09-09',
-        linkedTransactionId: transactionId
+        linkedTransactionId: 'offline-income'
       })
     );
     expect(goalPreview.amountMinor).toBe(50000);
@@ -1310,7 +1317,9 @@ describe('live financial-planning service contract', () => {
       use('confirmGoalMovement', () =>
         service.confirmGoalMovement(goalPreview.previewId, 'goal-confirm')
       )
-    ).resolves.toMatchObject({ value: { movement: { id: movementId } } });
+    ).resolves.toMatchObject({ value: { movement: { id: movementId, linkedTransactionId: 'offline-income' } } });
+    const createMovement = request.mock.calls.find(([url, init]) => String(url).endsWith('/movements') && init?.method === 'POST');
+    expect(JSON.parse(String(createMovement?.[1]?.body))).toMatchObject({ transactionId });
     await expect(
       use('reverseGoalMovement', () =>
         service.reverseGoalMovement(movementId, 'goal-reverse')

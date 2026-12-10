@@ -79,6 +79,8 @@ import {
   withReadContext,
   type ReadContext
 } from './read-context';
+import { openDatabase } from '@/storage/database';
+import { SyncRepository } from '@/storage/sync-repository';
 import { measurePerformance } from '../platform/performance-timing';
 import {
   mapBudgetFromApi,
@@ -1152,7 +1154,8 @@ export function createLiveFinancialPlanningService({
   persistent = Platform.OS !== 'web' && process.env.NODE_ENV !== 'test',
   now = Date.now,
   paymentJournal = persistent ? obligationPaymentJournal : undefined,
-  categoryIds
+  categoryIds,
+  transactionAliases = persistent ? async (ownerId: string) => new SyncRepository(await openDatabase(ownerId)) : undefined
 }: {
   baseUrl?: string;
   token?: () => Promise<string | null>;
@@ -1162,6 +1165,7 @@ export function createLiveFinancialPlanningService({
   now?: () => number;
   ledger?: Pick<CoreFinanceService, 'createTransaction'>;
   paymentJournal?: typeof obligationPaymentJournal;
+  transactionAliases?: (ownerId: string) => Promise<Pick<SyncRepository, 'localId' | 'serverId'>>;
   categoryIds?: {
     prepare(): Promise<void>;
     toServer(id: string): string;
@@ -1422,18 +1426,29 @@ export function createLiveFinancialPlanningService({
       )
     ).map(fromSchedule);
 
+  const localMovement = async (wire: z.infer<typeof movementSchema>, aliases?: Pick<SyncRepository, 'localId'>) => {
+    const movement = fromMovement(wire);
+    if (movement.linkedTransactionId && aliases)
+      return { ...movement, linkedTransactionId: await aliases.localId('transactions', movement.linkedTransactionId) };
+    return movement;
+  };
+
   const readGoal = async (
     id: string,
-    context?: ReadContext
+    context?: ReadContext,
+    capturedIdentity?: Awaited<ReturnType<typeof captureLiveClerkIdentity>>
   ): Promise<SavingsGoalDetail> => {
+    const identity = capturedIdentity ?? await captureLiveReadClerkIdentity();
     const wire = await send(
       'GET',
       `/api/v1/savings-goals/${encodeURIComponent(id)}`,
       goalDetailSchema,
-      context
+      { ...context, identity }
     );
     const goal = mapSavingsGoalFromApi(wire);
-    const goalMovements = wire.movements.map(fromMovement);
+    const aliases = wire.movements.length ? await transactionAliases?.(identity.userId) : undefined;
+    const goalMovements = await Promise.all(wire.movements.map(row => localMovement(row, aliases)));
+    await identity.assertCurrent();
     for (const item of goalMovements)
       movements.set(item.id, { goalId: goal.id, version: goal.version });
     return {
@@ -2783,7 +2798,9 @@ export function createLiveFinancialPlanningService({
         !preview.input.linkedTransactionId
       )
         throw new FinancialPlanningError('stale_preview');
-      const current = await readGoal(preview.input.goalId);
+      const identity = await captureLiveClerkIdentity();
+      const current = await readGoal(preview.input.goalId, undefined, identity);
+      const aliases = await transactionAliases?.(identity.userId);
       if (current.goal.version !== preview.expectedVersion)
         throw new FinancialPlanningError('stale_preview');
       const kind =
@@ -2794,8 +2811,9 @@ export function createLiveFinancialPlanningService({
         mutation(movementMutationSchema),
         {
           operationId,
+          identity,
           body: {
-            transactionId: preview.input.linkedTransactionId,
+            transactionId: aliases ? await aliases.serverId('transactions', preview.input.linkedTransactionId) : preview.input.linkedTransactionId,
             expectedVersion: preview.expectedVersion,
             kind,
             amountMinor: String(
@@ -2807,14 +2825,15 @@ export function createLiveFinancialPlanningService({
           }
         }
       );
-      const movement = fromMovement(response.resource);
+      const movement = await localMovement(response.resource, aliases);
+      await identity.assertCurrent();
       movements.set(movement.id, {
         goalId: movement.goalId,
         version: response.resource.goalVersion
       });
       previews.delete(previewId);
       return scopes(
-        { goal: (await readGoal(movement.goalId)).goal, movement },
+        { goal: (await readGoal(movement.goalId, undefined, identity)).goal, movement },
         [
           'planning.overview',
           'planning.goals',
@@ -2827,16 +2846,17 @@ export function createLiveFinancialPlanningService({
     async reverseGoalMovement(movementId, operationId) {
       assertBenchmarkRead('POST');
       const reference = movements.get(movementId);
+      const identity = await captureLiveClerkIdentity();
       if (!reference) return unsupported();
       const response = await send(
         'POST',
         `/api/v1/savings-goals/${reference.goalId}/movements/${movementId}/reverse`,
         mutation(movementMutationSchema),
-        { operationId, body: { expectedVersion: reference.version } }
+        { operationId, identity, body: { expectedVersion: reference.version } }
       );
-      const movement = fromMovement(response.resource);
+      const movement = await localMovement(response.resource, await transactionAliases?.(identity.userId));
       return scopes(
-        { goal: (await readGoal(reference.goalId)).goal, movement },
+        { goal: (await readGoal(reference.goalId, undefined, identity)).goal, movement },
         [
           'planning.overview',
           'planning.goals',
