@@ -1,9 +1,9 @@
 import React from 'react';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
 import type { SalaryCycle } from '@/domain/financial-planning';
-import { changeLocale } from '@/localization/i18n';
+import { changeLocale, translate } from '@/localization/i18n';
 import { coreFinanceService } from '@/services/mocks/core-finance-service';
 import { financialPlanningService as planning } from '@/services/financial-planning-service';
 import { usePreferenceStore } from '@/state/preferences';
@@ -47,6 +47,7 @@ beforeEach(() => {
     locale: 'en',
     direction: 'ltr',
     timeZone: 'Asia/Dubai',
+    hideBalances: false,
     baseCurrencyCode: 'AED'
   });
   jest.spyOn(planning, 'getSalaryOverview').mockResolvedValue(cycle);
@@ -88,4 +89,18 @@ it('"I bought it" opens the add screen filled in', async () => {
     pathname: '/(tabs)/add',
     params: { type: 'expense', amount: '120.5', title: 'Headphones' }
   });
+});
+
+it('masks salary amounts in the result and postponement suggestion when balances are hidden', async () => {
+  usePreferenceStore.setState({ hideBalances: true });
+  renderWithProviders(<CanAffordScreen />);
+  fireEvent.changeText(await screen.findByLabelText('Amount'), '3500');
+  fireEvent.press(screen.getByRole('button', { name: 'Check' }));
+  expect(await screen.findByText('Better to wait')).toBeTruthy();
+  expect(screen.getByTestId('can-afford-suggestion').props.children).toContain(
+    translate('planning.state.hidden')
+  );
+  const result = within(screen.getByTestId('can-afford-result'));
+  expect(result.getByText(translate('planning.state.hidden'))).toBeTruthy();
+  expect(result.queryByText(/AED/)).toBeNull();
 });

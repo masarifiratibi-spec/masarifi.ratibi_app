@@ -20,6 +20,7 @@ import {
   translateDynamic
 } from '@/localization/i18n';
 import { usePreferenceStore } from '@/state/preferences';
+import { useSensitiveVisibility } from '@/state/SensitiveVisibilityProvider';
 import { useTheme } from '@/state/theme-context';
 import { formatMinorAmount } from '@/utils/format-financial-value';
 import { minorToMajorAmountText } from '@/domain/currencies';
@@ -35,6 +36,8 @@ export function CanAffordScreen() {
   const theme = useTheme();
   const direction = usePreferenceStore((state) => state.direction);
   const timeZone = usePreferenceStore((state) => state.timeZone);
+  const hideBalances = usePreferenceStore((state) => state.hideBalances);
+  const { revealed } = useSensitiveVisibility();
   const locale = currentLocale();
   const today = useZonedToday(timeZone);
   const overview = useSalaryOverview(today, timeZone);
@@ -72,7 +75,9 @@ export function CanAffordScreen() {
   const text = leadingTextStyle(direction);
   const secondary = { color: theme.colors.content.secondary };
   const money = (minor: number) =>
-    formatMinorAmount(minor, currencyCode ?? 'SAR', locale);
+    hideBalances && !revealed
+      ? translate('planning.state.hidden')
+      : formatMinorAmount(minor, currencyCode ?? 'SAR', locale);
 
   const check = () => {
     setSubmittedMinor(amountMinor);
