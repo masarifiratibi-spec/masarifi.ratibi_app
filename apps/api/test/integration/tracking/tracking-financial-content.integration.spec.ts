@@ -3,6 +3,8 @@ import { ConfigService } from '@nestjs/config';
 import { defaultSnapshot, discoverNominalTrackingMessage } from '@masarifi/transaction-parser';
 import { LedgerRepository } from '../../../src/ledger/ledger.repository';
 import { LedgerService } from '../../../src/ledger/ledger.service';
+import { PlanningWorker } from '../../../src/planning/planning.worker';
+import { PlanningRepository } from '../../../src/planning/planning.repository';
 import { PlatformConfigService } from '../../../src/platform/config/platform-config.service';
 import { SecurityRepository } from '../../../src/security/security.repository';
 import { normalizeNormalizedImport } from '../../../src/tracking/tracking.dto';
@@ -254,6 +256,33 @@ describeLiveDatabase('DEV financial content authority and correspondence', () =>
     });
     return id;
   }
+  it.each(['bank first', 'obligation first'])('keeps one debit with delayed bank SMS (%s)', async (order) => {
+    const obligation = randomUUID();
+    await pool.query(
+      `insert into public.obligations(id,user_id,name,direction,type,schedule_kind,currency_code,
+        principal_minor,installment_amount_minor,frequency,expected_day,start_date,default_account_id,auto_post)
+       values($1,$2,'Rent','payable','rent','open_ended','SAR',0,200,'monthly',1,current_date-5,$3,true)`,
+      [obligation, owner, account],
+    );
+    await pool.query("update public.obligations set auto_post_since=now()-interval '5 days' where id=$1",[obligation]);
+    await pool.query(`insert into public.obligation_schedule_items(user_id,obligation_id,due_at,amount_minor,sequence_no)
+      values($1,$2,now()-interval '4 days',200,1)`,[owner,obligation]);
+    const planning = new PlanningWorker(new PlanningRepository(pool));
+    try {
+      if (order === 'bank first') await capture({reference:'RENT123456'});
+      await planning.runJob('planning.auto-payments.post');
+      if (order === 'obligation first') await capture({reference:'RENT123456'});
+      await planning.runJob('planning.auto-payments.post');
+      const review = order === 'bank first'
+        ? "select id from public.payment_matches where user_id=$1 and status='proposed'"
+        : "select id from public.review_items where user_id=$1 and reason='duplicate_candidate'";
+      expect((await pool.query(review,[owner])).rowCount).toBe(1);
+      expect((await pool.query("select confirmed_minor::text balance from public.account_balances where account_id=$1",[account])).rows[0]?.balance).toBe('-200');
+    } finally {
+      await planning.stop();
+    }
+  });
+
   async function effects() {
     return (
       await pool.query<{
