@@ -17,7 +17,7 @@ import {
   smsHistoryImportStore,
   type SmsHistoryImportState,
   type SmsHistoryMonths
-} from '@/storage/sms-history-import-store';
+} from '@/services/sms-history-import-progress';
 
 import {
   runSmsHistoryImport,

@@ -9,7 +9,7 @@ import {
   type SmsHistoryImportState,
   type SmsHistoryImportStore,
   type SmsHistoryMonths
-} from '@/storage/sms-history-import-store';
+} from '@/services/sms-history-import-progress';
 
 export interface SmsHistoryImportDependencies {
   store: Pick<SmsHistoryImportStore, 'load' | 'save'>;
