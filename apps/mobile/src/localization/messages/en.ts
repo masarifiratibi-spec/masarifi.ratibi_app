@@ -1146,7 +1146,31 @@ const en = {
     'Automatic tracking is enabled for this account.',
   'coreFinance.accounts.automaticTrackingDisabled':
     'Automatic tracking is disabled for this account.',
+  'tracking.history.importTitle': 'Add old messages',
+  'tracking.history.importMenu': 'Add old messages',
+  'tracking.history.importIntro': 'We read the old bank messages on your phone and add their spending to your accounts, with the same categories and duplicate protection as automatic tracking.',
+  'tracking.history.importPrivacy': 'Reading happens on your phone. Verification codes, balance-only messages and offers are ignored.',
+  'tracking.history.importNeedsSms': 'Turn on message tracking first so we can read old messages.',
+  'tracking.history.importTurnOnSms': 'Turn on message tracking',
+  'tracking.history.importPeriod': 'How far back?',
+  'tracking.history.importMonths.1': 'Last month',
+  'tracking.history.importMonths.3': 'Last 3 months',
+  'tracking.history.importMonths.6': 'Last 6 months',
+  'tracking.history.importStart': 'Start',
+  'tracking.history.importRunning': 'Reading messages…',
+  'tracking.history.importFoundSoFar': 'Found {{count}} transactions so far',
+  'tracking.history.importDone': 'Added {{count}} transactions from your old messages',
+  'tracking.history.importNothing': 'No new transactions in your old messages',
+  'tracking.history.importReviewHint': 'Anything unclear is waiting in review.',
+  'tracking.history.importOpenTransactions': 'View transactions',
+  'tracking.history.importUndo': 'Undo this import',
+  'tracking.history.importUndoing': 'Removing transactions…',
+  'tracking.history.importUndone': 'Removed {{count}} transactions',
+  'tracking.history.importFailed':
+    "We couldn't finish. Check your internet and try again.",
   'coreFinance.accounts.create': 'Create Account',
+  'coreFinance.accounts.addCard': 'Add card',
+  'coreFinance.accounts.cardBalance': 'Current card balance',
   'coreFinance.accounts.step1Of2': 'Step 1 of 2',
   'coreFinance.accounts.step2Of2': 'Step 2 of 2',
   'coreFinance.accounts.setup.introTitle': 'Almost there',
@@ -1277,6 +1301,8 @@ const en = {
     'The last four digits help match bank transactions to this account.',
   'coreFinance.accounts.setup.nameExample.bank':
     'e.g. Salary Account, Main Checking',
+  'coreFinance.accounts.setup.nameExample.debit_card':
+    'e.g. Salary card, Prepaid card',
   'coreFinance.accounts.setup.nameExample.credit_card':
     'e.g. NBE Platinum, HSBC Cash Back',
   'coreFinance.accounts.setup.nameExample.cash': 'e.g. Wallet Cash, Home Safe',
@@ -1304,7 +1330,8 @@ const en = {
   'coreFinance.accounts.typeSelect.bank.desc':
     'A bank account for deposits and transfers.',
   'coreFinance.accounts.typeSelect.debit_card': 'Debit Card',
-  'coreFinance.accounts.typeSelect.debit_card.desc': 'A card for purchases paid directly from your balance.',
+  'coreFinance.accounts.typeSelect.debit_card.desc':
+    'Spends straight from its balance. Includes salary and prepaid cards.',
   'coreFinance.accounts.typeSelect.credit_card': 'Credit Card',
   'coreFinance.accounts.typeSelect.credit_card.desc':
     'Tracks spending against your credit limit.',

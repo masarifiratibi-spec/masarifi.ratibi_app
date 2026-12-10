@@ -218,6 +218,20 @@ export default function MoreRoute() {
               router.push(Platform.OS === 'ios' ? '/capture/ios' : '/tracking')
             }
           />
+          {Platform.OS === 'android' ? (
+            <>
+              <Divider />
+              <MenuLink
+                label={translate('tracking.history.importMenu')}
+                icon="history"
+                iconBackground={colorTokens.raw['F3EEF9']}
+                iconColor={colorTokens.raw['68469C']}
+                showChevron
+                hideBorder
+                onPress={() => router.push('/tracking/history-import')}
+              />
+            </>
+          ) : null}
         </View>
       </View>
 

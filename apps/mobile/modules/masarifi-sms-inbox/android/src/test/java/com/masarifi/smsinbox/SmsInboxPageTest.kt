@@ -42,4 +42,13 @@ class SmsInboxPageTest {
     assertEquals(mapOf("receivedAt" to 100L,"id" to "2"),page["lastScanned"])
     assertEquals(true,page["hasMore"])
   }
+  @Test fun historicalWindowEndsAtTheConsentBoundaryAndReachesBackAtMostSixMonths() {
+    val day=24L*60*60*1000
+    val activatedAt=200L*day
+    val state=org.json.JSONObject().put("smsActivatedAt",activatedAt).put("smsActivationId","42")
+    val earliest=activatedAt-186L*day
+    assertEquals(HistoricalSmsWindow(earliest,"0",activatedAt,"42"),historicalSmsWindow(state,0L,"0",activatedAt+day))
+    assertEquals(HistoricalSmsWindow(activatedAt-90L*day,"7",activatedAt,"42"),
+      historicalSmsWindow(state,activatedAt-90L*day,"7",activatedAt+day))
+  }
 }

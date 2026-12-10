@@ -50,7 +50,7 @@ it('opens a new card with the used amount entered as debt, independently of its 
   fill('coreFinance.accounts.name', 'Journey card');
   fill('coreFinance.accounts.setup.creditLimit', '6000');
   fill('coreFinance.accounts.usedAtSetup', '250');
-  fireEvent.press(screen.getByText(translate('coreFinance.accounts.create')));
+  fireEvent.press(screen.getByText(translate('coreFinance.accounts.addCard')));
   await waitFor(() =>
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -79,7 +79,7 @@ it.each([
     fill('coreFinance.accounts.name', 'Synthetic card');
     fill('coreFinance.accounts.setup.availableBalance', available);
     fill('coreFinance.accounts.setup.creditLimit', limit);
-    fireEvent.press(screen.getByText(translate('coreFinance.accounts.create')));
+    fireEvent.press(screen.getByText(translate('coreFinance.accounts.addCard')));
     await waitFor(() =>
       expect(create).toHaveBeenCalledWith(
         expect.objectContaining({ openingBalanceMinor: expected })
@@ -113,7 +113,7 @@ it.each(['', '0', '-10'])(
     fill('coreFinance.accounts.name', 'Synthetic card');
     fill('coreFinance.accounts.setup.availableBalance', '7000');
     fill('coreFinance.accounts.setup.creditLimit', limit);
-    fireEvent.press(screen.getByText(translate('coreFinance.accounts.create')));
+    fireEvent.press(screen.getByText(translate('coreFinance.accounts.addCard')));
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(create).not.toHaveBeenCalled();
   }
@@ -148,7 +148,7 @@ it('requires the available amount instead of silently treating an untouched fiel
   renderWithProviders(<AccountForm initialType="credit_card" />);
   fill('coreFinance.accounts.name', 'Synthetic new card');
   fill('coreFinance.accounts.setup.creditLimit', '10000');
-  fireEvent.press(screen.getByText(translate('coreFinance.accounts.create')));
+  fireEvent.press(screen.getByText(translate('coreFinance.accounts.addCard')));
   expect(await screen.findByRole('alert')).toBeTruthy();
   expect(create).not.toHaveBeenCalled();
 });

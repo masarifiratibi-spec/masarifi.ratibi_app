@@ -78,7 +78,7 @@ describe('AccountTypeSelectionScreen', () => {
       expect(screen.getByText(translate('coreFinance.accounts.typeSelect.debit_card'))).toBeTruthy();
       fireEvent.changeText(screen.getByLabelText(translate('coreFinance.accounts.name')), 'Daily debit');
       fireEvent.changeText(screen.getByLabelText(translate('coreFinance.accounts.setup.lastFour')), '1234');
-      fireEvent.press(screen.getByText(translate('coreFinance.accounts.create')));
+      fireEvent.press(screen.getByText(translate('coreFinance.accounts.addCard')));
       await waitFor(() => expect(create).toHaveBeenCalledWith(expect.objectContaining({
         type: 'debit_card', lastFour: '1234'
       })));

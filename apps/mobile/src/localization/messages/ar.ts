@@ -1097,7 +1097,30 @@ const ar: MessageCatalog = {
     'التتبع التلقائي مفعّل لهذا الحساب.',
   'coreFinance.accounts.automaticTrackingDisabled':
     'التتبع التلقائي متوقف لهذا الحساب.',
+  'tracking.history.importTitle': 'إضافة الرسائل القديمة',
+  'tracking.history.importMenu': 'إضافة الرسائل القديمة',
+  'tracking.history.importIntro': 'نقرا رسائل البنوك القديمة اللي على جوالك ونضيف مصاريفها لحساباتك. التصنيف والحماية من التكرار نفس التتبع التلقائي.',
+  'tracking.history.importPrivacy': 'القراءة على جوالك. نتجاهل رموز التحقق ورسائل الرصيد بدون عملية والعروض.',
+  'tracking.history.importNeedsSms': 'لازم تشغّل تتبع الرسائل أول عشان نقدر نقرا الرسائل القديمة.',
+  'tracking.history.importTurnOnSms': 'شغّل تتبع الرسائل',
+  'tracking.history.importPeriod': 'من متى؟',
+  'tracking.history.importMonths.1': 'آخر شهر',
+  'tracking.history.importMonths.3': 'آخر 3 شهور',
+  'tracking.history.importMonths.6': 'آخر 6 شهور',
+  'tracking.history.importStart': 'ابدأ',
+  'tracking.history.importRunning': 'نقرا الرسائل…',
+  'tracking.history.importFoundSoFar': 'لقينا {{count}} عملية لين الحين',
+  'tracking.history.importDone': 'انضافت {{count}} عملية من رسائلك القديمة',
+  'tracking.history.importNothing': 'ما لقينا عمليات جديدة في الرسائل القديمة',
+  'tracking.history.importReviewHint': 'إذا فيه رسالة مو واضحة تلقاها في المراجعة.',
+  'tracking.history.importOpenTransactions': 'شوف العمليات',
+  'tracking.history.importUndo': 'تراجع عن الإضافة',
+  'tracking.history.importUndoing': 'نشيل العمليات…',
+  'tracking.history.importUndone': 'انشالت {{count}} عملية',
+  'tracking.history.importFailed': 'ما قدرنا نكمل. تأكد إن الإنترنت شغال وحاول مرة ثانية.',
   'coreFinance.accounts.create': 'إنشاء الحساب',
+  'coreFinance.accounts.addCard': 'إضافة البطاقة',
+  'coreFinance.accounts.cardBalance': 'رصيد البطاقة الحين',
   'coreFinance.accounts.step1Of2': 'الخطوة 1 من 2',
   'coreFinance.accounts.step2Of2': 'الخطوة 2 من 2',
   'coreFinance.accounts.setup.introTitle': glossary.accountDetails,
@@ -1226,6 +1249,8 @@ const ar: MessageCatalog = {
   'coreFinance.accounts.setup.educationBody':
     'آخر أربعة أرقام تساعد على مطابقة معاملات البنك بحسابك.',
   'coreFinance.accounts.setup.nameExample.bank': `مثال: مصرف الراجحي، حساب ${glossary.salary}`,
+  'coreFinance.accounts.setup.nameExample.debit_card':
+    'مثال: بطاقة الراتب، بطاقة مسبقة الدفع',
   'coreFinance.accounts.setup.nameExample.credit_card':
     'مثال: بطاقة الأهلي الائتمانية، بطاقة المشتريات',
   'coreFinance.accounts.setup.nameExample.cash':
@@ -1254,7 +1279,8 @@ const ar: MessageCatalog = {
   'coreFinance.accounts.typeSelect.bank.desc':
     'حساب بنكي للإيداع والتحويل.',
   'coreFinance.accounts.typeSelect.debit_card': glossary.debitCard,
-  'coreFinance.accounts.typeSelect.debit_card.desc': 'بطاقة تُخصم مشترياتك من رصيدها مباشرة.',
+  'coreFinance.accounts.typeSelect.debit_card.desc':
+    'تصرف من رصيدها مباشرة. تشمل بطاقات الراتب والبطاقات مسبقة الدفع.',
   'coreFinance.accounts.typeSelect.credit_card': glossary.creditCard,
   'coreFinance.accounts.typeSelect.credit_card.desc':
     'يتابع الإنفاق مقارنةً بالحد الائتماني.',

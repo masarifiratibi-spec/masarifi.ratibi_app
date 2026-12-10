@@ -35,6 +35,8 @@ interface Options {
   sourceAdmissionPolicy?: 'financial_content_v1';
   accountingPolicy?: 'default_account_nominal_v1';
   activatedAt?: number;
+  /** Marks events read from SMS older than the live consent boundary. */
+  captureMode?: 'sms_history_v1';
   keywordRules: readonly KeywordRule[];
   senderRules: readonly SenderRule[];
   accounts: readonly Account[];
@@ -313,6 +315,9 @@ export async function prepareFinancialMessageImport(
               : {}),
             ...(options.sourceAdmissionPolicy
               ? { sourceAdmissionPolicy: options.sourceAdmissionPolicy }
+              : {}),
+            ...(sms && options.captureMode
+              ? { captureMode: options.captureMode }
               : {}),
             ...(movement.component
               ? { movementComponent: movement.component }

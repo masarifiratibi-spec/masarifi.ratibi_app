@@ -44,6 +44,7 @@ export interface MasarifiSmsInboxModule {
     keys: readonly string[]
   ): Promise<void>;
   readFinancialSmsPageV4?(request: string): Promise<unknown>;
+  readHistoricalFinancialSmsPageV4?(request: string): Promise<unknown>;
   presentCaptureConfirmationV4?(request: string): Promise<boolean>;
   scheduleTrackingFollowUp?(
     ownerDigest: string,

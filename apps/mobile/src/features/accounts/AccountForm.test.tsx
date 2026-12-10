@@ -255,7 +255,7 @@ describe('AccountForm', () => {
       ),
       '50'
     );
-    fireEvent.press(screen.getByText(translate('coreFinance.accounts.create')));
+    fireEvent.press(screen.getByText(translate('coreFinance.accounts.addCard')));
 
     await waitFor(() =>
       expect(create).toHaveBeenCalledWith(
@@ -311,6 +311,7 @@ describe('AccountForm', () => {
   it.each([
     ['bank', 'مثال: مصرف الراجحي، حساب الراتب'],
     ['credit_card', 'مثال: بطاقة الأهلي الائتمانية، بطاقة المشتريات'],
+    ['debit_card', 'مثال: بطاقة الراتب، بطاقة مسبقة الدفع'],
     ['cash', 'مثال: المحفظة النقدية، مصروف المنزل']
   ] as const)(
     'exposes the Gulf-neutral %s account example through the labeled field',
@@ -323,6 +324,29 @@ describe('AccountForm', () => {
       ).toHaveProp('placeholder', placeholder);
     }
   );
+
+  it('adds a debit card as its own account with its balance and last four', () => {
+    renderWithProviders(<AccountForm initialType="debit_card" />);
+
+    expect(
+      screen.getByText(translate('coreFinance.accounts.typeSelect.debit_card'))
+    ).toBeTruthy();
+    expect(
+      screen.getByText(translate('coreFinance.accounts.cardBalance'))
+    ).toBeTruthy();
+    expect(
+      screen.getByText(translate('coreFinance.accounts.setup.lastFour'))
+    ).toBeTruthy();
+    expect(
+      screen.queryByText(translate('coreFinance.accounts.setup.creditLimit'))
+    ).toBeNull();
+    expect(
+      screen.getByText(translate('coreFinance.accounts.addCard'))
+    ).toBeTruthy();
+    expect(
+      screen.queryByText(translate('coreFinance.accounts.create'))
+    ).toBeNull();
+  });
 
   it('renders streamlined fields for cash type', () => {
     renderWithProviders(<AccountForm initialType="cash" />);
@@ -441,7 +465,7 @@ it.each([['٢٥', '٢٨', '١٥٠'], ['۲۵', '۲۸', '۱۵۰']])('submits local
     ['coreFinance.accounts.setup.dueDay', due],
     ['coreFinance.accounts.setup.monthlyInterestBasisPoints', rate]
   ] as const) fireEvent.changeText(screen.getByLabelText(translate(key)), value);
-  fireEvent.press(screen.getByText(translate('coreFinance.accounts.create')));
+  fireEvent.press(screen.getByText(translate('coreFinance.accounts.addCard')));
   await waitFor(() => expect(create).toHaveBeenCalledWith(expect.objectContaining({ statementDay: 25, paymentDueDay: 28, monthlyInterestRateBasisPoints: 150, openingBalanceMinor: 0 })));
 });
 
@@ -464,7 +488,7 @@ it.each([
     ['coreFinance.accounts.setup.monthlyInterestBasisPoints', '150']
   ] as const) fireEvent.changeText(screen.getByLabelText(translate(key)), value);
   fireEvent.changeText(screen.getByLabelText(translate(invalidKey)), invalidValue);
-  fireEvent.press(screen.getByText(translate('coreFinance.accounts.create')));
+  fireEvent.press(screen.getByText(translate('coreFinance.accounts.addCard')));
   expect(await screen.findAllByText(translate('coreFinance.validation.invalid'))).not.toHaveLength(0);
   expect(create).not.toHaveBeenCalled();
 });

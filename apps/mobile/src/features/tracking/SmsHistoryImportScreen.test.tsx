@@ -1,0 +1,79 @@
+import React from 'react';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+
+import { translate, translateDynamic } from '@/localization/i18n';
+import { useAppShellStore } from '@/state/app-shell';
+import type { SmsHistoryImportState } from '@/storage/sms-history-import-store';
+import { renderWithProviders } from '@/test-utils/render';
+
+import { SmsHistoryImportScreen } from './SmsHistoryImportScreen';
+
+const mockStatus = { data: undefined as unknown, isSuccess: true };
+jest.mock('./useAutomaticTracking', () => ({
+  useTrackingStatus: () => mockStatus
+}));
+
+const done: SmsHistoryImportState = {
+  version: 1,
+  ownerId: 'owner-1',
+  status: 'done',
+  months: 3,
+  from: 0,
+  cursor: 0,
+  cursorId: '0',
+  until: 0,
+  found: 4,
+  startedAt: 0,
+  completedAt: 0
+};
+
+beforeEach(() => {
+  useAppShellStore.setState({
+    session: { status: 'authenticated', userId: 'owner-1' } as never
+  });
+});
+
+it('asks to turn on message tracking before reading old messages', () => {
+  mockStatus.data = {
+    smsTrackingEnabled: false,
+    smsPermissionStatus: 'denied'
+  };
+  renderWithProviders(<SmsHistoryImportScreen />);
+  expect(
+    screen.getByText(translate('tracking.history.importTurnOnSms'))
+  ).toBeTruthy();
+  expect(
+    screen.queryByText(translate('tracking.history.importStart'))
+  ).toBeNull();
+});
+
+it('imports the last 3 months by default, then offers undo', async () => {
+  mockStatus.data = {
+    smsTrackingEnabled: true,
+    smsPermissionStatus: 'granted'
+  };
+  const run = jest.fn(async () => done);
+  const undo = jest.fn(async () => 4);
+  renderWithProviders(<SmsHistoryImportScreen run={run} undo={undo} />);
+
+  fireEvent.press(screen.getByText(translate('tracking.history.importStart')));
+
+  await waitFor(() =>
+    expect(
+      screen.getByText(
+        translateDynamic('tracking.history.importDone', { count: 4 })
+      )
+    ).toBeTruthy()
+  );
+  expect(run).toHaveBeenCalledWith('owner-1', 3, expect.any(Function));
+
+  fireEvent.press(screen.getByText(translate('tracking.history.importUndo')));
+  await waitFor(() =>
+    expect(
+      screen.getByText(
+        translateDynamic('tracking.history.importUndone', { count: 4 })
+      )
+    ).toBeTruthy()
+  );
+  expect(undo).toHaveBeenCalledWith('owner-1');
+});

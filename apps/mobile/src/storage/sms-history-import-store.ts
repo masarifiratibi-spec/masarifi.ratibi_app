@@ -1,0 +1,85 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { z } from 'zod';
+
+/**
+ * Progress of one "add old messages" run (T85). The scan itself happens inside
+ * the tracking coordinator; this record tells it where to continue and lets the
+ * user undo what the run added. Nothing here contains message text.
+ */
+const historyImportSchema = z.object({
+  version: z.literal(1),
+  ownerId: z.string().min(1),
+  status: z.enum(['running', 'done', 'undone', 'failed']),
+  months: z.union([z.literal(1), z.literal(3), z.literal(6)]),
+  from: z.number().int().nonnegative(),
+  cursor: z.number().int().nonnegative(),
+  cursorId: z.string().regex(/^(0|[1-9][0-9]{0,18})$/),
+  /** Live SMS consent boundary at scan time: every scanned message is at or before it. */
+  until: z.number().int().nonnegative().nullable(),
+  found: z.number().int().nonnegative(),
+  startedAt: z.number().int().nonnegative(),
+  completedAt: z.number().int().nonnegative().nullable()
+});
+
+export type SmsHistoryImportState = z.infer<typeof historyImportSchema>;
+export type SmsHistoryMonths = SmsHistoryImportState['months'];
+
+interface StorageLike {
+  getItem(key: string): Promise<string | null>;
+  setItem(key: string, value: string): Promise<void>;
+  removeItem(key: string): Promise<void>;
+}
+
+const keyFor = (ownerId: string) =>
+  `masarifi.tracking.smsHistory.v1.${ownerId}`;
+
+export class SmsHistoryImportStore {
+  constructor(private readonly storage: StorageLike = AsyncStorage) {}
+
+  async load(ownerId: string): Promise<SmsHistoryImportState | null> {
+    const raw = await this.storage.getItem(keyFor(ownerId));
+    if (!raw) return null;
+    try {
+      const parsed = historyImportSchema.safeParse(JSON.parse(raw));
+      return parsed.success && parsed.data.ownerId === ownerId
+        ? parsed.data
+        : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async save(state: SmsHistoryImportState): Promise<void> {
+    await this.storage.setItem(
+      keyFor(state.ownerId),
+      JSON.stringify(historyImportSchema.parse(state))
+    );
+  }
+
+  async clear(ownerId: string): Promise<void> {
+    await this.storage.removeItem(keyFor(ownerId));
+  }
+}
+
+export const smsHistoryImportStore = new SmsHistoryImportStore();
+
+export function newSmsHistoryImport(
+  ownerId: string,
+  months: SmsHistoryMonths,
+  now: number
+): SmsHistoryImportState {
+  const from = Math.max(0, now - months * 31 * 24 * 60 * 60 * 1000);
+  return {
+    version: 1,
+    ownerId,
+    status: 'running',
+    months,
+    from,
+    cursor: from,
+    cursorId: '0',
+    until: null,
+    found: 0,
+    startedAt: now,
+    completedAt: null
+  };
+}
