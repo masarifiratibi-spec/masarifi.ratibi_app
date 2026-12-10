@@ -74,7 +74,17 @@ describeLiveDatabase('obligation auto-post live', () => {
     await pool.onModuleDestroy();
   });
 
-  it('adds the due payment once, from its account, and not the one due tomorrow', async () => {
+  it('resumes a skipped claim once after its account is unarchived', async () => {
+    const repository = new PlanningRepository(pool);
+    const claim = (await repository.claimPlanning('planning.auto-payments.post'))
+      .find(row => row.resourceId === dueTodayId);
+    if (!claim) throw new Error('Auto-payment not claimed');
+    await pool.query("update public.accounts set status='archived',deleted_at=now() where id=$1", [accountId]);
+    await repository.executePlanningClaim('planning.auto-payments.post', claim);
+    await worker.runJob('planning.auto-payments.post');
+    expect(await posted()).toHaveLength(0);
+    expect(await balance()).toBe('0');
+    await pool.query("update public.accounts set status='active',deleted_at=null where id=$1", [accountId]);
     await worker.runJob('planning.auto-payments.post');
     await worker.runJob('planning.auto-payments.post');
 
