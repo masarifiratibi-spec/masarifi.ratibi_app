@@ -13,6 +13,8 @@ import { TrackingWorker } from '../../../src/tracking/tracking.worker';
 import { PoolService } from '../../../src/platform/database/pool.service';
 import { createLivePool, describeLiveDatabase } from '../../live-database';
 
+type SmsInstallation = { generation: string; version: number; sources: { smsActivatedAt: string } };
+
 describeLiveDatabase('DEV financial content authority and correspondence', () => {
   const pool = createLivePool(),
     repository = new TrackingRepository(pool);
@@ -166,6 +168,7 @@ describeLiveDatabase('DEV financial content authority and correspondence', () =>
       receivedAt?: number;
       marker?: boolean;
       historyRunId?: string;
+      installation?: SmsInstallation;
       accountId?: string;
       preferredAccountId?: string;
       sourceDisplayName?: string;
@@ -177,9 +180,10 @@ describeLiveDatabase('DEV financial content authority and correspondence', () =>
       channel = options.channel ?? 'android_sms';
     const sender =
       options.sender ?? (channel === 'android_sms' ? '+966500000099' : 'com.synthetic.payment');
-    const received = options.receivedAt ?? Date.now(),
+    const activation = options.installation ? Date.parse(options.installation.sources.smsActivatedAt) : boundary;
+    const received = options.receivedAt ?? (options.historyRunId ? activation - 1000 : Math.max(activation, Date.now())),
       native = options.native ?? randomUUID();
-    const config = await repository.ruleSnapshot(principal());
+    const config = await repository.ruleSnapshot(principal(), options.installation ? device : undefined);
     const parsed = discoverNominalTrackingMessage(
       { text, sender, channel, receivedAt: received, timeZone: options.timeZone },
       defaultSnapshot,
@@ -199,7 +203,7 @@ describeLiveDatabase('DEV financial content authority and correspondence', () =>
         {
           accountingPolicy: 'default_account_nominal_v1',
           sourceAmountDecimal: parsed.sourceAmountDecimal,
-          activatedAt: new Date(boundary - 60000).toISOString(),
+          activatedAt: new Date(options.installation && !options.historyRunId ? activation : activation - 60000).toISOString(),
           sourceItemKey: hash(`${native}|${text}|${String(received)}`),
           sender,
           receivedAt: new Date(received).toISOString(),
@@ -217,6 +221,7 @@ describeLiveDatabase('DEV financial content authority and correspondence', () =>
           ...(classification.currency ? { currency: classification.currency } : {}),
           transport: {
             deviceId: options.device ?? device,
+            ...(options.installation ? { installationGeneration: options.installation.generation, installationVersion: options.installation.version } : {}),
             channel,
             nativeIdDigest: hash(native),
             revisionDigest: hash(text),
@@ -302,14 +307,22 @@ describeLiveDatabase('DEV financial content authority and correspondence', () =>
 
   it('undoes only fresh postings of the history run, including replay and late delivery', async () => {
     const run = randomUUID();
-    await capture({ reference: 'LIVE12345' });
-    await capture({ reference: 'LIVE12345', historyRunId: run });
-    await capture({ reference: 'OLD12345', historyRunId: run });
-    await capture({ reference: 'OTHER12345', historyRunId: randomUUID() });
+    const registered = randomUUID();
+    await pool.query(`insert into public.user_devices(id,user_id,device_fingerprint,clerk_session_id,platform,app_version)
+      values($1,$2,$3,$4,'android','1.0.0')`, [registered, owner, 'h1:' + hash(registered), principal().sessionId]);
+    const { installation } = await repository.updateInstallationConsent(principal(), {
+      deviceId: device, notificationDeviceId: registered, expectedVersion: 0,
+      sources: { smsEnabled: true, smsActivatedAt: new Date(boundary).toISOString(), smsActivationId: '42',
+        notificationEnabled: false, notificationActivatedAt: null }
+    }) as unknown as { installation: SmsInstallation };
+    await capture({ installation, reference: 'LIVE12345' });
+    await capture({ installation, reference: 'LIVE12345', historyRunId: run });
+    await capture({ installation, reference: 'OLD12345', historyRunId: run });
+    await capture({ installation, reference: 'OTHER12345', historyRunId: randomUUID() });
     expect(await repository.smsHistoryProgress(principal(), run)).toMatchObject({ posted: 1, review: 0, processed: 2 });
     expect(await repository.undoSmsHistory(principal(), run)).toEqual({ removed: 1, complete: true });
     expect(await repository.undoSmsHistory(principal(), run)).toEqual({ removed: 1, complete: true });
-    const late = await capture({ reference: 'LATE12345', historyRunId: run });
+    const late = await capture({ installation, reference: 'LATE12345', historyRunId: run });
     expect((await pool.query('select status from public.import_items where session_id=$1', [late])).rows[0]?.status).toBe('rejected');
     expect((await pool.query('select confirmed_minor::text balance from public.account_balances where account_id=$1',[account])).rows[0]?.balance).toBe('-400');
   });
