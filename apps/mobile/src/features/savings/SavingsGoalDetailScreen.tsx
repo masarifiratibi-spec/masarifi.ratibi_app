@@ -23,6 +23,7 @@ import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 import { formatMinorAmount } from '@/utils/format-financial-value';
 import { usePlanningMutation, useSavingsGoal } from './savings-queries';
+import { QuickSaveCard } from './QuickSaveCard';
 import {
   SavingsHeader,
   SavingsProgressBar,
@@ -132,6 +133,11 @@ export function SavingsGoalDetailScreen({ goalId = '' }: { goalId?: string }) {
               ) : null}
             </SurfaceCard>
           ) : null}
+          <QuickSaveCard
+            goal={item}
+            accounts={accounts.data ?? []}
+            hidden={hidden}
+          />
           {lifecycle.isError ? (
             <StyledText accessibilityRole="alert">
               {translate('planning.state.error')}
