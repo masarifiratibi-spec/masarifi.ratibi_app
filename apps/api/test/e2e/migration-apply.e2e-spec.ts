@@ -547,6 +547,7 @@ describeLiveDatabase('migration application', () => {
       'read_report_work',
       'read_safe_platform_meta',
       'read_security_provider_outcome',
+      'read_sms_history_progress',
       'read_social_media_links',
       'read_support_workspace',
       'read_supported_financial_report',

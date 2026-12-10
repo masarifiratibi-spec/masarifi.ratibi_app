@@ -184,6 +184,12 @@ export class TrackingController {
     return this.tracking.list(this.principal(request), 'sessions', query);
   }
 
+  @Get('api/v1/tracking/sms-history/:runId')
+  @ApiOperation({ operationId: 'getSmsHistoryProgress' })
+  smsHistoryProgress(@Req() request: Request, @Param('runId') runId: string) {
+    return this.tracking.repository.smsHistoryProgress(this.principal(request), normalizeTrackingId(runId));
+  }
+
   @Post('api/v1/tracking/sms-history/:runId/undo')
   @HttpCode(200)
   @ApiOperation({ operationId: 'undoSmsHistory' })

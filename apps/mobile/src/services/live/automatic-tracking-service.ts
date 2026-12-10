@@ -701,6 +701,11 @@ export function createLiveAutomaticTrackingService({
           )
         )
       ),
+    async smsHistoryProgress(ownerId, runId) {
+      const page = record(await send('GET', `/api/v1/tracking/sms-history/${encodeURIComponent(runId)}`, undefined,
+        { expectedOwnerId: ownerId }));
+      return { posted: integer(page.posted), processed: integer(page.processed), review: integer(page.review) };
+    },
     async undoSmsHistory(ownerId, runId) {
       const owner = captureCommandOwner();
       if (owner.userId !== ownerId) throw new TrackingError('permission_required');

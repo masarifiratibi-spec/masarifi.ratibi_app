@@ -291,6 +291,7 @@ describeLiveDatabase('DEV financial content authority and correspondence', () =>
     await capture({ reference: 'LIVE12345', historyRunId: run });
     await capture({ reference: 'OLD12345', historyRunId: run });
     await capture({ reference: 'OTHER12345', historyRunId: randomUUID() });
+    expect(await repository.smsHistoryProgress(principal(), run)).toMatchObject({ posted: 1, review: 0, processed: 2 });
     expect(await repository.undoSmsHistory(principal(), run)).toEqual({ removed: 1, complete: true });
     expect(await repository.undoSmsHistory(principal(), run)).toEqual({ removed: 1, complete: true });
     const late = await capture({ reference: 'LATE12345', historyRunId: run });

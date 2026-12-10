@@ -1159,6 +1159,7 @@ const en = {
   'tracking.history.importStart': 'Start',
   'tracking.history.importRunning': 'Reading messages…',
   'tracking.history.importFoundSoFar': 'Found {{count}} transactions so far',
+  'tracking.history.importCounts': 'Automatically posted {{posted}}, awaiting review {{review}}, awaiting processing {{pending}}',
   'tracking.history.importDone': 'Found {{count}} movements in your old messages and queued them for processing',
   'tracking.history.importNothing': 'No new transactions in your old messages',
   'tracking.history.importReviewHint': 'Anything unclear is waiting in review.',

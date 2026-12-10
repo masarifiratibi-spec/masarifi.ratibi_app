@@ -91,6 +91,16 @@ function useTrackingRead<T>({
   });
 }
 
+export function useSmsHistoryProgress(ownerId: string | null, runId: string | undefined, found: number) {
+  const admitted = useTrackingAdmission(state => state.ready);
+  return useQuery({
+    queryKey: automaticTrackingReadKey(['tracking', 'sms-history', runId], ownerId),
+    enabled: Boolean(admitted && ownerId && runId && automaticTrackingService.smsHistoryProgress),
+    queryFn: () => automaticTrackingService.smsHistoryProgress!(ownerId!, runId!),
+    refetchInterval: query => (query.state.data?.processed ?? 0) < found ? 10_000 : false
+  });
+}
+
 export function useTrackingStatus() {
   return useTrackingRead({
     queryKey: automaticTrackingKeys.status,

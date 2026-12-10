@@ -10,7 +10,8 @@ import { SmsHistoryImportScreen } from './SmsHistoryImportScreen';
 
 const mockStatus = { data: undefined as unknown, isSuccess: true };
 jest.mock('./useAutomaticTracking', () => ({
-  useTrackingStatus: () => mockStatus
+  useTrackingStatus: () => mockStatus,
+  useSmsHistoryProgress: () => ({ data: { posted: 1, review: 2, processed: 3 } })
 }));
 
 const done: SmsHistoryImportState = {
@@ -66,6 +67,7 @@ it('imports the last 3 months by default, then offers undo', async () => {
       )
     ).toBeTruthy()
   );
+  expect(screen.getByText(translateDynamic('tracking.history.importCounts', { posted: 1, review: 2, pending: 1 }))).toBeTruthy();
   expect(run).toHaveBeenCalledWith('owner-1', 3, expect.any(Function));
 
   fireEvent.press(screen.getByText(translate('tracking.history.importUndo')));
