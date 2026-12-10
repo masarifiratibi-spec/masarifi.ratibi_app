@@ -1135,6 +1135,7 @@ const ar: MessageCatalog = {
   'planning.savings.quick.linkAccount': 'اربط حساب',
   'planning.savings.quick.noSource': 'ما عندك حساب ثاني بنفس العملة تحوّل منه.',
   'planning.savings.quick.hint': 'بتراجع التحويل وتحفظه، وبعدها ينضاف للهدف.',
+  'planning.savings.link.more': 'عرض عمليات أقدم',
   'planning.savings.link.title': 'العملية المرتبطة',
   'planning.savings.link.hintContribution': 'اختر التحويل أو الدخل اللي دخل حساب الهدف.',
   'planning.savings.link.hintWithdrawal': 'اختر العملية اللي طلعت من حساب الهدف.',

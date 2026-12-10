@@ -17,8 +17,7 @@ export function linkableTransactions(
   goal: Pick<SavingsGoal, 'currencyCode' | 'linkedAccountId'>,
   kind: LinkKind,
   transactions: readonly Transaction[],
-  usedTransactionIds: ReadonlySet<string>,
-  limit = 8
+  usedTransactionIds: ReadonlySet<string>
 ): Transaction[] {
   const account = goal.linkedAccountId;
   const matches = (id: string | null) => !account || id === account;
@@ -26,6 +25,7 @@ export function linkableTransactions(
     .filter(
       (item) =>
         item.status === 'posted' &&
+        item.syncStatus !== 'pending' &&
         item.currencyCode === goal.currencyCode &&
         item.amountMinor > 0 &&
         !usedTransactionIds.has(item.id) &&
@@ -35,6 +35,5 @@ export function linkableTransactions(
           : (item.type === 'expense' && matches(item.accountId)) ||
             (item.type === 'transfer' && matches(item.accountId)))
     )
-    .sort((a, b) => b.occurredAt - a.occurredAt)
-    .slice(0, limit);
+    .sort((a, b) => b.occurredAt - a.occurredAt);
 }

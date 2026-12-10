@@ -97,7 +97,19 @@ describe('linking a transaction to a goal movement', () => {
     expect(screen.getByLabelText('Movement amount').props.value).not.toContain('250');
   });
 
+  it('can select the ninth match from a later page', async () => {
+    jest.mocked(coreFinanceService.listTransactions)
+      .mockResolvedValueOnce({ items: [], nextCursor: 'older' })
+      .mockResolvedValue({ items: Array.from({ length: 9 }, (_, i) => ({ ...transfer, id: 'older-' + i })), nextCursor: null });
+    const screen = renderWithProviders(<SavingsMovementForm goalId="goal-emergency" />);
+    fireEvent.press(await screen.findByText('Show older transactions'));
+    fireEvent.press(await screen.findByTestId('savings-link-older-8'));
+    expect(screen.getByLabelText('Movement amount').props.value).toBe('250');
+  });
+
   it('opens on the review when it arrives with the transfer a quick save recorded', async () => {
+    jest.mocked(coreFinanceService.listTransactions).mockResolvedValue({ items: [], nextCursor: null });
+    jest.spyOn(coreFinanceService, 'getTransaction').mockResolvedValue({ ...transfer, occurredAt: Date.now() });
     const preview = jest.spyOn(financialPlanningService, 'previewGoalMovement');
     const screen = renderWithProviders(
       <SavingsMovementForm goalId="goal-emergency" transactionId="tx-into-goal" />

@@ -1185,6 +1185,7 @@ const en = {
   'planning.savings.quick.linkAccount': 'Link account',
   'planning.savings.quick.noSource': 'You have no other account in this currency to move money from.',
   'planning.savings.quick.hint': "You'll review and save the transfer, then it's added to the goal.",
+  'planning.savings.link.more': 'Show older transactions',
   'planning.savings.link.title': 'Linked transaction',
   'planning.savings.link.hintContribution': 'Choose the transfer or income that went into the goal account.',
   'planning.savings.link.hintWithdrawal': 'Choose the transaction that left the goal account.',

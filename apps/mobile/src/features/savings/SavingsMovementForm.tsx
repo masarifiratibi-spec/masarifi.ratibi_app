@@ -13,7 +13,7 @@ import {
   type Transaction
 } from '@/domain/core-finance';
 import { minorToMajorAmountText } from '@/domain/currencies';
-import { useTransactions } from '@/features/core-finance/core-finance-queries';
+import { useInfiniteTransactions, useTransaction } from '@/features/core-finance/core-finance-queries';
 import { localDateInTimeZone } from '@/domain/financial-period';
 import {
   localDateFromTimestamp,
@@ -83,7 +83,7 @@ export function SavingsMovementForm({
   const live = financialPlanningService.metadata.kind === 'live';
   const currencyCode = goal.data?.goal.currencyCode ?? null;
   const since = useMemo(() => Date.now() - GOAL_LINK_WINDOW_MS, []);
-  const recent = useTransactions(
+  const recent = useInfiniteTransactions(
     {
       ...emptyTransactionFilters,
       periodStart: since,
@@ -93,13 +93,16 @@ export function SavingsMovementForm({
     },
     Boolean(goal.data)
   );
+  const pages = useMemo(() => recent.data?.pages.flatMap(page => page.items) ?? [], [recent.data]);
+  const lookup = useTransaction(linkedId && !pages.some(row => row.id === linkedId) ? linkedId : '');
   const candidates = useMemo(
     () =>
       goal.data
         ? linkableTransactions(
             goal.data.goal,
             kind,
-            recent.data?.items ?? [],
+            [...new Map([...pages, ...(lookup.data && lookup.data.occurredAt >= since ? [lookup.data] : [])]
+              .map(row => [row.id, row])).values()],
             new Set(
               goal.data.movements.flatMap((item) =>
                 item.linkedTransactionId ? [item.linkedTransactionId] : []
@@ -107,9 +110,9 @@ export function SavingsMovementForm({
             )
           )
         : [],
-    [goal.data, kind, recent.data]
+    [goal.data, kind, pages, lookup.data, since]
   );
-  const linked = candidates.find((item) => item.id === linkedId);
+  const linked = candidates.find((item) => item.id === linkedId || (linkedId && item.id === lookup.data?.id));
   const linkedDate = (item: Transaction) =>
     localDateInTimeZone(item.occurredAt, timeZone);
   const movementKinds: MovementKind[] = ['contribution', 'withdrawal'];
@@ -387,6 +390,14 @@ export function SavingsMovementForm({
                 })}
               </View>
             )}
+            {recent.hasNextPage ? (
+              <ActionButton
+                label={translate('planning.savings.link.more')}
+                variant="secondary"
+                loading={recent.isFetchingNextPage}
+                onPress={() => void recent.fetchNextPage({ cancelRefetch: false })}
+              />
+            ) : null}
             {kind === 'contribution' && goal.data.goal.linkedAccountId ? (
               <ActionButton
                 testID="savings-link-record"
