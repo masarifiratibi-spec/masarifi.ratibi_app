@@ -15,7 +15,9 @@ export default function AddRoute() {
     from,
     amount,
     title,
-    categoryId
+    categoryId,
+    goalId,
+    goalAccountId
   } = useLocalSearchParams<{
     from?: string;
     type?: string;
@@ -25,6 +27,8 @@ export default function AddRoute() {
     amount?: string;
     title?: string;
     categoryId?: string;
+    goalId?: string;
+    goalAccountId?: string;
   }>();
   const initialType =
     type === 'refund' && originalTransactionId
@@ -32,6 +36,13 @@ export default function AddRoute() {
       : manualTypes.includes(type as TransactionType)
         ? (type as TransactionType)
         : 'expense';
+  const safeId = (value: unknown) =>
+    typeof value === 'string' && /^[a-z\d_-]+$/i.test(value) ? value : undefined;
+  // T30: a transfer into a savings goal's account, returned to that goal once saved.
+  const savingsGoal =
+    initialType === 'transfer' && safeId(goalId) && safeId(goalAccountId)
+      ? { goalId: goalId as string, accountId: goalAccountId as string }
+      : undefined;
   const repaymentDestination =
     initialType === 'transfer' &&
     typeof destinationAccountId === 'string' &&
@@ -61,6 +72,7 @@ export default function AddRoute() {
       initialType={initialType}
       reviewSalaryIncome={from === 'salary' && initialType === 'income'}
       originalTransactionId={originalTransactionId}
+      savingsGoal={savingsGoal}
       // T47 "I bought it": a plain amount, a short title and a category id only.
       initialAmount={
         typeof amount === 'string' && /^\d{1,12}(\.\d{1,3})?$/.test(amount)

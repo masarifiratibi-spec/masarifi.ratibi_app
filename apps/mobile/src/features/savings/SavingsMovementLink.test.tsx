@@ -1,0 +1,98 @@
+import React from 'react';
+import { fireEvent, waitFor } from '@testing-library/react-native';
+
+import type { Transaction } from '@/domain/core-finance';
+import { changeLocale } from '@/localization/i18n';
+import { coreFinanceService } from '@/services/mocks/core-finance-service';
+import { financialPlanningService } from '@/services/mocks/financial-planning-service';
+import { usePreferenceStore } from '@/state/preferences';
+import { fixtureGoal } from '@/test-utils/financial-planning-fixtures';
+import { renderWithProviders } from '@/test-utils/render';
+
+import { SavingsMovementForm } from './SavingsMovementForm';
+
+jest.mock('expo-crypto', () => ({
+  ...jest.requireActual('expo-crypto'),
+  randomUUID: jest.requireActual<typeof import('node:crypto')>('node:crypto').randomUUID
+}));
+jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
+  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() }
+}));
+
+// The fixture goal "goal-emergency" saves in SAR into its linked account.
+const transfer = {
+  id: 'tx-into-goal',
+  type: 'transfer',
+  status: 'posted',
+  title: 'Savings: Emergency fund',
+  currencyCode: 'SAR',
+  amountMinor: 25_000,
+  accountId: 'some-other-account',
+  destinationAccountId: fixtureGoal.linkedAccountId,
+  occurredAt: Date.parse('2026-12-09T10:00:00Z')
+} as Transaction;
+
+describe('linking a transaction to a goal movement', () => {
+  beforeEach(() => {
+    changeLocale('en');
+    usePreferenceStore.setState({ hideBalances: false, timeZone: 'Asia/Riyadh' });
+    jest
+      .spyOn(coreFinanceService, 'listTransactions')
+      .mockResolvedValue({ items: [transfer], nextCursor: null } as never);
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+    Object.assign(financialPlanningService.metadata, { kind: 'mock' });
+  });
+
+  it('asks for the transaction in live mode, then records the chosen one', async () => {
+    Object.assign(financialPlanningService.metadata, { kind: 'live' });
+    const preview = jest
+      .spyOn(financialPlanningService, 'previewGoalMovement')
+      .mockResolvedValue({
+        previewId: 'p1',
+        goalId: 'goal-emergency',
+        kind: 'contribution',
+        amountMinor: 25_000
+      });
+    const screen = renderWithProviders(
+      <SavingsMovementForm goalId="goal-emergency" />
+    );
+    fireEvent.press(await screen.findByText('Review movement'));
+    expect(
+      await screen.findByText('Choose the transaction first.')
+    ).toBeTruthy();
+    expect(preview).not.toHaveBeenCalled();
+
+    fireEvent.press(await screen.findByTestId('savings-link-tx-into-goal'));
+    expect(screen.getByLabelText('Movement amount').props.value).toBe('250');
+    fireEvent.press(screen.getByText('Review movement'));
+    await waitFor(() =>
+      expect(preview).toHaveBeenCalledWith({
+        goalId: 'goal-emergency',
+        kind: 'contribution',
+        amountMinor: 25_000,
+        movementDate: '2026-12-09',
+        linkedTransactionId: 'tx-into-goal'
+      })
+    );
+    expect(
+      await screen.findByText('From: Savings: Emergency fund')
+    ).toBeTruthy();
+  });
+
+  it('opens on the review when it arrives with the transfer a quick save recorded', async () => {
+    const preview = jest.spyOn(financialPlanningService, 'previewGoalMovement');
+    const screen = renderWithProviders(
+      <SavingsMovementForm goalId="goal-emergency" transactionId="tx-into-goal" />
+    );
+    expect(await screen.findByText('Confirm movement')).toBeTruthy();
+    expect(preview).toHaveBeenCalledWith(
+      expect.objectContaining({
+        amountMinor: 25_000,
+        linkedTransactionId: 'tx-into-goal'
+      })
+    );
+  });
+});

@@ -1,12 +1,19 @@
 import { parseUserAmountToMinor as parseAmountToMinor } from '@/domain/user-amount';
-import React, { useRef, useState } from 'react';
-import { View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { router } from 'expo-router';
 
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
 import { FormField } from '@/design-system/components/forms/FormField';
 import { normalizeLocalizedNumber } from '@/domain/localized-number';
+import {
+  emptyTransactionFilters,
+  type Transaction
+} from '@/domain/core-finance';
+import { minorToMajorAmountText } from '@/domain/currencies';
+import { useTransactions } from '@/features/core-finance/core-finance-queries';
 import { localDateInTimeZone } from '@/domain/financial-period';
 import {
   localDateFromTimestamp,
@@ -20,7 +27,12 @@ import {
 } from '@/features/financial-planning/PlanningScaffold';
 import { usePlanningFormDraft } from '@/features/financial-planning/usePlanningDraft';
 import { TransactionDateField } from '@/features/transactions/TransactionDateField';
-import { currentLocale, translate, type MessageKey } from '@/localization/i18n';
+import {
+  currentLocale,
+  translate,
+  translateDynamic,
+  type MessageKey
+} from '@/localization/i18n';
 import type { GoalMovementPreview } from '@/services/contracts/financial-planning-service';
 import { financialPlanningService } from '@/services/financial-planning-service';
 import { useSensitiveVisibility } from '@/state/SensitiveVisibilityProvider';
@@ -35,13 +47,22 @@ import {
   savingsDate,
   savingsStyles as styles
 } from './SavingsVisuals';
+import { GOAL_LINK_WINDOW_MS, linkableTransactions } from './goal-link';
+import { quickSaveRoute } from './quick-save';
 
 type MovementKind = Extract<
   GoalMovement['kind'],
   'contribution' | 'withdrawal'
 >;
 
-export function SavingsMovementForm({ goalId = '' }: { goalId?: string }) {
+export function SavingsMovementForm({
+  goalId = '',
+  transactionId = ''
+}: {
+  goalId?: string;
+  /** A transaction to link right away, e.g. the transfer a quick save just recorded. */
+  transactionId?: string;
+}) {
   const goal = useSavingsGoal(goalId);
   const theme = useTheme();
   const timeZone = usePreferenceStore((s) => s.timeZone);
@@ -57,6 +78,40 @@ export function SavingsMovementForm({ goalId = '' }: { goalId?: string }) {
   const [previewing, setPreviewing] = useState(false);
   const [error, setError] = useState<string>();
   const [saved, setSaved] = useState(false);
+  const [linkedId, setLinkedId] = useState(transactionId);
+  const autoPreview = useRef(Boolean(transactionId));
+  const live = financialPlanningService.metadata.kind === 'live';
+  const currencyCode = goal.data?.goal.currencyCode ?? null;
+  const since = useMemo(() => Date.now() - GOAL_LINK_WINDOW_MS, []);
+  const recent = useTransactions(
+    {
+      ...emptyTransactionFilters,
+      periodStart: since,
+      amountCurrencyCode: currencyCode,
+      types:
+        kind === 'contribution' ? ['income', 'transfer'] : ['expense', 'transfer']
+    },
+    Boolean(goal.data)
+  );
+  const candidates = useMemo(
+    () =>
+      goal.data
+        ? linkableTransactions(
+            goal.data.goal,
+            kind,
+            recent.data?.items ?? [],
+            new Set(
+              goal.data.movements.flatMap((item) =>
+                item.linkedTransactionId ? [item.linkedTransactionId] : []
+              )
+            )
+          )
+        : [],
+    [goal.data, kind, recent.data]
+  );
+  const linked = candidates.find((item) => item.id === linkedId);
+  const linkedDate = (item: Transaction) =>
+    localDateInTimeZone(item.occurredAt, timeZone);
   const movementKinds: MovementKind[] = ['contribution', 'withdrawal'];
   const confirm = usePlanningMutation((value: GoalMovementPreview) =>
     financialPlanningService.confirmGoalMovement(
@@ -89,20 +144,27 @@ export function SavingsMovementForm({ goalId = '' }: { goalId?: string }) {
 
   const buildPreview = async () => {
     if (previewing) return;
-    const amountMinor = parseAmountToMinor(
-      normalizeLocalizedNumber(amount),
-      goal.data?.goal.currencyCode ?? 'SAR'
-    );
+    if (live && !linked) {
+      setError(translate('planning.savings.link.required'));
+      return;
+    }
+    const amountMinor = linked
+      ? linked.amountMinor
+      : parseAmountToMinor(
+          normalizeLocalizedNumber(amount),
+          goal.data?.goal.currencyCode ?? 'SAR'
+        );
+    const date = linked ? linkedDate(linked) : movementDate;
     if (
       !goal.data ||
       !amountMinor ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(movementDate)
+      !/^\d{4}-\d{2}-\d{2}$/.test(date)
     ) {
       setError(translate('planning.validation.required'));
       return;
     }
     try {
-      parseLocalDate(movementDate);
+      parseLocalDate(date);
     } catch {
       setError(translate('planning.validation.required'));
       return;
@@ -115,7 +177,8 @@ export function SavingsMovementForm({ goalId = '' }: { goalId?: string }) {
           goalId,
           kind,
           amountMinor,
-          movementDate
+          movementDate: date,
+          ...(linked ? { linkedTransactionId: linked.id } : {})
         })
       );
     } catch {
@@ -124,6 +187,27 @@ export function SavingsMovementForm({ goalId = '' }: { goalId?: string }) {
       setPreviewing(false);
     }
   };
+
+  const select = (item: Transaction) => {
+    setError(undefined);
+    setLinkedId(item.id);
+    setAmount(minorToMajorAmountText(item.amountMinor, item.currencyCode));
+    setMovementDate(linkedDate(item));
+  };
+
+  // Arriving with a transaction (after a quick save): select it and go
+  // straight to the review, so the person only confirms.
+  useEffect(() => {
+    if (!autoPreview.current || !linked || preview || previewing) return;
+    autoPreview.current = false;
+    select(linked);
+    void buildPreview();
+  });
+
+  const money = (minor: number) =>
+    hideBalances && !revealed
+      ? translate('planning.state.hidden')
+      : formatMinorAmount(minor, currencyCode ?? 'SAR', currentLocale());
 
   return (
     <PlanningScreen
@@ -179,6 +263,13 @@ export function SavingsMovementForm({ goalId = '' }: { goalId?: string }) {
                   )}
             </StyledText>
             <StyledText>{savingsDate(movementDate)}</StyledText>
+            {linked ? (
+              <StyledText variant="caption" testID="savings-linked-summary">
+                {translateDynamic('planning.savings.link.summary', {
+                  title: linked.title
+                })}
+              </StyledText>
+            ) : null}
           </SurfaceCard>
           <SavingsInfo />
           <ActionButton
@@ -227,7 +318,10 @@ export function SavingsMovementForm({ goalId = '' }: { goalId?: string }) {
           <SavingsSegments
             value={kind}
             disabled={previewing}
-            onChange={setKind}
+            onChange={(value) => {
+              setKind(value);
+              setLinkedId('');
+            }}
             options={movementKinds.map((value) => ({
               value,
               label: translate(
@@ -235,6 +329,79 @@ export function SavingsMovementForm({ goalId = '' }: { goalId?: string }) {
               )
             }))}
           />
+          <SurfaceCard style={styles.card} testID="savings-link-card">
+            <StyledText variant="subtitle">
+              {translate('planning.savings.link.title')}
+            </StyledText>
+            <StyledText variant="caption">
+              {translate(
+                kind === 'contribution'
+                  ? 'planning.savings.link.hintContribution'
+                  : 'planning.savings.link.hintWithdrawal'
+              )}
+            </StyledText>
+            {recent.isLoading ? (
+              <StyledText>{translate('planning.state.loading')}</StyledText>
+            ) : candidates.length === 0 ? (
+              <StyledText>{translate('planning.savings.link.empty')}</StyledText>
+            ) : (
+              <View accessibilityRole="radiogroup" style={{ gap: 8 }}>
+                {candidates.map((item) => {
+                  const selected = item.id === linkedId;
+                  return (
+                    <Pressable
+                      key={item.id}
+                      testID={`savings-link-${item.id}`}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: selected }}
+                      accessibilityLabel={`${item.title}, ${savingsDate(linkedDate(item))}`}
+                      disabled={previewing}
+                      onPress={() => select(item)}
+                      style={[
+                        styles.row,
+                        {
+                          borderWidth: selected ? 2 : 1,
+                          borderRadius: 14,
+                          padding: 12,
+                          borderColor: selected
+                            ? theme.colors.primary
+                            : theme.colors.borders.default
+                        }
+                      ]}
+                    >
+                      <View style={styles.grow}>
+                        <StyledText numberOfLines={1}>{item.title}</StyledText>
+                        <StyledText variant="caption">
+                          {savingsDate(linkedDate(item))}
+                        </StyledText>
+                      </View>
+                      <StyledText variant="subtitle">
+                        {money(item.amountMinor)}
+                      </StyledText>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            )}
+            {kind === 'contribution' && goal.data.goal.linkedAccountId ? (
+              <ActionButton
+                testID="savings-link-record"
+                label={translate('planning.savings.link.record')}
+                variant="secondary"
+                onPress={() =>
+                  router.push(
+                    quickSaveRoute({
+                      goal: goal.data!.goal,
+                      title: translateDynamic(
+                        'planning.savings.quick.transferTitle',
+                        { goal: goal.data!.goal.title }
+                      )
+                    })
+                  )
+                }
+              />
+            ) : null}
+          </SurfaceCard>
           <SurfaceCard style={styles.card}>
             <FormField
               label={translate('planning.savings.movementAmount')}
@@ -242,12 +409,12 @@ export function SavingsMovementForm({ goalId = '' }: { goalId?: string }) {
               value={amount}
               variant="amount"
               helperText={goal.data.goal.currencyCode}
-              editable={!previewing}
+              editable={!previewing && !linked}
             />
             <TransactionDateField
               label={translate('planning.savings.movementDate')}
               value={Date.parse(`${movementDate}T12:00:00`)}
-              disabled={previewing}
+              disabled={previewing || Boolean(linked)}
               onChange={(timestamp) =>
                 setMovementDate(localDateFromTimestamp(timestamp))
               }

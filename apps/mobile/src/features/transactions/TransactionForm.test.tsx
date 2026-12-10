@@ -3424,3 +3424,42 @@ it('opens filled in from "I bought it" and the prefill wins over a saved draft (
   );
   expect(String(screen.getByLabelText('Amount').props.value)).toMatch(/120|١٢٠/);
 });
+
+it('fills a quick-save transfer into the goal account and returns to the goal with it (T30)', async () => {
+  // A transfer still waiting to sync cannot be linked yet, so use a synced one.
+  const synced = { ...fixtureTransactions[1], syncStatus: 'synced' as const };
+  jest
+    .mocked(coreFinanceService.createTransaction)
+    .mockResolvedValue({ value: synced, affectedScopes: [] });
+  jest.mocked(useLocalSearchParams).mockReturnValue({
+    type: 'transfer',
+    accountId: 'account-bank',
+    goalId: 'goal-1',
+    goalAccountId: 'account-wallet',
+    amount: '100',
+    title: 'Savings: Car'
+  });
+  renderWithQueryData(<AddRoute />, [
+    [coreFinanceKeys.accounts(false), fixtureAccounts],
+    [coreFinanceKeys.categories(false), fixtureCategories]
+  ]);
+  await waitFor(() =>
+    expect(screen.getByLabelText('Description').props.value).toBe('Savings: Car')
+  );
+  fireEvent.press(screen.getByLabelText('Save transaction'));
+  await waitFor(() =>
+    expect(router.replace).toHaveBeenCalledWith({
+      pathname: '/savings/[goalId]/movement',
+      params: { goalId: 'goal-1', transactionId: synced.id }
+    })
+  );
+  expect(coreFinanceService.createTransaction).toHaveBeenCalledWith(
+    expect.objectContaining({
+      type: 'transfer',
+      amountMinor: 10_000,
+      accountId: 'account-bank',
+      destinationAccountId: 'account-wallet'
+    }),
+    expect.anything()
+  );
+});

@@ -1,25 +1,9 @@
 import type { Account } from '@/domain/core-finance';
-import type { LocalDate, SavingsGoal } from '@/domain/financial-planning';
-import type { CoreFinanceService } from '@/services/contracts/core-finance-service';
-import type { FinancialPlanningService } from '@/services/contracts/financial-planning-service';
+import { minorToMajorAmountText } from '@/domain/currencies';
+import type { SavingsGoal } from '@/domain/financial-planning';
 
 /** T30: the quick amounts, in major units of the goal's currency. */
 export const QUICK_SAVE_AMOUNTS = [100, 500] as const;
-
-export interface QuickSaveReceipt {
-  goalId: string;
-  transactionId: string;
-  movementId: string;
-  amountMinor: number;
-}
-
-type Services = {
-  finance: Pick<CoreFinanceService, 'createTransaction' | 'deleteTransaction'>;
-  planning: Pick<
-    FinancialPlanningService,
-    'previewGoalMovement' | 'confirmGoalMovement' | 'reverseGoalMovement'
-  >;
-};
 
 /** Accounts money can leave from: open, same currency, not the goal's own account, not a credit card. */
 export function quickSaveSources(
@@ -38,75 +22,29 @@ export function quickSaveSources(
 }
 
 /**
- * Saves to a goal the same way as a manual deposit: a transfer from the
- * chosen account to the goal's linked account, recorded as a contribution.
- * If the contribution cannot be recorded, the transfer is removed again.
+ * A goal never moves money itself. A quick save opens the ordinary transfer
+ * form, filled in from the chosen account to the goal's account; once the
+ * person saves it there, the form returns to the goal's movement screen with
+ * that transfer selected, and the goal records it as a contribution.
  */
-export async function quickSaveToGoal(
-  input: {
-    goal: Pick<
-      SavingsGoal,
-      'id' | 'title' | 'currencyCode' | 'linkedAccountId'
-    >;
-    sourceAccountId: string;
-    amountMinor: number;
-    title: string;
-    today: LocalDate;
-    now?: number;
-  },
-  services: Services
-): Promise<QuickSaveReceipt> {
-  const { goal, amountMinor } = input;
-  if (!goal.linkedAccountId) throw new Error('goal_not_linked');
-  if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0)
-    throw new Error('invalid_amount');
-  const stamp = input.now ?? Date.now();
-  const transfer = await services.finance.createTransaction(
-    {
-      type: 'transfer',
-      amountMinor,
-      currencyCode: goal.currencyCode,
-      accountId: input.sourceAccountId,
-      destinationAccountId: goal.linkedAccountId,
-      transferPurpose: 'internal',
-      title: input.title,
-      occurredAt: stamp
-    },
-    `quick-save:${goal.id}:${stamp}`
-  );
-  try {
-    const preview = await services.planning.previewGoalMovement({
-      goalId: goal.id,
-      kind: 'contribution',
-      amountMinor,
-      movementDate: input.today,
-      linkedTransactionId: transfer.value.id
-    });
-    const outcome = await services.planning.confirmGoalMovement(
-      preview.previewId,
-      `goal-movement:${goal.id}:${preview.previewId}`
+export function quickSaveRoute(input: {
+  goal: Pick<SavingsGoal, 'id' | 'currencyCode' | 'linkedAccountId'>;
+  sourceAccountId?: string;
+  amountMinor?: number;
+  title: string;
+}) {
+  const { goal } = input;
+  const params: Record<string, string> = {
+    type: 'transfer',
+    goalId: goal.id,
+    goalAccountId: goal.linkedAccountId ?? '',
+    title: input.title
+  };
+  if (input.sourceAccountId) params.accountId = input.sourceAccountId;
+  if (input.amountMinor && input.amountMinor > 0)
+    params.amount = minorToMajorAmountText(
+      input.amountMinor,
+      goal.currencyCode
     );
-    return {
-      goalId: goal.id,
-      transactionId: transfer.value.id,
-      movementId: outcome.value.movement.id,
-      amountMinor
-    };
-  } catch (error) {
-    await services.finance.deleteTransaction(transfer.value.id).catch(() => {});
-    throw error;
-  }
-}
-
-/** Undo puts both back: the goal loses the amount and the account gets it back. */
-export async function undoQuickSave(
-  receipt: QuickSaveReceipt,
-  services: Services,
-  now = Date.now()
-): Promise<void> {
-  await services.planning.reverseGoalMovement(
-    receipt.movementId,
-    `goal-movement-reverse:${receipt.movementId}:${now}`
-  );
-  await services.finance.deleteTransaction(receipt.transactionId);
+  return { pathname: '/(tabs)/add' as const, params };
 }

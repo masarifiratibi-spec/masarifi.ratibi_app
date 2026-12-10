@@ -114,6 +114,8 @@ type TransactionFormProps = {
   initialAmount?: string;
   initialTitle?: string;
   initialCategoryId?: string;
+  /** T30: a transfer into this goal's account; the goal links it once saved. */
+  savingsGoal?: { goalId: string; accountId: string };
 };
 
 type TransactionFormContentProps = TransactionFormProps & {
@@ -177,6 +179,7 @@ function TransactionFormContent({
   initialAmount = '',
   initialTitle = '',
   initialCategoryId = '',
+  savingsGoal,
   refundOriginal = null,
   refundOriginalError = false,
   refundOriginalLoading = false,
@@ -228,8 +231,11 @@ function TransactionFormContent({
   const [categoryId, setCategoryId] = useState(
     transaction?.categoryId ?? initialCategoryId
   );
+  const savingsGoalId = savingsGoal?.goalId ?? '';
+  const savingsAccountId = savingsGoal?.accountId ?? '';
   const prefillPending = useRef(
-    !transaction && Boolean(initialAmount || initialTitle || initialCategoryId)
+    !transaction &&
+      Boolean(initialAmount || initialTitle || initialCategoryId || savingsGoal)
   );
   const [notes, setNotes] = useState(transaction?.notes ?? '');
   const [occurredAt, setOccurredAt] = useState(
@@ -663,6 +669,11 @@ function TransactionFormContent({
             if (initialAmount) setAmount(initialAmount);
             if (initialTitle) setTitle(initialTitle);
             if (initialCategoryId) setCategoryId(initialCategoryId);
+            if (savingsAccountId) {
+              setType('transfer');
+              if (initialAccountId) setAccountId(initialAccountId);
+              setDestination(savingsAccountId);
+            }
           }
           prefillPending.current = false;
           setRestoredDraft({ owner: expectedOwner, id: draftId });
@@ -681,7 +692,7 @@ function TransactionFormContent({
       return () => {
         current = false;
       };
-    }, [initialType, draftId, transaction, owner, draftLoadAttempt, repaymentCardId, purchaseCardId, initialAmount, initialTitle, initialCategoryId])
+    }, [initialType, draftId, transaction, owner, draftLoadAttempt, repaymentCardId, purchaseCardId, initialAmount, initialTitle, initialCategoryId, savingsAccountId, initialAccountId])
   );
 
   useEffect(() => {
@@ -746,6 +757,11 @@ function TransactionFormContent({
       const cardTransactionId = cardReturnTo ? submission.current?.transactionId : undefined;
       const salaryIncomeId = reviewSalaryIncome && type === 'income' && !submission.current?.pendingSync
         ? submission.current?.transactionId : undefined;
+      const savingsTransferId =
+        savingsGoalId && type === 'transfer' &&
+        destinationAccountId === savingsAccountId &&
+        !submission.current?.pendingSync
+          ? submission.current?.transactionId : undefined;
       if (!transaction) {
         await draftWrites.current;
         if (!stillCurrent()) return;
@@ -773,6 +789,11 @@ function TransactionFormContent({
           });
         } else if (cardReturnTo) {
           setDraftCloseTarget(cardReturnTo);
+        } else if (savingsTransferId) {
+          router.replace({
+            pathname: '/savings/[goalId]/movement',
+            params: { goalId: savingsGoalId, transactionId: savingsTransferId }
+          });
         } else {
           router.replace(salaryIncomeId ? `/salary/receipt/${salaryIncomeId}` : '/(tabs)/transactions');
         }
