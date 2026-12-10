@@ -3475,6 +3475,35 @@ it.each<Record<string, string>>([
   );
 });
 
+it.each([undefined, 'original-goal'])('uses the prepared goal for a recovered transfer (%s)', async (savedGoal) => {
+  const input = transactionInputSchema.parse({
+    type: 'transfer', amountMinor: 5000, currencyCode: 'SAR',
+    accountId: 'account-bank', destinationAccountId: 'account-wallet',
+    title: 'Previous transfer', occurredAt: Date.now()
+  });
+  jest.mocked(coreFinanceService.loadDraft).mockResolvedValue({
+    id: MANUAL_TRANSACTION_DRAFT_ID, transactionType: 'transfer', amountText: '50',
+    accountId: input.accountId, destinationAccountId: input.destinationAccountId, categoryId: null,
+    merchant: input.title, notes: null, occurredAt: input.occurredAt, status: 'editing', updatedAt: input.occurredAt,
+    submission: { version: 1, operationId: '90000000-0000-4000-8000-000000000098', input,
+      savingsGoalId: savedGoal, firstAttemptAt: input.occurredAt, phase: 'saved', transactionId: 'previous-transfer' }
+  });
+  jest.mocked(useLocalSearchParams).mockReturnValue({
+    type: 'transfer', accountId: 'account-bank', goalAccountId: 'account-wallet',
+    goalId: 'different-goal', amount: '100', title: 'New goal'
+  });
+  renderWithQueryData(<AddRoute />, [
+    [coreFinanceKeys.accounts(false), fixtureAccounts],
+    [coreFinanceKeys.categories(false), fixtureCategories]
+  ]);
+  await waitFor(() => expect(screen.getByLabelText('Amount').props.value).toBe('50'));
+  fireEvent.press(screen.getByLabelText('Save transaction'));
+  await waitFor(() => expect(router.replace).toHaveBeenCalledWith(savedGoal
+    ? { pathname: '/savings/[goalId]/movement', params: { goalId: savedGoal, transactionId: 'previous-transfer' } }
+    : '/(tabs)/transactions'));
+  expect(coreFinanceService.createTransaction).not.toHaveBeenCalled();
+});
+
 it('fills a quick-save transfer into the goal account and returns to the goal with it (T30)', async () => {
   // A transfer still waiting to sync cannot be linked yet, so use a synced one.
   const synced = { ...fixtureTransactions[1], syncStatus: 'synced' as const };

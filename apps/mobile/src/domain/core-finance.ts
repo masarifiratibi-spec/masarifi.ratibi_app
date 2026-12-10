@@ -405,6 +405,7 @@ export const manualSubmissionSchema = z
     version: z.literal(1),
     operationId: z.string().uuid(),
     input: transactionInputSchema,
+    savingsGoalId: z.string().min(1).max(128).optional(),
     expectedVersion: z.number().int().positive().optional(),
     firstAttemptAt: z.number().int().nonnegative(),
     phase: z.enum(['submitting', 'unknown', 'saved']),

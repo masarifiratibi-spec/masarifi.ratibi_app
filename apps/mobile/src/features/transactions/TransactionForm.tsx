@@ -757,11 +757,11 @@ function TransactionFormContent({
       const cardTransactionId = cardReturnTo ? submission.current?.transactionId : undefined;
       const salaryIncomeId = reviewSalaryIncome && type === 'income' && !submission.current?.pendingSync
         ? submission.current?.transactionId : undefined;
-      const savingsTransferId =
-        savingsGoalId && type === 'transfer' &&
-        destinationAccountId === savingsAccountId &&
-        !submission.current?.pendingSync
-          ? submission.current?.transactionId : undefined;
+      const saved = submission.current;
+      const savingsReview = saved?.savingsGoalId && saved.input.type === 'transfer' &&
+        saved.transactionId && !saved.pendingSync
+        ? { goalId: saved.savingsGoalId, transactionId: saved.transactionId }
+        : null;
       if (!transaction) {
         await draftWrites.current;
         if (!stillCurrent()) return;
@@ -789,10 +789,10 @@ function TransactionFormContent({
           });
         } else if (cardReturnTo) {
           setDraftCloseTarget(cardReturnTo);
-        } else if (savingsTransferId) {
+        } else if (savingsReview) {
           router.replace({
             pathname: '/savings/[goalId]/movement',
-            params: { goalId: savingsGoalId, transactionId: savingsTransferId }
+            params: savingsReview
           });
         } else {
           router.replace(salaryIncomeId ? `/salary/receipt/${salaryIncomeId}` : '/(tabs)/transactions');
@@ -996,6 +996,9 @@ function TransactionFormContent({
           version: 1,
           operationId: randomUUID(),
           input,
+          ...(savingsGoalId && input.type === 'transfer' && input.destinationAccountId === savingsAccountId
+            ? { savingsGoalId }
+            : {}),
           firstAttemptAt: Date.now(),
           phase: 'submitting',
           ...(refundLocked && lockedOriginal
