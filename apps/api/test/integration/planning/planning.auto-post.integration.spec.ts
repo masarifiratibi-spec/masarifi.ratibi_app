@@ -20,7 +20,7 @@ describeLiveDatabase('obligation auto-post live', () => {
     (
       await pool.query<{ id: string; version: string; amount_minor: string; source: string }>(
         `select t.id,t.version::text,t.amount_minor::text,t.source from public.transactions t
-         where t.user_id=$1 and t.deleted_at is null and t.status='confirmed' order by t.created_at`,
+where t.user_id=$1 and t.kind='expense' and t.deleted_at is null and t.status='confirmed' order by t.created_at`,
         [owner],
       )
     ).rows;
@@ -93,12 +93,16 @@ describeLiveDatabase('obligation auto-post live', () => {
 
   it('undo removes it, restores the balance and it is not added again', async () => {
     const [row] = await posted();
-    await planningOwnerQuery(
-      pool,
-      owner,
-      'select private.soft_delete_transaction($1,$2::uuid,$3,$4)',
-      [owner, row?.id, Number(row?.version), 'Undo automatic payment'],
+    const notification = await pool.query<{ id: string }>(
+      `insert into public.notification_events(source_event_id,user_id,type,title,body_safe,data)
+       select id,$2,event_type,'Payment','Payment recorded','{"actions":[{"key":"undo"}]}'::jsonb
+       from private.outbox_events where aggregate_id=$1 and event_type='transaction.created' returning id`,
+      [row?.id, owner],
     );
+    const undo = () => planningOwnerQuery(pool, owner,
+      "select private.mark_notification($1,$2::uuid,1,true,true,'undo')", [owner, notification.rows[0]?.id]);
+    await undo();
+    await expect(undo()).rejects.toThrow('NOTIFICATION_STALE');
     expect(await balance()).toBe('0');
     expect(await item(dueTodayId)).toMatchObject({ paid_minor: '0' });
 
