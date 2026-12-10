@@ -160,6 +160,16 @@ describe('SyncHandlers', () => {
       reason: 'Keep exact reason',
     });
   });
+  it('dispatches a queued transfer with the original operation key and both accounts', async () => {
+    const ledger = { transfer: jest.fn() };
+    const payload = { sourceAccountId: 'from', destinationAccountId: 'to', amountMinor: 100, currency: 'SAR' };
+    await new SyncHandlers({} as never, ledger as never).dispatch(principal, {
+      domain: 'transactions', resourceType: 'transaction', schemaVersion: 1, operation: 'create',
+      resourceId: null, baseVersion: null, operationId: 'original-operation', dependsOn: [], payload: { kind: 'transfer', ...payload }
+    }, 'request');
+    expect(ledger.transfer).toHaveBeenCalledWith({ principal, body: payload, idempotencyKey: 'original-operation', requestId:'request' });
+  });
+
   it('routes supported mutations through existing finance services', async () => {
     const reference = { execute: jest.fn().mockResolvedValue({ id: 'account' }) };
     let revisedInput: unknown;
