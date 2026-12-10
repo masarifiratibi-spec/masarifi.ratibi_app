@@ -315,8 +315,8 @@ describeLiveDatabase('salary cycle forecast through the owner planning summary',
     const ledger = new LedgerRepository(fixturePool);
     for (const [source, expense, spent, alerts] of [
       ['manual', 8000, 8000, 0],
-      ['tracking-import', 100, 8100, 1],
-      ['voice', 500, 8600, 1],
+      ['tracking-import', 1, 8001, 1],
+      ['voice', 599, 8600, 1],
     ] as const) {
       await ledger.mutate({
         operation: 'createTransaction',
