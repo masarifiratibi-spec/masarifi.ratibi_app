@@ -1,5 +1,5 @@
 jest.mock('expo-crypto', () => ({ randomUUID: () => jest.requireActual('node:crypto').randomUUID() }));
-import type { SmsHistoryImportState } from '@/storage/sms-history-import-store';
+import { SmsHistoryImportStore, type SmsHistoryImportState } from '@/storage/sms-history-import-store';
 
 import {
   runSmsHistoryImport,
@@ -112,6 +112,25 @@ describe('undoSmsHistoryImport', () => {
     startedAt: NOW,
     completedAt: NOW + 5000
   };
+
+  it('retains legacy storage and independently undoes an older run after a newer empty run', async () => {
+    const data = new Map([['masarifi.tracking.smsHistory.v1.owner-1', JSON.stringify(finished)]]);
+    const store = new SmsHistoryImportStore({
+      getItem: async key => data.get(key) ?? null,
+      setItem: async (key, value) => { data.set(key, value); },
+      removeItem: async key => { data.delete(key); }
+    });
+    const latest = { ...finished, runId: '130dce39-48ac-4e1e-b569-acdda56e6262', found: 0 };
+    const undo = jest.fn(async () => 3);
+    const dependencies = { store, now: () => NOW, sync: async () => ({ status: 'idle' }), undo };
+    await store.save(latest);
+    await Promise.all([undoSmsHistoryImport('owner-1', finished.runId!, dependencies), store.save(latest)]);
+    expect(undo).toHaveBeenCalledWith('owner-1', finished.runId);
+    expect(await store.load('owner-1')).toEqual(latest);
+    expect((await store.list('owner-1')).map(run => run.status)).toEqual(['done', 'undone']);
+    expect(await undoSmsHistoryImport('owner-1', finished.runId!, dependencies)).toBe(0);
+    expect(await store.list('owner-2')).toEqual([]);
+  });
 
   it('uses the server receipt for this owner and run', async () => {
     const store = memoryStore(finished);

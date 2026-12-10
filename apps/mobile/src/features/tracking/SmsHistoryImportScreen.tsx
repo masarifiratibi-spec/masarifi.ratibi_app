@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -9,7 +9,7 @@ import { AppBar } from '@/design-system/components/navigation/AppNavigation';
 import { SegmentedControl } from '@/design-system/components/navigation/NavigationControls';
 import { leadingTextStyle } from '@/design-system/direction';
 import { spacing } from '@/design-system/tokens';
-import { translate, translateDynamic } from '@/localization/i18n';
+import { currentLocale, translate, translateDynamic } from '@/localization/i18n';
 import { useAppShellStore } from '@/state/app-shell';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
@@ -28,10 +28,10 @@ import { useSmsHistoryProgress, useTrackingStatus } from './useAutomaticTracking
 type Phase =
   | { kind: 'idle' }
   | { kind: 'running'; found: number }
-  | { kind: 'done'; found: number; runId?: string; undoFailed?: boolean }
+  | { kind: 'done'; found: number; runId?: string; scanFailed?: boolean; undoFailed?: boolean }
   | { kind: 'failed' }
   | { kind: 'undoing' }
-  | { kind: 'undone'; removed: number };
+  | { kind: 'undone'; removed?: number };
 
 const monthOptions: SmsHistoryMonths[] = [1, 3, 6];
 
@@ -58,14 +58,21 @@ function SmsHistoryImportForOwner({
   const [months, setMonths] = useState<SmsHistoryMonths>(3);
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
 
-  // Show the last finished run so the user can still undo it after leaving the screen.
+  const [runs, setRuns] = useState<SmsHistoryImportState[]>([]);
+  const interacted = useRef(false);
+  const busy = useRef(false);
+  const selectRun = (item: SmsHistoryImportState) => {
+    if (item.status === 'undone') setPhase({ kind: 'undone' });
+    else if (item.status !== 'running') setPhase({ kind: 'done', found: item.found, runId: item.runId, scanFailed: item.status === 'failed' });
+  };
   useEffect(() => {
     if (!ownerId) return;
     let active = true;
-    void smsHistoryImportStore.load(ownerId).then((last) => {
-      if (active && last && (last.status === 'done' || (last.status === 'failed' && last.found > 0)))
-        setPhase({ kind: 'done', found: last.found, runId: last.runId });
-    });
+    void smsHistoryImportStore.list(ownerId).then(items => {
+      if (!active || interacted.current) return;
+      setRuns(items);
+      if (items[0]) selectRun(items[0]);
+    }).catch(() => { if (active && !interacted.current) setPhase({ kind: 'failed' }); });
     return () => {
       active = false;
     };
@@ -80,31 +87,50 @@ function SmsHistoryImportForOwner({
   const refresh = () => queryClient.invalidateQueries();
 
   const start = async () => {
-    if (!ownerId) return;
+    if (!ownerId || busy.current) return;
+    interacted.current = true;
+    busy.current = true;
     setPhase({ kind: 'running', found: 0 });
     const result: SmsHistoryImportState = await run(
       ownerId,
       months,
       (progress) => setPhase({ kind: 'running', found: progress.found })
     ).catch(() => ({ status: 'failed' }) as SmsHistoryImportState);
+    if (result.ownerId === ownerId) {
+      const stored = await smsHistoryImportStore.list(ownerId).catch(() => []);
+      setRuns([result, ...stored.filter(item => item.runId !== result.runId)]);
+    }
+    busy.current = false;
     setPhase(
-      result.status === 'done' || (result.status === 'failed' && result.found > 0)
-        ? { kind: 'done', found: result.found, runId: result.runId }
+      result.status === 'done' || (result.status === 'failed' && result.runId)
+        ? { kind: 'done', found: result.found, runId: result.runId, scanFailed: result.status === 'failed' }
         : { kind: 'failed' }
     );
     void refresh();
   };
 
   const undoRun = async () => {
-    if (!ownerId || phase.kind !== 'done' || !phase.runId) return;
+    if (!ownerId || phase.kind !== 'done' || !phase.runId || busy.current) return;
+    interacted.current = true;
+    busy.current = true;
     setPhase({ kind: 'undoing' });
     const removed = await undo(ownerId, phase.runId).catch(() => null);
+    busy.current = false;
+    if (removed !== null) setRuns(previous => previous.map(item =>
+      item.runId === phase.runId ? { ...item, status: 'undone' } : item));
     setPhase(
       removed === null ? { ...phase, undoFailed: true } : { kind: 'undone', removed }
     );
     void refresh();
   };
 
+  function runLabel(item: SmsHistoryImportState, index: number) {
+    return translateDynamic('tracking.history.runLabel', {
+      number: runs.length - index, date: new Date(item.startedAt).toLocaleString(currentLocale()), months: item.months
+    });
+  }
+  const selectedIndex = phase.kind === 'done' ? runs.findIndex(item => item.runId === phase.runId) : -1;
+  const selectedRun = runs[selectedIndex];
   const text = leadingTextStyle(direction);
   const secondary = { color: theme.colors.content.secondary };
 
@@ -137,7 +163,7 @@ function SmsHistoryImportForOwner({
           </View>
         ) : null}
 
-        {smsReady && (phase.kind === 'idle' || phase.kind === 'failed') ? (
+        {smsReady && phase.kind !== 'running' && phase.kind !== 'undoing' ? (
           <View style={styles.block}>
             <StyledText variant="subtitle" style={text}>
               {translate('tracking.history.importPeriod')}
@@ -184,7 +210,7 @@ function SmsHistoryImportForOwner({
         {phase.kind === 'done' ? (
           <View style={styles.block}>
             <StyledText variant="subtitle" style={text}>
-              {phase.found
+              {phase.scanFailed ? translate('tracking.history.importFailed') : phase.found
                 ? translateDynamic('tracking.history.importDone', {
                     count: phase.found
                   })
@@ -203,7 +229,8 @@ function SmsHistoryImportForOwner({
             {counts ? <StyledText variant="body">{translateDynamic('tracking.history.importCounts', {
               posted: counts.posted, review: counts.review, pending: Math.max(0, phase.found - counts.processed)
             })}</StyledText> : null}
-            {phase.runId && phase.found ? (
+            {selectedRun ? <StyledText style={text}>{runLabel(selectedRun, selectedIndex)}</StyledText> : null}
+            {phase.runId ? (
               <ActionButton
                 variant="secondary"
                 label={translate('tracking.history.importUndo')}
@@ -222,10 +249,23 @@ function SmsHistoryImportForOwner({
 
         {phase.kind === 'undone' ? (
           <StyledText variant="subtitle" style={text}>
-            {translateDynamic('tracking.history.importUndone', {
-              count: phase.removed
-            })}
+            {phase.removed === undefined ? translate('tracking.history.runUndone') :
+              translateDynamic('tracking.history.importUndone', { count: phase.removed })}
           </StyledText>
+        ) : null}
+        {runs.length && phase.kind !== 'running' && phase.kind !== 'undoing' ? (
+          <View style={styles.block}>
+            <StyledText variant="subtitle" style={text}>{translate('tracking.history.runList')}</StyledText>
+            {runs.map((item, index) => (
+              <ActionButton
+                key={item.runId ?? 'legacy'}
+                variant="secondary"
+                disabled={item.status === 'running'}
+                label={runLabel(item, index)}
+                onPress={() => selectRun(item)}
+              />
+            ))}
+          </View>
         ) : null}
       </ScrollView>
     </View>

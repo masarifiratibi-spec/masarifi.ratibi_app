@@ -38,28 +38,47 @@ const keyFor = (ownerId: string) =>
 export class SmsHistoryImportStore {
   constructor(private readonly storage: StorageLike = AsyncStorage) {}
 
-  async load(ownerId: string): Promise<SmsHistoryImportState | null> {
+  private readonly pending = new Map<string, Promise<void>>();
+
+  async list(ownerId: string): Promise<SmsHistoryImportState[]> {
     const raw = await this.storage.getItem(keyFor(ownerId));
-    if (!raw) return null;
-    try {
-      const parsed = historyImportSchema.safeParse(JSON.parse(raw));
-      return parsed.success && parsed.data.ownerId === ownerId
-        ? parsed.data
-        : null;
-    } catch {
-      return null;
-    }
+    if (!raw) return [];
+    let value: unknown;
+    try { value = JSON.parse(raw); } catch { return []; }
+    // Before the history list, this key held a single run.
+    const entries = Array.isArray(value) ? value : [value];
+    return entries.flatMap(entry => {
+      const parsed = historyImportSchema.safeParse(entry);
+      return parsed.success && parsed.data.ownerId === ownerId ? [parsed.data] : [];
+    });
+  }
+
+  async load(ownerId: string, runId?: string): Promise<SmsHistoryImportState | null> {
+    const runs = await this.list(ownerId);
+    return (runId ? runs.find(run => run.runId === runId) : runs[0]) ?? null;
+  }
+
+  private async change(ownerId: string, action: () => Promise<void>): Promise<void> {
+    const previous = this.pending.get(ownerId) ?? Promise.resolve();
+    const next = previous.catch(() => {}).then(action);
+    this.pending.set(ownerId, next);
+    try { await next; }
+    finally { if (this.pending.get(ownerId) === next) this.pending.delete(ownerId); }
   }
 
   async save(state: SmsHistoryImportState): Promise<void> {
-    await this.storage.setItem(
-      keyFor(state.ownerId),
-      JSON.stringify(historyImportSchema.parse(state))
-    );
+    const next = historyImportSchema.parse(state);
+    await this.change(next.ownerId, async () => {
+      const runs = await this.list(next.ownerId);
+      const index = runs.findIndex(run => run.runId === next.runId);
+      if (index < 0) runs.unshift(next);
+      else if (runs[index]?.status !== 'undone') runs[index] = next;
+      await this.storage.setItem(keyFor(next.ownerId), JSON.stringify(runs));
+    });
   }
 
   async clear(ownerId: string): Promise<void> {
-    await this.storage.removeItem(keyFor(ownerId));
+    await this.change(ownerId, () => this.storage.removeItem(keyFor(ownerId)));
   }
 }
 

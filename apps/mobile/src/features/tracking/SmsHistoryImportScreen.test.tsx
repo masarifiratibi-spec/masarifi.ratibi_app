@@ -1,9 +1,9 @@
 import React from 'react';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
-import { translate, translateDynamic } from '@/localization/i18n';
+import { currentLocale, translate, translateDynamic } from '@/localization/i18n';
 import { useAppShellStore } from '@/state/app-shell';
-import type { SmsHistoryImportState } from '@/storage/sms-history-import-store';
+import { smsHistoryImportStore, type SmsHistoryImportState } from '@/storage/sms-history-import-store';
 import { renderWithProviders } from '@/test-utils/render';
 
 import { SmsHistoryImportScreen } from './SmsHistoryImportScreen';
@@ -47,6 +47,27 @@ it('asks to turn on message tracking before reading old messages', () => {
   expect(
     screen.queryByText(translate('tracking.history.importStart'))
   ).toBeNull();
+});
+
+it('lets the owner choose an older run after an empty scan and start another scan', async () => {
+  mockStatus.data = { smsTrackingEnabled: true, smsPermissionStatus: 'granted' };
+  const empty = { ...done, runId: '021a0996-53a3-4a12-a997-2e5585a14424', startedAt: 10000, found: 0 };
+  await smsHistoryImportStore.save(done);
+  await smsHistoryImportStore.save(empty);
+  const undo = jest.fn(async () => 4);
+  try {
+    renderWithProviders(<SmsHistoryImportScreen undo={undo} />);
+    await screen.findByText(translate('tracking.history.importNothing'));
+    fireEvent.press(screen.getByRole('button', { name: translateDynamic('tracking.history.runLabel', {
+      number: 1, date: new Date(done.startedAt).toLocaleString(currentLocale()), months: done.months
+    }) }));
+    await screen.findByText(translateDynamic('tracking.history.importDone', { count: 4 }));
+    fireEvent.press(screen.getByText(translate('tracking.history.importUndo')));
+    await waitFor(() => expect(undo).toHaveBeenCalledWith(done.ownerId, done.runId));
+    expect(screen.getByText(translate('tracking.history.importStart'))).toBeTruthy();
+  } finally {
+    await smsHistoryImportStore.clear(done.ownerId);
+  }
 });
 
 it('imports the last 3 months by default, then offers undo', async () => {
