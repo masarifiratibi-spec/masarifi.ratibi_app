@@ -217,6 +217,8 @@ const obligationSchema = z
       'credit_card_installment',
       'rent',
       'utility',
+      'domestic_worker_salary',
+      'driver_salary',
       'custom'
     ]),
     scheduleKind: z.enum(['fixed_term', 'open_ended', 'irregular']),

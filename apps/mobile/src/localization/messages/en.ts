@@ -2294,6 +2294,8 @@ const en = {
   'planning.obligation.type.utility': 'Utility',
   'planning.obligation.type.subscription': 'Subscription',
   'planning.obligation.type.debt': 'Debt',
+  'planning.obligation.type.domestic_worker_salary': 'Domestic worker salary',
+  'planning.obligation.type.driver_salary': 'Driver salary',
   'planning.obligation.type.custom': 'Other obligation',
   'planning.obligation.schedule': 'Payment schedule',
   'planning.obligation.schedule.fixed_term': 'Fixed installments',

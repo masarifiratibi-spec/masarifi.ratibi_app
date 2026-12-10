@@ -364,3 +364,28 @@ it('keeps a restored and edited working copy bound to its original version after
     title: 'Concurrent server name', version: refreshed.obligation.version
   });
 });
+
+it.each([
+  ['domestic_worker_salary', 'Domestic worker salary'],
+  ['driver_salary', 'Driver salary']
+] as const)(
+  'sets up %s as a monthly payment with a reminder before pay day (T56)',
+  async (type, label) => {
+    const screen = renderWithProviders(<ObligationForm />);
+    fireEvent.press(await screen.findByRole('button', { name: label }));
+    expect(screen.getByLabelText('Obligation name').props.value).toBe(label);
+    fireEvent.changeText(screen.getByLabelText('Payment amount'), '1500');
+    fireEvent.press(screen.getByRole('button', { name: 'Save obligation' }));
+    await screen.findByText('Saved');
+    const item = (await financialPlanningService.listObligations({})).items.find(
+      (candidate) => candidate.type === type
+    );
+    expect(item).toMatchObject({
+      title: label,
+      scheduleKind: 'open_ended',
+      frequency: 'monthly',
+      installmentAmountMinor: 150000,
+      reminderTiming: 'due.before_2d'
+    });
+  }
+);

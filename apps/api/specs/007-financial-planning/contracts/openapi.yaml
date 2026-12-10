@@ -664,7 +664,7 @@ components:
       properties:
         name: { type: string, minLength: 1, maxLength: 160 }
         direction: { type: string, enum: [payable, receivable] }
-        type: { type: string, enum: [bill, debt, installment, subscription, other, car_installment, personal_loan, buy_now_pay_later, credit_card_installment, rent, utility, custom] }
+        type: { type: string, enum: [bill, debt, installment, subscription, other, car_installment, personal_loan, buy_now_pay_later, credit_card_installment, rent, utility, domestic_worker_salary, driver_salary, custom] }
         scheduleKind: { type: string, enum: [fixed_term, open_ended, irregular] }
         currencyCode: { $ref: '#/components/schemas/CurrencyCode' }
         principalMinor: { $ref: '#/components/schemas/NonnegativeMinor' }
@@ -801,7 +801,7 @@ components:
           properties:
             name: { type: string, minLength: 1, maxLength: 160 }
             direction: { type: string, enum: [payable, receivable] }
-            type: { type: string, enum: [bill, debt, installment, subscription, other, car_installment, personal_loan, buy_now_pay_later, credit_card_installment, rent, utility, custom] }
+            type: { type: string, enum: [bill, debt, installment, subscription, other, car_installment, personal_loan, buy_now_pay_later, credit_card_installment, rent, utility, domestic_worker_salary, driver_salary, custom] }
             scheduleKind: { type: string, enum: [fixed_term, open_ended, irregular] }
             principalMinor: { $ref: '#/components/schemas/NonnegativeMinor' }
             openingPaidMinor: { $ref: '#/components/schemas/NonnegativeMinor' }

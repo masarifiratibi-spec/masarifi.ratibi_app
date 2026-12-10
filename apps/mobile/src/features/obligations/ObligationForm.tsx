@@ -54,6 +54,8 @@ import { SurfaceCard } from '@/design-system/components/SurfaceCard';
 
 const obligationTypes: Obligation['type'][] = [
   'custom',
+  'domestic_worker_salary',
+  'driver_salary',
   'car_installment',
   'personal_loan',
   'rent',
@@ -621,7 +623,26 @@ function ObligationFormContent({
                       accessibilityLabel={translate(
                         `planning.obligation.type.${value}` as MessageKey
                       )}
-                      onPress={() => setType(value)}
+                      onPress={() => {
+                        setType(value);
+                        // T56: a worker's or driver's salary is a monthly payment.
+                        if (
+                          !obligationId &&
+                          (value === 'domestic_worker_salary' ||
+                            value === 'driver_salary')
+                        ) {
+                          setPaymentKind('recurring');
+                          setFrequency('monthly');
+                          if (reminderTiming === null)
+                            setReminderTiming('due.before_2d');
+                          if (!title.trim())
+                            setTitle(
+                              translate(
+                                `planning.obligation.type.${value}` as MessageKey
+                              )
+                            );
+                        }
+                      }}
                       style={[
                         styles.typeChip,
                         {

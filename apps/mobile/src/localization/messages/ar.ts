@@ -2222,6 +2222,8 @@ const ar: MessageCatalog = {
   'planning.obligation.type.utility': 'فاتورة خدمة',
   'planning.obligation.type.subscription': 'اشتراك',
   'planning.obligation.type.debt': 'دين',
+  'planning.obligation.type.domestic_worker_salary': 'راتب عاملة',
+  'planning.obligation.type.driver_salary': 'راتب سائق',
   'planning.obligation.type.custom': 'التزام آخر',
   'planning.obligation.schedule': 'جدول الدفع',
   'planning.obligation.schedule.fixed_term': 'أقساط محددة',

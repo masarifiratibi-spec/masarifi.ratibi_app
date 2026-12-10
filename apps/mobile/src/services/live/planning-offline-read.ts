@@ -107,6 +107,8 @@ const obligation = z.object({
     'utility',
     'subscription',
     'debt',
+    'domestic_worker_salary',
+    'driver_salary',
     'custom'
   ]),
   scheduleKind: z.enum(['fixed_term', 'open_ended', 'irregular']),

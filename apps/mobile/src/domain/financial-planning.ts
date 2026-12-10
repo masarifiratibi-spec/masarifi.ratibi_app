@@ -143,6 +143,8 @@ export interface Obligation extends RecordMetadata {
     | 'utility'
     | 'subscription'
     | 'debt'
+    | 'domestic_worker_salary'
+    | 'driver_salary'
     | 'custom';
   scheduleKind: 'fixed_term' | 'open_ended' | 'irregular';
   frequency?:

@@ -432,6 +432,8 @@ const OBLIGATION_TYPES = [
   'credit_card_installment',
   'rent',
   'utility',
+  'domestic_worker_salary',
+  'driver_salary',
   'custom',
 ] as const;
 const SCHEDULE_KINDS = ['fixed_term', 'open_ended', 'irregular'] as const;
