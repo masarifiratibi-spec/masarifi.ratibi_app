@@ -102,6 +102,8 @@ begin
   from public.obligation_schedule_items i
   join public.obligations o on o.id=i.obligation_id and o.user_id=i.user_id
   join public.profiles p on p.id=o.user_id and p.status='active'
+  -- An archived account is not paid from: the item stays a normal overdue item with its reminder.
+  join public.accounts a on a.id=o.default_account_id and a.user_id=o.user_id and a.status='active'
   where o.auto_post and o.status='active' and o.direction='payable' and o.default_account_id is not null
     and i.status in ('due','partial','overdue') and i.paid_minor<i.amount_minor
     and i.due_at<=clock_timestamp()
@@ -132,7 +134,9 @@ begin
   amount:=item.amount_minor-item.paid_minor;
   if obligation.id is null or not obligation.auto_post or obligation.status<>'active'
     or obligation.direction<>'payable' or obligation.default_account_id is null
-    or item.status not in ('due','partial','overdue') or amount<=0 or item.due_at>clock_timestamp() then
+    or item.status not in ('due','partial','overdue') or amount<=0 or item.due_at>clock_timestamp()
+    or not exists(select 1 from public.accounts a where a.id=obligation.default_account_id
+      and a.user_id=owner_id and a.status='active') then
     return jsonb_build_object('insertedCount',0,'existingCount',1);
   end if;
   request_id:='planning-auto-post';
