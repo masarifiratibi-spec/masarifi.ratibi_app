@@ -10,17 +10,8 @@ import Svg, {
 
 import { StyledText } from '@/components/StyledText';
 import { DesignIcon, type DesignIconName } from '@/design-system/icons';
-import {
-  colorTokens,
-  minTouchTarget,
-  radius,
-  spacing
-} from '@/design-system/tokens';
-import {
-  translate,
-  translateDynamic,
-  type MessageKey
-} from '@/localization/i18n';
+import { colorTokens, minTouchTarget, radius, spacing } from '@/design-system/tokens';
+import { translate, translateDynamic, type MessageKey } from '@/localization/i18n';
 import type { Obligation } from '@/domain/financial-planning';
 import { dayCount } from '@/features/salary/salary-text';
 import { usePreferenceStore } from '@/state/preferences';
@@ -105,13 +96,7 @@ export function ObligationHeroHeader({
           </View>
         ) : null}
       </View>
-      <View
-        style={[
-          styles.heroRow,
-          overview && styles.heroRowOverview,
-          compact && styles.heroRowCompact
-        ]}
-      >
+      <View style={[styles.heroRow, overview && styles.heroRowOverview, compact && styles.heroRowCompact]}>
         <View
           style={[
             styles.heroCopy,
@@ -199,10 +184,7 @@ export function ObligationHeroBackdrop({
       <Defs>
         <LinearGradient id={id} x1="0" x2="1" y1="0" y2="1">
           <Stop offset="0" stopColor={theme.colors.horizon.referenceStart} />
-          <Stop
-            offset="0.58"
-            stopColor={colorTokens.obligationDetail.heroDark}
-          />
+          <Stop offset="0.58" stopColor={colorTokens.obligationDetail.heroDark} />
           <Stop
             offset="1"
             stopColor={
@@ -230,10 +212,7 @@ export function ObligationHeroBackdrop({
   );
 }
 
-export type ObligationTypeVisual = {
-  icon: DesignIconName;
-  paletteIndex: number;
-};
+export type ObligationTypeVisual = { icon: DesignIconName; paletteIndex: number };
 
 export function obligationVisual(
   type: Obligation['type']
@@ -291,8 +270,7 @@ export function ObligationMetricStrip({
 }) {
   const overview = variant === 'overview';
   const { width, fontScale } = useWindowDimensions();
-  const stackMetrics =
-    (width > 0 && width < 350 && fontScale >= 1.2) || fontScale >= 1.5;
+  const stackMetrics = (width > 0 && width < 350 && fontScale >= 1.2) || fontScale >= 1.5;
   return (
     <View
       accessible={Boolean(accessibilityLabel)}
@@ -319,13 +297,7 @@ export function ObligationMetricStrip({
               ]}
             />
           ) : null}
-          <View
-            style={[
-              styles.metric,
-              overview && styles.metricOverview,
-              stackMetrics && { flex: 0, paddingVertical: spacing.xs }
-            ]}
-          >
+          <View style={[styles.metric, overview && styles.metricOverview, stackMetrics && { flex: 0, paddingVertical: spacing.xs }]}>
             {metric.icon ? (
               <DesignIcon
                 name={metric.icon}
