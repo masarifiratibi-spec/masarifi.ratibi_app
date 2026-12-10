@@ -71,8 +71,10 @@ export class SmsHistoryImportStore {
     await this.change(next.ownerId, async () => {
       const runs = await this.list(next.ownerId);
       const index = runs.findIndex(run => run.runId === next.runId);
-      if (index < 0) runs.unshift(next);
-      else if (runs[index]?.status !== 'undone') runs[index] = next;
+      if (index < 0) {
+        if (next.status === 'undone') return;
+        runs.unshift(next);
+      } else if (runs[index]?.status !== 'undone') runs[index] = next;
       await this.storage.setItem(keyFor(next.ownerId), JSON.stringify(runs));
     });
   }

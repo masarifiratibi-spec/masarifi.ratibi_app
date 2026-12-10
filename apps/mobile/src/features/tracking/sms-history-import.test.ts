@@ -130,6 +130,10 @@ describe('undoSmsHistoryImport', () => {
     expect((await store.list('owner-1')).map(run => run.status)).toEqual(['done', 'undone']);
     expect(await undoSmsHistoryImport('owner-1', finished.runId!, dependencies)).toBe(0);
     expect(await store.list('owner-2')).toEqual([]);
+    await undoSmsHistoryImport('owner-1', latest.runId, {
+      ...dependencies, undo: async () => { await store.clear('owner-1'); return 0; }
+    });
+    expect(await store.list('owner-1')).toEqual([]);
   });
 
   it('uses the server receipt for this owner and run', async () => {
