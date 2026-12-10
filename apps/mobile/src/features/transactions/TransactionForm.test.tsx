@@ -3407,7 +3407,10 @@ it('completes a confirmed edit even when the reports refresh fails', async () =>
 });
 
 it('opens filled in from "I bought it" and the prefill wins over a saved draft (T47)', async () => {
-  const restoredDraft = Promise.resolve(requiredDraft());
+  const restoredDraft = Promise.resolve({
+    ...requiredDraft(),
+    transactionType: 'income' as const
+  });
   jest.mocked(coreFinanceService.loadDraft).mockReturnValue(restoredDraft);
   jest
     .mocked(useLocalSearchParams)
@@ -3423,6 +3426,53 @@ it('opens filled in from "I bought it" and the prefill wins over a saved draft (
     expect(screen.getByLabelText('Description').props.value).toBe('Headphones')
   );
   expect(String(screen.getByLabelText('Amount').props.value)).toMatch(/120|١٢٠/);
+  const expense = screen.getByTestId('transaction-edit-type-expense');
+  expect(expense.props.accessibilityState.selected).toBe(true);
+});
+
+it.each<Record<string, string>>([
+  { type: 'expense', amount: '120', title: 'New purchase' },
+  { type: 'transfer', amount: '100', goalId: 'goal-1', goalAccountId: 'account-bank' }
+])('keeps the original submission when opening a $type prefill', async (params) => {
+  const draft = requiredDraft('50', 'Original income');
+  const input = transactionInputSchema.parse({
+    type: 'income',
+    amountMinor: 5000,
+    currencyCode: 'SAR',
+    accountId: draft.accountId,
+    categoryId: 'salary',
+    title: draft.merchant,
+    occurredAt: draft.occurredAt
+  });
+  const operationId = '90000000-0000-4000-8000-000000000098';
+  jest.mocked(coreFinanceService.loadDraft).mockResolvedValue({
+    ...draft,
+    transactionType: 'income',
+    categoryId: 'salary',
+    submission: {
+      version: 1,
+      operationId,
+      input,
+      firstAttemptAt: draft.updatedAt,
+      phase: 'unknown'
+    }
+  });
+  jest.mocked(useLocalSearchParams).mockReturnValue(params);
+  jest.mocked(coreFinanceService.createTransaction).mockResolvedValue({
+    value: fixtureTransactions[0],
+    affectedScopes: []
+  });
+  renderWithQueryData(<AddRoute />, [
+    [coreFinanceKeys.accounts(false), fixtureAccounts],
+    [coreFinanceKeys.categories(false), fixtureCategories]
+  ]);
+  await screen.findByText(translate('coreFinance.manual.uncertain'));
+  expect(screen.getByLabelText('Amount').props.value).toBe('50');
+  expect(screen.getByLabelText('Description').props.value).toBe('Original income');
+  fireEvent.press(screen.getByLabelText('Save transaction'));
+  await waitFor(() =>
+    expect(coreFinanceService.createTransaction).toHaveBeenCalledWith(input, operationId)
+  );
 });
 
 it('fills a quick-save transfer into the goal account and returns to the goal with it (T30)', async () => {

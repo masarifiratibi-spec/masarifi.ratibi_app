@@ -666,11 +666,11 @@ function TransactionFormContent({
           // The prefill wins over a saved draft, but never over a submission
           // being recovered.
           if (prefillPending.current && !draft?.submission) {
+            setType(initialType);
             if (initialAmount) setAmount(initialAmount);
             if (initialTitle) setTitle(initialTitle);
             if (initialCategoryId) setCategoryId(initialCategoryId);
             if (savingsAccountId) {
-              setType('transfer');
               if (initialAccountId) setAccountId(initialAccountId);
               setDestination(savingsAccountId);
             }
