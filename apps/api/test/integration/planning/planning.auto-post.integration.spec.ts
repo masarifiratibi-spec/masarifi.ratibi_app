@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto';
 
+import { OperationsJobRegistry } from '../../../src/operations/job-registry';
+import { OperationsRepository } from '../../../src/operations/operations.repository';
+import { OperationsWorker } from '../../../src/operations/operations.worker';
+import type { PlatformConfigService } from '../../../src/platform/config/platform-config.service';
 import { PlanningRepository } from '../../../src/planning/planning.repository';
 import { PlanningWorker } from '../../../src/planning/planning.worker';
 import { createLivePool, describeLiveDatabase } from '../../live-database';
@@ -85,7 +89,17 @@ describeLiveDatabase('obligation auto-post live', () => {
     expect(await posted()).toHaveLength(0);
     expect(await balance()).toBe('0');
     await pool.query("update public.accounts set status='active',deleted_at=null where id=$1", [accountId]);
-    await worker.runJob('planning.auto-payments.post');
+    const jobKey = 'planning.auto-payments.post';
+    const scheduled = await pool.query(
+      "update private.scheduled_jobs set next_run_at=now() where job_key=$1 and enabled returning schedule", [jobKey],
+    );
+    expect(scheduled.rows).toEqual([{ schedule: { kind: 'interval', everySeconds: 60, timezone: 'UTC' } }]);
+    const registry = new OperationsJobRegistry(
+      { runJob: jest.fn() }, undefined, undefined, undefined, undefined, undefined, worker,
+    );
+    const config = { get: (key: string) => key === 'MASARIFI_OPERATIONS_JOB_KEYS' ? jobKey : undefined };
+    await new OperationsWorker(new OperationsRepository(pool), registry, config as PlatformConfigService).runOnce();
+    expect(await posted()).toHaveLength(1);
     await worker.runJob('planning.auto-payments.post');
 
     const rows = await posted();
