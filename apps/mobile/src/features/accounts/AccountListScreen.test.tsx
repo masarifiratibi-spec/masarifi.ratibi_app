@@ -22,6 +22,9 @@ it('shows account controls before the first read without invented totals or an e
   const view = renderWithProviders(<AccountListScreen />);
   try {
     expect(view.getByTestId('accounts-screen-masthead')).toBeOnTheScreen();
+    expect(view.getByRole('button', {
+      name: translate('appShell.navigation.back')
+    })).toBeEnabled();
     expect(view.getByTestId('accounts-list-search')).toBeEnabled();
     expect(
       view.getByLabelText(translate('coreFinance.accounts.add'))
