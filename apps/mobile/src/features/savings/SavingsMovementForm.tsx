@@ -79,6 +79,9 @@ export function SavingsMovementForm({
   const [error, setError] = useState<string>();
   const [saved, setSaved] = useState(false);
   const [linkedId, setLinkedId] = useState(transactionId);
+  // Once confirmed, the transaction counts as used and leaves the candidates;
+  // keep its title so the result still says what was linked.
+  const [previewLinkTitle, setPreviewLinkTitle] = useState<string>();
   const autoPreview = useRef(Boolean(transactionId));
   const live = financialPlanningService.metadata.kind === 'live';
   const currencyCode = goal.data?.goal.currencyCode ?? null;
@@ -178,6 +181,7 @@ export function SavingsMovementForm({
     }
     setPreviewing(true);
     setError(undefined);
+    setPreviewLinkTitle(linked?.title);
     try {
       setPreview(
         await financialPlanningService.previewGoalMovement({
@@ -270,15 +274,39 @@ export function SavingsMovementForm({
                   )}
             </StyledText>
             <StyledText>{savingsDate(movementDate)}</StyledText>
-            {linked ? (
+            {previewLinkTitle ? (
               <StyledText variant="caption" testID="savings-linked-summary">
                 {translateDynamic('planning.savings.link.summary', {
-                  title: linked.title
+                  title: previewLinkTitle
                 })}
               </StyledText>
             ) : null}
           </SurfaceCard>
           <SavingsInfo />
+          {saved ? (
+            // Recorded once: leave the review instead of offering to edit or confirm again.
+            <View style={{ gap: 8 }} testID="savings-movement-saved">
+              <StyledText variant="subtitle" accessibilityRole="alert">
+                {translate('planning.savings.movementSaved')}
+              </StyledText>
+              {previewLinkTitle ? (
+                <StyledText variant="caption">
+                  {translate('planning.savings.movementSavedDetail')}
+                </StyledText>
+              ) : null}
+              <ActionButton
+                label={translate('planning.savings.backToGoal')}
+                style={styles.button}
+                onPress={() =>
+                  router.replace({
+                    pathname: '/savings/[goalId]',
+                    params: { goalId }
+                  })
+                }
+              />
+            </View>
+          ) : (
+          <>
           <ActionButton
             label={translate('planning.savings.confirmMovement')}
             loading={confirm.isPending}
@@ -311,11 +339,8 @@ export function SavingsMovementForm({
             variant="quiet"
             disabled={confirm.isPending}
           />
-          {saved ? (
-            <StyledText accessibilityRole="alert">
-              {translate('planning.state.saved')}
-            </StyledText>
-          ) : null}
+          </>
+          )}
           {error ? (
             <StyledText accessibilityRole="alert">{error}</StyledText>
           ) : null}

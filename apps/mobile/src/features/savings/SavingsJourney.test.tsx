@@ -58,7 +58,7 @@ it('creates, pauses, and records progress for savings goals', async () => {
   fireEvent.press(movement.getByText('Review movement'));
   expect(await movement.findByText('100.00 SAR')).toBeTruthy();
   fireEvent.press(movement.getByText('Confirm movement'));
-  expect(await movement.findByText('Saved')).toBeTruthy();
+  expect(await movement.findByText('Added to the goal')).toBeTruthy();
   movement.unmount();
 }, 15_000);
 

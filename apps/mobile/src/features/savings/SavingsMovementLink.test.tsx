@@ -1,5 +1,6 @@
 import React from 'react';
 import { fireEvent, waitFor } from '@testing-library/react-native';
+import { router } from 'expo-router';
 
 import type { Transaction } from '@/domain/core-finance';
 import { changeLocale } from '@/localization/i18n';
@@ -80,6 +81,32 @@ describe('linking a transaction to a goal movement', () => {
     expect(
       await screen.findByText('From: Savings: Emergency fund')
     ).toBeTruthy();
+  });
+
+  it('confirms once, then leaves the review for the goal instead of offering to edit', async () => {
+    Object.assign(financialPlanningService.metadata, { kind: 'live' });
+    // Resolve without recording, so the shared mock keeps the transaction for later tests.
+    const confirm = jest.spyOn(financialPlanningService, 'confirmGoalMovement')
+      .mockResolvedValue({ value: {} as never, affectedScopes: [] });
+    const screen = renderWithProviders(<SavingsMovementForm goalId="goal-emergency" />);
+    fireEvent.press(await screen.findByTestId('savings-link-tx-into-goal'));
+    fireEvent.press(screen.getByText('Review movement'));
+    const button = await screen.findByText('Confirm movement');
+    fireEvent.press(button);
+    fireEvent.press(button);
+    expect(await screen.findByText('Added to the goal')).toBeTruthy();
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('From: Savings: Emergency fund')).toBeTruthy();
+    expect(screen.getByText(
+      'It was recorded once in the goal progress. A movement moves no money; the linked transaction did.'
+    )).toBeTruthy();
+    expect(screen.queryByText('Confirm movement')).toBeNull();
+    expect(screen.queryByText('Edit')).toBeNull();
+    fireEvent.press(screen.getByText('Back to the goal'));
+    expect(router.replace).toHaveBeenCalledWith({
+      pathname: '/savings/[goalId]',
+      params: { goalId: 'goal-emergency' }
+    });
   });
 
   it('keeps the selected amount hidden during entry, review, and changing movement kind', async () => {
