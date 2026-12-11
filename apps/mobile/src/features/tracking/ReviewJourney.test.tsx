@@ -217,6 +217,34 @@ describe('ReviewJourney', () => {
     expect(screen.getByLabelText(translate('tracking.review.sourceCurrency.confirm'))).toBeDisabled();
   });
 
+  it('sends the owner to accounts when no account can take the message currency', () => {
+    const item: ReviewItem = {
+      id: 'review-no-account',
+      detectedEventId: 'event-no-account',
+      status: 'pending',
+      reasonCodes: ['source_currency_account_required'],
+      missingFields: ['accountId'],
+      proposedValues: { sourceAmountDecimal: '25', currency: 'KWD', kind: 'expense' },
+      selectedDuplicateResolution: null,
+      selectedObligationId: null,
+      resolutionErrorCode: null,
+      createdAt: 1,
+      resolvedAt: null,
+      updatedAt: 1
+    };
+    renderWithQueryData(<ReviewDetail id={item.id} />, [
+      [automaticTrackingKeys.reviewItem(item.id), item],
+      [coreFinanceKeys.accounts(true), [
+        { ...fixtureAccounts[0], currencyCode: 'SAR', automaticTrackingEnabled: true, status: 'active' }
+      ]],
+      [coreFinanceKeys.categories(true), []]
+    ]);
+    expect(screen.getByText(translate('tracking.review.sourceCurrency.noAccounts'))).toBeOnTheScreen();
+    expect(screen.getByLabelText(translate('tracking.review.sourceCurrency.confirm'))).toBeDisabled();
+    fireEvent.press(screen.getByText(translate('tracking.review.sourceCurrency.openAccounts')));
+    expect(router.push).toHaveBeenCalledWith('/accounts');
+  });
+
   it('lets the owner correct an invalid embedded transaction date', () => {
     const onChange = jest.fn();
     renderWithQueryData(

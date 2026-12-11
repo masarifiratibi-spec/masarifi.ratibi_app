@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
+import { router } from 'expo-router';
 
 import { StyledText } from '@/components/StyledText';
+import { ActionButton } from '@/design-system/components/ActionButton';
 import { PickerField } from '@/design-system/components/forms/PickerField';
 import { SelectionList } from '@/design-system/components/selection/SelectionList';
 import type { Account } from '@/domain/core-finance';
@@ -93,9 +95,17 @@ export function SourceCurrencyReviewFields({
         />
       ) : null}
       {!disabled && noAccounts ? (
-        <StyledText accessibilityRole="alert">
-          {translate('tracking.review.sourceCurrency.noAccounts')}
-        </StyledText>
+        <>
+          <StyledText accessibilityRole="alert">
+            {translate('tracking.review.sourceCurrency.noAccounts')}
+          </StyledText>
+          {/* The review stays open; the owner comes back to it after fixing an account. */}
+          <ActionButton
+            label={translate('tracking.review.sourceCurrency.openAccounts')}
+            variant="secondary"
+            onPress={() => router.push('/accounts')}
+          />
+        </>
       ) : null}
     </View>
   );

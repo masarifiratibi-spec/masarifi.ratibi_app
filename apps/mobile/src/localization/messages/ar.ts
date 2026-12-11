@@ -1640,6 +1640,7 @@ const ar: MessageCatalog = {
   'tracking.review.missing': 'عنصر المراجعة غير متاح',
   'tracking.review.missingFields': 'بيانات تحتاج إلى استكمال',
   'tracking.review.sourceCurrency.noAccounts': 'ما فيه حساب مؤهل لهالعملة. فعّل التتبع التلقائي في حساب بنفس العملة أو أضف حسابًا، ثم ارجع هنا.',
+  'tracking.review.sourceCurrency.openAccounts': 'افتح الحسابات',
   'tracking.review.sourceCurrency.queued': 'استلمنا اختيارك',
   'tracking.review.sourceCurrency.confirmed': 'تم تأكيد اختيار الحساب',
   'tracking.review.sourceCurrency.queuedDetail': 'العملية ما انسجلت لسه. بتظهر في عملياتك بعد المعالجة، وإذا طلعت مكررة أو صار الحساب غير مؤهل بترجع لك هنا.',

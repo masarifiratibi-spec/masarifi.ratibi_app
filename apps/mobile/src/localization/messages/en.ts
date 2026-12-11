@@ -1692,6 +1692,7 @@ const en = {
   'tracking.review.missing': 'Review item is unavailable',
   'tracking.review.missingFields': 'Information to complete',
   'tracking.review.sourceCurrency.noAccounts': 'There are no eligible accounts for this currency. Enable automatic tracking on a matching account or add one, then return here.',
+  'tracking.review.sourceCurrency.openAccounts': 'Open accounts',
   'tracking.review.sourceCurrency.queued': 'We received your choice',
   'tracking.review.sourceCurrency.confirmed': 'Account selection confirmed',
   'tracking.review.sourceCurrency.queuedDetail': 'The transaction is not recorded yet. It appears in your transactions once processed. If it turns out to be a duplicate or the account is no longer eligible, it comes back here.',
