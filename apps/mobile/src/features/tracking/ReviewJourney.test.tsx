@@ -123,7 +123,7 @@ describe('ReviewJourney', () => {
         ]],
         [coreFinanceKeys.categories(true), []]
       ]);
-      const confirm = () => screen.getByLabelText(translate('tracking.action.confirm'));
+      const confirm = () => screen.getByLabelText(translate('tracking.review.sourceCurrency.confirm'));
       const date = formatDateTime(
         Date.parse('2026-12-11T12:34:00Z'), currentLocale(), usePreferenceStore.getState().timeZone
       );
@@ -132,15 +132,30 @@ describe('ReviewJourney', () => {
       expect(screen.queryByText(translate('coreFinance.transaction.category'))).toBeNull();
       expect(screen.queryByText(translate('tracking.review.notDetected'))).toBeNull();
       expect(screen.getByText(translate('tracking.reason.source_currency_required'))).toBeOnTheScreen();
+      expect(screen.getByText(translate('tracking.review.sourceCurrency.why'))).toBeOnTheScreen();
+      expect(screen.getByTestId('source-currency-not-recorded')).toHaveTextContent(
+        translate('tracking.review.sourceCurrency.notRecorded')
+      );
+      expect(screen.getByTestId('source-currency-next-step')).toHaveTextContent(
+        translate('tracking.review.sourceCurrency.chooseCurrencyFirst')
+      );
       expect(confirm()).toBeDisabled();
-      fireEvent.press(screen.getByRole('button', { name: translate('coreFinance.accounts.currency') }));
+      fireEvent.press(screen.getByRole('button', {
+        name: `${translate('coreFinance.accounts.currency')} ${translate('tracking.review.sourceCurrency.chooseCurrency')}`
+      }));
       fireEvent.press(screen.getByRole('button', { name: 'EUR' }));
       expect(confirm()).toBeDisabled();
-      fireEvent.press(screen.getByRole('button', { name: translate('coreFinance.transaction.account') }));
+      expect(screen.getByTestId('source-currency-next-step')).toHaveTextContent(
+        translate('tracking.review.sourceCurrency.chooseAccount')
+      );
+      fireEvent.press(screen.getByRole('button', {
+        name: `${translate('coreFinance.transaction.account')} ${translate('tracking.review.sourceCurrency.chooseAccount')}`
+      }));
       expect(screen.queryByRole('button', { name: 'Closed account' })).toBeNull();
       expect(screen.queryByRole('button', { name: 'Tracking disabled' })).toBeNull();
       expect(screen.queryByRole('button', { name: 'Matching USD account' })).toBeNull();
-      fireEvent.press(screen.getByRole('button', { name: account.name }));
+      fireEvent.press(screen.getByRole('button', { name: new RegExp(account.name) }));
+      expect(screen.queryByTestId('source-currency-next-step')).toBeNull();
       expect(resolve).not.toHaveBeenCalled();
       fireEvent.press(confirm());
       await waitFor(() => expect(resolve).toHaveBeenCalledWith(item.id, {
@@ -153,6 +168,53 @@ describe('ReviewJourney', () => {
     } finally {
       resolve.mockRestore();
     }
+  });
+
+  it('shows a currency read from the message and tells same-name accounts apart', () => {
+    const base = {
+      ...fixtureAccounts[0],
+      name: 'Rajhi',
+      currencyCode: 'SAR',
+      automaticTrackingEnabled: true,
+      status: 'active' as const
+    };
+    const item: ReviewItem = {
+      id: 'review-ambiguous',
+      detectedEventId: 'event-ambiguous',
+      status: 'pending',
+      reasonCodes: ['source_currency_account_ambiguous'],
+      missingFields: ['accountId'],
+      proposedValues: {
+        sourceAmountDecimal: '1500', currency: 'SAR', kind: 'expense', occurredAt: '2026-12-11T12:34:00Z'
+      },
+      selectedDuplicateResolution: null,
+      selectedObligationId: null,
+      resolutionErrorCode: null,
+      createdAt: 1,
+      resolvedAt: null,
+      updatedAt: 1
+    };
+    renderWithQueryData(<ReviewDetail id={item.id} />, [
+      [automaticTrackingKeys.reviewItem(item.id), item],
+      [coreFinanceKeys.accounts(true), [
+        { ...base, id: 'rajhi-bank', type: 'bank' },
+        { ...base, id: 'rajhi-card', type: 'debit_card' }
+      ]],
+      [coreFinanceKeys.categories(true), []]
+    ]);
+    expect(screen.getByText('1,500\u00a0SAR')).toBeOnTheScreen();
+    expect(screen.getByLabelText(
+      `${translate('coreFinance.accounts.currency')} SAR, ${translate('tracking.review.sourceCurrency.fromMessage')}`
+    )).toBeOnTheScreen();
+    expect(screen.queryByRole('button', {
+      name: `${translate('coreFinance.accounts.currency')} ${translate('tracking.review.sourceCurrency.chooseCurrency')}`
+    })).toBeNull();
+    fireEvent.press(screen.getByRole('button', {
+      name: `${translate('coreFinance.transaction.account')} ${translate('tracking.review.sourceCurrency.chooseAccount')}`
+    }));
+    expect(screen.getByText(translate('coreFinance.accountType.bank'))).toBeOnTheScreen();
+    expect(screen.getByText(translate('coreFinance.accountType.debit_card'))).toBeOnTheScreen();
+    expect(screen.getByLabelText(translate('tracking.review.sourceCurrency.confirm'))).toBeDisabled();
   });
 
   it('lets the owner correct an invalid embedded transaction date', () => {

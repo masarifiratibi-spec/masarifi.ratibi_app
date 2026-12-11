@@ -32,11 +32,24 @@ export function SourceCurrencyReviewFields({
   return (
     <View style={{ gap: 8 }}>
       {sourceCurrency ? (
-        <StyledText>{`${translate('coreFinance.accounts.currency')} ${sourceCurrency}`}</StyledText>
+        <View
+          accessible
+          accessibilityLabel={`${translate('coreFinance.accounts.currency')} ${sourceCurrency}, ${translate('tracking.review.sourceCurrency.fromMessage')}`}
+          style={{ gap: 2 }}
+        >
+          <StyledText variant="caption">
+            {translate('coreFinance.accounts.currency')}
+          </StyledText>
+          <StyledText variant="subtitle">{sourceCurrency}</StyledText>
+          <StyledText variant="caption">
+            {translate('tracking.review.sourceCurrency.fromMessage')}
+          </StyledText>
+        </View>
       ) : (
         <PickerField
           label={translate('coreFinance.accounts.currency')}
           value={currency ?? undefined}
+          placeholder={translate('tracking.review.sourceCurrency.chooseCurrency')}
           disabled={disabled || noAccounts}
           onPress={() => setOpen(open === 'currency' ? null : 'currency')}
         />
@@ -55,13 +68,23 @@ export function SourceCurrencyReviewFields({
       <PickerField
         label={translate('coreFinance.transaction.account')}
         value={matching.find((account) => account.id === accountId)?.name}
+        placeholder={translate(
+          currency
+            ? 'tracking.review.sourceCurrency.chooseAccount'
+            : 'tracking.review.sourceCurrency.chooseCurrencyFirst'
+        )}
         disabled={disabled || !matching.length}
         onPress={() => setOpen(open === 'account' ? null : 'account')}
       />
       {!disabled && open === 'account' ? (
         <SelectionList
           direction={direction}
-          items={matching.map(({ id, name }) => ({ id, title: name }))}
+          items={matching.map(({ id, name, type }) => ({
+            id,
+            title: name,
+            // Two accounts can share a name; the type tells them apart.
+            subtitle: translate(`coreFinance.accountType.${type}` as never)
+          }))}
           selectedId={accountId ?? ''}
           onSelect={({ id }) => {
             onAccountChange(id);

@@ -167,7 +167,9 @@ function ReviewDetailContent({ id }: { id: string }) {
             style={{ color: theme.colors.content.inverse }}
             variant="caption"
           >
-            {translate('tracking.review.detail')}
+            {translate(sourceCurrencyReview
+              ? 'tracking.review.sourceCurrency.fromBankMessage'
+              : 'tracking.review.detail')}
           </StyledText>
           <StyledText
             style={{ color: theme.colors.content.inverse }}
@@ -182,14 +184,21 @@ function ReviewDetailContent({ id }: { id: string }) {
       </SurfaceCard>
       <GroupedList label={translate('tracking.review.detail')}>
         <NavigationRow
-          label={translate('tracking.review.missingFields')}
+          label={translate(sourceCurrencyReview
+            ? 'tracking.review.sourceCurrency.why'
+            : 'tracking.review.missingFields')}
           description={trackingReasonSummary(item.reasonCodes)}
         />
         {rows.map((row) => (
           <NavigationRow key={row.label} label={row.label} value={row.value} />
         ))}
       </GroupedList>
-      {item.missingFields.length ? (
+      {sourceCurrencyReview && item.status === 'pending' ? (
+        <StyledText testID="source-currency-not-recorded">
+          {translate('tracking.review.sourceCurrency.notRecorded')}
+        </StyledText>
+      ) : null}
+      {item.missingFields.length && !sourceCurrencyReview ? (
         <StyledText accessibilityRole="alert">
           {translate('tracking.review.missingFields')}:{' '}
           {item.missingFields.map(trackingFieldLabel).join(' · ')}
@@ -217,8 +226,17 @@ function ReviewDetailContent({ id }: { id: string }) {
       ) : (
         <TrackingReviewFields proposed={proposed} edits={edits} onChange={setEdits} />
       )}
+      {sourceCurrencyReview && item.status === 'pending' && !confirmReady && !accountsUnavailable ? (
+        <StyledText variant="caption" testID="source-currency-next-step">
+          {translate(chosenCurrency
+            ? 'tracking.review.sourceCurrency.chooseAccount'
+            : 'tracking.review.sourceCurrency.chooseCurrencyFirst')}
+        </StyledText>
+      ) : null}
       <ActionButton
-        label={translate('tracking.action.confirm')}
+        label={translate(sourceCurrencyReview
+          ? 'tracking.review.sourceCurrency.confirm'
+          : 'tracking.action.confirm')}
         loading={resolving}
         disabled={query.isError || query.isFetching || !confirmReady}
         onPress={() => void resolve('confirm')}
