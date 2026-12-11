@@ -2476,6 +2476,7 @@ const en = {
   'planning.obligation.nextInstallment': 'Next installment',
   'planning.obligation.installmentSchedule': 'Installment schedule',
   'planning.obligation.installmentNumber': 'Installment {{count}}',
+  'planning.obligation.showLess': 'Show less',
   'planning.obligation.showAll': 'Show all',
   'planning.obligation.moreActions': 'More actions',
   'planning.obligation.detail.details': 'Obligation details',

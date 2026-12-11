@@ -2402,6 +2402,7 @@ const ar: MessageCatalog = {
   'planning.obligation.nextInstallment': 'القسط القادم',
   'planning.obligation.installmentSchedule': 'جدول الأقساط',
   'planning.obligation.installmentNumber': 'القسط {{count}}',
+  'planning.obligation.showLess': 'عرض أقل',
   'planning.obligation.showAll': 'عرض الكل',
   'planning.obligation.moreActions': 'إجراءات إضافية',
   'planning.obligation.detail.details': 'تفاصيل الالتزام',

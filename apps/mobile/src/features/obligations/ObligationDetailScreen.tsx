@@ -711,10 +711,11 @@ function ScheduleCard({
             })}
           </StyledText>
         ) : null}
-        {!expanded && schedule.length > 4 ? (
+        {schedule.length > 4 ? (
           <QuietButton
-            label={translate('planning.obligation.showAll')}
-            onPress={() => setExpanded(true)}
+            expanded={expanded}
+            label={translate(expanded ? 'planning.obligation.showLess' : 'planning.obligation.showAll')}
+            onPress={() => setExpanded((value) => !value)}
           />
         ) : null}
       </View>
@@ -890,6 +891,7 @@ function MenuRow({
 }
 
 function QuietButton({
+  expanded,
   label,
   onPress,
   loading,
@@ -899,13 +901,14 @@ function QuietButton({
   onPress: () => void;
   loading?: boolean;
   icon?: DesignIconName;
+  expanded?: boolean;
 }) {
   const theme = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled: loading }}
+      accessibilityState={{ disabled: loading, expanded }}
       disabled={loading}
       onPress={onPress}
       style={[styles.quietButton, loading && { opacity: 0.6 }]}
