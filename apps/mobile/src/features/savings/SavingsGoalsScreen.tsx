@@ -82,6 +82,7 @@ export function SavingsGoalsScreen() {
         title={translate('planning.savings.title')}
         label={translate('planning.savings.totalSaved')}
         amount={totals('currentMinor')}
+        amountIsText={hidden}
         action={{
           icon: 'add',
           label: translate('planning.savings.new'),

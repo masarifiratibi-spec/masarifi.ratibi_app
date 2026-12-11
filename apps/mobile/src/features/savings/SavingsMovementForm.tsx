@@ -239,6 +239,10 @@ export function SavingsMovementForm({
         title={translate('planning.savings.movement')}
         description={goal.data?.goal.title}
         label={translate('planning.savings.savedSoFar')}
+        amountIsText={
+          (hideBalances && !revealed) ||
+          goal.data?.progress.currentMinor.status !== 'available'
+        }
         amount={
           hideBalances && !revealed
             ? translate('planning.state.hidden')

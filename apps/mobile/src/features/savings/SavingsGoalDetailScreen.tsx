@@ -83,6 +83,9 @@ export function SavingsGoalDetailScreen({ goalId = '' }: { goalId?: string }) {
             description={item.title}
             label={translate('planning.savings.savedSoFar')}
             amount={calculated(query.data.progress.currentMinor)}
+            amountIsText={
+              hidden || query.data.progress.currentMinor.status !== 'available'
+            }
             action={{
               icon: 'more',
               label: translate('planning.savings.moreActions'),

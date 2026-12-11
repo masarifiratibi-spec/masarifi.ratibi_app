@@ -21,11 +21,14 @@ export function SavingsHeader({
   amount,
   description,
   action,
+  amountIsText = false,
   children
 }: {
   title: string;
   label?: string;
   amount?: string;
+  /** The amount slot holds words (hidden, unavailable): set them as a title, not a figure. */
+  amountIsText?: boolean;
   description?: string;
   action?: { icon: DesignIconName; label: string; onPress: () => void };
   children?: React.ReactNode;
@@ -62,7 +65,11 @@ export function SavingsHeader({
           onPress={() => router.back()}
           inverse
         />
-        <StyledText variant="headline" style={styles.headerTitle}>
+        <StyledText
+          variant="title"
+          style={styles.headerTitle}
+          numberOfLines={1}
+        >
           {title}
         </StyledText>
         {action ? (
@@ -80,7 +87,11 @@ export function SavingsHeader({
         <StyledText style={savingsStyles.headerCopy}>{label}</StyledText>
       ) : null}
       {amount !== undefined ? (
-        <StyledText variant="amount" style={styles.heroAmount}>
+        <StyledText
+          variant={amountIsText ? 'title' : 'amount'}
+          style={amountIsText ? styles.heroText : styles.heroAmount}
+          testID="savings-header-amount"
+        >
           {amount}
         </StyledText>
       ) : null}
@@ -317,6 +328,7 @@ const styles = StyleSheet.create({
     writingDirection: 'ltr',
     flexShrink: 1
   },
+  heroText: { color: colorTokens.surface.white },
   iconButton: {
     minHeight: minTouchTarget,
     minWidth: minTouchTarget,

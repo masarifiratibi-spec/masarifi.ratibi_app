@@ -94,6 +94,13 @@ it('masks savings progress as well as amounts when balances are hidden', async (
   expect(await screen.findByText('Emergency fund')).toBeTruthy();
   expect(screen.queryByRole('progressbar')).toBeNull();
   expect(screen.queryByText(/\d+%/)).toBeNull();
+  // Hidden words are set as a title, not in the 36pt figure style.
+  expect(screen.getByTestId('savings-header-amount')).toHaveTextContent(
+    'Values are hidden'
+  );
+  expect(screen.getByTestId('savings-header-amount')).not.toHaveStyle({
+    fontSize: 36
+  });
   // History rows: a short neutral mask, read out as hidden, never a signed amount.
   const rows = screen.getAllByTestId(/^savings-movement-amount-/);
   expect(rows.length).toBeGreaterThan(0);
