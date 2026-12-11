@@ -1117,7 +1117,7 @@ const ar: MessageCatalog = {
   'tracking.history.importOpenReview': 'افتح المراجعات ({{count}} من هذا الاستيراد)',
   'tracking.history.importOpenTransactions': 'شوف العمليات',
   'tracking.history.runList': 'سجل الجولات',
-  'tracking.history.runUndone': 'تم التراجع عن الجولة',
+  'tracking.history.runUndone': 'سبق التراجع عن هذه الجولة',
   'tracking.history.runLabel': 'الجولة {{number}}، {{date}}، مدة المسح بالأشهر {{months}}',
   'tracking.history.importUndo': 'تراجع عن الإضافة',
   'tracking.history.importUndoing': 'نشيل العمليات…',

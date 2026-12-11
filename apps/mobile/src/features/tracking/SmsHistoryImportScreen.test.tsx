@@ -38,6 +38,25 @@ beforeEach(() => {
   });
 });
 
+it('identifies an already undone run without requesting another undo', async () => {
+  const undo = jest.fn();
+  const history = jest.spyOn(smsHistoryImportStore, 'list')
+    .mockResolvedValue([{ ...done, status: 'undone' }]);
+  try {
+    renderWithProviders(<SmsHistoryImportScreen undo={undo} />);
+    await screen.findByText(translate('tracking.history.runUndone'));
+    const label = translateDynamic('tracking.history.runLabel', {
+      number: 1, date: new Date(done.startedAt).toLocaleString(currentLocale()), months: done.months
+    });
+    expect(screen.getAllByText(label)).toHaveLength(2);
+    fireEvent.press(screen.getByRole('button', { name: label }));
+    expect(undo).not.toHaveBeenCalled();
+    expect(screen.queryByText(translate('tracking.history.importUndo'))).toBeNull();
+  } finally {
+    history.mockRestore();
+  }
+});
+
 it('asks to turn on message tracking before reading old messages', () => {
   mockStatus.data = {
     smsTrackingEnabled: false,

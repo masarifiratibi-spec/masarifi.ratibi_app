@@ -1166,7 +1166,7 @@ const en = {
   'tracking.history.importOpenReview': 'Open reviews ({{count}} from this import)',
   'tracking.history.importOpenTransactions': 'View transactions',
   'tracking.history.runList': 'Import history',
-  'tracking.history.runUndone': 'Import undone',
+  'tracking.history.runUndone': 'This import was previously undone',
   'tracking.history.runLabel': 'Run {{number}} · {{date}} · Months scanned: {{months}}',
   'tracking.history.importUndo': 'Undo this import',
   'tracking.history.importUndoing': 'Removing transactions…',

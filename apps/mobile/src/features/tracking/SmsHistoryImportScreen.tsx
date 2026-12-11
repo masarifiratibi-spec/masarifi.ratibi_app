@@ -31,7 +31,7 @@ type Phase =
   | { kind: 'done'; found: number; runId?: string; scanFailed?: boolean; undoFailed?: boolean }
   | { kind: 'failed' }
   | { kind: 'undoing' }
-  | { kind: 'undone'; removed?: number };
+  | { kind: 'undone'; runId?: string; removed?: number };
 
 const monthOptions: SmsHistoryMonths[] = [1, 3, 6];
 
@@ -62,7 +62,7 @@ function SmsHistoryImportForOwner({
   const interacted = useRef(false);
   const busy = useRef(false);
   const selectRun = (item: SmsHistoryImportState) => {
-    if (item.status === 'undone') setPhase({ kind: 'undone' });
+    if (item.status === 'undone') setPhase({ kind: 'undone', runId: item.runId });
     else if (item.status !== 'running') setPhase({ kind: 'done', found: item.found, runId: item.runId, scanFailed: item.status === 'failed' });
   };
   useEffect(() => {
@@ -119,7 +119,7 @@ function SmsHistoryImportForOwner({
     if (removed !== null) setRuns(previous => previous.map(item =>
       item.runId === phase.runId ? { ...item, status: 'undone' } : item));
     setPhase(
-      removed === null ? { ...phase, undoFailed: true } : { kind: 'undone', removed }
+      removed === null ? { ...phase, undoFailed: true } : { kind: 'undone', runId: phase.runId, removed }
     );
     void refresh();
   };
@@ -129,7 +129,9 @@ function SmsHistoryImportForOwner({
       number: runs.length - index, date: new Date(item.startedAt).toLocaleString(currentLocale()), months: item.months
     });
   }
-  const selectedIndex = phase.kind === 'done' ? runs.findIndex(item => item.runId === phase.runId) : -1;
+  const selectedIndex = phase.kind === 'done' || phase.kind === 'undone'
+    ? runs.findIndex(item => item.runId === phase.runId)
+    : -1;
   const selectedRun = runs[selectedIndex];
   const text = leadingTextStyle(direction);
   const secondary = { color: theme.colors.content.secondary };
@@ -256,10 +258,13 @@ function SmsHistoryImportForOwner({
         ) : null}
 
         {phase.kind === 'undone' ? (
-          <StyledText variant="subtitle" style={text}>
-            {phase.removed === undefined ? translate('tracking.history.runUndone') :
-              translateDynamic('tracking.history.importUndone', { count: phase.removed })}
-          </StyledText>
+          <View style={styles.block}>
+            <StyledText variant="subtitle" style={text}>
+              {phase.removed === undefined ? translate('tracking.history.runUndone') :
+                translateDynamic('tracking.history.importUndone', { count: phase.removed })}
+            </StyledText>
+            {selectedRun ? <StyledText style={text}>{runLabel(selectedRun, selectedIndex)}</StyledText> : null}
+          </View>
         ) : null}
         {runs.length && phase.kind !== 'running' && phase.kind !== 'undoing' ? (
           <View style={styles.block}>
