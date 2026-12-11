@@ -165,6 +165,9 @@ describe('ReviewJourney', () => {
       // Accepting the choice is not a posting: the result says the money is not recorded yet.
       expect(screen.getByText(translate('tracking.review.sourceCurrency.queuedDetail'))).toBeOnTheScreen();
       expect(screen.queryByText(translate('tracking.review.sourceCurrency.confirmed'))).toBeNull();
+      fireEvent.press(screen.getByText(translate('appShell.navigation.back')));
+      expect(router.back).toHaveBeenCalled();
+      expect(resolve).toHaveBeenCalledTimes(1);
     } finally {
       resolve.mockRestore();
     }

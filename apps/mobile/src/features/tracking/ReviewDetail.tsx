@@ -62,7 +62,7 @@ function ReviewDetailContent({ id }: { id: string }) {
           message={submitted === 'queued'
             ? translate('tracking.review.sourceCurrency.queuedDetail')
             : undefined}
-          actionLabel={translate('tracking.review.sourceCurrency.backToReviews')}
+          actionLabel={translate('appShell.navigation.back')}
           onAction={() => router.back()}
         />
       </View>
