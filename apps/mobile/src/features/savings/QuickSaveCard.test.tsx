@@ -87,7 +87,9 @@ describe('QuickSaveCard (T30)', () => {
     );
     expect(screen.getByText('Amount (AED)')).toBeTruthy();
     // The default account starts selected; the goal's own account is not a source.
-    expect(screen.getByLabelText('salary')).toHaveAccessibilityState({ selected: true });
+    expect(screen.getByLabelText('salary')).toHaveAccessibilityState({
+      selected: true
+    });
     expect(screen.queryByLabelText('savings')).toBeNull();
     const other = screen.getByTestId('quick-save-other');
     expect(other).toHaveAccessibilityState({ expanded: false });
