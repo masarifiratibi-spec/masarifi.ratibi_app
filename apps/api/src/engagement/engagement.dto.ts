@@ -179,6 +179,7 @@ export function validateEngagementCommand(command: EngagementCommand): Engagemen
             ),
           )
         : command.query,
+      command.operation === 'listNotifications',
     );
     if (!command.operation.startsWith('admin') && page.limit > 100)
       throw new Error('ENGAGEMENT_INPUT_INVALID');

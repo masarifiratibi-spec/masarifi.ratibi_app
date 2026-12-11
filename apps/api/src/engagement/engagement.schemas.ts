@@ -52,13 +52,18 @@ export function safeVersion(value: unknown): number {
   return Number(value);
 }
 
-export function safePageQuery(value: unknown): {
+export function safePageQuery(value: unknown, allowNotificationCategory = false): {
   limit: number;
   cursor?: string;
   unread?: boolean;
 } {
   const query = value === undefined ? {} : engagementRecord(value);
-  exactKeys(query, ['limit', 'cursor', 'locale', 'type', 'query', 'status', 'unread']);
+  exactKeys(query, [
+    'limit', 'cursor', 'locale', 'type', 'query', 'status', 'unread',
+    ...(allowNotificationCategory ? ['category'] : []),
+  ]);
+  if (query.category !== undefined && query.category !== 'transaction')
+    throw new Error('ENGAGEMENT_INPUT_INVALID');
   const limit = query.limit === undefined ? 50 : Number(query.limit);
   if (!Number.isInteger(limit) || limit < 1 || limit > 200)
     throw new Error('ENGAGEMENT_INPUT_INVALID');

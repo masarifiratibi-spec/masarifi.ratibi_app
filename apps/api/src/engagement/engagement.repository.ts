@@ -989,13 +989,15 @@ export class EngagementRepository {
              from public.notification_events where user_id=$1 and ${visible} and (expires_at is null or expires_at>clock_timestamp())
              and ($2::timestamptz is null or (created_at,id)<($2::timestamptz,$3::uuid))
              and ($4::text is null or type=$4) and ($5::boolean is null or (read_at is null)=$5)
-             order by created_at desc,id desc limit $6`,
+             and ($6::text is null or ($6::text='transaction' and split_part(type,'.',1) in ('transaction','transfer','balance')))
+             order by created_at desc,id desc limit $7`,
             [
               userId,
               cursor?.at ?? null,
               cursor?.id ?? null,
               query.type ?? null,
               query.unread ?? null,
+              query.category ?? null,
               limit + 1,
             ],
           )

@@ -234,7 +234,7 @@ it('decodes notification enums/actions strictly and uses each action expiry', as
   await expect(service.list({})).rejects.toBeDefined();
 });
 
-it('maps transfer.created to the transaction category and target', async () => {
+it('requests the transaction category before pagination and maps a transfer result', async () => {
   const transferId = id(91);
   const request = jest.fn().mockResolvedValue(
     response({
@@ -255,7 +255,7 @@ it('maps transfer.created to the transaction category and target', async () => {
     request
   });
 
-  await expect(service.list({})).resolves.toMatchObject({
+  await expect(service.list({ category: 'transaction', pageSize: 10, cursor: 'page+a/2' })).resolves.toMatchObject({
     items: [
       {
         category: 'transaction',
@@ -264,6 +264,10 @@ it('maps transfer.created to the transaction category and target', async () => {
       }
     ]
   });
+  expect(request).toHaveBeenCalledWith(
+    'https://api.example.test/api/v1/notifications?limit=10&cursor=page%2Ba%2F2&category=transaction',
+    expect.objectContaining({ method: 'GET' })
+  );
 });
 
 it.each([
@@ -335,7 +339,7 @@ it.each(['onboarding', 'add_transaction'])(
   }
 );
 
-it('traverses every unread notification page before marking all read', async () => {
+it('keeps the transaction filter on every page when marking its notifications read', async () => {
   const request = jest.fn(
     async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
@@ -362,12 +366,17 @@ it('traverses every unread notification page before marking all read', async () 
     request
   });
 
-  await expect(service.markAllRead({}, 'mark-all')).resolves.toMatchObject({
+  await expect(service.markAllRead({ category: 'transaction' }, 'mark-all')).resolves.toMatchObject({
     value: 2
   });
   expect(
     request.mock.calls.filter(([, init]) => init?.method === 'POST')
   ).toHaveLength(2);
+  const pages = request.mock.calls.filter(([, init]) => init?.method !== 'POST');
+  expect(pages).toHaveLength(2);
+  for (const [url] of pages) {
+    expect(new URL(String(url)).searchParams.get('category')).toBe('transaction');
+  }
   expect(
     request.mock.calls.some(([url]) => String(url).includes('cursor=next'))
   ).toBe(true);
