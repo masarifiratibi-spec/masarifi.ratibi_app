@@ -86,6 +86,16 @@ it('shows real progress and keeps completed goals reachable through filters', as
   expect(screen.getByRole('button', { name: 'New savings goal' })).toBeTruthy();
 });
 
+it('says hidden once on a goal card instead of "hidden of hidden"', async () => {
+  usePreferenceStore.setState({ hideBalances: true });
+  const screen = renderWithProviders(<SavingsGoalsScreen />);
+  expect(await screen.findByText('Emergency fund')).toBeTruthy();
+  expect(screen.queryByText(/Values are hidden.*Values are hidden/)).toBeNull();
+  expect(
+    screen.getByRole('button', { name: 'Emergency fund, Values are hidden' })
+  ).toBeTruthy();
+});
+
 it('masks savings progress as well as amounts when balances are hidden', async () => {
   usePreferenceStore.setState({ hideBalances: true });
   const screen = renderWithProviders(

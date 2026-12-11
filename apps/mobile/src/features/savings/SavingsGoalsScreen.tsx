@@ -144,7 +144,11 @@ export function SavingsGoalsScreen() {
               <SurfaceCard key={goal.id} style={styles.card}>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`${goal.title}, ${current}, ${target}`}
+                  accessibilityLabel={
+                    hidden
+                      ? `${goal.title}, ${current}`
+                      : `${goal.title}, ${current}, ${target}`
+                  }
                   onPress={() => router.push(`/savings/${goal.id}`)}
                 >
                   <View style={styles.row}>
@@ -167,11 +171,14 @@ export function SavingsGoalsScreen() {
                     />
                   </View>
                 </Pressable>
+                {/* Hidden: say it once, not "hidden of hidden". */}
                 <StyledText>
-                  {translateDynamic('planning.savings.progressOf', {
-                    current,
-                    target
-                  })}
+                  {hidden
+                    ? current
+                    : translateDynamic('planning.savings.progressOf', {
+                        current,
+                        target
+                      })}
                 </StyledText>
                 <SavingsProgressBar
                   percentage={value(progress?.percentage)}
