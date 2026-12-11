@@ -58,7 +58,11 @@ function ReviewDetailContent({ id }: { id: string }) {
           title={translate(submitted === 'queued'
             ? 'tracking.review.sourceCurrency.queued'
             : 'tracking.review.sourceCurrency.confirmed')}
-          actionLabel={translate('appShell.navigation.back')}
+          // Accepting the choice is not a posting: say when the money appears.
+          message={submitted === 'queued'
+            ? translate('tracking.review.sourceCurrency.queuedDetail')
+            : undefined}
+          actionLabel={translate('tracking.review.sourceCurrency.backToReviews')}
           onAction={() => router.back()}
         />
       </View>

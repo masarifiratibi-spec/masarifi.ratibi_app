@@ -147,6 +147,9 @@ describe('ReviewJourney', () => {
         action: 'confirm', values: { accountId: account.id, currency: 'EUR' }
       }));
       expect(await screen.findByText(translate('tracking.review.sourceCurrency.queued'))).toBeOnTheScreen();
+      // Accepting the choice is not a posting: the result says the money is not recorded yet.
+      expect(screen.getByText(translate('tracking.review.sourceCurrency.queuedDetail'))).toBeOnTheScreen();
+      expect(screen.queryByText(translate('tracking.review.sourceCurrency.confirmed'))).toBeNull();
     } finally {
       resolve.mockRestore();
     }
