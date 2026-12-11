@@ -1365,6 +1365,7 @@ const ar: MessageCatalog = {
   'coreFinance.accountType.cash': 'نقدي',
   'coreFinance.accountType.savings': 'ادخار',
   'coreFinance.accountType.other': 'أخرى',
+  'coreFinance.categories.listTitle': 'الفئات',
   'coreFinance.categories.details': 'تفاصيل التصنيف',
   'coreFinance.categories.search': 'بحث في التصنيفات',
   'coreFinance.categoryPicker.title': 'الفئة',

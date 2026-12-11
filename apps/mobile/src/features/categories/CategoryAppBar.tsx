@@ -8,9 +8,9 @@ export function CategoryAppBar({ detail = false }: { detail?: boolean }) {
   const direction = usePreferenceStore((state) => state.direction);
   return (
     <AppBar
-      variant="page"
+      variant={detail ? 'page' : 'leading'}
       direction={direction}
-      title={translate(detail ? 'coreFinance.categories.details' : 'coreFinance.action.categories')}
+      title={translate(detail ? 'coreFinance.categories.details' : 'coreFinance.categories.listTitle')}
       onBack={() => {
         if (router.canGoBack()) router.back();
         else router.replace(detail ? '/categories' : '/(tabs)/more');

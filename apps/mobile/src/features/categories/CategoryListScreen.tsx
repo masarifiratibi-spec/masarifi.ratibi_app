@@ -13,6 +13,7 @@ import {
   View
 } from 'react-native';
 import { router } from 'expo-router';
+import { CategoryAppBar } from './CategoryAppBar';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { layoutDirectionStyle } from '@/design-system/direction';
@@ -197,16 +198,20 @@ export function CategoryListScreen() {
 
   if (query.isError && isAuthoritativeReadDenial(query.error))
     return (
-      <StateView
-        state="error"
-        title={translate('coreFinance.state.error')}
-        actionLabel={translate('coreFinance.action.retry')}
-        onAction={() => void query.refetch()}
-      />
+      <>
+        <CategoryAppBar />
+        <StateView
+          state="error"
+          title={translate('coreFinance.state.error')}
+          actionLabel={translate('coreFinance.action.retry')}
+          onAction={() => void query.refetch()}
+        />
+      </>
     );
 
   return (
     <>
+      <CategoryAppBar />
       <FlatList
         data={items}
         keyExtractor={(item, index) =>

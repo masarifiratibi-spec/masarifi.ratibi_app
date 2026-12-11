@@ -1416,6 +1416,7 @@ const en = {
   'coreFinance.accountType.cash': 'Cash',
   'coreFinance.accountType.savings': 'Savings',
   'coreFinance.accountType.other': 'Other',
+  'coreFinance.categories.listTitle': 'Categories',
   'coreFinance.categories.details': 'Category details',
   'coreFinance.categories.search': 'Search categories',
   'coreFinance.categoryPicker.title': 'Category',
