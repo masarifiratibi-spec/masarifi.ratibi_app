@@ -2340,6 +2340,8 @@ const en = {
   'planning.budgetAlert.retry': 'Try again',
   'planning.budgetAlert.otherReached': '{{category}} reached {{percent}}%',
   'planning.budgetAlert.show': 'Show',
+  'planning.budgetAlert.collapse': 'Collapse alert details',
+  'planning.budgets.showFewerAlerts': 'Show fewer alerts',
   'planning.budgetAlert.categories': 'Categories',
   'planning.budgetAlert.categoryRow': '{{category}}, {{spent}} of {{limit}}',
   'planning.budgetAlert.percentLabel': '{{percent}}% used',

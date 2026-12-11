@@ -2269,6 +2269,8 @@ const ar: MessageCatalog = {
   'planning.budgetAlert.retry': 'حاول مرة ثانية',
   'planning.budgetAlert.otherReached': '{{category}} وصل {{percent}}٪',
   'planning.budgetAlert.show': 'عرض',
+  'planning.budgetAlert.collapse': 'طي تفاصيل التنبيه',
+  'planning.budgets.showFewerAlerts': 'عرض تنبيهات أقل',
   'planning.budgetAlert.categories': 'التصنيفات',
   'planning.budgetAlert.categoryRow': '{{category}}، {{spent}} من {{limit}}',
   'planning.budgetAlert.percentLabel': '{{percent}}٪ مستخدم',

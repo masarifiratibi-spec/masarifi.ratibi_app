@@ -157,6 +157,13 @@ export function BudgetOverviewScreen({ periodKey, budgetId, alertId }: { periodK
               onPress={() => router.push('/budgets/new')}
             />
           </View>
+          {allAlerts && alerting.length > 3 ? (
+            <ActionButton
+              variant="quiet"
+              label={translate('planning.budgets.showFewerAlerts')}
+              onPress={() => setAllAlerts(false)}
+            />
+          ) : null}
           {shownAlerts.map(({ detail }) => (
             <BudgetCategoryAlerts
               key={detail.budget.id + (alertId ?? '')}

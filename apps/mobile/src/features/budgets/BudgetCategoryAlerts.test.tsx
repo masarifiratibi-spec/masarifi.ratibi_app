@@ -214,4 +214,8 @@ it('starts as one line when several budgets share the screen, then opens the car
   fireEvent.press(summary);
   expect(await view.findByTestId('budget-category-alert')).toBeTruthy();
   expect(view.getByLabelText('Move 300 SAR')).toBeTruthy();
+  fireEvent.press(view.getByLabelText('Collapse alert details'));
+  expect(view.queryByTestId('budget-category-alert')).toBeNull();
+  fireEvent.press(view.getByTestId('budget-category-alert-summary'));
+  expect(view.getByLabelText('Move 300 SAR')).toBeTruthy();
 });
