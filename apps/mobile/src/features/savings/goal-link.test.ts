@@ -1,6 +1,6 @@
 import type { Transaction } from '@/domain/core-finance';
 
-import { linkableTransactions } from './goal-link';
+import { awaitingSyncTransactions, linkableTransactions } from './goal-link';
 
 const tx = (id: string, patch: Partial<Transaction>) =>
   ({
@@ -46,5 +46,12 @@ describe('transactions a goal movement can record', () => {
         .map((t) => t.id)
         .sort()
     ).toEqual(['in-income', 'in-transfer', 'other-income', 'out-transfer']);
+  });
+
+  it('keeps an unsynced transfer out of the choices and reports it as waiting', () => {
+    const offline = [tx('offline-in', { syncStatus: 'pending' }), tx('offline-out', { syncStatus: 'pending', accountId: 'savings', destinationAccountId: 'salary' })];
+    expect(linkableTransactions(goal, 'contribution', offline, new Set())).toEqual([]);
+    expect(awaitingSyncTransactions(goal, 'contribution', offline).map((t) => t.id)).toEqual(['offline-in']);
+    expect(awaitingSyncTransactions(goal, 'withdrawal', offline).map((t) => t.id)).toEqual(['offline-out']);
   });
 });

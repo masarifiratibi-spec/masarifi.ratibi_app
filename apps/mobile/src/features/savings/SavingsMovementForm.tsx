@@ -47,7 +47,11 @@ import {
   savingsDate,
   savingsStyles as styles
 } from './SavingsVisuals';
-import { GOAL_LINK_WINDOW_MS, linkableTransactions } from './goal-link';
+import {
+  GOAL_LINK_WINDOW_MS,
+  awaitingSyncTransactions,
+  linkableTransactions
+} from './goal-link';
 import { quickSaveRoute } from './quick-save';
 
 type MovementKind = Extract<
@@ -114,6 +118,10 @@ export function SavingsMovementForm({
           )
         : [],
     [goal.data, kind, pages, lookup.data, since]
+  );
+  const waitingForSync = useMemo(
+    () => (goal.data ? awaitingSyncTransactions(goal.data.goal, kind, pages).length : 0),
+    [goal.data, kind, pages]
   );
   const linked = candidates.find((item) => item.id === linkedId || (linkedId && item.id === lookup.data?.id));
   const linkedDate = (item: Transaction) =>
@@ -372,10 +380,20 @@ export function SavingsMovementForm({
                   : 'planning.savings.link.hintWithdrawal'
               )}
             </StyledText>
+            {waitingForSync ? (
+              // Not selectable: linking waits for the server copy, so it happens once.
+              <StyledText testID="savings-link-waiting-sync">
+                {translateDynamic('planning.savings.link.waitingSync', {
+                  count: waitingForSync
+                })}
+              </StyledText>
+            ) : null}
             {recent.isLoading ? (
               <StyledText>{translate('planning.state.loading')}</StyledText>
             ) : candidates.length === 0 ? (
-              <StyledText>{translate('planning.savings.link.empty')}</StyledText>
+              waitingForSync ? null : (
+                <StyledText>{translate('planning.savings.link.empty')}</StyledText>
+              )
             ) : (
               <View accessibilityRole="radiogroup" style={{ gap: 8 }}>
                 {candidates.map((item) => {

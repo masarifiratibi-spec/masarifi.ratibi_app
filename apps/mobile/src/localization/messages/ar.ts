@@ -1144,6 +1144,7 @@ const ar: MessageCatalog = {
   'planning.savings.link.hintContribution': 'اختر التحويل أو الدخل اللي دخل حساب الهدف.',
   'planning.savings.link.hintWithdrawal': 'اختر العملية اللي طلعت من حساب الهدف.',
   'planning.savings.link.empty': 'ما فيه عمليات مناسبة في آخر 90 يوم.',
+  'planning.savings.link.waitingSync': 'عندك {{count}} عملية محفوظة على جوالك وما تزامنت لسه. بتظهر هنا تختارها أول ما يرجع النت وتكتمل المزامنة.',
   'planning.savings.link.record': 'سجّل تحويل للهدف',
   'planning.savings.link.required': 'اختر العملية أول.',
   'planning.savings.link.summary': 'من العملية: {{title}}',

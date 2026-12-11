@@ -19,21 +19,49 @@ export function linkableTransactions(
   transactions: readonly Transaction[],
   usedTransactionIds: ReadonlySet<string>
 ): Transaction[] {
-  const account = goal.linkedAccountId;
-  const matches = (id: string | null) => !account || id === account;
   return transactions
     .filter(
       (item) =>
         item.status === 'posted' &&
         item.syncStatus !== 'pending' &&
-        item.currencyCode === goal.currencyCode &&
-        item.amountMinor > 0 &&
         !usedTransactionIds.has(item.id) &&
-        (kind === 'contribution'
-          ? (item.type === 'income' && matches(item.accountId)) ||
-            (item.type === 'transfer' && matches(item.destinationAccountId))
-          : (item.type === 'expense' && matches(item.accountId)) ||
-            (item.type === 'transfer' && matches(item.accountId)))
+        fitsGoalMovement(goal, kind, item)
     )
     .sort((a, b) => b.occurredAt - a.occurredAt);
+}
+
+/**
+ * Transactions saved on this device that would fit the movement but have not
+ * reached the server yet (for example a quick save made offline). They cannot
+ * be linked until they sync; the screen only says that they are on their way.
+ */
+export function awaitingSyncTransactions(
+  goal: Pick<SavingsGoal, 'currencyCode' | 'linkedAccountId'>,
+  kind: LinkKind,
+  transactions: readonly Transaction[]
+): Transaction[] {
+  return transactions.filter(
+    (item) =>
+      item.status === 'posted' &&
+      item.syncStatus === 'pending' &&
+      fitsGoalMovement(goal, kind, item)
+  );
+}
+
+function fitsGoalMovement(
+  goal: Pick<SavingsGoal, 'currencyCode' | 'linkedAccountId'>,
+  kind: LinkKind,
+  item: Transaction
+): boolean {
+  const account = goal.linkedAccountId;
+  const matches = (id: string | null) => !account || id === account;
+  return (
+    item.currencyCode === goal.currencyCode &&
+    item.amountMinor > 0 &&
+    (kind === 'contribution'
+      ? (item.type === 'income' && matches(item.accountId)) ||
+        (item.type === 'transfer' && matches(item.destinationAccountId))
+      : (item.type === 'expense' && matches(item.accountId)) ||
+        (item.type === 'transfer' && matches(item.accountId)))
+  );
 }

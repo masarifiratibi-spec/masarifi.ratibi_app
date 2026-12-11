@@ -128,6 +128,22 @@ describe('linking a transaction to a goal movement', () => {
     expect(screen.getByLabelText('Movement amount').props.value).not.toContain('250');
   });
 
+  it('says an offline transfer is waiting for sync instead of reporting no matches', async () => {
+    usePreferenceStore.setState({ hideBalances: true });
+    Object.assign(financialPlanningService.metadata, { kind: 'live' });
+    jest.mocked(coreFinanceService.listTransactions).mockResolvedValue({
+      items: [{ ...transfer, id: 'offline-transfer', syncStatus: 'pending' }],
+      nextCursor: null
+    } as never);
+    const screen = renderWithProviders(<SavingsMovementForm goalId="goal-emergency" />);
+    expect(await screen.findByTestId('savings-link-waiting-sync')).toHaveTextContent(
+      '1 transaction saved on this phone has not synced yet. It appears here to choose once you are back online and it syncs.'
+    );
+    expect(screen.queryByTestId('savings-link-offline-transfer')).toBeNull();
+    expect(screen.queryByText('No matching transactions in the last 90 days.')).toBeNull();
+    expect(screen.queryByText(/250/)).toBeNull();
+  });
+
   it('can select the ninth match from a later page', async () => {
     jest.mocked(coreFinanceService.listTransactions)
       .mockResolvedValueOnce({ items: [], nextCursor: 'older' })

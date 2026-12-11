@@ -1194,6 +1194,7 @@ const en = {
   'planning.savings.link.hintContribution': 'Choose the transfer or income that went into the goal account.',
   'planning.savings.link.hintWithdrawal': 'Choose the transaction that left the goal account.',
   'planning.savings.link.empty': 'No matching transactions in the last 90 days.',
+  'planning.savings.link.waitingSync': '{{count}} transaction saved on this phone has not synced yet. It appears here to choose once you are back online and it syncs.',
   'planning.savings.link.record': 'Record a transfer to the goal',
   'planning.savings.link.required': 'Choose the transaction first.',
   'planning.savings.link.summary': 'From: {{title}}',
