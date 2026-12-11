@@ -1,4 +1,5 @@
 import { automaticTrackingService } from './automatic-tracking-service';
+import { readNotificationAmountPrivacy } from './live/auth-service';
 import {
   createLiveLedgerService,
   synchronizeLiveCoreFinance
@@ -20,7 +21,6 @@ import type { Transaction } from '@/domain/core-finance';
 
 async function lockScreenDetailsAllowed(ownerId: string): Promise<boolean> {
   try {
-    const { readNotificationAmountPrivacy } = await import('./live/auth-service');
     const privacy = await readNotificationAmountPrivacy(ownerId);
     return privacy.hideBalances === false && privacy.hideAmountsOnLockScreen === false;
   } catch {
