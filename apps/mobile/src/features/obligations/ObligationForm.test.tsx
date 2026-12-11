@@ -390,6 +390,16 @@ it.each([
   }
 );
 
+it('updates an untouched salary label while preserving an explicitly typed name', async () => {
+  const screen = renderWithProviders(<ObligationForm />);
+  fireEvent.press(await screen.findByRole('button', { name: 'Domestic worker salary' }));
+  fireEvent.press(screen.getByRole('button', { name: 'Driver salary' }));
+  expect(screen.getByLabelText('Obligation name').props.value).toBe('Driver salary');
+  fireEvent.changeText(screen.getByLabelText('Obligation name'), 'My driver');
+  fireEvent.press(screen.getByRole('button', { name: 'Domestic worker salary' }));
+  expect(screen.getByLabelText('Obligation name').props.value).toBe('My driver');
+});
+
 it('adds a payable obligation automatically on its due day once an account is chosen (T12)', async () => {
   const { coreFinanceService } = jest.requireMock<
     typeof import('@/services/mocks/core-finance-service')

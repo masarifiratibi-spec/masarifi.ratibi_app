@@ -135,6 +135,7 @@ function ObligationFormContent({
   const [frequency, setFrequency] =
     useState<NonNullable<Obligation['frequency']>>('monthly');
   const [title, setTitle] = useState('');
+  const generatedTitle = useRef<string | null>(null);
   const [provider, setProvider] = useState('');
   const [amount, setAmount] = useState('');
   const [installment, setInstallment] = useState('');
@@ -602,6 +603,7 @@ function ObligationFormContent({
               maxLength={120}
               editable={!disabled}
               onChangeText={(value) => {
+                generatedTitle.current = null;
                 setTitle(value);
                 clearErrors();
               }}
@@ -642,12 +644,13 @@ function ObligationFormContent({
                           setFrequency('monthly');
                           if (reminderTiming === null)
                             setReminderTiming('due.before_2d');
-                          if (!title.trim())
-                            setTitle(
-                              translate(
-                                `planning.obligation.type.${value}` as MessageKey
-                              )
+                          if (!title.trim() || title === generatedTitle.current) {
+                            const preset = translate(
+                              `planning.obligation.type.${value}` as MessageKey
                             );
+                            generatedTitle.current = preset;
+                            setTitle(preset);
+                          }
                         }
                       }}
                       style={[
