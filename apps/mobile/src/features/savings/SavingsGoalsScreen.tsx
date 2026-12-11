@@ -176,7 +176,7 @@ export function SavingsGoalsScreen() {
                   </View>
                 </Pressable>
                 {/* Hidden: say it once, not "hidden of hidden". */}
-                <StyledText>
+                <StyledText accessible={!hidden} importantForAccessibility={hidden ? 'no' : 'auto'}>
                   {hidden
                     ? current
                     : translateDynamic('planning.savings.progressOf', {

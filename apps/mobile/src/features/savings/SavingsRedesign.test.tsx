@@ -92,6 +92,10 @@ it('says hidden once on a goal card instead of "hidden of hidden"', async () => 
   expect(await screen.findByText('Emergency fund')).toBeTruthy();
   expect(screen.queryByText(/Values are hidden.*Values are hidden/)).toBeNull();
   expect(
+    screen.getAllByText('Values are hidden', { includeHiddenElements: true })
+      .some((node) => node.props.accessible === false && node.props.importantForAccessibility === 'no')
+  ).toBe(true);
+  expect(
     screen.getByRole('button', { name: 'Emergency fund, Values are hidden' })
   ).toBeTruthy();
 });
