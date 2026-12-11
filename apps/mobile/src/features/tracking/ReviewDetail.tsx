@@ -226,13 +226,6 @@ function ReviewDetailContent({ id }: { id: string }) {
       ) : (
         <TrackingReviewFields proposed={proposed} edits={edits} onChange={setEdits} />
       )}
-      {sourceCurrencyReview && item.status === 'pending' && !confirmReady && !accountsUnavailable ? (
-        <StyledText variant="caption" testID="source-currency-next-step">
-          {translate(chosenCurrency
-            ? 'tracking.review.sourceCurrency.chooseAccount'
-            : 'tracking.review.sourceCurrency.chooseCurrencyFirst')}
-        </StyledText>
-      ) : null}
       <ActionButton
         label={translate(sourceCurrencyReview
           ? 'tracking.review.sourceCurrency.confirm'

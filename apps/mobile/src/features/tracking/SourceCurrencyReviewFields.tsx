@@ -31,6 +31,13 @@ export function SourceCurrencyReviewFields({
   const currencies = [...new Set(accounts.map((account) => account.currencyCode))].sort();
   const matching = accounts.filter((account) => account.currencyCode === currency);
   const noAccounts = sourceCurrency ? !matching.length : !currencies.length;
+  const selected = matching.find((account) => account.id === accountId);
+  const accountLabel = (account: Account) =>
+    account.lastFour && matching.some((other) =>
+      other.id !== account.id && other.name === account.name && other.type === account.type
+    )
+      ? `${account.name} · •••• ${account.lastFour}`
+      : account.name;
   return (
     <View style={{ gap: 8 }}>
       {sourceCurrency ? (
@@ -69,7 +76,7 @@ export function SourceCurrencyReviewFields({
       ) : null}
       <PickerField
         label={translate('coreFinance.transaction.account')}
-        value={matching.find((account) => account.id === accountId)?.name}
+        value={selected ? accountLabel(selected) : undefined}
         placeholder={translate(
           currency
             ? 'tracking.review.sourceCurrency.chooseAccount'
@@ -81,11 +88,10 @@ export function SourceCurrencyReviewFields({
       {!disabled && open === 'account' ? (
         <SelectionList
           direction={direction}
-          items={matching.map(({ id, name, type }) => ({
-            id,
-            title: name,
-            // Two accounts can share a name; the type tells them apart.
-            subtitle: translate(`coreFinance.accountType.${type}` as never)
+          items={matching.map((account) => ({
+            id: account.id,
+            title: accountLabel(account),
+            subtitle: translate(`coreFinance.accountType.${account.type}` as never)
           }))}
           selectedId={accountId ?? ''}
           onSelect={({ id }) => {
@@ -93,6 +99,13 @@ export function SourceCurrencyReviewFields({
             setOpen(null);
           }}
         />
+      ) : null}
+      {!disabled && !noAccounts && !selected ? (
+        <StyledText variant="caption" testID="source-currency-next-step">
+          {translate(currency
+            ? 'tracking.review.sourceCurrency.chooseAccount'
+            : 'tracking.review.sourceCurrency.chooseCurrencyFirst')}
+        </StyledText>
       ) : null}
       {!disabled && noAccounts ? (
         <>

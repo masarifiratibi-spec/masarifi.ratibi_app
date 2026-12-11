@@ -201,7 +201,8 @@ describe('ReviewJourney', () => {
       [automaticTrackingKeys.reviewItem(item.id), item],
       [coreFinanceKeys.accounts(true), [
         { ...base, id: 'rajhi-bank', type: 'bank' },
-        { ...base, id: 'rajhi-card', type: 'debit_card' }
+        { ...base, id: 'rajhi-card', type: 'debit_card', lastFour: '1234' },
+        { ...base, id: 'rajhi-card-2', type: 'debit_card', lastFour: '4567' }
       ]],
       [coreFinanceKeys.categories(true), []]
     ]);
@@ -216,7 +217,9 @@ describe('ReviewJourney', () => {
       name: `${translate('coreFinance.transaction.account')} ${translate('tracking.review.sourceCurrency.chooseAccount')}`
     }));
     expect(screen.getByText(translate('coreFinance.accountType.bank'))).toBeOnTheScreen();
-    expect(screen.getByText(translate('coreFinance.accountType.debit_card'))).toBeOnTheScreen();
+    expect(screen.getAllByText(translate('coreFinance.accountType.debit_card'))).toHaveLength(2);
+    expect(screen.getByRole('button', { name: /Rajhi.*1234/ })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: /Rajhi.*4567/ })).toBeOnTheScreen();
     expect(screen.getByLabelText(translate('tracking.review.sourceCurrency.confirm'))).toBeDisabled();
   });
 
@@ -243,6 +246,7 @@ describe('ReviewJourney', () => {
       [coreFinanceKeys.categories(true), []]
     ]);
     expect(screen.getByText(translate('tracking.review.sourceCurrency.noAccounts'))).toBeOnTheScreen();
+    expect(screen.queryByTestId('source-currency-next-step')).toBeNull();
     expect(screen.getByLabelText(translate('tracking.review.sourceCurrency.confirm'))).toBeDisabled();
     fireEvent.press(screen.getByText(translate('tracking.review.sourceCurrency.openAccounts')));
     expect(router.push).toHaveBeenCalledWith('/accounts');
