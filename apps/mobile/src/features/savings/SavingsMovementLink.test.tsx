@@ -144,6 +144,16 @@ describe('linking a transaction to a goal movement', () => {
     expect(screen.queryByText(/250/)).toBeNull();
   });
 
+  it('explains what holds when the goal cannot load, as when offline', async () => {
+    jest.spyOn(financialPlanningService, 'getGoal').mockRejectedValue(new Error('offline'));
+    const screen = renderWithProviders(<SavingsMovementForm goalId="goal-emergency" />);
+    expect(await screen.findByText('We could not open the savings movement')).toBeTruthy();
+    expect(screen.getByText(
+      'Confirming a movement needs a connection so it counts once. A transfer you saved offline is kept on this phone; come back once you are online and it syncs.'
+    )).toBeTruthy();
+    expect(screen.queryByText('Confirm movement')).toBeNull();
+  });
+
   it('can select the ninth match from a later page', async () => {
     jest.mocked(coreFinanceService.listTransactions)
       .mockResolvedValueOnce({ items: [], nextCursor: 'older' })

@@ -2077,6 +2077,8 @@ const ar: MessageCatalog = {
   'planning.savings.movementSaved': 'انضافت الحركة للهدف',
   'planning.savings.movementSavedDetail': 'اتسجّلت مرة وحدة في تقدّم الهدف. الحركة ما تنقل فلوس؛ العملية المرتبطة هي اللي نقلتها.',
   'planning.savings.backToGoal': 'ارجع للهدف',
+  'planning.savings.movementUnavailable': 'ما قدرنا نفتح حركة الادخار',
+  'planning.savings.movementUnavailableDetail': 'تأكيد الحركة يحتاج اتصال عشان تنحسب مرة وحدة. إذا حفظت تحويل بدون نت فهو محفوظ على جوالك؛ ارجع هنا بعد ما يرجع النت وتكتمل المزامنة.',
   'planning.savings.movement.contribution': 'مساهمة',
   'planning.savings.movement.withdrawal': 'سحب',
   'planning.savings.movement.reversal': 'عكس',

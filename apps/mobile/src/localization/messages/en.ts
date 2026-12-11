@@ -2144,6 +2144,8 @@ const en = {
   'planning.savings.movementSaved': 'Added to the goal',
   'planning.savings.movementSavedDetail': 'It was recorded once in the goal progress. A movement moves no money; the linked transaction did.',
   'planning.savings.backToGoal': 'Back to the goal',
+  'planning.savings.movementUnavailable': 'We could not open the savings movement',
+  'planning.savings.movementUnavailableDetail': 'Confirming a movement needs a connection so it counts once. A transfer you saved offline is kept on this phone; come back once you are online and it syncs.',
   'planning.savings.movement.contribution': 'Contribution',
   'planning.savings.movement.withdrawal': 'Withdrawal',
   'planning.savings.movement.reversal': 'Reversal',

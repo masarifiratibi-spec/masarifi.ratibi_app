@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
+import { StateView } from '@/design-system/components/feedback/StateView';
 import { FormField } from '@/design-system/components/forms/FormField';
 import { normalizeLocalizedNumber } from '@/domain/localized-number';
 import {
@@ -255,7 +256,15 @@ export function SavingsMovementForm({
       ) : goal.isLoading || (draftEnabled && !draftReady) ? (
         <PlanningState state="loading" />
       ) : goal.isError || !goal.data ? (
-        <PlanningState state="error" onRetry={() => void goal.refetch()} />
+        // Usually no connection. Say what still holds: a movement needs the
+        // server to be recorded once, and a transfer saved offline is kept.
+        <StateView
+          state="error"
+          title={translate('planning.savings.movementUnavailable')}
+          message={translate('planning.savings.movementUnavailableDetail')}
+          actionLabel={translate('planning.action.retry')}
+          onAction={() => void goal.refetch()}
+        />
       ) : preview ? (
         <>
           <SurfaceCard style={styles.card}>
