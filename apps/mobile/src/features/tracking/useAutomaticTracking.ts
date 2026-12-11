@@ -276,9 +276,9 @@ export async function invalidateTrackingScopes(
   client: QueryClient,
   scopes: readonly string[]
 ): Promise<void> {
-  await Promise.all(
-    scopes.map((scope) =>
-      client.invalidateQueries({ queryKey: scopeToKey(scope) })
-    )
-  );
+  const keys = scopes.map(scopeToKey);
+  // Processing can be complete even while the owner still has open reviews.
+  if (scopes.some((scope) => scope === 'tracking.reviews' || scope === 'tracking.duplicates'))
+    keys.push(['tracking', 'sms-history']);
+  await Promise.all(keys.map((queryKey) => client.invalidateQueries({ queryKey })));
 }

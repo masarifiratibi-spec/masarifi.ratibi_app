@@ -18,6 +18,8 @@ import { renderWithQueryData } from '@/test-utils/render';
 import { DuplicateComparison } from './DuplicateComparison';
 import { ReviewDetail } from './ReviewDetail';
 import { ReviewQueue } from './ReviewQueue';
+import { QueryClient } from '@tanstack/react-query';
+import { invalidateTrackingScopes } from './useAutomaticTracking';
 import { TrackingReviewFields } from './TrackingReviewFields';
 
 jest.mock('expo-router', () => ({
@@ -25,6 +27,17 @@ jest.mock('expo-router', () => ({
 }));
 
 describe('ReviewJourney', () => {
+  it.each(['tracking.reviews', 'tracking.duplicates'])(
+    'refreshes completed SMS import counts on %s decisions',
+    async (scope) => {
+      const client = new QueryClient();
+      const key = ['tracking', 'sms-history', 'run', { ownerId: 'owner' }];
+      client.setQueryData(key, { review: 1, processed: 1 });
+      await invalidateTrackingScopes(client, [scope]);
+      expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+      client.clear();
+    }
+  );
   it('requires two distinct accounts and settlement before confirming a card repayment', () => {
     const source = {
       ...fixtureAccounts[0],

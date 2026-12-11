@@ -1163,7 +1163,7 @@ const en = {
   'tracking.history.importDone': 'Found {{count}} movements in your old messages and queued them for processing',
   'tracking.history.importNothing': 'No new transactions in your old messages',
   'tracking.history.importReviewHint': 'Anything unclear is waiting in review.',
-  'tracking.history.importOpenReview': 'Review {{count}} transactions that need you',
+  'tracking.history.importOpenReview': 'Open reviews ({{count}} from this import)',
   'tracking.history.importOpenTransactions': 'View transactions',
   'tracking.history.runList': 'Import history',
   'tracking.history.runUndone': 'Import undone',
