@@ -86,7 +86,7 @@
 - `npx tsc --noEmit -p .` في الموبايل: نجح.
 - `npm run check:frontend-quality`: نجح، وفيه حدود التخطيط المالي.
 - Jest لمجلدات savings وfinancial-planning وtracking وtransactions وlocalization وutils: ٩١ ملف، ٨٤٠/٨٤٠.
-- Jest الكامل للموبايل بالتتابع: كان لسه شغال وقت كتابة التسليم. ٢٠٥ ملف من حوالي ٦٨٠ خلصوا من غير أي فشل. اللوج الكامل في `C:\Users\DELL\AppData\Local\Temp\claude\s\739138269067\scratchpad\full-jest.log`. **أعد تشغيله عندك قبل القبول.**
+- Jest الكامل للموبايل بالتتابع (`npx jest --runInBand`) على `249714af`: ٦٨١ ملف، ٥٩٩٢/٥٩٩٢ نجاح، في حوالي ١٧ دقيقة.
 - API: ما اتلمسش في الجولتين. آخر تشغيل (جولة ١١ ديسمبر): tsc، و`migration:checksums`، و١٦/١٦ unit/contract للتتبّع. الـ٩٨ حالة تكامل ما أعدتهاش.
 
 ## نقط محتاج رأيك فيها
