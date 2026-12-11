@@ -453,6 +453,17 @@ export function SavingsMovementForm({
                 })}
               </View>
             )}
+            {recent.isFetchNextPageError ? (
+              <StyledText accessibilityRole="alert">
+                {translate('planning.savings.link.olderFailed')}
+              </StyledText>
+            ) : recent.hasNextPage && pages.length > 0 ? (
+              <StyledText variant="caption" accessibilityLiveRegion="polite">
+                {translateDynamic('planning.savings.link.checked', {
+                  count: pages.length
+                })}
+              </StyledText>
+            ) : null}
             {recent.hasNextPage ? (
               <ActionButton
                 label={translate('planning.savings.link.more')}

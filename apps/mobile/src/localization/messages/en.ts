@@ -1191,6 +1191,8 @@ const en = {
   'planning.savings.quick.linkAccount': 'Link account',
   'planning.savings.quick.noSource': 'You have no other account in this currency to move money from.',
   'planning.savings.quick.hint': 'We open a filled-in transfer. Once you save it, confirm the movement in the goal so it counts. If you saved it offline, confirm it from “Add savings movement” after sync.',
+  'planning.savings.link.checked': 'Transactions checked so far: {{count}}',
+  'planning.savings.link.olderFailed': 'Could not load older transactions. Tap “Show older transactions” to retry.',
   'planning.savings.link.more': 'Show older transactions',
   'planning.savings.link.title': 'Linked transaction',
   'planning.savings.link.hintContribution': 'Choose the transfer or income that went into the goal account.',

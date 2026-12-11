@@ -1141,6 +1141,8 @@ const ar: MessageCatalog = {
   'planning.savings.quick.linkAccount': 'اربط حساب',
   'planning.savings.quick.noSource': 'ما عندك حساب ثاني بنفس العملة تحوّل منه.',
   'planning.savings.quick.hint': 'نفتح لك تحويل جاهز. بعد ما تحفظه، أكّد الحركة في الهدف عشان تنحسب. لو حفظته بدون نت، أكّدها من «إضافة حركة ادخار» بعد المزامنة.',
+  'planning.savings.link.checked': 'عدد العمليات اللي بحثنا فيها حتى الآن: {{count}}',
+  'planning.savings.link.olderFailed': 'تعذّر تحميل العمليات الأقدم. اضغط «عرض عمليات أقدم» للمحاولة مرة ثانية.',
   'planning.savings.link.more': 'عرض عمليات أقدم',
   'planning.savings.link.title': 'العملية المرتبطة',
   'planning.savings.link.hintContribution': 'اختر التحويل أو الدخل اللي دخل حساب الهدف.',

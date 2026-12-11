@@ -163,6 +163,25 @@ describe('linking a transaction to a goal movement', () => {
     expect(await screen.findByTestId('savings-link-tx-into-goal')).toBeTruthy();
   });
 
+  it('shows progress through unmatched pages and lets a failed page retry', async () => {
+    const other = { ...transfer, destinationAccountId: 'unrelated' };
+    jest.mocked(coreFinanceService.listTransactions)
+      .mockResolvedValueOnce({ items: [other], nextCursor: 'older' })
+      .mockResolvedValueOnce({ items: [{ ...other, id: 'other' }], nextCursor: 'last' })
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue({ items: [{ ...transfer, id: 'match' }], nextCursor: null });
+    const screen = renderWithProviders(<SavingsMovementForm goalId="goal-emergency" />);
+    expect(await screen.findByText('Transactions checked so far: 1')).toBeTruthy();
+    const more = () => fireEvent.press(screen.getByText('Show older transactions'));
+    more();
+    expect(await screen.findByText('Transactions checked so far: 2')).toBeTruthy();
+    more();
+    expect(await screen.findByText(/Could not load older transactions/)).toBeTruthy();
+    more();
+    expect(await screen.findByTestId('savings-link-match')).toBeTruthy();
+    expect(screen.queryByText(/Could not load older transactions/)).toBeNull();
+  });
+
   it('can select the ninth match from a later page', async () => {
     jest.mocked(coreFinanceService.listTransactions)
       .mockResolvedValueOnce({ items: [], nextCursor: 'older' })
