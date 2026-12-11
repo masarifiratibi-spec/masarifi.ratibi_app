@@ -13,8 +13,6 @@ export default function TransactionDetailRoute() {
   }>();
   const direction = usePreferenceStore((state) => state.direction);
   const theme = useTheme();
-  if (origin !== 'card-statement')
-    return <TransactionDetailScreen id={id ?? ''} />;
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.surfaces.page }}>
       <AppBar
@@ -27,7 +25,10 @@ export default function TransactionDetailRoute() {
             : router.replace('/(tabs)/transactions')
         }
       />
-      <TransactionDetailScreen id={id ?? ''} fromCardStatement />
+      <TransactionDetailScreen
+        id={id ?? ''}
+        fromCardStatement={origin === 'card-statement'}
+      />
     </View>
   );
 }
