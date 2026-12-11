@@ -403,6 +403,8 @@ export function SavingsMovementForm({
             ) : null}
             {recent.isLoading ? (
               <StyledText>{translate('planning.state.loading')}</StyledText>
+            ) : recent.isError && !candidates.length && !recent.hasNextPage ? (
+              <PlanningState state="error" onRetry={() => void recent.refetch()} />
             ) : candidates.length === 0 ? (
               waitingForSync ? null : (
                 // Only the newest page is loaded; "none in 90 days" holds once nothing older remains.

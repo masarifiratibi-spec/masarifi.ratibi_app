@@ -154,6 +154,15 @@ describe('linking a transaction to a goal movement', () => {
     expect(screen.queryByText('Confirm movement')).toBeNull();
   });
 
+  it('offers retry instead of reporting no matches when the first read fails', async () => {
+    jest.mocked(coreFinanceService.listTransactions).mockRejectedValueOnce(new Error('offline'));
+    const screen = renderWithProviders(<SavingsMovementForm goalId="goal-emergency" />);
+    const retry = await screen.findByText('Retry');
+    expect(screen.queryByText('No matching transactions in the last 90 days.')).toBeNull();
+    fireEvent.press(retry);
+    expect(await screen.findByTestId('savings-link-tx-into-goal')).toBeTruthy();
+  });
+
   it('can select the ninth match from a later page', async () => {
     jest.mocked(coreFinanceService.listTransactions)
       .mockResolvedValueOnce({ items: [], nextCursor: 'older' })
