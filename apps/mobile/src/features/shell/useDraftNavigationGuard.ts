@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { Alert } from 'react-native';
 import { router } from 'expo-router';
 import { useNavigation, usePreventRemove } from '@react-navigation/native';
@@ -23,6 +23,10 @@ export function useDraftNavigationGuard({
 }) {
   const navigation = useNavigation();
   const saved = useRef(false);
+  // A retained tab may start another draft without mounting a new guard.
+  useEffect(() => {
+    if (!dirty) saved.current = false;
+  }, [dirty]);
   const confirm = useCallback(
     (leave: () => void) => {
       if (!dirty || saved.current) {
