@@ -2,7 +2,6 @@ import { useScreenPerformance } from '@/features/shell/useScreenPerformance';
 import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  PixelRatio,
   Platform,
   Pressable,
   StyleSheet,
@@ -292,7 +291,6 @@ const HomeHeader = React.memo(function HomeHeader({
           />
           <Text
             testID="home-period-label"
-            numberOfLines={PixelRatio.getFontScale() >= 1.5 ? undefined : 1}
             style={[
               styles.periodLabel,
               { color: theme.colors.content.onFinancialHero }
@@ -331,6 +329,7 @@ const styles = StyleSheet.create({
   },
   periodLabel: {
     flexShrink: 1,
+    textAlign: 'center',
     fontSize: 16,
     fontWeight: '700',
     lineHeight: 22

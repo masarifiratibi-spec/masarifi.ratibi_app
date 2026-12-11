@@ -105,7 +105,8 @@ export function formatPeriodLabel(
   });
   if (typeof formatter.formatRange === 'function')
     return formatter.formatRange(period.periodStart, period.periodEnd);
-  return `${formatter.format(period.periodStart)} – ${formatter.format(period.periodEnd)}`;
+  // Hermes may not expose formatRange. Collapse dates in the selected time zone.
+  return formatDaySpan(period.periodStart, period.periodEnd, locale, timeZone);
 }
 
 export function todayPeriod(

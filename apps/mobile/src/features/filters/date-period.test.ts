@@ -164,6 +164,21 @@ it.each([
   }
 );
 
+it('keeps the whole local period readable without Intl range support', () => {
+  const descriptor = Object.getOwnPropertyDescriptor(Intl.DateTimeFormat.prototype, 'formatRange');
+  if (descriptor) Object.defineProperty(Intl.DateTimeFormat.prototype, 'formatRange', { value: undefined });
+  try {
+    const today = todayPeriod(Date.UTC(2026, 11, 11, 22), riyadh);
+    expect(formatPeriodLabel(today, 'ar', riyadh.timeZone)).toBe('12 ديسمبر 2026');
+    const span = thisWeekPeriod(Date.UTC(2026, 11, 12, 6), riyadh);
+    expect(formatPeriodLabel(span, 'ar', riyadh.timeZone)).toBe('7 – 12 ديسمبر 2026');
+    const cross = customPeriod(Date.UTC(2025, 11, 31), Date.UTC(2026, 0, 1));
+    expect(formatPeriodLabel(cross, 'en-GB')).toBe('31 December 2025 – 1 January 2026');
+  } finally {
+    if (descriptor) Object.defineProperty(Intl.DateTimeFormat.prototype, 'formatRange', descriptor);
+  }
+});
+
 it('formats day spans in en and ar', () => {
   expect(
     formatDaySpan(Date.UTC(2026, 7, 22), Date.UTC(2026, 7, 22), 'ar')
