@@ -13,7 +13,7 @@ import {
   Res,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiQuery } from '@nestjs/swagger';
 import type { Response } from 'express';
 
 import { ClerkAuthGuard, type ClerkPrincipalRequest } from '../identity/clerk-auth.guard';
@@ -115,6 +115,14 @@ function register(
         ? 'device' + route.operation.charAt(0).toUpperCase() + route.operation.slice(1)
         : route.operation,
   })(target.prototype, route.operation, descriptor);
+  if (route.operation === 'listNotifications') {
+    ApiQuery({
+      name: 'category',
+      required: false,
+      enum: ['transaction'],
+      description: 'Matches transaction, transfer and balance events before pagination. Intersects with an exact type.',
+    })(target.prototype, route.operation, descriptor);
+  }
   ApiBearerAuth('ClerkBearer')(target.prototype, route.operation, descriptor);
   if (admin) {
     const adminRoute = ENGAGEMENT_ADMIN_ROUTES.find((value) => value.operation === route.operation);
