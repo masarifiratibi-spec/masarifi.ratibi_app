@@ -439,6 +439,13 @@ it('opens the lens search, submits it, and clears it', () => {
   const search = screen.getByPlaceholderText(
     translate('coreFinance.ledger.search')
   );
+  expect(search).toHaveProp('returnKeyType', 'search');
+  fireEvent.changeText(search, 'cof');
+  fireEvent.press(screen.getByTestId('transaction-search-action'));
+  expect(useCoreFinanceViewState.getState().filters.search).toBe('cof');
+  fireEvent.changeText(search, 'coffe');
+  fireEvent.press(screen.getByRole('button', { name: translate('common.search') }));
+  expect(useCoreFinanceViewState.getState().filters.search).toBe('coffe');
   fireEvent.changeText(search, 'coffee');
   fireEvent(search, 'submitEditing');
   expect(useCoreFinanceViewState.getState().filters.search).toBe('coffee');

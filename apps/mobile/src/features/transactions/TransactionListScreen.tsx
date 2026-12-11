@@ -5,6 +5,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { hasReadableSnapshot } from '@/services/read-snapshot';
 import {
   FlatList,
+  Keyboard,
   Modal,
   PixelRatio,
   Pressable,
@@ -130,6 +131,10 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
   const today = useZonedToday(timeZone);
   const now = useMemo(() => localDateTimeInstant(today, timeZone), [today, timeZone]);
   const [searchOpen, setSearchOpen] = useState(Boolean(filters.search));
+  const submitSearch = () => {
+    applyFilters();
+    Keyboard.dismiss();
+  };
   const [quickFiltersOpen, setQuickFiltersOpen] = useState(false);
   const [quickCategoryOpen, setQuickCategoryOpen] = useState(false);
   const [periodOpen, setPeriodOpen] = useState(false);
@@ -334,6 +339,7 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
           icon="search"
           label={translate('coreFinance.ledger.search')}
           onPress={() => {
+            if (searchOpen) return submitSearch();
             beginFilterSession();
             setSearchOpen(true);
           }}
@@ -364,6 +370,7 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
   return (
     <FlatList
       onLayout={onPerformanceLayout}
+      keyboardShouldPersistTaps="handled"
       data={rows}
       keyExtractor={(item) => item.key}
       style={{ backgroundColor: theme.colors.surfaces.page }}
@@ -399,12 +406,19 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
                   }
                 ]}
               >
-                <DesignIcon
-                  name="search"
-                  label={translate('coreFinance.ledger.search')}
-                  color={theme.colors.content.primary}
-                  decorative
-                />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={translate('common.search')}
+                  onPress={submitSearch}
+                  style={styles.iconButton}
+                >
+                  <DesignIcon
+                    name="search"
+                    label={translate('common.search')}
+                    color={theme.colors.content.primary}
+                    decorative
+                  />
+                </Pressable>
                 <TextInput
                   accessibilityLabel={translate('coreFinance.ledger.search')}
                   autoFocus
@@ -420,7 +434,8 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
                   ]}
                   value={draft.search}
                   onChangeText={(search) => editFilters({ search })}
-                  onSubmitEditing={applyFilters}
+                  returnKeyType="search"
+                  onSubmitEditing={submitSearch}
                 />
                 <Pressable
                   accessibilityLabel={translate(
