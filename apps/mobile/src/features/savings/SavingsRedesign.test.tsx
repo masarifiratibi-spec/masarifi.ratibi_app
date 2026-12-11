@@ -224,6 +224,9 @@ it('keeps missing progress unavailable rather than assuming an opening balance o
   ]);
   expect(await screen.findByText('Total saved')).toBeTruthy();
   expect(screen.getAllByText(/Unavailable/).length).toBeGreaterThan(0);
+  const header = screen.getByTestId('savings-header-amount');
+  expect(header).toHaveTextContent(/Unavailable/);
+  expect(header).not.toHaveStyle({ fontSize: 36 });
   expect(screen.queryByRole('progressbar')).toBeNull();
 });
 
