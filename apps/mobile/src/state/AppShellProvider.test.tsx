@@ -11,6 +11,7 @@ import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import * as Crypto from 'expo-crypto';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { clearAppShellStorageOwner } from '@/storage/app-shell-storage';
 
 import {
@@ -941,6 +942,44 @@ describe('AppShellProvider', () => {
       expect(router.replace).toHaveBeenLastCalledWith('/(tabs)/reports');
     } finally {
       digest.mockRestore();
+    }
+  });
+
+  it('lets Expo open a child link received while the previous root is being persisted', async () => {
+    let receive!: (event: { url: string }) => void;
+    let finishWrite!: () => void;
+    let rootKey!: string;
+    const setItem = jest.mocked(AsyncStorage.setItem);
+    const storageWrite = setItem.getMockImplementation()!;
+    setItem.mockImplementation(async (key, value) => {
+      if (value === '/(tabs)/reports') {
+        rootKey = key;
+        await new Promise<void>((resolve) => { finishWrite = resolve; });
+      }
+      await storageWrite(key, value);
+    });
+    jest.spyOn(Linking, 'getInitialURL').mockResolvedValueOnce(null);
+    jest.spyOn(Linking, 'addEventListener').mockImplementation((_type, listener) => {
+      receive = listener;
+      return { remove: jest.fn() } as never;
+    });
+    useAppShellStore.setState({
+      hydrated: true, session: authenticatedSession, profileSetupStatus: 'complete'
+    });
+    usePreferenceStore.setState({ hydrated: true, firstLaunchOnboardingCompleted: true });
+    const view = render(<AppShellProvider><ProtectedContent /></AppShellProvider>);
+    try {
+      await act(async () => receive({ url: 'masarifi-testing://reports' }));
+      expect(finishWrite).toBeDefined();
+      await act(async () => receive({ url: 'masarifi-testing:///reports/top-expenses' }));
+      await act(async () => finishWrite());
+      expect(router.replace).not.toHaveBeenCalled();
+      expect(useAppShellStore.getState().pendingDestination).toBeNull();
+      expect(await AsyncStorage.getItem(rootKey)).toBeNull();
+    } finally {
+      finishWrite?.();
+      view.unmount();
+      setItem.mockImplementation(storageWrite);
     }
   });
 

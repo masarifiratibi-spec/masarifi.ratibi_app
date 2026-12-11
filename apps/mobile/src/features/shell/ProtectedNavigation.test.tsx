@@ -2,7 +2,7 @@ import { installBenchmarkEnvironment } from '@/test-utils/benchmark-runtime';
 import React from 'react';
 import { act, render, waitFor } from '@testing-library/react-native';
 
-import { resolveDeepLinkEntry } from './deep-link-controller';
+import { parseDeepLinkDestination, resolveDeepLinkEntry } from './deep-link-controller';
 import {
   androidOnboarding,
   authenticatedSession,
@@ -379,6 +379,19 @@ describe('protected navigation', () => {
     );
     expect(resolveDeepLinkEntry('not a url', base)).toBe('/(tabs)/home');
   });
+
+  it.each(['masarifi-testing://', 'masarifi-testing:///'])(
+    'retains only exact shell roots from %s',
+    (prefix) => {
+      expect(parseDeepLinkDestination(prefix + 'reports')).toBe('/(tabs)/reports');
+      expect(parseDeepLinkDestination(prefix + 'accounts')).toBe('/accounts');
+      expect(parseDeepLinkDestination(prefix + 'tracking')).toBe('/tracking');
+      for (const path of ['reports/top-expenses', 'accounts/new', 'tracking/keywords',
+        'reports?filter=private', 'reports#private', 'unknown']) {
+        expect(parseDeepLinkDestination(prefix + path)).toBeNull();
+      }
+    }
+  );
 
   it('registers notification categories once, handles cold and live responses, and cleans up', async () => {
     let live:

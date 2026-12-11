@@ -9,7 +9,7 @@ import {
 } from '@/storage/database';
 import { translate } from '@/localization/i18n';
 
-import { parseDeepLinkDestination } from '@/features/shell/deep-link-controller';
+import { classifyShellLink } from '@/features/shell/deep-link-controller';
 import { resolveEntryRoute } from '@/features/shell/resolve-entry-route';
 import { useAppShellStore } from '@/state/app-shell';
 import { useTrackingAdmission } from '@/state/tracking-admission';
@@ -237,7 +237,7 @@ export function AppShellProvider({
   const restoredCompletion = useLiveShellRestoration(localHydration);
   const registeredPushSession = useRef<string | null>(null);
   const pushRegistrationFlight = useRef<{ sessionKey: string } | null>(null);
-  const initialLink = useRef<string | null>(null);
+  const retainedDestination = useRef<string | null>(null);
   const linkRevision = useRef(0);
   const linksMounted = useRef(false);
   const session = useAppShellStore((state) => state.session);
@@ -313,10 +313,7 @@ export function AppShellProvider({
   ]);
 
   const retainSafeDestination = useCallback(
-    async (url: string | null, expectedRevision: number) => {
-      if (!url) return;
-      const destination = parseDeepLinkDestination(url);
-      if (!destination) return;
+    async (destination: string, expectedRevision: number) => {
       const owner = useAppShellStore.getState().session?.userId;
       const isCurrent = () =>
         linksMounted.current &&
@@ -338,7 +335,7 @@ export function AppShellProvider({
       });
       // Hydration owns the entry route. Do not race its mounted loading gate.
       if (route !== '/index') router.replace(route);
-      if (route === destination) initialLink.current = null;
+      if (route === destination) retainedDestination.current = null;
     },
     [setPendingDestination]
   );
@@ -347,30 +344,48 @@ export function AppShellProvider({
     linksMounted.current = true;
     const revision = linkRevision;
     const expected = revision.current;
+    const receive = (url: string) => {
+      const link = classifyShellLink(url);
+      if (!link) return;
+      const previous = retainedDestination.current;
+      const current = ++revision.current;
+      retainedDestination.current = link.destination;
+      if (link.destination) {
+        void retainSafeDestination(link.destination, current).catch(() => undefined);
+      } else if (previous) {
+        const owner = useAppShellStore.getState().session?.userId;
+        // Expo owns this child route. Discard only the superseded root, even if its write is pending.
+        void setPendingDestination(null, () => {
+          const state = useAppShellStore.getState();
+          return (
+            linksMounted.current &&
+            current === revision.current &&
+            owner === state.session?.userId &&
+            (!state.pendingDestination || state.pendingDestination === previous)
+          );
+        }).catch(() => undefined);
+      }
+    };
     void Linking.getInitialURL()
       .then((url) => {
         if (!linksMounted.current || expected !== revision.current) return;
-        initialLink.current = url && parseDeepLinkDestination(url) ? url : null;
-        return retainSafeDestination(initialLink.current, expected);
+        if (url) receive(url);
       })
       .catch(() => undefined);
     const linkSubscription = Linking.addEventListener('url', ({ url }) => {
-      if (!parseDeepLinkDestination(url)) return;
-      initialLink.current = url;
-      const expected = ++revision.current;
-      void retainSafeDestination(url, expected).catch(() => undefined);
+      receive(url);
     });
     return () => {
       linksMounted.current = false;
       revision.current++;
       linkSubscription?.remove?.();
     };
-  }, [retainSafeDestination]);
+  }, [retainSafeDestination, setPendingDestination]);
 
   useEffect(() => {
-    if (hydrated && initialLink.current)
+    if (hydrated && retainedDestination.current)
       void retainSafeDestination(
-        initialLink.current,
+        retainedDestination.current,
         linkRevision.current
       ).catch(() => undefined);
   }, [
