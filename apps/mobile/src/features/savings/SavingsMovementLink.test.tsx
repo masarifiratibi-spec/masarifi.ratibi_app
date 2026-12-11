@@ -137,7 +137,7 @@ describe('linking a transaction to a goal movement', () => {
     } as never);
     const screen = renderWithProviders(<SavingsMovementForm goalId="goal-emergency" />);
     expect(await screen.findByTestId('savings-link-waiting-sync')).toHaveTextContent(
-      '1 transaction saved on this phone has not synced yet. It appears here to choose once you are back online and it syncs.'
+      'Saved on this phone and waiting to sync: 1. You can select each transaction after it syncs.'
     );
     expect(screen.queryByTestId('savings-link-offline-transfer')).toBeNull();
     expect(screen.queryByText('No matching transactions in the last 90 days.')).toBeNull();
