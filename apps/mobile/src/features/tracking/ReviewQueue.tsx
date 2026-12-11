@@ -10,14 +10,16 @@ import {
   GroupedList,
   NavigationRow
 } from '@/design-system/components/navigation/GroupedList';
-import { currentLocale, translate } from '@/localization/i18n';
-import { formatMinorAmount } from '@/utils/format-financial-value';
-import { trackingReasonSummary } from './tracking-display';
+import { isSourceCurrencyReviewReason } from '@/domain/automatic-tracking';
+import { translate } from '@/localization/i18n';
+import { usePreferenceStore } from '@/state/preferences';
+import { sourceCurrencyReviewContext, trackingReasonSummary, trackingReviewAmount } from './tracking-display';
 import { useDuplicateCandidates, useReviewItems } from './useAutomaticTracking';
 import { TrackingDemoNotice } from './components/TrackingDemoNotice';
 
 export function ReviewQueue() {
   const query = useReviewItems();
+  const timeZone = usePreferenceStore((state) => state.timeZone);
   const duplicates = useDuplicateCandidates();
   const pending =
     (query.isLoading || query.isPending) && !hasReadableSnapshot(query);
@@ -60,24 +62,18 @@ export function ReviewQueue() {
         )?.find(
           (candidate) => candidate.detectedEventId === item.detectedEventId
         );
-        const merchant =
-          typeof proposed.merchant === 'string' && proposed.merchant
+        const sourceCurrencyReview = item.reasonCodes.some(isSourceCurrencyReviewReason);
+        const context = sourceCurrencyReview
+          ? sourceCurrencyReviewContext(proposed, timeZone)
+          : typeof proposed.merchant === 'string' && proposed.merchant
             ? proposed.merchant
             : undefined;
-        const amount =
-          typeof proposed.amountMinor === 'number' &&
-          typeof (proposed.currencyCode ?? proposed.currency) === 'string'
-            ? formatMinorAmount(
-                proposed.amountMinor,
-                String(proposed.currencyCode ?? proposed.currency),
-                currentLocale()
-              )
-            : translate('tracking.review.notDetected');
+        const amount = trackingReviewAmount(proposed, sourceCurrencyReview);
         return (
           <GroupedList label={translate('tracking.review.title')}>
             <NavigationRow
               label={reason}
-              description={merchant}
+              description={context}
               value={amount}
               onPress={() =>
                 router.push(

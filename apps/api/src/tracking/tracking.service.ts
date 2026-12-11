@@ -603,6 +603,26 @@ export class TrackingService {
       throw this.validation();
     }
     const decisionToken = uuidFrom(input.idempotencyKey);
+    if (command.decision === 'edit_accept') {
+      const review = record(await this.detail(input.principal, 'reviews', id));
+      if (
+        [
+          'source_currency_required',
+          'source_currency_account_required',
+          'source_currency_account_ambiguous',
+          'source_currency_account_invalid',
+        ].includes(String(review.reason))
+      ) {
+        return this.repository.confirmSmsCurrencyReview(
+          input.principal,
+          id,
+          command,
+          decisionToken,
+          input.idempotencyKey,
+          input.requestId,
+        );
+      }
+    }
     await this.repository.claimReview(
       input.principal,
       id,

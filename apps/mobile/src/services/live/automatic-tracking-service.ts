@@ -30,7 +30,7 @@ import type {
   TrackingReasonCode,
   TrackingStatusSnapshot
 } from '@/domain/automatic-tracking';
-import { trackingReasonCodes } from '@/domain/automatic-tracking';
+import { isSourceCurrencyReviewReason, trackingReasonCodes } from '@/domain/automatic-tracking';
 import type { KeywordRule } from '@/domain/app-shell';
 import {
   TrackingError,
@@ -352,7 +352,12 @@ export function createLiveAutomaticTrackingService({
       member(value.status, ['pending', 'rejected', 'accepted', 'edited'])
     ] as ReviewItem['status'],
     reasonCodes: reasons([value.reason]),
-    missingFields: [],
+    missingFields: isSourceCurrencyReviewReason(value.reason)
+      ? value.reason === 'source_currency_required'
+        ? ['currencyCode', 'accountId']
+        : ['accountId']
+      : [],
+    ...(value.postingStatus === 'queued' ? { postingStatus: 'queued' as const } : {}),
     proposedValues: record(value.proposedValues),
     selectedDuplicateResolution: null,
     selectedObligationId: null,
@@ -914,6 +919,17 @@ export function createLiveAutomaticTrackingService({
         await get(`/api/v1/reviews/${encodeURIComponent(id)}`)
       );
       const accepts = input.action === 'confirm';
+      let edit = input.values;
+      if (accepts && isSourceCurrencyReviewReason(currentValue.reason)) {
+        const { accountId, currency } = edit ?? {};
+        const sourceCurrency = record(currentValue.proposedValues).currency;
+        if (
+          typeof accountId !== 'string' || !accountId ||
+          typeof currency !== 'string' || !/^[A-Z]{3}$/.test(currency) ||
+          (typeof sourceCurrency === 'string' && currency !== sourceCurrency)
+        ) throw new TrackingError('invalid_input');
+        edit = { accountId, currency };
+      }
       const value = record(
         await send(
           'POST',
@@ -921,16 +937,16 @@ export function createLiveAutomaticTrackingService({
           {
             decision: !accepts
               ? 'reject'
-              : input.values
+              : edit
                 ? 'edit_accept'
                 : 'accept',
             expectedVersion: integer(currentValue.version),
-            ...(accepts && input.values ? { edit: input.values } : {})
+            ...(accepts && edit ? { edit } : {})
           }
         )
       );
       return {
-        value: review(resource(value)),
+        value: review({ ...resource(value), ...(value.postingStatus === 'queued' ? { postingStatus: value.postingStatus } : {}) }),
         affectedScopes: accepts
           ? ['tracking.reviews', 'transactions']
           : ['tracking.reviews', 'tracking.history']

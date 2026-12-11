@@ -225,6 +225,13 @@ function SmsHistoryImportForOwner({
               label={translate('tracking.history.importOpenTransactions')}
               onPress={() => router.push('/(tabs)/transactions')}
             />
+            {counts && counts.review > 0 ? (
+              <ActionButton
+                label={translate('tracking.history.importOpenReview')}
+                onPress={() => router.push('/tracking/review')}
+                variant="secondary"
+              />
+            ) : null}
             {phase.undoFailed ? <StyledText variant="body">{translate('tracking.history.importFailed')}</StyledText> : null}
             {counts ? <StyledText variant="body">{translateDynamic('tracking.history.importCounts', {
               posted: counts.posted, review: counts.review, pending: Math.max(0, phase.found - counts.processed)

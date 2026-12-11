@@ -9,9 +9,10 @@ import { PlatformConfigService } from '../../../src/platform/config/platform-con
 import { SecurityRepository } from '../../../src/security/security.repository';
 import { normalizeNormalizedImport } from '../../../src/tracking/tracking.dto';
 import { TrackingRepository } from '../../../src/tracking/tracking.repository';
+import { TrackingService } from '../../../src/tracking/tracking.service';
 import { TrackingWorker } from '../../../src/tracking/tracking.worker';
 import { PoolService } from '../../../src/platform/database/pool.service';
-import { createLivePool, describeLiveDatabase } from '../../live-database';
+import { createLivePool, describeLiveDatabase, withFixtureImportWork } from '../../live-database';
 
 type SmsInstallation = { generation: string; version: number; sources: { smsActivatedAt: string } };
 
@@ -263,7 +264,7 @@ describeLiveDatabase('DEV financial content authority and correspondence', () =>
     });
     return id;
   }
-  it.each(['bank first', 'obligation first'])('keeps one debit with delayed bank SMS (%s)', async (order) => {
+  async function scheduleOverduePayment() {
     const obligation = randomUUID();
     await pool.query(
       `insert into public.obligations(id,user_id,name,direction,type,schedule_kind,currency_code,
@@ -274,6 +275,10 @@ describeLiveDatabase('DEV financial content authority and correspondence', () =>
     await pool.query("update public.obligations set auto_post_since=now()-interval '5 days' where id=$1",[obligation]);
     await pool.query(`insert into public.obligation_schedule_items(user_id,obligation_id,due_at,amount_minor,sequence_no)
       values($1,$2,now()-interval '4 days',200,1)`,[owner,obligation]);
+    return obligation;
+  }
+  it.each(['bank first', 'obligation first'])('keeps one debit with delayed bank SMS (%s)', async (order) => {
+    const obligation = await scheduleOverduePayment();
     const planning = new PlanningWorker(new PlanningRepository(pool));
     try {
       if (order === 'bank first') {
@@ -305,8 +310,7 @@ describeLiveDatabase('DEV financial content authority and correspondence', () =>
     }
   });
 
-  it('undoes only fresh postings of the history run, including replay and late delivery', async () => {
-    const run = randomUUID();
+  async function enrollSms() {
     const registered = randomUUID();
     await pool.query(`insert into public.user_devices(id,user_id,device_fingerprint,clerk_session_id,platform,app_version)
       values($1,$2,$3,$4,'android','1.0.0')`, [registered, owner, 'h1:' + hash(registered), principal().sessionId]);
@@ -315,6 +319,12 @@ describeLiveDatabase('DEV financial content authority and correspondence', () =>
       sources: { smsEnabled: true, smsActivatedAt: new Date(boundary).toISOString(), smsActivationId: '42',
         notificationEnabled: false, notificationActivatedAt: null }
     }) as unknown as { installation: SmsInstallation };
+    return installation;
+  }
+
+  it('undoes only fresh postings of the history run, including replay and late delivery', async () => {
+    const run = randomUUID();
+    const installation = await enrollSms();
     await capture({ installation, reference: 'LIVE12345' });
     await capture({ installation, reference: 'LIVE12345', historyRunId: run });
     await capture({ installation, reference: 'OLD12345', historyRunId: run });
@@ -345,6 +355,48 @@ describeLiveDatabase('DEV financial content authority and correspondence', () =>
   }
 
   describe('source currency account routing', () => {
+    const service = new TrackingService(repository, ledger, {} as never);
+
+    async function pendingChoice(session: string, reason: string, decimal: string, currency?: string) {
+      const items = await repository.listOwner(principal(), 'items', null, 2, null, { sessionId: session });
+      expect(items).toEqual([expect.objectContaining({ status: 'review' })]);
+      const page = await service.list(principal(), 'reviews', { status: 'pending' });
+      expect(page.items).toEqual([expect.objectContaining({
+        importItemId: (items[0] as { id: string }).id,
+        reason,
+        status: 'pending',
+        proposedValues: expect.objectContaining({ sourceAmountDecimal: decimal, ...(currency ? { currency } : {}) }),
+      })]);
+      const [review] = page.items as [{ id: string; version: number; proposedValues: Record<string, unknown> }];
+      expect(review.proposedValues.accountId).toBeUndefined();
+      if (!currency) expect(review.proposedValues.currency ?? null).toBeNull();
+      return review;
+    }
+
+    function decideChoice(
+      review: { id: string; version: number },
+      edit?: Record<string, unknown>,
+      key: string = randomUUID(),
+    ) {
+      return service.decideReview(review.id, {
+        principal: principal(),
+        body: { decision: edit ? 'edit_accept' : 'accept', expectedVersion: Number(review.version), ...(edit ? { edit } : {}) },
+        idempotencyKey: key,
+        requestId: randomUUID(),
+      });
+    }
+
+    const runPendingImports = () => withFixtureImportWork(pool, owner, () => worker.runJob('import.parse'));
+
+    async function openWallet(currency: string) {
+      const id = randomUUID();
+      await pool.query(
+        "insert into public.accounts(id,user_id,name,type,currency_code,automatic_tracking_enabled) values($1,$2,'Owner choice','wallet',$3,true)",
+        [id, owner, currency],
+      );
+      return id;
+    }
+
     beforeEach(async () => {
       const installed = (
         await pool.query<{ installed: boolean }>(
@@ -387,9 +439,15 @@ describeLiveDatabase('DEV financial content authority and correspondence', () =>
       },
     );
 
-    it.each(['missing', 'ambiguous', 'disabled', 'archived', 'unknown-currency'])(
-      'retains %s routing evidence without converting it to the SAR default',
-      async (scenario) => {
+    it.each([
+      ['missing', 'source_currency_account_required'],
+      ['ambiguous', 'source_currency_account_ambiguous'],
+      ['disabled', 'source_currency_account_required'],
+      ['archived', 'source_currency_account_required'],
+      ['unknown-currency', 'source_currency_required'],
+    ])(
+      'exposes an owner review for %s SMS routing evidence with reason %s',
+      async (scenario, reason) => {
         if (scenario !== 'missing' && scenario !== 'unknown-currency') {
           await pool.query(
             "insert into public.accounts(user_id,name,type,currency_code,automatic_tracking_enabled,status,deleted_at) values($1,'Synthetic unavailable','wallet','EGP',$2,$3,case when $3='archived' then clock_timestamp() else null end)",
@@ -405,15 +463,149 @@ describeLiveDatabase('DEV financial content authority and correspondence', () =>
           text: scenario === 'unknown-currency' ? 'تم خصم مبلغ 2' : 'Paid EGP2',
         });
         expect(await effects()).toEqual([]);
-        const item = (
-          await pool.query<{ normalized_payload: { diagnosticReason?: string } }>(
-            'select normalized_payload from public.import_items where session_id=$1',
-            [id],
-          )
-        ).rows[0];
-        expect(item?.normalized_payload.diagnosticReason).toMatch(/^source_currency_/);
+        await pendingChoice(id, reason, '2', scenario === 'unknown-currency' ? undefined : 'EGP');
       },
     );
+
+    it('posts a bank SMS only after the owner confirms a matching active account, once across retries', async () => {
+      const session = await capture({ text: 'Paid EGP2.50', reference: 'SMSCHOICE01' });
+      const review = await pendingChoice(session, 'source_currency_account_required', '2.5', 'EGP');
+      const wallet = await openWallet('EGP');
+      await runPendingImports();
+      expect(await effects()).toEqual([]);
+      for (const edit of [
+        undefined, { accountId: wallet }, { currency: 'EGP' }, { accountId: account, currency: 'EGP' },
+        { accountId: account, currency: 'SAR' }, { accountId: wallet, currency: 'EGP', amountMinor: 999 },
+      ]) {
+        await expect(decideChoice(review, edit)).rejects.toMatchObject({ status: 400 });
+      }
+      expect(await pendingChoice(session, 'source_currency_account_required', '2.5', 'EGP')).toEqual(review);
+      const key = randomUUID();
+      const edit = { accountId: wallet, currency: 'EGP' };
+      const receipt = await decideChoice(review, edit, key);
+      expect(receipt).toMatchObject({ resource: { status: 'edited', postingStatus: 'queued' } });
+      expect(await effects()).toEqual([]);
+      await runPendingImports();
+      expect(await effects()).toEqual([
+        expect.objectContaining({ account: wallet, currency: 'EGP', amount: '250', effect: '-250' }),
+      ]);
+      expect(await decideChoice(review, edit, key)).toEqual({ ...receipt, replayed: true });
+      await runPendingImports();
+      expect(await effects()).toHaveLength(1);
+    });
+
+    it('uses the confirmed currency scale for a currency-free SMS without rounding away source precision', async () => {
+      const session = await capture({ text: 'تم خصم مبلغ 2.125' });
+      const review = await pendingChoice(session, 'source_currency_required', '2.125');
+      await expect(decideChoice(review, { accountId: account, currency: 'SAR' })).rejects.toMatchObject({ status: 400 });
+      const wallet = await openWallet('KWD');
+      await decideChoice(review, { accountId: wallet, currency: 'KWD' });
+      await runPendingImports();
+      expect(await effects()).toEqual([
+        expect.objectContaining({ account: wallet, currency: 'KWD', amount: '2125', effect: '-2125' }),
+      ]);
+    });
+
+    it.each(['archived', 'disabled'])('asks for a fresh choice when the selected account is %s before posting', async (change) => {
+      const session = await capture({ text: 'Paid EGP2.50' });
+      const first = await pendingChoice(session, 'source_currency_account_required', '2.5', 'EGP');
+      const chosen = await openWallet('EGP');
+      const alternate = await openWallet('EGP');
+      await decideChoice(first, { accountId: chosen, currency: 'EGP' });
+      if (change === 'archived')
+        await pool.query("update public.accounts set status='archived',deleted_at=clock_timestamp() where id=$1", [chosen]);
+      else
+        await pool.query('update public.accounts set automatic_tracking_enabled=false where id=$1', [chosen]);
+      await runPendingImports();
+      const next = await pendingChoice(session, 'source_currency_account_invalid', '2.5', 'EGP');
+      expect(next.id).not.toBe(first.id);
+      expect(await effects()).toEqual([]);
+      await decideChoice(next, { accountId: alternate, currency: 'EGP' });
+      await runPendingImports();
+      expect(await effects()).toEqual([expect.objectContaining({ account: alternate, effect: '-250' })]);
+    });
+
+    it('keeps a rejected SMS closed when a matching account becomes available', async () => {
+      const session = await capture({ text: 'Paid EGP2' });
+      const review = await pendingChoice(session, 'source_currency_account_required', '2', 'EGP');
+      await service.decideReview(review.id, {
+        principal: principal(),
+        body: { decision: 'reject', expectedVersion: Number(review.version) },
+        idempotencyKey: randomUUID(),
+        requestId: randomUUID(),
+      });
+      await openWallet('EGP');
+      await runPendingImports();
+      expect(await service.detail(principal(), 'reviews', review.id)).toMatchObject({ status: 'rejected' });
+      expect(await effects()).toEqual([]);
+    });
+
+    it('serializes two simultaneous account choices without charging the losing account', async () => {
+      const wallets = [await openWallet('EGP'), await openWallet('EGP')];
+      const session = await capture({ text: 'Paid EGP2' });
+      const review = await pendingChoice(session, 'source_currency_account_ambiguous', '2', 'EGP');
+      const results = await Promise.allSettled(wallets.map((id) => decideChoice(review, { accountId: id, currency: 'EGP' })));
+      expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+      expect(results.filter((r) => r.status === 'rejected')).toEqual([
+        expect.objectContaining({ reason: expect.objectContaining({ status: 409 }) }),
+      ]);
+      await runPendingImports();
+      expect(await effects()).toEqual([expect.objectContaining({
+        account: wallets[results.findIndex((r) => r.status === 'fulfilled')], effect: '-200',
+      })]);
+    });
+
+    it('sends a four-day-late bank SMS to duplicate review after the owner chooses the charged account', async () => {
+      await scheduleOverduePayment();
+      const planning = new PlanningWorker(new PlanningRepository(pool));
+      try {
+        await planning.runJob('planning.auto-payments.post');
+      } finally {
+        await planning.stop();
+      }
+      const original = await effects();
+      expect(original).toEqual([expect.objectContaining({ account, currency: 'SAR', effect: '-200' })]);
+      await pool.query('update public.accounts set is_default=false where id=$1', [account]);
+      await openWallet('SAR');
+      const session = await capture({ text: 'Paid SAR2', reference: 'BANKLATE04' });
+      const review = await pendingChoice(session, 'source_currency_account_ambiguous', '2', 'SAR');
+      await decideChoice(review, { accountId: account, currency: 'SAR' });
+      await runPendingImports();
+      expect(await service.list(principal(), 'reviews', { status: 'pending' })).toMatchObject({
+        items: [expect.objectContaining({ reason: 'duplicate_candidate' })],
+      });
+      const candidates = await service.list(principal(), 'duplicates', { status: 'proposed' });
+      expect(candidates.items).toEqual([expect.objectContaining({ rightTransactionId: original[0]!.id })]);
+      expect(await effects()).toEqual(original);
+    });
+
+    it.each(['before posting', 'after posting'])('honors history undo %s for an owner-confirmed choice', async (when) => {
+      const installation = await enrollSms();
+      const historyRunId = randomUUID();
+      const session = await capture({ text: 'Paid EGP2', reference: 'HISTCHOICE01', installation, historyRunId });
+      const review = await pendingChoice(session, 'source_currency_account_required', '2', 'EGP');
+      const wallet = await openWallet('EGP');
+      await decideChoice(review, { accountId: wallet, currency: 'EGP' });
+      if (when === 'after posting') {
+        await runPendingImports();
+        expect(await effects()).toEqual([expect.objectContaining({ account: wallet, effect: '-200' })]);
+        expect(await repository.smsHistoryProgress(principal(), historyRunId)).toMatchObject({ posted: 1 });
+      }
+      const receipt = { removed: when === 'after posting' ? 1 : 0, complete: true };
+      expect(await repository.undoSmsHistory(principal(), historyRunId)).toEqual(receipt);
+      expect(await repository.undoSmsHistory(principal(), historyRunId)).toEqual(receipt);
+      await runPendingImports();
+      const active = await pool.query(
+        "select id from public.transactions where user_id=$1 and status='confirmed' and deleted_at is null",
+        [owner],
+      );
+      expect(active.rows).toEqual([]);
+      const balances = await pool.query(
+        'select confirmed_minor::text amount from public.account_balances where account_id=$1 and confirmed_minor<>0',
+        [wallet],
+      );
+      expect(balances.rows).toEqual([]);
+    });
 
     it('uses an explicitly selected matching-currency account among several accounts', async () => {
       const preferred = randomUUID();
@@ -656,14 +848,15 @@ describeLiveDatabase('DEV financial content authority and correspondence', () =>
       );
       const id = await capture({ preferredAccountId: foreign });
       expect(await effects()).toEqual([]);
-      expect(
-        (
-          await pool.query<{ normalized_payload: { diagnosticReason?: string } }>(
-            'select normalized_payload from public.import_items where session_id=$1',
-            [id],
-          )
-        ).rows[0]?.normalized_payload.diagnosticReason,
-      ).toBe('source_currency_account_invalid');
+      const review = await pendingChoice(id, 'source_currency_account_invalid', '2', 'SAR');
+      await expect(decideChoice(review, { accountId: foreign, currency: 'SAR' })).rejects.toMatchObject({ status: 400 });
+      await expect(service.decideReview(review.id, {
+        principal: { ...principal(), userId: other },
+        body: { decision: 'edit_accept', expectedVersion: Number(review.version), edit: { accountId: foreign, currency: 'SAR' } },
+        idempotencyKey: randomUUID(),
+        requestId: randomUUID(),
+      })).rejects.toMatchObject({ status: 404 });
+      expect(await effects()).toEqual([]);
     });
   });
   it.each([

@@ -1,5 +1,6 @@
 import React from 'react';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { router } from 'expo-router';
 
 import { currentLocale, translate, translateDynamic } from '@/localization/i18n';
 import { useAppShellStore } from '@/state/app-shell';
@@ -7,6 +8,8 @@ import { smsHistoryImportStore, type SmsHistoryImportState } from '@/storage/sms
 import { renderWithProviders } from '@/test-utils/render';
 
 import { SmsHistoryImportScreen } from './SmsHistoryImportScreen';
+
+jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 
 const mockStatus = { data: undefined as unknown, isSuccess: true };
 jest.mock('./useAutomaticTracking', () => ({
@@ -90,6 +93,8 @@ it('imports the last 3 months by default, then offers undo', async () => {
   );
   expect(screen.getByText(translateDynamic('tracking.history.importCounts', { posted: 1, review: 2, pending: 1 }))).toBeTruthy();
   expect(run).toHaveBeenCalledWith('owner-1', 3, expect.any(Function));
+  fireEvent.press(screen.getByText(translate('tracking.history.importOpenReview')));
+  expect(router.push).toHaveBeenCalledWith('/tracking/review');
 
   fireEvent.press(screen.getByText(translate('tracking.history.importUndo')));
   await waitFor(() =>

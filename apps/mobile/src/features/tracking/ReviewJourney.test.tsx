@@ -1,9 +1,13 @@
 import React from 'react';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
 import { coreFinanceKeys } from '@/features/core-finance/core-finance-queries';
-import { translate } from '@/localization/i18n';
+import type { ReviewItem } from '@/domain/automatic-tracking';
+import { currentLocale, translate } from '@/localization/i18n';
+import { usePreferenceStore } from '@/state/preferences';
+import { formatDateTime } from '@/utils/format-financial-value';
+import { automaticTrackingService } from '@/services/automatic-tracking-service';
 import { automaticTrackingKeys } from '@/state/automatic-tracking-view-state';
 import {
   fixtureAccounts,
@@ -78,6 +82,76 @@ describe('ReviewJourney', () => {
     fireEvent.press(screen.getByLabelText(card.name));
     expect(confirm()).toBeDisabled();
   });
+  it('requires an explicit currency and eligible account, then reports queued posting', async () => {
+    const account = {
+      ...fixtureAccounts[0],
+      name: 'Eligible euro account',
+      id: 'eligible-euro',
+      currencyCode: 'EUR',
+      automaticTrackingEnabled: true,
+      status: 'active' as const
+    };
+    const item: ReviewItem = {
+      id: 'review-source-currency',
+      detectedEventId: 'event-source-currency',
+      status: 'pending',
+      reasonCodes: ['source_currency_required'],
+      missingFields: ['currencyCode', 'accountId'],
+      proposedValues: {
+        sourceAmountDecimal: '12.340', kind: 'expense', occurredAt: '2026-12-11T12:34:00Z'
+      },
+      selectedDuplicateResolution: null,
+      selectedObligationId: null,
+      resolutionErrorCode: null,
+      createdAt: 1,
+      resolvedAt: null,
+      updatedAt: 1
+    };
+    const resolve = jest.spyOn(automaticTrackingService, 'resolveReview')
+      .mockResolvedValue({
+        value: { ...item, status: 'resolved', postingStatus: 'queued' },
+        affectedScopes: []
+      });
+    try {
+      renderWithQueryData(<ReviewDetail id={item.id} />, [
+        [automaticTrackingKeys.reviewItem(item.id), item],
+        [coreFinanceKeys.accounts(true), [
+          account,
+          { ...account, id: 'closed', name: 'Closed account', status: 'closed' },
+          { ...account, id: 'disabled', name: 'Tracking disabled', automaticTrackingEnabled: false },
+          { ...account, id: 'another-currency', name: 'Matching USD account', currencyCode: 'USD' }
+        ]],
+        [coreFinanceKeys.categories(true), []]
+      ]);
+      const confirm = () => screen.getByLabelText(translate('tracking.action.confirm'));
+      const date = formatDateTime(
+        Date.parse('2026-12-11T12:34:00Z'), currentLocale(), usePreferenceStore.getState().timeZone
+      );
+      expect(screen.getByText('12.340')).toBeOnTheScreen();
+      expect(screen.getByText(`${translate('coreFinance.type.expense')} · ${date}`)).toBeOnTheScreen();
+      expect(screen.queryByText(translate('coreFinance.transaction.category'))).toBeNull();
+      expect(screen.queryByText(translate('tracking.review.notDetected'))).toBeNull();
+      expect(screen.getByText(translate('tracking.reason.source_currency_required'))).toBeOnTheScreen();
+      expect(confirm()).toBeDisabled();
+      fireEvent.press(screen.getByRole('button', { name: translate('coreFinance.accounts.currency') }));
+      fireEvent.press(screen.getByRole('button', { name: 'EUR' }));
+      expect(confirm()).toBeDisabled();
+      fireEvent.press(screen.getByRole('button', { name: translate('coreFinance.transaction.account') }));
+      expect(screen.queryByRole('button', { name: 'Closed account' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Tracking disabled' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Matching USD account' })).toBeNull();
+      fireEvent.press(screen.getByRole('button', { name: account.name }));
+      expect(resolve).not.toHaveBeenCalled();
+      fireEvent.press(confirm());
+      await waitFor(() => expect(resolve).toHaveBeenCalledWith(item.id, {
+        action: 'confirm', values: { accountId: account.id, currency: 'EUR' }
+      }));
+      expect(await screen.findByText(translate('tracking.review.sourceCurrency.queued'))).toBeOnTheScreen();
+    } finally {
+      resolve.mockRestore();
+    }
+  });
+
   it('lets the owner correct an invalid embedded transaction date', () => {
     const onChange = jest.fn();
     renderWithQueryData(
@@ -186,6 +260,24 @@ describe('ReviewJourney', () => {
       screen.getByLabelText(translate('tracking.duplicate.merge'))
     ).toBeOnTheScreen();
     expect(screen.queryByText('transaction-1')).toBeNull();
+  });
+
+  it('shows the localized direction and date in the source-currency review queue', () => {
+    const occurredAt = '2026-12-11T12:34:00Z';
+    renderWithQueryData(<ReviewQueue />, [
+      [automaticTrackingKeys.duplicates(), []],
+      [automaticTrackingKeys.review(), {
+        items: [{
+          id: 'source-review', status: 'pending',
+          reasonCodes: ['source_currency_account_required'],
+          proposedValues: { kind: 'income', occurredAt, sourceAmountDecimal: '10.50', currency: 'EUR' }
+        }],
+        total: 1, nextCursor: null
+      }]
+    ]);
+    const date = formatDateTime(Date.parse(occurredAt), currentLocale(), usePreferenceStore.getState().timeZone);
+    expect(screen.getByText(`${translate('coreFinance.type.income')} · ${date}`)).toBeOnTheScreen();
+    expect(screen.getByText('10.50 EUR')).toBeOnTheScreen();
   });
 
   it('shows an unavailable queue amount until the currency is detected', () => {

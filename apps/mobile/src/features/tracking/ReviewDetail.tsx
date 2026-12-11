@@ -14,6 +14,7 @@ import {
   GroupedList,
   NavigationRow
 } from '@/design-system/components/navigation/GroupedList';
+import { isSourceCurrencyReviewReason } from '@/domain/automatic-tracking';
 import type { Account, Category } from '@/domain/core-finance';
 import {
   useAccounts,
@@ -21,12 +22,13 @@ import {
 } from '@/features/core-finance/core-finance-queries';
 import { translate } from '@/localization/i18n';
 import { automaticTrackingService } from '@/services/automatic-tracking-service';
-import { formatMinorAmount } from '@/utils/format-financial-value';
 import { currentLocale } from '@/localization/i18n';
 import { useTheme } from '@/state/theme-context';
-import { trackingFieldLabel, trackingReasonSummary } from './tracking-display';
+import { usePreferenceStore } from '@/state/preferences';
+import { sourceCurrencyReviewContext, trackingFieldLabel, trackingReasonSummary, trackingReviewAmount } from './tracking-display';
 import { TrackingDemoNotice } from './components/TrackingDemoNotice';
 import { TrackingReviewFields } from './TrackingReviewFields';
+import { SourceCurrencyReviewFields } from './SourceCurrencyReviewFields';
 import {
   invalidateTrackingScopes,
   useReviewItem
@@ -39,6 +41,7 @@ export function ReviewDetail({ id }: { id: string }) {
 
 function ReviewDetailContent({ id }: { id: string }) {
   const theme = useTheme();
+  const timeZone = usePreferenceStore((state) => state.timeZone);
   const client = useQueryClient();
   const query = useReviewItem(id);
   const accounts = useAccounts(true);
@@ -46,6 +49,20 @@ function ReviewDetailContent({ id }: { id: string }) {
   const [resolving, setResolving] = useState(false);
   const [resolutionError, setResolutionError] = useState(false);
   const [edits, setEdits] = useState<Record<string, unknown>>({});
+  const [submitted, setSubmitted] = useState<'queued' | 'confirmed' | null>(null);
+  if (submitted)
+    return (
+      <View style={styles.stack}>
+        <StateView
+          state={submitted === 'queued' ? 'pending-sync' : 'success'}
+          title={translate(submitted === 'queued'
+            ? 'tracking.review.sourceCurrency.queued'
+            : 'tracking.review.sourceCurrency.confirmed')}
+          actionLabel={translate('appShell.navigation.back')}
+          onAction={() => router.back()}
+        />
+      </View>
+    );
   if (query.isLoading && !hasReadableSnapshot(query))
     return (
       <StateView state="loading" title={translate('tracking.state.loading')} />
@@ -61,31 +78,45 @@ function ReviewDetailContent({ id }: { id: string }) {
     );
   const item = query.data;
   const proposed = item.proposedValues;
-  const confirmReady = canConfirmRepayment(
-    { ...proposed, ...edits },
-    accounts.data ?? []
-  );
+  const sourceCurrencyReview = item.reasonCodes.some(isSourceCurrencyReviewReason);
+  const sourceCurrency = stringValue(proposed.currency);
+  const chosenCurrency = sourceCurrency ?? stringValue(edits.currency);
+  const chosenAccountId = stringValue(edits.accountId);
+  const eligibleAccounts = sourceCurrencyReview
+    ? (accounts.data ?? []).filter(
+        (account) => account.status === 'active' && account.automaticTrackingEnabled
+      )
+    : [];
+  const accountsUnavailable = accounts.isError || accounts.isLoading || accounts.isFetching;
+  const sourceSelection = !accountsUnavailable && chosenCurrency && chosenAccountId &&
+    eligibleAccounts.some((account) => account.id === chosenAccountId && account.currencyCode === chosenCurrency)
+      ? { accountId: chosenAccountId, currency: chosenCurrency }
+      : null;
+  const confirmReady = sourceCurrencyReview
+    ? item.status === 'pending' && sourceSelection !== null
+    : canConfirmRepayment({ ...proposed, ...edits }, accounts.data ?? []);
   async function resolve(action: 'confirm' | 'ignore' | 'report_wrong') {
-    if (resolving || query.isError || query.isFetching) return;
+    if (resolving || query.isError || query.isFetching ||
+        (sourceCurrencyReview && item.status !== 'pending')) return;
     if (action === 'confirm' && !confirmReady) return;
     setResolving(true);
     setResolutionError(false);
     try {
+      const values = sourceCurrencyReview ? sourceSelection : edits;
       const result = await automaticTrackingService.resolveReview(item.id, {
         action,
-        ...(action === 'confirm' && Object.keys(edits).length
-          ? { values: edits }
-          : {})
+        ...(action === 'confirm' && values && Object.keys(values).length ? { values } : {})
       });
+      if (sourceCurrencyReview && action === 'confirm')
+        setSubmitted(result.value.postingStatus === 'queued' ? 'queued' : 'confirmed');
       await invalidateTrackingScopes(client, result.affectedScopes);
-      router.back();
+      if (!sourceCurrencyReview || action !== 'confirm') router.back();
     } catch {
       setResolutionError(true);
     } finally {
       setResolving(false);
     }
   }
-  const currency = stringValue(proposed.currencyCode ?? proposed.currency);
   const accountId = stringValue(proposed.accountId);
   const categoryId = stringValue(proposed.categoryId);
   const account = accounts.data?.find(
@@ -95,21 +126,11 @@ function ReviewDetailContent({ id }: { id: string }) {
     (candidate: Category) => candidate.id === categoryId
   );
   const locale = currentLocale();
-  const amount =
-    typeof proposed.amountMinor === 'number' && currency
-      ? formatMinorAmount(proposed.amountMinor, currency, locale)
-      : translate('tracking.review.notDetected');
-  const merchant =
-    stringValue(proposed.merchant) ?? translate('tracking.review.notDetected');
-  const rows = [
-    {
-      label: translate('coreFinance.form.amount'),
-      value: amount
-    },
-    {
-      label: translate('voice.review.merchant'),
-      value: merchant
-    },
+  const amount = trackingReviewAmount(proposed, sourceCurrencyReview);
+  const context = sourceCurrencyReview
+    ? sourceCurrencyReviewContext(proposed, timeZone)
+    : stringValue(proposed.merchant) ?? translate('tracking.review.notDetected');
+  const rows = sourceCurrencyReview ? [] : [
     {
       label: translate('coreFinance.transaction.account'),
       value: account?.name ?? translate('tracking.review.notDetected')
@@ -131,7 +152,7 @@ function ReviewDetailContent({ id }: { id: string }) {
       <TrackingDemoNotice />
       <FinancialRefreshStatus query={query} />
       <SurfaceCard
-        accessibilityLabel={`${amount}, ${merchant}`}
+        accessibilityLabel={[amount, context].filter(Boolean).join(', ')}
         style={{
           backgroundColor: theme.colors.surfaces.brandStrong,
           borderColor: theme.colors.surfaces.brandStrong
@@ -150,9 +171,9 @@ function ReviewDetailContent({ id }: { id: string }) {
           >
             {amount}
           </StyledText>
-          <StyledText style={{ color: theme.colors.content.inverse }}>
-            {merchant}
-          </StyledText>
+          {context ? (
+            <StyledText style={{ color: theme.colors.content.inverse }}>{context}</StyledText>
+          ) : null}
         </View>
       </SurfaceCard>
       <GroupedList label={translate('tracking.review.detail')}>
@@ -160,7 +181,7 @@ function ReviewDetailContent({ id }: { id: string }) {
           label={translate('tracking.review.missingFields')}
           description={trackingReasonSummary(item.reasonCodes)}
         />
-        {rows.slice(2).map((row) => (
+        {rows.map((row) => (
           <NavigationRow key={row.label} label={row.label} value={row.value} />
         ))}
       </GroupedList>
@@ -176,11 +197,22 @@ function ReviewDetailContent({ id }: { id: string }) {
           title={translate('tracking.review.resolveError')}
         />
       ) : null}
-      <TrackingReviewFields
-        proposed={proposed}
-        edits={edits}
-        onChange={setEdits}
-      />
+      {sourceCurrencyReview ? (
+        <>
+          <FinancialRefreshStatus query={accounts} />
+          <SourceCurrencyReviewFields
+            accounts={eligibleAccounts}
+            sourceCurrency={sourceCurrency}
+            currency={chosenCurrency}
+            accountId={chosenAccountId}
+            disabled={accountsUnavailable || resolving || item.status !== 'pending'}
+            onCurrencyChange={(currency) => setEdits({ currency })}
+            onAccountChange={(accountId) => setEdits((current) => ({ ...current, accountId }))}
+          />
+        </>
+      ) : (
+        <TrackingReviewFields proposed={proposed} edits={edits} onChange={setEdits} />
+      )}
       <ActionButton
         label={translate('tracking.action.confirm')}
         loading={resolving}
@@ -189,13 +221,13 @@ function ReviewDetailContent({ id }: { id: string }) {
       />
       <ActionButton
         label={translate('tracking.action.ignore')}
-        disabled={resolving || query.isError || query.isFetching}
+        disabled={resolving || query.isError || query.isFetching || (sourceCurrencyReview && item.status !== 'pending')}
         onPress={() => void resolve('ignore')}
         variant="secondary"
       />
       <ActionButton
         label={translate('tracking.action.reportWrong')}
-        disabled={resolving || query.isError || query.isFetching}
+        disabled={resolving || query.isError || query.isFetching || (sourceCurrencyReview && item.status !== 'pending')}
         onPress={() => void resolve('report_wrong')}
         variant="destructive"
       />

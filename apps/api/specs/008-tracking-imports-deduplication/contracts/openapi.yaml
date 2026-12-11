@@ -1130,6 +1130,13 @@ components:
               enabled: { type: boolean }
               expectedVersion: { type: integer, minimum: 1 }
     ReviewDecision:
+      description: >
+        For bank SMS reviews with reason source_currency_required,
+        source_currency_account_required, source_currency_account_ambiguous or
+        source_currency_account_invalid, confirming requires edit_accept and
+        exactly accountId and currency in edit. A known source currency is fixed.
+        Confirmation queues the original capture for duplicate checks and posting.
+        Reject discards the proposal.
       required: true
       content:
         application/json:
@@ -1615,7 +1622,17 @@ components:
         id: { $ref: '#/components/schemas/TrackingUuid' }
         importItemId: { $ref: '#/components/schemas/TrackingUuid' }
         reason: { type: string, pattern: '^[a-z][a-z0-9_]{1,79}$' }
-        proposedValues: { type: object, maxProperties: 20 }
+        proposedValues:
+          type: object
+          maxProperties: 20
+          description: >
+            Bank SMS account and currency reviews carry the sourceAmountDecimal
+            string from the message and the source currency when known.
+            The owner chooses an eligible account before confirming.
+        postingStatus:
+          type: string
+          enum: [queued]
+          description: Returned on confirmation of an SMS account or currency choice.
         originalValues: { type: object, maxProperties: 20 }
         acceptedValues: { type: [object, 'null'], maxProperties: 20 }
         status: { type: string, enum: [pending, accepted, rejected, edited] }

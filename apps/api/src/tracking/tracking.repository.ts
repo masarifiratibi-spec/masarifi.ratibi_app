@@ -703,6 +703,29 @@ export class TrackingRepository {
     });
   }
 
+  confirmSmsCurrencyReview(
+    principal: ClerkPrincipal,
+    id: string,
+    command: Record<string, unknown>,
+    decisionToken: string,
+    key: string,
+    requestId: string,
+  ): Promise<Record<string, unknown>> {
+    return this.idempotent(
+      principal,
+      'tracking.review.decide',
+      key,
+      { id, ...command },
+      200,
+      requestId,
+      (client) => this.queryJson(
+        client,
+        'select private.confirm_sms_currency_review($1,$2::uuid,$3,$4::uuid,$5::jsonb) result',
+        [principal.userId, id, command.expectedVersion, decisionToken, JSON.stringify(command.patch)],
+      ),
+    );
+  }
+
   decideReview(
     principal: ClerkPrincipal,
     id: string,
