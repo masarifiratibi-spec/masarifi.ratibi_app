@@ -285,10 +285,30 @@ class TrackingPartitionAdmissionTest {
   }
 
   @Test fun explicitCurrentOwnerPurgeRetainsEveryOtherOwnersContextQueueAndKeys() {
+    assertCurrentOwnerPurgeIsIsolated()
+  }
+
+  @Test fun testingCanEnableSmsAndPurgeOnlyTheCurrentOwner() {
+    val original = context
+    context = object : ContextWrapper(original) {
+      override fun getPackageName() = "com.masarifi.mobile.testing"
+    }
+    assertCurrentOwnerPurgeIsIsolated(enableSms = true)
+  }
+
+  private fun assertCurrentOwnerPurgeIsIsolated(enableSms: Boolean = false) {
     val retained = seedLegacy(ownerB, generationB)
     TrackingEncryptedStore(context, "masarifi_notification_queue_v2", ownerA).write("[public A legacy]")
     TrackingOwnerPartitions.prepare(context, TrackingPartitionTransition(leaseA))
     TrackingOwnerPartitions.commit(context, leaseA)
+    if (enableSms) {
+      val policy = JSONObject(javaClass.getResource("/financial-discovery-policy.json")!!.readText())
+        .put("nominal", true).put("sourceAdmissionPolicy", "financial_content_v1")
+      val settings = JSONObject().put("sms", true).put("notification", false)
+        .put("smsActivatedAt", System.currentTimeMillis()).put("discoveryPolicy", policy.toString())
+      TrackingOwnerPartitions.configure(context, leaseA, settings)
+      assertTrue(TrackingOwner.read(context).getBoolean("sms"))
+    }
     TrackingEncryptedStore(context, "masarifi_notification_queue_v2").write("[public A current]")
     expectRejected("tracking_owner_lease_stale") { TrackingOwnerPartitions.purge(context, leaseB) }
     TrackingOwnerPartitions.purge(context, leaseA)

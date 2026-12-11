@@ -29,7 +29,13 @@ internal fun trackingDigest(value: String): String = MessageDigest.getInstance("
   .digest(value.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
 
 internal fun supportsFinancialContentCapture(context: Context): Boolean =
-  context.packageName == "com.masarifi.mobile" || context.packageName == "com.masarifi.mobile.dev"
+  when (context.packageName) {
+    "com.masarifi.mobile", "com.masarifi.mobile.dev", "com.masarifi.mobile.testing" -> true
+    else -> false
+  }
+
+internal fun supportsTrackingOwnerPurge(context: Context): Boolean =
+  supportsFinancialContentCapture(context) || context.packageName == "com.masarifi.mobile.dev.privacy"
 
 internal object TrackingOwner {
   private var policyKey: String? = null
@@ -111,8 +117,7 @@ internal object TrackingOwner {
     purgeLegacyOwner(context,owner)
   }
   @Synchronized fun purgeLegacyOwner(context: Context, owner: String) {
-    check(context.packageName == "com.masarifi.mobile" || context.packageName == "com.masarifi.mobile.dev" ||
-      context.packageName == "com.masarifi.mobile.dev.privacy") {"privacy_development_required"}
+    check(supportsTrackingOwnerPurge(context)) {"privacy_development_required"}
     require(owner.matches(Regex("[a-f0-9]{64}")))
     val presentations = TrackingEncryptedStore(context,"masarifi_tracking_presentations_v2",owner,2).read()
     if(presentations != null) {

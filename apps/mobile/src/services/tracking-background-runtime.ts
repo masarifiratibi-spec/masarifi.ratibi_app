@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import { isTestingAndroidTrackingClient } from './tracking-client';
 import { AppRegistry, Platform } from 'react-native';
 import { registerTrackingNotificationTask } from './platform/tracking-notification-task';
 import type { TokenCache } from '@clerk/expo';
@@ -230,6 +231,7 @@ export async function scheduleTrackingFollowUp(ownerId: string): Promise<void> {
     Platform.OS !== 'android' ||
     runtime.mode !== 'live' ||
     (runtime.apiUrl !== 'https://api.staging.masarifiratibi.com' &&
+      !isTestingAndroidTrackingClient(Constants.expoConfig?.android?.package, runtime.apiUrl) &&
       !(
         process.env.EXPO_PUBLIC_RELEASE_CHANNEL === 'production' &&
         runtime.apiUrl
