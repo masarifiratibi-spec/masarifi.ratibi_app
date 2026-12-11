@@ -67,6 +67,10 @@ describe('QuickSaveCard (T30)', () => {
       screen.getByLabelText(translate('planning.savings.movementAmount')),
       '250'
     );
+    // The button only opens the filled-in transfer; it must not read as moving money.
+    expect(screen.getByTestId('quick-save-other-confirm')).toHaveTextContent(
+      translate('planning.savings.quick.save')
+    );
     fireEvent.press(screen.getByTestId('quick-save-other-confirm'));
     expect(push).toHaveBeenCalledWith(
       expect.objectContaining({
