@@ -105,7 +105,7 @@ export function ObligationOverviewScreen() {
     <PlanningScreen
       titleKey="planning.obligations.title"
       backgroundColor={theme.colors.surfaces.page}
-      hideHeader
+      hideHeader={!(query.isError && isAuthoritativeReadDenial(query.error))}
     >
       {query.isError && isAuthoritativeReadDenial(query.error) ? (
         <PlanningState state="error" onRetry={() => void query.refetch()} />
@@ -127,6 +127,9 @@ export function ObligationOverviewScreen() {
                 : '—'
             }
             meta={nextMeta}
+            onBack={() =>
+              router.canGoBack() ? router.back() : router.replace('/(tabs)/more')
+            }
             onAction={() => router.push('/obligations/new')}
             testID="obligations-hero"
             variant="overview"

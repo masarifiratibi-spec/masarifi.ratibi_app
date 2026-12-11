@@ -22,6 +22,7 @@ it('shows obligation cards and filters during the initial read without claiming 
   const view = renderWithProviders(<ObligationOverviewScreen />);
   try {
     expect(view.getByTestId('obligations-hero')).toBeOnTheScreen();
+    expect(view.getByRole('button', { name: translate('common.back') })).toBeOnTheScreen();
     expect(view.getByTestId('obligations-filters')).toBeOnTheScreen();
     fireEvent.press(
       view.getByText(translate('planning.obligation.filter.completed'))
