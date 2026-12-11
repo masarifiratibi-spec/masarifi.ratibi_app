@@ -329,7 +329,7 @@ export function BudgetForm({
         expectedVersion: existing.data?.budget.version,
         name: name.trim(),
         periodKey,
-          originalPeriodKey: existing.data?.budget.periodKey,
+        originalPeriodKey: existing.data?.budget.periodKey,
         currencyCode: owningCurrencyCode,
         configuredExpenseLimitMinor,
         incomeTargetMinor: existing.data?.budget.incomeTargetMinor ?? 0,
@@ -340,12 +340,18 @@ export function BudgetForm({
         copiedFromBudgetId
       },
       {
-        onSuccess: () => {
+        onSuccess: ({ value: budget }) => {
           setSaved(true);
           setError(undefined);
           void discardDraft();
-          onSaved?.();
-          if (!embedded && !budgetId) router.replace('/budgets');
+          if (embedded && budget.periodKey === initialPeriodKey) {
+            onSaved?.();
+          } else {
+            router.replace({
+              pathname: '/budgets',
+              params: { periodKey: budget.periodKey }
+            });
+          }
         },
         onError: (cause) =>
           setError(

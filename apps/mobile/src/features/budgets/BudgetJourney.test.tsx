@@ -200,11 +200,102 @@ it('saves a limit entered for the displayed default category without requiring t
   fireEvent.changeText(form.getByLabelText('Category limit'), '125');
   fireEvent.press(form.getByText('Save'));
   expect(await form.findByText('Saved')).toBeTruthy();
+  expect(router.replace).toHaveBeenCalledWith({
+    pathname: '/budgets',
+    params: { periodKey: '2042-09' }
+  });
   expect(
     (await financialPlanningService.getBudget('2042-09'))?.categories
   ).toEqual([
     expect.objectContaining({ categoryId: 'housing', limitMinor: 12500 })
   ]);
+});
+
+it('shows a budget created in the current month on the same overview', async () => {
+  changeLocale('en');
+  const clock = jest
+    .spyOn(Date, 'now')
+    .mockReturnValue(Date.UTC(2043, 5, 15, 12));
+  const view = renderWithProviders(<BudgetOverviewScreen />);
+  try {
+    fireEvent.changeText(
+      await view.findByLabelText('Budget name'),
+      'Current month expenses'
+    );
+    expect(view.getByDisplayValue('2043-06')).toBeTruthy();
+    fireEvent.changeText(view.getByLabelText('Expense limit'), '150');
+    fireEvent.press(view.getByText('Save'));
+    expect(await view.findByText('Current month expenses')).toBeTruthy();
+    expect(router.replace).not.toHaveBeenCalled();
+  } finally {
+    view.unmount();
+    clock.mockRestore();
+  }
+});
+
+it('opens January after changing the month in the empty December overview', async () => {
+  changeLocale('en');
+  const view = renderWithProviders(
+    <BudgetOverviewScreen periodKey="2043-12" />
+  );
+  fireEvent.changeText(
+    await view.findByLabelText('Budget name'),
+    'January expenses'
+  );
+  fireEvent.changeText(view.getByLabelText('Budget month'), '2044-01');
+  fireEvent.changeText(view.getByLabelText('Expense limit'), '150');
+  fireEvent.press(view.getByText('Save'));
+  await waitFor(() =>
+    expect(router.replace).toHaveBeenCalledWith({
+      pathname: '/budgets',
+      params: { periodKey: '2044-01' }
+    })
+  );
+});
+
+it('opens the confirmed month after moving an existing budget', async () => {
+  changeLocale('en');
+  const { value: budget } = await saveBudget(
+    'Move to January',
+    '2044-12',
+    'move-across-year'
+  );
+  const form = renderWithProviders(<BudgetForm budgetId={budget.id} />);
+  await form.findByDisplayValue('2044-12');
+  fireEvent.changeText(form.getByLabelText('Budget month'), '2045-01');
+  fireEvent.press(form.getByText('Save'));
+  await waitFor(() =>
+    expect(router.replace).toHaveBeenCalledWith({
+      pathname: '/budgets',
+      params: { periodKey: '2045-01' }
+    })
+  );
+  expect(
+    (await financialPlanningService.getBudgetById(budget.id)).budget.periodKey
+  ).toBe('2045-01');
+});
+
+it('keeps the form open after a save conflict', async () => {
+  changeLocale('en');
+  const save = jest
+    .spyOn(financialPlanningService, 'saveBudget')
+    .mockRejectedValueOnce(new FinancialPlanningError('conflict'));
+  const form = renderWithProviders(<BudgetForm initialPeriodKey="2046-02" />);
+  try {
+    fireEvent.changeText(
+      await form.findByLabelText('Budget name'),
+      'Keep on conflict'
+    );
+    fireEvent.changeText(form.getByLabelText('Expense limit'), '150');
+    fireEvent.press(form.getByText('Save'));
+    expect(await form.findByRole('alert')).toBeTruthy();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(form.getByDisplayValue('Keep on conflict')).toBeTruthy();
+  } finally {
+    form.unmount();
+    save.mockRestore();
+  }
 });
 
 it('assigns a category without requiring an optional category limit', async () => {
