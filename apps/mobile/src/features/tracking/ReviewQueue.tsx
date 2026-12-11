@@ -11,9 +11,14 @@ import {
   NavigationRow
 } from '@/design-system/components/navigation/GroupedList';
 import { isSourceCurrencyReviewReason } from '@/domain/automatic-tracking';
-import { translate } from '@/localization/i18n';
+import { translate, translateDynamic } from '@/localization/i18n';
 import { usePreferenceStore } from '@/state/preferences';
-import { sourceCurrencyReviewContext, trackingReasonSummary, trackingReviewAmount } from './tracking-display';
+import {
+  sourceCurrencyReviewContext,
+  trackingReasonShort,
+  trackingReasonSummary,
+  trackingReviewAmount
+} from './tracking-display';
 import { useDuplicateCandidates, useReviewItems } from './useAutomaticTracking';
 import { TrackingDemoNotice } from './components/TrackingDemoNotice';
 
@@ -33,6 +38,9 @@ export function ReviewQueue() {
       />
     );
   const items = query.data?.items ?? [];
+  // The list asks for one page. Say so when more waits behind it, so an
+  // older message is not taken as lost.
+  const more = Boolean(query.data?.nextCursor);
   return (
     <FlatList
       data={items}
@@ -45,6 +53,13 @@ export function ReviewQueue() {
           <TrackingDemoNotice />
           <FinancialRefreshStatus query={query} />
           <FinancialRefreshStatus query={duplicates} />
+          {items.length ? (
+            <StyledText testID="review-queue-summary">
+              {more
+                ? translateDynamic('tracking.review.queueMore', { count: items.length })
+                : translateDynamic('tracking.review.queueCount', { count: items.length })}
+            </StyledText>
+          ) : null}
         </>
       }
       ListEmptyComponent={
@@ -55,7 +70,7 @@ export function ReviewQueue() {
         )
       }
       renderItem={({ item }) => {
-        const reason = trackingReasonSummary(item.reasonCodes);
+        const reason = trackingReasonShort(item.reasonCodes) ?? trackingReasonSummary(item.reasonCodes);
         const proposed = item.proposedValues;
         const duplicate = (
           hasReadableSnapshot(duplicates) ? duplicates.data : undefined

@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 
 import { coreFinanceKeys } from '@/features/core-finance/core-finance-queries';
 import type { ReviewItem } from '@/domain/automatic-tracking';
-import { currentLocale, translate } from '@/localization/i18n';
+import { currentLocale, translate, translateDynamic } from '@/localization/i18n';
 import { usePreferenceStore } from '@/state/preferences';
 import { formatDateTime } from '@/utils/format-financial-value';
 import { automaticTrackingService } from '@/services/automatic-tracking-service';
@@ -343,6 +343,25 @@ describe('ReviewJourney', () => {
     const date = formatDateTime(Date.parse(occurredAt), currentLocale(), usePreferenceStore.getState().timeZone);
     expect(screen.getByText(`${translate('coreFinance.type.income')} · ${date}`)).toBeOnTheScreen();
     expect(screen.getByText('10.50\u00a0EUR')).toBeOnTheScreen();
+    expect(screen.getByText(translate('tracking.reasonShort.source_currency_account_required'))).toBeOnTheScreen();
+    expect(screen.getByTestId('review-queue-summary')).toHaveTextContent(
+      translateDynamic('tracking.review.queueCount', { count: 1 })
+    );
+  });
+
+  it('says when more reviews wait behind the first page', () => {
+    const items = Array.from({ length: 50 }, (_, index) => ({
+      id: `source-review-${index}`, status: 'pending',
+      reasonCodes: ['source_currency_required'],
+      proposedValues: { kind: 'expense', occurredAt: '2026-12-11T12:34:00Z', sourceAmountDecimal: `${index + 1}` }
+    }));
+    renderWithQueryData(<ReviewQueue />, [
+      [automaticTrackingKeys.duplicates(), []],
+      [automaticTrackingKeys.review(), { items, total: 50, nextCursor: 'next-page' }]
+    ]);
+    expect(screen.getByTestId('review-queue-summary')).toHaveTextContent(
+      translateDynamic('tracking.review.queueMore', { count: 50 })
+    );
   });
 
   it('shows an unavailable queue amount until the currency is detected', () => {

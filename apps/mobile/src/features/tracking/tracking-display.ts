@@ -7,6 +7,20 @@ export function trackingReasonSummary(reasonCodes: readonly string[]): string {
     .join(' · ');
 }
 
+const shortReasonKeys: Record<string, string> = {
+  source_currency_required: 'tracking.reasonShort.source_currency_required',
+  source_currency_account_required: 'tracking.reasonShort.source_currency_account_required',
+  source_currency_account_ambiguous: 'tracking.reasonShort.source_currency_account_ambiguous',
+  source_currency_account_invalid: 'tracking.reasonShort.source_currency_account_invalid'
+};
+
+/** A short row title for the review list; the detail screen keeps the full reason. */
+export function trackingReasonShort(reasonCodes: readonly string[]): string | null {
+  const keys = reasonCodes.map((code) => shortReasonKeys[code]);
+  if (!keys.length || keys.some((key) => !key)) return null;
+  return keys.map((key) => translate(key as never)).join(' · ');
+}
+
 export function trackingFieldLabel(field: string): string {
   const keyByField: Record<string, string> = {
     amountMinor: 'coreFinance.form.amount',
