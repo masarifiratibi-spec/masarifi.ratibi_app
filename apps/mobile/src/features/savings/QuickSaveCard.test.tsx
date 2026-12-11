@@ -111,6 +111,27 @@ describe('QuickSaveCard (T30)', () => {
     );
   });
 
+  it.each([1, 3, 4, 6, 10])('keeps the last of %i eligible sources selectable', (count) => {
+    const choices = Array.from({ length: count }, (_, index) =>
+      account('source-' + index, { name: 'حساب ادخار طويل الاسم رقم ' + index })
+    );
+    renderWithProviders(
+      <QuickSaveCard goal={goal} accounts={[
+        ...choices, account('savings'), account('other', { currencyCode: 'USD' }),
+        account('credit', { type: 'credit_card' }), account('closed', { status: 'closed' })
+      ]} />
+    );
+    for (const excluded of ['savings', 'other', 'credit', 'closed'])
+      expect(screen.queryByLabelText(excluded)).toBeNull();
+    const last = choices[count - 1];
+    expect(screen.getByText(last.name).props.numberOfLines).toBeUndefined();
+    fireEvent.press(screen.getByLabelText(last.name));
+    fireEvent.press(screen.getByLabelText('+100 AED'));
+    expect(push).toHaveBeenCalledWith(expect.objectContaining({
+      params: expect.objectContaining({ accountId: last.id, amount: '100' })
+    }));
+  });
+
   it('asks to link an account when the goal has none', () => {
     renderWithProviders(
       <QuickSaveCard

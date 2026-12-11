@@ -135,7 +135,6 @@ export function QuickSaveCard({
                   >
                     <StyledText
                       accessible={false}
-                      numberOfLines={1}
                       variant={selected ? 'subtitle' : 'body'}
                       style={[local.chipText, plain]}
                     >
@@ -158,6 +157,7 @@ export function QuickSaveCard({
                   key={major}
                   testID={`quick-save-${major}`}
                   label={`+${major}`}
+                  currency={goal.currencyCode}
                   onPress={() => open(major * scale)}
                 />
               ))}
@@ -199,14 +199,16 @@ export function QuickSaveCard({
   );
 }
 
-/** A quick amount: a light, single-line button so the card stays compact. */
+/** Let long labels wrap without losing their accessible names. */
 function AmountChip({
   label,
+  currency,
   onPress,
   testID,
   expanded
 }: {
   label: string;
+  currency?: string;
   onPress: () => void;
   testID: string;
   /** Only for the button that opens the other-amount field. */
@@ -218,7 +220,7 @@ function AmountChip({
     <Pressable
       testID={testID}
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={currency ? `${label} ${currency}` : label}
       accessibilityState={expanded === undefined ? undefined : { expanded }}
       onPress={onPress}
       style={({ pressed }) => [
@@ -236,7 +238,6 @@ function AmountChip({
     >
       <StyledText
         accessible={false}
-        numberOfLines={1}
         variant="subtitle"
         style={[local.chipText, { color: theme.colors.content.primary }]}
       >
@@ -259,7 +260,7 @@ const local = StyleSheet.create({
     borderWidth: 1,
     justifyContent: 'center'
   },
-  // Same weight as the label variant, body size: names stay on one line.
+  // Match the body size while preserving the selected label weight.
   chipText: {
     fontSize: typography.body.fontSize,
     lineHeight: typography.body.lineHeight,
