@@ -325,6 +325,38 @@ it('retries a failed draft read before it can issue a new creation ID', async ()
   }
 });
 
+it('masks both amounts on edit and preserves their values on a private rename', async () => {
+  const { value: goal } = await financialPlanningService.createGoal(
+    {
+      title: 'Private goal',
+      targetMinor: 12345,
+      openingTrackedMinor: 678,
+      currencyCode: 'SAR',
+      targetDate: '2028-01-01'
+    },
+    'private-edit-setup'
+  );
+  usePreferenceStore.setState({ hideBalances: true });
+  const form = renderWithProviders(<SavingsGoalForm goalId={goal.id} />);
+  const title = await form.findByDisplayValue(goal.title);
+  expect(form.getAllByDisplayValue('••••')).toHaveLength(2);
+  expect(form.queryByDisplayValue('123.45')).toBeNull();
+  expect(form.queryByDisplayValue('6.78')).toBeNull();
+  fireEvent.press(form.getByText(translate('coreFinance.accounts.statement.revealAmounts')));
+  expect(form.getByDisplayValue('123.45')).toHaveProp('editable', true);
+  expect(form.getByDisplayValue('6.78')).toHaveProp('editable', false);
+  fireEvent.press(form.getByText(translate('coreFinance.accounts.statement.hideAmounts')));
+  expect(form.getAllByDisplayValue('••••')).toHaveLength(2);
+  fireEvent.changeText(title, 'Updated private goal');
+  fireEvent.press(form.getByRole('button', { name: 'Save goal' }));
+  await form.findByText(translate('planning.state.saved'));
+  expect((await financialPlanningService.getGoal(goal.id)).goal).toMatchObject({
+    title: 'Updated private goal',
+    targetMinor: 12345,
+    openingTrackedMinor: 678
+  });
+});
+
 it('shows the original opening amount as read-only when editing', async () => {
   const form = renderWithProviders(<SavingsGoalForm goalId="goal-emergency" />);
   expect(
