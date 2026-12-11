@@ -312,6 +312,13 @@ describe('durable DEV follow-up scheduling', () => {
   });
 });
 
+it('applies a paused configuration without registering a new push task', async () => {
+  jest.mocked(Notifications.registerTaskAsync).mockClear();
+  await configureTrackingBackground('owner-a', rules, 'paused');
+  expect(MasarifiSmsInbox!.configureTrackingOwner).toHaveBeenCalled();
+  expect(Notifications.registerTaskAsync).not.toHaveBeenCalled();
+});
+
 it.each(['com.masarifi.mobile.dev', 'com.masarifi.mobile'])(
   'keeps local tracking independent of unsupported remote push only in %s',
   async (packageName) => {

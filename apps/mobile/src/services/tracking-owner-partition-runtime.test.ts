@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
+import * as Notifications from 'expo-notifications';
 import { createHash } from 'node:crypto';
 import { setImmediate } from 'node:timers';
 import * as database from '@/storage/database';
@@ -87,7 +88,7 @@ jest.mock('expo-crypto', () => ({
   randomUUID: () => jest.requireActual('node:crypto').randomUUID()
 }));
 jest.mock('expo-notifications', () => ({
-  registerTaskAsync: async () => undefined
+  registerTaskAsync: jest.fn(async () => null)
 }));
 jest.mock('./automatic-tracking-coordinator', () => ({
   syncAutomaticTracking: jest.fn(async () => ({ status: 'idle' }))
@@ -647,6 +648,22 @@ it('does not adopt overwrite or clear mismatched source records under an owner k
     );
   }
   expect(await AsyncStorage.getItem(key)).toBe(mismatched);
+});
+
+it('applies a pause without registering push and still registers it on resume', async () => {
+  await restoreAppShellSession(verifiedSession(), () => true, {
+    getProfileSetup: async () => ({ complete: true })
+  } as never);
+  const register = jest.mocked(Notifications.registerTaskAsync);
+  register.mockClear();
+  const rules = { keywords: [], senders: [] };
+  await configureTrackingBackground(owner, rules, 'paused');
+  expect(mockNative.configured).toMatchObject({
+    configuration: { sms: false, notification: false }
+  });
+  expect(register).not.toHaveBeenCalled();
+  await configureTrackingBackground(owner, rules, 'automatic_clear');
+  expect(register).toHaveBeenCalledWith('masarifi-tracking-confirmation-v2');
 });
 
 it('rotates consent generations while keeping unchanged configuration stable', async () => {

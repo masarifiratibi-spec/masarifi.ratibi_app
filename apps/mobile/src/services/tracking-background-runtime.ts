@@ -299,7 +299,9 @@ export async function configureTrackingBackground(
     if (Platform.OS === 'android' && supportsTrackingOwnerPartitions()) {
       try {
         await configureOwnerPartition(ownerId, rules, mode, current);
-        if (current())
+        // A pause still commits the disabled native configuration. Do not
+        // re-register a remote task while idle or disturb existing receipts.
+        if (mode !== 'paused' && current())
           await registerTrackingNotificationTask(
             'masarifi-tracking-confirmation-v2'
           );
@@ -405,7 +407,7 @@ export async function configureTrackingBackground(
       resolveClientRuntime().mode === 'live' &&
       resolveClientRuntime().apiUrl ===
         'https://api.staging.masarifiratibi.com';
-    if (!localOnlyDev)
+    if (mode !== 'paused' && !localOnlyDev)
       await registerTrackingNotificationTask(
         'masarifi-tracking-confirmation-v2'
       );
