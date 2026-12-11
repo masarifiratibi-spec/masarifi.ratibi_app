@@ -53,6 +53,7 @@ export const TrackingKeywordChips = React.memo(function TrackingKeywordChips({
   const [languageFilter, setLanguageFilter] = useState<'all' | 'ar' | 'en'>(
     'all'
   );
+  const [search, setSearch] = useState('');
   const [isAdding, setIsAdding] = useState(false);
   const [draftKeyword, setDraftKeyword] = useState('');
   const [draftLang, setDraftLang] = useState<'ar' | 'en'>(isRtl ? 'ar' : 'en');
@@ -62,10 +63,11 @@ export const TrackingKeywordChips = React.memo(function TrackingKeywordChips({
 
   const activeCount = rules.filter((r) => r.enabled).length;
 
-  const visibleRules = rules.filter((rule) => {
-    if (languageFilter === 'all') return true;
-    return rule.language === languageFilter;
-  });
+  const term = search.trim().toLowerCase();
+  const visibleRules = rules.filter((rule) =>
+    (languageFilter === 'all' || rule.language === languageFilter) &&
+    (!term || rule.value.toLowerCase().includes(term))
+  );
 
   const addDisabled = disabled || !draftKeyword.trim();
   const handleAddSubmit = () => {
@@ -87,6 +89,8 @@ export const TrackingKeywordChips = React.memo(function TrackingKeywordChips({
 
     setAddError(null);
     setDraftKeyword('');
+    setSearch('');
+    setLanguageFilter('all');
     setIsAdding(false);
     onChange(result.rules);
   };
@@ -200,6 +204,7 @@ export const TrackingKeywordChips = React.memo(function TrackingKeywordChips({
       <View style={styles.filterRow}>
         <Pressable
           onPress={() => setLanguageFilter('all')}
+          accessibilityState={{ selected: languageFilter === 'all' }}
           style={[
             styles.filterPill,
             languageFilter === 'all' && styles.filterPillActive
@@ -218,6 +223,7 @@ export const TrackingKeywordChips = React.memo(function TrackingKeywordChips({
 
         <Pressable
           onPress={() => setLanguageFilter('ar')}
+          accessibilityState={{ selected: languageFilter === 'ar' }}
           style={[
             styles.filterPill,
             languageFilter === 'ar' && styles.filterPillActive
@@ -236,6 +242,7 @@ export const TrackingKeywordChips = React.memo(function TrackingKeywordChips({
 
         <Pressable
           onPress={() => setLanguageFilter('en')}
+          accessibilityState={{ selected: languageFilter === 'en' }}
           style={[
             styles.filterPill,
             languageFilter === 'en' && styles.filterPillActive
@@ -252,6 +259,36 @@ export const TrackingKeywordChips = React.memo(function TrackingKeywordChips({
           </StyledText>
         </Pressable>
       </View>
+
+      <View style={styles.searchRow}>
+        <TextInput
+          testID="tracking-keyword-search"
+          accessibilityLabel={translate('tracking.keywords.search')}
+          placeholder={translate('tracking.keywords.search')}
+          placeholderTextColor={colors.content.secondary}
+          style={[styles.textInput, styles.search, leadingTextStyle(direction)]}
+          value={search}
+          onChangeText={setSearch}
+          autoCorrect={false}
+          autoCapitalize="none"
+          returnKeyType="search"
+        />
+        {search.length > 0 ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={translate('common.clearSearch')}
+            style={styles.clearSearch}
+            onPress={() => setSearch('')}
+          >
+            <DesignIcon name="close" decorative color={colors.content.primary} />
+          </Pressable>
+        ) : null}
+      </View>
+      {visibleRules.length === 0 && (term || languageFilter !== 'all') ? (
+        <StyledText variant="caption" accessibilityLiveRegion="polite" style={leadingTextStyle(direction)}>
+          {translate('tracking.keywords.noMatch')}
+        </StyledText>
+      ) : null}
 
       {/* Inline Add Form if expanded */}
       {isAdding && (
@@ -535,13 +572,19 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 12,
       lineHeight: 17
     },
+    searchRow: { flexDirection: 'row', alignItems: 'center' },
+    search: { minHeight: 48, fontSize: 15 },
+    clearSearch: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
     filterRow: {
+      flexWrap: 'wrap',
       alignItems: 'center',
       flexDirection: 'row',
       gap: 6,
       marginVertical: 2
     },
     filterPill: {
+      minHeight: 42,
+      justifyContent: 'center',
       backgroundColor: colors.surfaces.page,
       borderColor: colors.borders.default,
       borderRadius: radius.pill,

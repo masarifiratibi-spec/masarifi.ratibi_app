@@ -1568,6 +1568,8 @@ const ar: MessageCatalog = {
   'tracking.keywords.explanation':
     'هالكلمات تساعد التطبيق يتعرّف على الرسائل المالية.',
   'tracking.keywords.addTitle': 'إضافة كلمة مفتاحية',
+  'tracking.keywords.search': 'ابحث في الكلمات المفتاحية',
+  'tracking.keywords.noMatch': 'ما لقينا كلمة مطابقة. جرّب كلمة أو لغة ثانية.',
   'tracking.keywords.filterAll': 'الكل',
   'tracking.status.title': 'حالة التتبع',
   'tracking.status.mode': 'الوضع',

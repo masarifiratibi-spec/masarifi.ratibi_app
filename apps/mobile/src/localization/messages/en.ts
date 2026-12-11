@@ -1620,6 +1620,8 @@ const en = {
   'tracking.keywords.explanation':
     'Phrases help detect transactions; safety checks still apply.',
   'tracking.keywords.addTitle': 'Add keyword',
+  'tracking.keywords.search': 'Search keywords',
+  'tracking.keywords.noMatch': 'No matching keywords. Try another word or language.',
   'tracking.keywords.filterAll': 'All',
   'tracking.status.title': 'Tracking status',
   'tracking.status.mode': 'Mode',
