@@ -175,6 +175,40 @@ it.each(['posted', 'pending'] as const)(
     ).toHaveBeenCalledTimes(status === 'posted' ? 1 : 0);
   }
 );
+it.each([
+  ['https://api.testing.masarifiratibi.com', 'posted', 1],
+  ['https://api.testing.masarifiratibi.com', 'pending', 0],
+  ['https://api.staging.masarifiratibi.com', 'posted', 0],
+  ['https://api.masarifiratibi.com', 'posted', 0]
+] as const)(
+  'checks the testing package origin %s and ledger status %s before showing a notice',
+  async (apiUrl, status, notices) => {
+    Constants.expoConfig!.android!.package = 'com.masarifi.mobile.testing';
+    jest.mocked(resolveClientRuntime).mockReturnValueOnce({
+      apiUrl,
+      mode: 'live'
+    } as never);
+    const transactionId = '10000000-0000-4000-8000-000000000011';
+    jest.mocked(automaticTrackingService.listImportOutcomes!).mockResolvedValue([
+      {
+        itemId: 'item',
+        status: 'accepted',
+        transactionId,
+        notificationId: '20000000-0000-4000-8000-000000000019'
+      }
+    ]);
+    const transaction = await coreFinanceService.getTransaction(transactionId);
+    jest.mocked(coreFinanceService.getTransaction).mockResolvedValue({
+      ...transaction,
+      status
+    });
+    await reconcileTrackingSaves('owner', 'session');
+    expect(trackingNativeRuntime!.presentCaptureConfirmation).toHaveBeenCalledTimes(
+      notices
+    );
+    expect(synchronizeLiveCoreFinance).toHaveBeenCalledTimes(1);
+  }
+);
 it('verifies a DEV save independently of category mapping preparation', async () => {
   jest.mocked(automaticTrackingService.listImportOutcomes!).mockResolvedValue([
     {

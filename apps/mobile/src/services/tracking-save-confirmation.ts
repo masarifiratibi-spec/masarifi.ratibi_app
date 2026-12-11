@@ -8,6 +8,7 @@ import { publishTrackingSave } from './tracking-save-events';
 import { ensureTrackingSyncDevice } from './tracking-sync-device';
 import Constants from 'expo-constants';
 import { resolveClientRuntime } from '@/config/client-runtime';
+import { isTestingAndroidTrackingClient } from './tracking-client';
 import { trackingNativeRuntime } from './platform/tracking-native-runtime';
 import { usePreferenceStore } from '@/state/preferences';
 import { translate } from '@/localization/i18n';
@@ -69,20 +70,15 @@ export async function reconcileTrackingSaves(
   };
   const native = trackingNativeRuntime;
   const { apiUrl } = resolveClientRuntime();
-  if (
-    !['com.masarifi.mobile', 'com.masarifi.mobile.dev'].includes(
-      Constants.expoConfig?.android?.package ?? ''
-    ) ||
-    apiUrl === null ||
-    ![
-      'https://api.staging.masarifiratibi.com',
-      'https://api.masarifiratibi.com'
-    ].includes(apiUrl ?? '') ||
-    !native
-  )
-    return refreshFinance();
-  const ordinary =
-    Constants.expoConfig?.android?.package === 'com.masarifi.mobile';
+  const packageName = Constants.expoConfig?.android?.package;
+  const ordinary = packageName === 'com.masarifi.mobile';
+  const knownOrigin =
+    apiUrl === 'https://api.staging.masarifiratibi.com' ||
+    apiUrl === 'https://api.masarifiratibi.com';
+  const supportsNotices =
+    (knownOrigin && (ordinary || packageName === 'com.masarifi.mobile.dev')) ||
+    isTestingAndroidTrackingClient(packageName, apiUrl);
+  if (!apiUrl || !native || !supportsNotices) return refreshFinance();
   const presentVerifiedSaves = async (): Promise<boolean> => {
     // Notice text needs validated ledger details, not category identifier mapping.
     const noticeLedger = createLiveLedgerService({
