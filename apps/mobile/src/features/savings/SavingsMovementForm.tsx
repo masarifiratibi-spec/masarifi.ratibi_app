@@ -401,7 +401,12 @@ export function SavingsMovementForm({
               <StyledText>{translate('planning.state.loading')}</StyledText>
             ) : candidates.length === 0 ? (
               waitingForSync ? null : (
-                <StyledText>{translate('planning.savings.link.empty')}</StyledText>
+                // Only the newest page is loaded; "none in 90 days" holds once nothing older remains.
+                <StyledText>
+                  {translate(recent.hasNextPage
+                    ? 'planning.savings.link.emptyRecent'
+                    : 'planning.savings.link.empty')}
+                </StyledText>
               )
             ) : (
               <View accessibilityRole="radiogroup" style={{ gap: 8 }}>

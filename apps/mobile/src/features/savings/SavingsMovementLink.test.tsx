@@ -159,6 +159,11 @@ describe('linking a transaction to a goal movement', () => {
       .mockResolvedValueOnce({ items: [], nextCursor: 'older' })
       .mockResolvedValue({ items: Array.from({ length: 9 }, (_, i) => ({ ...transfer, id: 'older-' + i })), nextCursor: null });
     const screen = renderWithProviders(<SavingsMovementForm goalId="goal-emergency" />);
+    // The first page had no match, but older ones remain: do not claim none in 90 days.
+    expect(await screen.findByText(
+      'No matching transaction among your latest ones. Tap “Show older transactions” to search the rest of the last 90 days.'
+    )).toBeTruthy();
+    expect(screen.queryByText('No matching transactions in the last 90 days.')).toBeNull();
     fireEvent.press(await screen.findByText('Show older transactions'));
     fireEvent.press(await screen.findByTestId('savings-link-older-8'));
     expect(screen.getByLabelText('Movement amount').props.value).toBe('250');
