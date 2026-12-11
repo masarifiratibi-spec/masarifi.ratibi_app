@@ -221,21 +221,22 @@ function SmsHistoryImportForOwner({
                 {translate('tracking.history.importReviewHint')}
               </StyledText>
             ) : null}
+            {counts ? <StyledText variant="body" style={text}>{translateDynamic('tracking.history.importCounts', {
+              posted: counts.posted, review: counts.review, pending: Math.max(0, phase.found - counts.processed)
+            })}</StyledText> : null}
+            {/* Messages waiting for the owner come first: nothing from them is recorded until reviewed. */}
+            {counts && counts.review > 0 ? (
+              <ActionButton
+                label={translateDynamic('tracking.history.importOpenReview', { count: counts.review })}
+                onPress={() => router.push('/tracking/review')}
+              />
+            ) : null}
             <ActionButton
               label={translate('tracking.history.importOpenTransactions')}
               onPress={() => router.push('/(tabs)/transactions')}
+              variant={counts && counts.review > 0 ? 'secondary' : 'primary'}
             />
-            {counts && counts.review > 0 ? (
-              <ActionButton
-                label={translate('tracking.history.importOpenReview')}
-                onPress={() => router.push('/tracking/review')}
-                variant="secondary"
-              />
-            ) : null}
             {phase.undoFailed ? <StyledText variant="body">{translate('tracking.history.importFailed')}</StyledText> : null}
-            {counts ? <StyledText variant="body">{translateDynamic('tracking.history.importCounts', {
-              posted: counts.posted, review: counts.review, pending: Math.max(0, phase.found - counts.processed)
-            })}</StyledText> : null}
             {selectedRun ? <StyledText style={text}>{runLabel(selectedRun, selectedIndex)}</StyledText> : null}
             {phase.runId ? (
               <ActionButton

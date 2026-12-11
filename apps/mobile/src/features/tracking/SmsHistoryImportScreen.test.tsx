@@ -93,7 +93,7 @@ it('imports the last 3 months by default, then offers undo', async () => {
   );
   expect(screen.getByText(translateDynamic('tracking.history.importCounts', { posted: 1, review: 2, pending: 1 }))).toBeTruthy();
   expect(run).toHaveBeenCalledWith('owner-1', 3, expect.any(Function));
-  fireEvent.press(screen.getByText(translate('tracking.history.importOpenReview')));
+  fireEvent.press(screen.getByText(translateDynamic('tracking.history.importOpenReview', { count: 2 })));
   expect(router.push).toHaveBeenCalledWith('/tracking/review');
 
   fireEvent.press(screen.getByText(translate('tracking.history.importUndo')));

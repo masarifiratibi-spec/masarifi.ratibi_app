@@ -1114,7 +1114,7 @@ const ar: MessageCatalog = {
   'tracking.history.importDone': 'لقينا {{count}} حركة في رسائلك القديمة وبعتناها للمعالجة',
   'tracking.history.importNothing': 'ما لقينا عمليات جديدة في الرسائل القديمة',
   'tracking.history.importReviewHint': 'إذا فيه رسالة مو واضحة تلقاها في المراجعة.',
-  'tracking.history.importOpenReview': 'راجع العمليات المستوردة',
+  'tracking.history.importOpenReview': 'راجع {{count}} عملية تحتاج قرارك',
   'tracking.history.importOpenTransactions': 'شوف العمليات',
   'tracking.history.runList': 'سجل الجولات',
   'tracking.history.runUndone': 'تم التراجع عن الجولة',
