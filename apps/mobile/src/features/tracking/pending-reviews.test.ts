@@ -1,8 +1,8 @@
-import { listPendingIosShortcutReviews } from './ios-shortcut-reviews';
+import { listPendingReviews } from './pending-reviews';
 import type { ReviewItem } from '@/domain/automatic-tracking';
 test('fetches pending reviews through every cursor so an older pending capture remains reachable', async () => {
   const seen: unknown[] = [];
-  const reviews = await listPendingIosShortcutReviews({
+  const reviews = await listPendingReviews({
     assertCurrent: () => {},
     list: async (query) => {
       seen.push(query);
@@ -30,10 +30,24 @@ test('fetches pending reviews through every cursor so an older pending capture r
     { status: 'pending', pageSize: 100, cursor: 'next-page' }
   ]);
 });
+test('keeps all 58 pending rows in order across overlapping pages', async () => {
+  const rows = Array.from({ length: 58 }, (_, i) =>
+    ({ id: String(i), status: 'pending' }) as ReviewItem
+  );
+  const result = await listPendingReviews({
+    assertCurrent: () => {},
+    list: async (query) => query?.cursor
+      ? { items: rows.slice(49), nextCursor: null, total: 9 }
+      : { items: rows.slice(0, 50), nextCursor: 'next', total: 50 }
+  });
+  expect(result.items).toEqual(rows);
+  expect(result.total).toBe(58);
+});
+
 test('refuses pagination after the owner changes and rejects repeated cursors', async () => {
   let current = true;
   await expect(
-    listPendingIosShortcutReviews({
+    listPendingReviews({
       assertCurrent: () => {
         if (!current) throw Error('owner_changed');
       },
@@ -44,7 +58,7 @@ test('refuses pagination after the owner changes and rejects repeated cursors', 
     })
   ).rejects.toThrow('owner_changed');
   await expect(
-    listPendingIosShortcutReviews({
+    listPendingReviews({
       assertCurrent: () => {},
       list: async () => ({ items: [], nextCursor: 'same', total: 0 })
     })

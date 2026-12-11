@@ -29,7 +29,7 @@ import {
 } from '@/state/tracking-admission';
 import { TrackingError } from '@/services/contracts/automatic-tracking-service';
 import { withReadContext } from '@/services/live/read-context';
-import { listPendingIosShortcutReviews } from './ios-shortcut-reviews';
+import { listPendingReviews } from './pending-reviews';
 
 function assertTrackingReadOwner(ownerId: string | null) {
   if ((useAppShellStore.getState().session?.userId ?? null) !== ownerId)
@@ -155,23 +155,24 @@ export function useTrackingHistory() {
 }
 
 export function useReviewItems() {
-  return useTrackingRead({
-    queryKey: automaticTrackingKeys.review(),
-    queryFn: () => automaticTrackingService.listReviewItems()
-  });
+  return usePendingReviews(automaticTrackingKeys.review());
 }
 
 export function useIosPendingReviewItems() {
+  return usePendingReviews(
+    automaticTrackingKeys.review({ status: 'pending', pageScope: 'all' }),
+    'always'
+  );
+}
+
+function usePendingReviews(queryKey: readonly unknown[], refetchOnMount?: 'always') {
   return useTrackingRead({
-    queryKey: automaticTrackingKeys.review({
-      status: 'pending',
-      pageScope: 'all'
-    }),
-    refetchOnMount: 'always',
+    queryKey,
+    refetchOnMount,
     queryFn: () => {
       const owner = useAppShellStore.getState().session?.userId ?? null;
       const assertAdmission = captureTrackingAdmission(owner ?? undefined);
-      return listPendingIosShortcutReviews({
+      return listPendingReviews({
         list: (query) => automaticTrackingService.listReviewItems(query),
         assertCurrent: () => {
           assertAdmission();

@@ -38,8 +38,7 @@ export function ReviewQueue() {
       />
     );
   const items = query.data?.items ?? [];
-  // The list asks for one page. Say so when more waits behind it, so an
-  // older message is not taken as lost.
+  // A restored offline snapshot can still contain only the first page.
   const more = Boolean(query.data?.nextCursor);
   return (
     <FlatList

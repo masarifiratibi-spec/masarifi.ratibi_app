@@ -1636,7 +1636,7 @@ const ar: MessageCatalog = {
   'tracking.review.title': 'مراجعة الاكتشاف',
   'tracking.review.empty': 'لا توجد عناصر تحتاج مراجعة',
   'tracking.review.queueCount': '{{count}} عملية تحتاج قرارك',
-  'tracking.review.queueMore': 'هذي أول {{count}} عملية تحتاج قرارك، وفيه غيرها. كل ما تخلص وحدة تظهر اللي بعدها.',
+  'tracking.review.queueMore': 'نعرض لك أول {{count}} عملية. حدّث القائمة عشان تشوف الباقي.',
   'tracking.reasonShort.source_currency_required': 'الرسالة بدون عملة',
   'tracking.reasonShort.source_currency_account_required': 'ما فيه حساب بهالعملة',
   'tracking.reasonShort.source_currency_account_ambiguous': 'أكثر من حساب محتمل',

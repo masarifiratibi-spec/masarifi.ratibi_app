@@ -4,7 +4,7 @@ import type {
   TrackingPage
 } from '@/services/contracts/automatic-tracking-service';
 
-export async function listPendingIosShortcutReviews(ports: {
+export async function listPendingReviews(ports: {
   list: AutomaticTrackingService['listReviewItems'];
   assertCurrent(): void;
 }): Promise<TrackingPage<ReviewItem>> {
@@ -19,7 +19,7 @@ export async function listPendingIosShortcutReviews(ports: {
       if (review.status === 'pending') reviews.set(review.id, review);
     cursor = page.nextCursor;
     if (cursor && cursors.has(cursor))
-      throw Error('ios_shortcut_review_cursor_loop');
+      throw Error('review_cursor_loop');
     if (cursor) cursors.add(cursor);
   } while (cursor);
   return {
