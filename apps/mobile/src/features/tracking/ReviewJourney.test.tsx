@@ -410,6 +410,7 @@ describe('ReviewJourney', () => {
     expect(screen.getByTestId('review-queue-summary')).toHaveTextContent(
       translateDynamic('tracking.review.queueMore', { count: 50 })
     );
+    expect(screen.getByRole('button', { name: translate('coreFinance.action.retry') })).toBeEnabled();
   });
 
   it('shows an unavailable queue amount until the currency is detected', () => {

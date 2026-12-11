@@ -155,17 +155,20 @@ export function useTrackingHistory() {
 }
 
 export function useReviewItems() {
-  return usePendingReviews(automaticTrackingKeys.review());
+  return usePendingReviews(automaticTrackingKeys.review(), { allowPartial: true });
 }
 
 export function useIosPendingReviewItems() {
   return usePendingReviews(
     automaticTrackingKeys.review({ status: 'pending', pageScope: 'all' }),
-    'always'
+    { refetchOnMount: 'always' }
   );
 }
 
-function usePendingReviews(queryKey: readonly unknown[], refetchOnMount?: 'always') {
+function usePendingReviews(
+  queryKey: readonly unknown[],
+  { allowPartial, refetchOnMount }: { allowPartial?: boolean; refetchOnMount?: 'always' }
+) {
   return useTrackingRead({
     queryKey,
     refetchOnMount,
@@ -173,6 +176,7 @@ function usePendingReviews(queryKey: readonly unknown[], refetchOnMount?: 'alway
       const owner = useAppShellStore.getState().session?.userId ?? null;
       const assertAdmission = captureTrackingAdmission(owner ?? undefined);
       return listPendingReviews({
+        allowPartial,
         list: (query) => automaticTrackingService.listReviewItems(query),
         assertCurrent: () => {
           assertAdmission();

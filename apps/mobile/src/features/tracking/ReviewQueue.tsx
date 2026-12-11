@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
 import { hasReadableSnapshot } from '@/services/read-snapshot';
 import { StyledText } from '@/components/StyledText';
+import { ActionButton } from '@/design-system/components/ActionButton';
 import { StateView } from '@/design-system/components/feedback/StateView';
 import {
   GroupedList,
@@ -38,11 +39,16 @@ export function ReviewQueue() {
       />
     );
   const items = query.data?.items ?? [];
-  // A restored offline snapshot can still contain only the first page.
+  // Restored data and interrupted downloads can both contain partial results.
   const more = Boolean(query.data?.nextCursor);
   return (
     <FlatList
       data={items}
+      refreshing={query.isRefetching}
+      onRefresh={() => {
+        void query.refetch();
+        void duplicates.refetch();
+      }}
       keyExtractor={(item) => item.id}
       ListHeaderComponent={
         <>
@@ -58,6 +64,13 @@ export function ReviewQueue() {
                 ? translateDynamic('tracking.review.queueMore', { count: items.length })
                 : translateDynamic('tracking.review.queueCount', { count: items.length })}
             </StyledText>
+          ) : null}
+          {more ? (
+            <ActionButton
+              label={translate('coreFinance.action.retry')}
+              disabled={query.isFetching}
+              onPress={() => void query.refetch()}
+            />
           ) : null}
         </>
       }

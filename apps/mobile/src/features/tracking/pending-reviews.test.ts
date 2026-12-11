@@ -1,3 +1,4 @@
+import { TrackingError } from '@/services/contracts/automatic-tracking-service';
 import { listPendingReviews } from './pending-reviews';
 import type { ReviewItem } from '@/domain/automatic-tracking';
 test('fetches pending reviews through every cursor so an older pending capture remains reachable', async () => {
@@ -42,6 +43,32 @@ test('keeps all 58 pending rows in order across overlapping pages', async () => 
   });
   expect(result.items).toEqual(rows);
   expect(result.total).toBe(58);
+});
+
+test('allows a retry after a later network failure without weakening the full iOS read or owner checks', async () => {
+  const first = { id: 'first', status: 'pending' } as ReviewItem;
+  let error = new TrackingError('offline');
+  let current = true;
+  const list = jest.fn(async (query?: { cursor?: string | null }) => {
+    if (query?.cursor) throw error;
+    return { items: [first], total: 1, nextCursor: 'second' };
+  });
+  const assertCurrent = () => {
+    if (!current) throw Error('owner_changed');
+  };
+  const options = { list, assertCurrent, allowPartial: true };
+  await expect(listPendingReviews(options)).resolves.toEqual({
+    items: [first], total: 1, nextCursor: 'second'
+  });
+  await expect(listPendingReviews({ list, assertCurrent })).rejects.toBe(error);
+  error = new TrackingError('permission_required');
+  await expect(listPendingReviews(options)).rejects.toBe(error);
+  list.mockImplementationOnce(async () => ({ items: [first], total: 1, nextCursor: 'second' }))
+    .mockImplementationOnce(async () => {
+      current = false;
+      throw new TrackingError('offline');
+    });
+  await expect(listPendingReviews(options)).rejects.toThrow('owner_changed');
 });
 
 test('refuses pagination after the owner changes and rejects repeated cursors', async () => {

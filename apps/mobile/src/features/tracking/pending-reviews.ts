@@ -4,7 +4,10 @@ import type {
   TrackingPage
 } from '@/services/contracts/automatic-tracking-service';
 
+import { TrackingError } from '@/services/contracts/automatic-tracking-service';
+
 export async function listPendingReviews(ports: {
+  allowPartial?: boolean;
   list: AutomaticTrackingService['listReviewItems'];
   assertCurrent(): void;
 }): Promise<TrackingPage<ReviewItem>> {
@@ -13,7 +16,18 @@ export async function listPendingReviews(ports: {
   let cursor: string | null = null;
   do {
     ports.assertCurrent();
-    const page = await ports.list({ status: 'pending', pageSize: 100, cursor });
+    let page: TrackingPage<ReviewItem>;
+    try {
+      page = await ports.list({ status: 'pending', pageSize: 100, cursor });
+    } catch (error) {
+      ports.assertCurrent();
+      const unavailable =
+        (error instanceof TrackingError && ['offline', 'unknown'].includes(error.code)) ||
+        (error instanceof TypeError && /network request failed|failed to fetch/i.test(error.message));
+      if (!ports.allowPartial || !cursor || !reviews.size || !unavailable) throw error;
+      // Preserve the continuation so the queue never presents a partial count as final.
+      return { items: [...reviews.values()], nextCursor: cursor, total: reviews.size };
+    }
     ports.assertCurrent();
     for (const review of page.items)
       if (review.status === 'pending') reviews.set(review.id, review);
