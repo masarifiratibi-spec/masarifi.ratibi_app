@@ -3426,6 +3426,9 @@ it('clears a discarded quick save even when Add stays mounted and an autosave is
     fireEvent.press(screen.getByLabelText('Close'));
     await act(async () => { alert.mock.calls[0][2]?.[1]?.onPress?.(); });
     expect(coreFinanceService.discardDraft).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Save transaction')).toBeDisabled();
+    fireEvent.press(screen.getByLabelText('Save transaction'));
+    expect(coreFinanceService.createTransaction).not.toHaveBeenCalled();
     await act(async () => finishWrite?.());
     await waitFor(() => expect(coreFinanceService.discardDraft).toHaveBeenCalledWith(MANUAL_TRANSACTION_DRAFT_ID));
     expect(screen.getByLabelText('Amount').props.value).toBe('');

@@ -288,6 +288,7 @@ function TransactionFormContent({
     input.current?.focus();
   }, [paymentDetailsOpen]);
   const [saving, setSaving] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
   const savingRef = useRef(false);
   const submission = useRef<ManualSubmission | null>(null);
   const savedEdit = useRef<MutationResult<Transaction> | null>(null);
@@ -399,6 +400,7 @@ function TransactionFormContent({
       return coreFinanceService.discardDraft(draftId);
     const expectedOwner = ownerRef.current;
     discardingDraft.current = true;
+    setDiscarding(true);
     try {
       // Drain autosaves before deletion, including transfers opened by Quick Save.
       await draftWrites.current.catch(() => undefined);
@@ -421,6 +423,7 @@ function TransactionFormContent({
       }
     } catch (caught) {
       discardingDraft.current = false;
+      setDiscarding(false);
       throw caught;
     }
   }, [draftId, cardEntryId]);
@@ -457,6 +460,7 @@ function TransactionFormContent({
   useFocusEffect(
     useCallback(() => {
       discardingDraft.current = false;
+      setDiscarding(false);
       setDraftCloseTarget(null);
     }, [])
   );
@@ -740,7 +744,7 @@ function TransactionFormContent({
     transaction
   ]);
   const save = async (confirmedRepayment?: string) => {
-    if (editSaved || savingRef.current || deleted || recoveryBlocked || !draftReady ||
+    if (discardingDraft.current || editSaved || savingRef.current || deleted || recoveryBlocked || !draftReady ||
       !cardAccountsReadable || !purchaseCategoriesReadable) return;
     savingRef.current = true;
     const expectedOwner = ownerRef.current;
@@ -1293,7 +1297,7 @@ function TransactionFormContent({
   const headerSaveLabel = translate(repaymentCardId && !operationPending
     ? 'coreFinance.cardRepayment.review'
     : purchaseCardId && !operationPending ? 'coreFinance.cardPurchase.save' : 'coreFinance.form.save');
-  const saveDisabled = editSaved || !draftReady || saving || recoveryBlocked || Boolean(transaction && deleted) ||
+  const saveDisabled = discarding || editSaved || !draftReady || saving || recoveryBlocked || Boolean(transaction && deleted) ||
     (cardUnavailable && !submission.current);
   const repaymentAmount = repaymentReview ? parseManualAmount(amount, selectedCurrencyCode) : null;
   const dateField = (
