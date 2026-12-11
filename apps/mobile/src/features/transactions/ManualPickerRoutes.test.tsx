@@ -8,6 +8,7 @@ import { renderWithProviders } from '@/test-utils/render';
 
 const mockParams: {
   draft?: string;
+  sourceId?: string;
   field?: 'accountId' | 'destinationAccountId';
 } = { draft: 'manual', field: 'accountId' };
 
@@ -22,11 +23,13 @@ jest.mock('@/features/transactions/AccountPicker', () => {
   const { Pressable, Text } = require('react-native');
   return {
     AccountPicker: ({
-      onSelect
+      onSelect,
+      excludedIds
     }: {
+      excludedIds: string[];
       onSelect: (value: { id: string }) => void;
     }) => (
-      <Pressable onPress={() => onSelect({ id: 'account-wallet' })}>
+      <Pressable accessibilityLabel={excludedIds.join(',')} onPress={() => onSelect({ id: 'account-wallet' })}>
         <Text>Choose account</Text>
       </Pressable>
     )
@@ -55,11 +58,19 @@ const draft = {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  Object.assign(mockParams, { draft: 'manual', field: 'accountId' });
+  Object.assign(mockParams, { draft: 'manual', field: 'accountId', sourceId: undefined });
   jest.mocked(coreFinanceService.loadDraft).mockResolvedValue(draft);
   jest
     .mocked(coreFinanceService.saveDraft)
     .mockImplementation(async (value) => value);
+});
+
+it('excludes the displayed default source even when the draft has no explicit account', async () => {
+  Object.assign(mockParams, { field: 'destinationAccountId', sourceId: 'default-bank' });
+  jest.mocked(coreFinanceService.loadDraft).mockResolvedValue({ ...draft, accountId: null });
+  renderWithProviders(<AccountPickerRoute />);
+  expect(await screen.findByLabelText('default-bank')).toBeOnTheScreen();
+  expect(coreFinanceService.saveDraft).not.toHaveBeenCalled();
 });
 
 it('stores the selected account field in the manual draft before returning', async () => {

@@ -11,7 +11,8 @@ import { translate } from '@/localization/i18n';
 import { coreFinanceService } from '@/services/mocks/core-finance-service';
 
 export default function AccountPickerRoute() {
-  const { currencyCode, draft, field } = useLocalSearchParams<{
+  const { currencyCode, draft, field, sourceId } = useLocalSearchParams<{
+    sourceId?: string;
     currencyCode?: string;
     draft?: string;
     field?: 'accountId' | 'destinationAccountId';
@@ -19,14 +20,16 @@ export default function AccountPickerRoute() {
   const manual = draft === 'manual';
   const target = field === 'destinationAccountId' ? field : 'accountId';
   const [selectedId, setSelectedId] = useState<string>();
-  const [sourceAccountId, setSourceAccountId] = useState<string>();
+  const [draftSourceId, setDraftSourceId] = useState<string>();
+  // A default source can be displayed before the user explicitly chooses one.
+  const sourceAccountId = draftSourceId || (manual && typeof sourceId === 'string' ? sourceId : undefined);
 
   useEffect(() => {
     if (!manual) return;
     void coreFinanceService
       .loadDraft(MANUAL_TRANSACTION_DRAFT_ID)
       .then((value) => {
-        setSourceAccountId(value?.accountId ?? undefined);
+        setDraftSourceId(value?.accountId ?? undefined);
         setSelectedId(value?.[target] ?? undefined);
       });
   }, [manual, target]);

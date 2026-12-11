@@ -1289,7 +1289,8 @@ function TransactionFormContent({
         target === 'account' ? 'accountId' : 'destinationAccountId'
       }${
         target === 'destination'
-          ? `&currencyCode=${encodeURIComponent(selectedCurrencyCode)}`
+          ? `&currencyCode=${encodeURIComponent(selectedCurrencyCode)}` +
+            (sourceAccountId ? `&sourceId=${encodeURIComponent(sourceAccountId)}` : '')
           : ''
       }`
     );

@@ -1350,7 +1350,7 @@ it('passes the source currency to the destination picker for a new transfer', as
 
   await waitFor(() =>
     expect(router.push).toHaveBeenCalledWith(
-      '/modals/account-picker?draft=manual&field=destinationAccountId&currencyCode=SAR'
+      '/modals/account-picker?draft=manual&field=destinationAccountId&currencyCode=SAR&sourceId=account-bank'
     )
   );
 });
