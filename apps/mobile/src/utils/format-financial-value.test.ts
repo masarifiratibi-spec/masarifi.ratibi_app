@@ -1,5 +1,6 @@
 import {
   formatAmount,
+  formatExactDecimalAmount,
   formatMinorAmount,
   formatDate,
   formatEstimatedAggregateLabel,
@@ -87,6 +88,30 @@ describe('formatAmount', () => {
       '999,999,999.99\u00a0SAR'
     );
   });
+});
+
+describe('formatExactDecimalAmount', () => {
+  it.each([
+    ['12.340', 'KWD', 'en', '12.340\u00a0KWD'],
+    ['1500', 'SAR', 'en', '1,500\u00a0SAR'],
+    ['1234567.125', 'KWD', 'ar', '1,234,567.125\u00a0KWD'],
+    ['2.1', null, 'en', '2.1']
+  ] as const)('keeps the source digits of %s', (decimal, currency, locale, expected) => {
+    expect(formatExactDecimalAmount(decimal, currency, locale)).toBe(expected);
+  });
+
+  it('keeps digits beyond the safe integer range instead of rounding', () => {
+    expect(formatExactDecimalAmount('9999999999999999.99', 'SAR', 'en')).toBe(
+      '9999999999999999.99\u00a0SAR'
+    );
+  });
+
+  it.each(['', '01', '-5', '1.2345', '1e3', '1,000'])(
+    'rejects %p rather than guessing',
+    (value) => {
+      expect(formatExactDecimalAmount(value, 'SAR', 'en')).toBeNull();
+    }
+  );
 });
 
 describe('formatFinancialDisplayValue', () => {

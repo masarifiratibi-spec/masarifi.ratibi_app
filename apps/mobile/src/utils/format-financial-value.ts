@@ -71,22 +71,46 @@ export function formatMinorAmount(
     getCurrencyMinorUnitScale(currencyCode),
     '0'
   );
-  let decimal = '';
-  if (displayFraction) {
-    // iOS Hermes provides format(), but not NumberFormat.formatToParts().
-    // Probe a small positive value so grouping and amount rounding are irrelevant.
-    decimal =
-      typeof formatter.formatToParts === 'function'
-        ? (formatter.formatToParts(1.1).find((part) => part.type === 'decimal')
-            ?.value ?? '.')
-        : formatter
-            .format(1.1)
-            .replace(
-              /[0-9\u0660-\u0669\u06f0-\u06f9\u061c\u200e\u200f\u2066-\u2069]/g,
-              ''
-            ) || '.';
-  }
+  const decimal = displayFraction ? decimalSeparator(formatter) : '';
   return `${numberPart}${decimal}${displayFraction}\u00a0${currencyCode}`;
+}
+
+/**
+ * Formats a positive decimal exactly as written in its source (for example a
+ * bank message), without rounding it to any currency's minor units. The digits
+ * after the separator are kept as they are; only the whole part is grouped.
+ * Returns null for anything that is not a plain positive decimal.
+ */
+export function formatExactDecimalAmount(
+  decimalText: string,
+  currencyCode: string | null,
+  locale: Locale
+): string | null {
+  const match = /^(0|[1-9]\d{0,15})(?:\.(\d{1,3}))?$/.exec(decimalText);
+  if (!match) return null;
+  const [, whole, fraction] = match;
+  const formatter = getNumberFormatter(LATIN_NUMERAL_LOCALES[locale]);
+  const wholeValue = Number(whole);
+  // Beyond the safe integer range keep the digits as written instead of rounding.
+  const numberPart = Number.isSafeInteger(wholeValue)
+    ? formatter.format(wholeValue)
+    : whole;
+  const decimal = fraction ? `${decimalSeparator(formatter)}${fraction}` : '';
+  return `${numberPart}${decimal}${currencyCode ? `\u00a0${currencyCode}` : ''}`;
+}
+
+function decimalSeparator(formatter: Intl.NumberFormat): string {
+  // iOS Hermes provides format(), but not NumberFormat.formatToParts().
+  // Probe a small positive value so grouping and amount rounding are irrelevant.
+  return typeof formatter.formatToParts === 'function'
+    ? (formatter.formatToParts(1.1).find((part) => part.type === 'decimal')
+        ?.value ?? '.')
+    : formatter
+        .format(1.1)
+        .replace(
+          /[0-9\u0660-\u0669\u06f0-\u06f9\u061c\u200e\u200f\u2066-\u2069]/g,
+          ''
+        ) || '.';
 }
 
 export function formatFinancialDisplayValue({

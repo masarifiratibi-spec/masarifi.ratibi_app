@@ -1,5 +1,5 @@
 import { currentLocale, translate } from '@/localization/i18n';
-import { formatDateTime, formatMinorAmount } from '@/utils/format-financial-value';
+import { formatDateTime, formatExactDecimalAmount, formatMinorAmount } from '@/utils/format-financial-value';
 
 export function trackingReasonSummary(reasonCodes: readonly string[]): string {
   return reasonCodes
@@ -27,8 +27,15 @@ export function trackingReviewAmount(
   const currency = values.currencyCode ?? values.currency;
   if (sourceCurrencyReview) {
     const decimal = values.sourceAmountDecimal;
-    if (typeof decimal === 'string' && /^(?:0|[1-9]\d{0,15})(?:\.\d{1,3})?$/.test(decimal))
-      return typeof values.currency === 'string' ? `${decimal} ${values.currency}` : decimal;
+    // The message's own digits, never rounded to a guessed currency's minor units.
+    const exact = typeof decimal === 'string'
+      ? formatExactDecimalAmount(
+          decimal,
+          typeof values.currency === 'string' ? values.currency : null,
+          currentLocale()
+        )
+      : null;
+    if (exact) return exact;
   } else if (typeof values.amountMinor === 'number' && typeof currency === 'string') {
     return formatMinorAmount(values.amountMinor, currency, currentLocale());
   }

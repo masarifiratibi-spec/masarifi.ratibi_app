@@ -277,7 +277,7 @@ describe('ReviewJourney', () => {
     ]);
     const date = formatDateTime(Date.parse(occurredAt), currentLocale(), usePreferenceStore.getState().timeZone);
     expect(screen.getByText(`${translate('coreFinance.type.income')} · ${date}`)).toBeOnTheScreen();
-    expect(screen.getByText('10.50 EUR')).toBeOnTheScreen();
+    expect(screen.getByText('10.50\u00a0EUR')).toBeOnTheScreen();
   });
 
   it('shows an unavailable queue amount until the currency is detected', () => {
