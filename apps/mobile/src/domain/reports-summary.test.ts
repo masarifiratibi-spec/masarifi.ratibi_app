@@ -43,43 +43,103 @@ test('summary derives income, expense, net cash flow, and savings rate', () => {
   );
 });
 
-test('foreign-currency effects use one captured rate and retain original money', () => {
-  const period = resolveReportPeriod({
-    kind: 'monthly',
-    anchorDate: '2026-08-09',
-    timeZone: 'Asia/Riyadh',
-    now: Date.UTC(2026, 7, 9, 12)
+test.each([
+  { source: 'USD', scale: 2, amount: 100, rate: 3.75, converted: 375 },
+  { source: 'KWD', scale: 3, amount: 1000, rate: 12, converted: 1200 },
+  { source: 'JPY', scale: 0, amount: 25, rate: 0.024, converted: 60 }
+])(
+  'converts $source minor units to halalas and retains the original money',
+  ({ source, scale, amount, rate, converted }) => {
+    const period = resolveReportPeriod({
+      kind: 'monthly',
+      anchorDate: '2026-08-09',
+      timeZone: 'Asia/Riyadh',
+      now: Date.UTC(2026, 7, 9, 12)
+    });
+    const report = buildFinancialReport({
+      period,
+      currencyCode: 'SAR',
+      categories: fixtureCategories,
+      exchangeRates: [
+        {
+          baseCurrencyCode: 'SAR',
+          quoteCurrencyCode: source,
+          rate,
+          asOf: Date.UTC(2026, 7, 8),
+          status: 'available'
+        }
+      ],
+      transactions: [
+        makeTransaction(1, {
+          type: 'expense',
+          amountMinor: amount,
+          currencyCode: source,
+          occurredAt: Date.UTC(2026, 7, 8),
+          reviewStatus: 'none'
+        })
+      ]
+    });
+
+    expect(report.summary.expense).toMatchObject({
+      status: 'estimated',
+      value: { minorUnits: converted, currencyCode: 'SAR' },
+      originalValues: [{ minorUnits: amount, currencyCode: source, scale }]
+    });
+    expect(report.summary.netCashFlow.value?.minorUnits).toBe(-converted);
+  }
+);
+
+test('a full foreign refund offsets a charge rounded from half a halala', () => {
+  const occurredAt = Date.UTC(2026, 7, 8);
+  const expense = makeTransaction(1, {
+    id: 'foreign-expense',
+    type: 'expense',
+    currencyCode: 'KWD',
+    amountMinor: 1,
+    occurredAt,
+    reviewStatus: 'none'
   });
-  const report = buildFinancialReport({
-    period,
+  const refund = makeTransaction(2, {
+    type: 'refund',
+    originalTransactionId: expense.id,
+    currencyCode: 'KWD',
+    amountMinor: 1,
+    occurredAt: occurredAt + 1,
+    reviewStatus: 'none'
+  });
+  const input = {
+    period: resolveReportPeriod({
+      kind: 'monthly',
+      anchorDate: '2026-08-09',
+      timeZone: 'Asia/Riyadh',
+      now: occurredAt + 86400000
+    }),
     currencyCode: 'SAR',
     categories: fixtureCategories,
     exchangeRates: [
       {
         baseCurrencyCode: 'SAR',
-        quoteCurrencyCode: 'USD',
-        rate: 3.75,
-        asOf: Date.UTC(2026, 7, 8),
-        status: 'available'
+        quoteCurrencyCode: 'KWD',
+        rate: 5,
+        asOf: occurredAt,
+        status: 'available' as const
       }
-    ],
-    transactions: [
-      makeTransaction(1, {
-        type: 'expense',
-        amountMinor: 100,
-        currencyCode: 'USD',
-        occurredAt: Date.UTC(2026, 7, 8),
-        reviewStatus: 'none'
-      })
+    ]
+  };
+  expect(
+    buildFinancialReport({ ...input, transactions: [expense] }).summary.expense
+      .value?.minorUnits
+  ).toBe(1);
+  expect(
+    buildFinancialReport({ ...input, transactions: [expense, refund] }).summary
+      .expense
+  ).toMatchObject({
+    value: { minorUnits: 0 },
+    originalValues: [
+      { minorUnits: 1, currencyCode: 'KWD' },
+      { minorUnits: -1, currencyCode: 'KWD' }
     ]
   });
-
-  expect(report.summary.expense).toMatchObject({
-    status: 'estimated',
-    value: { minorUnits: 375, currencyCode: 'SAR' },
-    originalValues: [{ minorUnits: 100, currencyCode: 'USD' }]
-  });
-  expect(report.summary.netCashFlow.value?.minorUnits).toBe(-375);
 });
 
 test('missing conversion rates keep a labeled incomplete subtotal', () => {

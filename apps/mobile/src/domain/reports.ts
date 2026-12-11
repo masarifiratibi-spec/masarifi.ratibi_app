@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { getCurrencyMinorUnitScale } from './currencies';
+import { convertMinorUnits, getCurrencyMinorUnitScale } from './currencies';
 import {
   addLocalDays,
   buildFinancialPeriod,
@@ -856,14 +856,22 @@ function convertReportEntry(
     : null;
   if (foreign && !rate && (rawIncome || rawExpense || rawObligation))
     return null;
-  const multiplier = rate?.rate ?? 1;
+  const convert = (minorUnits: number) =>
+    rate
+      ? convertMinorUnits(
+          minorUnits,
+          transaction.currencyCode,
+          currencyCode,
+          rate.rate
+        )
+      : minorUnits;
   const original = (minorUnits: number) =>
     foreign && minorUnits ? money(minorUnits, transaction.currencyCode) : null;
   return {
     transaction,
-    incomeMinor: Math.round(rawIncome * multiplier),
-    expenseMinor: Math.round(rawExpense * multiplier),
-    obligationMinor: Math.round(rawObligation * multiplier),
+    incomeMinor: convert(rawIncome),
+    expenseMinor: convert(rawExpense),
+    obligationMinor: convert(rawObligation),
     incomeOriginal: original(rawIncome),
     expenseOriginal: original(rawExpense),
     obligationOriginal: original(rawObligation),
@@ -1265,10 +1273,11 @@ function buildReportInsights(
           candidate.status !== 'unavailable'
       );
       if (!rate) return null;
-      return Math.round(
-        (minorUnits / 10 ** getCurrencyMinorUnitScale(budget.currencyCode)) *
-          rate.rate *
-          10 ** getCurrencyMinorUnitScale(currencyCode)
+      return convertMinorUnits(
+        minorUnits,
+        budget.currencyCode,
+        currencyCode,
+        rate.rate
       );
     });
     const limit = convertedLimits.reduce<number>(
