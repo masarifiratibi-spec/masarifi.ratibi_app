@@ -303,7 +303,7 @@ function TransactionFormContent({
   const [operationPending, setOperationPending] = useState(false);
   const [recoveryBlocked, setRecoveryBlocked] = useState(false);
   const draftWrites = useRef<Promise<unknown>>(Promise.resolve());
-  const discardingCardDraft = useRef(false);
+  const discardingDraft = useRef(false);
   const owner = useAppShellStore((state) => state.session?.userId ?? null);
   const ownerRef = useRef(owner);
   ownerRef.current = owner;
@@ -395,17 +395,32 @@ function TransactionFormContent({
     [persistManualDraft]
   );
   const discard = useCallback(async () => {
-    if (!cardEntryId) return coreFinanceService.discardDraft(draftId);
+    if (!cardEntryId && draftId !== MANUAL_TRANSACTION_DRAFT_ID)
+      return coreFinanceService.discardDraft(draftId);
     const expectedOwner = ownerRef.current;
-    discardingCardDraft.current = true;
+    discardingDraft.current = true;
     try {
-      // Finish writes already in flight so a discarded card draft cannot reappear.
+      // Drain autosaves before deletion, including transfers opened by Quick Save.
       await draftWrites.current.catch(() => undefined);
       if (expectedOwner !== (useAppShellStore.getState().session?.userId ?? null))
         throw new Error('stale draft owner');
       await coreFinanceService.discardDraft(draftId);
+      // A tab can remain mounted after closing. Its last prefill was consumed.
+      // Successful submissions clear their own fields in the save path.
+      if (draftId === MANUAL_TRANSACTION_DRAFT_ID && !submission.current &&
+          !savingRef.current && mounted.current && ownerRef.current === expectedOwner) {
+        setType('expense');
+        setAmount('');
+        setTitle('');
+        setAccountId('');
+        setDestination('');
+        setCategoryId('');
+        setNotes('');
+        setError(undefined);
+        setOccurredAt(Date.now());
+      }
     } catch (caught) {
-      discardingCardDraft.current = false;
+      discardingDraft.current = false;
       throw caught;
     }
   }, [draftId, cardEntryId]);
@@ -441,7 +456,7 @@ function TransactionFormContent({
   }, [draftCloseTarget, owner, cardEntryId]);
   useFocusEffect(
     useCallback(() => {
-      discardingCardDraft.current = false;
+      discardingDraft.current = false;
       setDraftCloseTarget(null);
     }, [])
   );
@@ -708,7 +723,7 @@ function TransactionFormContent({
     )
       return;
     const timeout = setTimeout(() => {
-      if (discardingCardDraft.current) return;
+      if (discardingDraft.current) return;
       void saveManualDraft().catch(() =>
         setError(translate('coreFinance.state.error'))
       );

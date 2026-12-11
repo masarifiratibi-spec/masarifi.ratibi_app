@@ -3406,6 +3406,36 @@ it('completes a confirmed edit even when the reports refresh fails', async () =>
   await waitFor(() => expect(coreFinanceService.updateTransaction).toHaveBeenCalledTimes(2));
 });
 
+it('clears a discarded quick save even when Add stays mounted and an autosave is in flight', async () => {
+  let finishWrite: (() => void) | undefined;
+  jest.mocked(coreFinanceService.saveDraft).mockImplementationOnce((draft) =>
+    new Promise((resolve) => { finishWrite = () => resolve(draft); })
+  );
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());
+  try {
+    jest.mocked(useLocalSearchParams).mockReturnValue({
+      type: 'transfer', amount: '500', title: 'Save for goal', prefillId: 'quick-save',
+      goalId: 'goal', goalAccountId: fixtureAccounts[1].id, accountId: fixtureAccounts[0].id
+    });
+    renderWithQueryData(<AddRoute />, [
+      [coreFinanceKeys.accounts(false), fixtureAccounts],
+      [coreFinanceKeys.categories(false), fixtureCategories]
+    ]);
+    await waitFor(() => expect(finishWrite).toEqual(expect.any(Function)));
+    expect(screen.getByLabelText('Amount').props.value).toBe('500');
+    fireEvent.press(screen.getByLabelText('Close'));
+    await act(async () => { alert.mock.calls[0][2]?.[1]?.onPress?.(); });
+    expect(coreFinanceService.discardDraft).not.toHaveBeenCalled();
+    await act(async () => finishWrite?.());
+    await waitFor(() => expect(coreFinanceService.discardDraft).toHaveBeenCalledWith(MANUAL_TRANSACTION_DRAFT_ID));
+    expect(screen.getByLabelText('Amount').props.value).toBe('');
+    expect(screen.getByLabelText('Description').props.value).toBe('');
+    expect(coreFinanceService.createTransaction).not.toHaveBeenCalled();
+  } finally {
+    alert.mockRestore();
+  }
+});
+
 it('applies a new request immediately on the mounted tab even with the same purchase details', async () => {
   const params = { type: 'expense', amount: '120', title: 'Headphones', prefillId: 'first' };
   jest.mocked(useLocalSearchParams).mockReturnValue(params);
