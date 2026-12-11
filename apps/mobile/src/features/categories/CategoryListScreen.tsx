@@ -15,7 +15,7 @@ import {
 import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 
-import { iosTextLayoutStyle, layoutDirectionStyle } from '@/design-system/direction';
+import { layoutDirectionStyle } from '@/design-system/direction';
 import { StateView } from '@/design-system/components/feedback/StateView';
 import { DesignIcon } from '@/design-system/icons';
 import type { Category } from '@/domain/core-finance';
@@ -226,21 +226,6 @@ export function CategoryListScreen() {
                 onAction={() => void query.refetch()}
               />
             ) : null}
-            {/* Page title */}
-            <Text
-              style={[
-                styles.pageTitle,
-                {
-                  color: theme.colors.textPrimary,
-                  textAlign: isRtl ? 'right' : 'left',
-                  writingDirection: direction
-                },
-                iosTextLayoutStyle(direction, styles.pageTitle)
-              ]}
-            >
-              {locale === 'ar' ? 'الفئات' : 'Categories'}
-            </Text>
-
             {/* Search input */}
             <View
               style={[
@@ -435,20 +420,11 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: spacing.lg,
     paddingBottom: 48,
-    paddingTop: spacing.xl
+    paddingTop: spacing.sm
   },
   header: {
     gap: spacing.md,
     marginBottom: spacing.lg
-  },
-
-  // Page title
-  pageTitle: {
-    fontSize: 28,
-    fontWeight: '800',
-    letterSpacing: -0.5,
-    lineHeight: 36,
-    marginBottom: spacing.xs
   },
 
   // Search
