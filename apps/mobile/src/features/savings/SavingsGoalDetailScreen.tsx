@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
 import { hasReadableSnapshot } from '@/services/read-snapshot';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
+import { spacing } from '@/design-system/tokens';
 import type {
   SavingsLifecycle,
   Calculation
@@ -61,6 +62,7 @@ export function SavingsGoalDetailScreen({ goalId = '' }: { goalId?: string }) {
           ? planningReason(calculation.reason)
           : translate('reports.state.unavailable');
   const percentage = query.data?.progress.percentage;
+  const quiet = { color: theme.colors.content.secondary };
   return (
     <PlanningScreen
       titleKey="planning.savings.detail"
@@ -143,7 +145,7 @@ export function SavingsGoalDetailScreen({ goalId = '' }: { goalId?: string }) {
               {translate('planning.state.error')}
             </StyledText>
           ) : null}
-          <SurfaceCard style={styles.card}>
+          <SurfaceCard style={[styles.card, local.compactCard]}>
             <Detail
               label={translate('planning.savings.targetDate')}
               value={savingsDate(item.targetDate)}
@@ -162,7 +164,7 @@ export function SavingsGoalDetailScreen({ goalId = '' }: { goalId?: string }) {
               )}
             />
           </SurfaceCard>
-          <SurfaceCard style={styles.card}>
+          <SurfaceCard style={[styles.card, local.compactCard]}>
             <StyledText variant="subtitle">
               {translate('planning.savings.history')}
             </StyledText>
@@ -185,6 +187,7 @@ export function SavingsGoalDetailScreen({ goalId = '' }: { goalId?: string }) {
                     style={[
                       styles.detailsRow,
                       styles.separator,
+                      local.movementRow,
                       { borderColor: theme.colors.border }
                     ]}
                   >
@@ -194,29 +197,37 @@ export function SavingsGoalDetailScreen({ goalId = '' }: { goalId?: string }) {
                           `planning.savings.movement.${movement.kind}` as MessageKey
                         )}
                       </StyledText>
-                      <StyledText variant="caption">
+                      <StyledText variant="caption" style={quiet}>
                         {savingsDate(movement.movementDate)}
                       </StyledText>
                       {movement.status === 'reversed' ? (
-                        <StyledText variant="caption">
+                        <StyledText variant="caption" style={quiet}>
                           {translate('coreFinance.status.reversed')}
                         </StyledText>
                       ) : null}
                     </View>
+                    {/* Hidden rows show a short mask in a neutral colour: the
+                        sign colour would hint at the direction of money. */}
                     <StyledText
+                      accessibilityLabel={
+                        hidden ? translate('planning.state.hidden') : undefined
+                      }
+                      testID={`savings-movement-amount-${movement.id}`}
                       style={[
                         styles.money,
                         {
-                          color: !directional
-                            ? theme.colors.content.primary
-                            : negative
-                              ? theme.colors.financialNegative
-                              : theme.colors.financialPositive
+                          color: hidden
+                            ? theme.colors.content.secondary
+                            : !directional
+                              ? theme.colors.content.primary
+                              : negative
+                                ? theme.colors.financialNegative
+                                : theme.colors.financialPositive
                         }
                       ]}
                     >
                       {hidden
-                        ? translate('planning.state.hidden')
+                        ? HIDDEN_ROW_AMOUNT
                         : `${directional ? (negative ? '−' : '+') : ''}${amount(Math.abs(movement.amountMinor))}`}
                     </StyledText>
                   </View>
@@ -242,13 +253,26 @@ export function SavingsGoalDetailScreen({ goalId = '' }: { goalId?: string }) {
   );
 }
 
+const HIDDEN_ROW_AMOUNT = '••••';
+
 function Detail({ label, value }: { label: string; value: string }) {
+  const theme = useTheme();
   return (
-    <View style={styles.detailsRow}>
-      <StyledText variant="caption">{label}</StyledText>
-      <StyledText variant="subtitle" style={{ flexShrink: 1 }}>
-        {value}
+    <View style={[styles.detailsRow, local.detailRow]}>
+      <StyledText
+        variant="caption"
+        style={{ color: theme.colors.content.secondary }}
+      >
+        {label}
       </StyledText>
+      <StyledText style={{ flexShrink: 1 }}>{value}</StyledText>
     </View>
   );
 }
+
+const local = StyleSheet.create({
+  compactCard: { gap: spacing.xs },
+  // Read-only rows: no touch target to keep, so no tall minimum height.
+  detailRow: { minHeight: 0, paddingVertical: spacing.xs },
+  movementRow: { paddingVertical: spacing.xs }
+});
