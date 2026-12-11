@@ -44,7 +44,7 @@ export function ReviewQueue() {
   return (
     <FlatList
       data={items}
-      refreshing={query.isRefetching}
+      refreshing={Boolean(query.isRefetching || duplicates.isRefetching)}
       onRefresh={() => {
         void query.refetch();
         void duplicates.refetch();
