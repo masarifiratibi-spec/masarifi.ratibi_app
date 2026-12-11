@@ -2265,6 +2265,8 @@ const en = {
   'planning.receipt.status.undone': 'Undone',
   'planning.budgets.yours': 'Your budgets',
   'planning.budgets.showAllAlerts': 'Show {{count}} more alerts',
+  'planning.budget.overHidden': 'Over limit',
+  'planning.budget.usedHidden': 'Budget used',
   'planning.budget.ofLimit': 'of {{limit}}',
   'planning.budget.left': '{{amount}} left',
   'planning.budget.over': '{{amount}} over',

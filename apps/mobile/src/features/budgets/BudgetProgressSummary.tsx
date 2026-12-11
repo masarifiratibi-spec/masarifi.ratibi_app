@@ -15,7 +15,8 @@ export type BudgetTone = 'calm' | 'warning' | 'danger';
 /** The figures a budget shows everywhere: spent of limit, what is left, percent, tone. */
 export function budgetProgressView(
   detail: BudgetDetail,
-  amount: (minor: number) => string
+  amount: (minor: number) => string,
+  masked = false
 ) {
   const item = detail.budget;
   const total = safeMinorSum(item.configuredExpenseLimitMinor, item.rolloverCreditMinor);
@@ -31,16 +32,20 @@ export function budgetProgressView(
   return {
     tone,
     percentage,
-    spentLine:
-      spend.status === 'available' ? amount(spend.value) : planningReason(spend.reason),
+    masked,
+    spentLine: spend.status !== 'available'
+      ? planningReason(spend.reason)
+      : masked ? translate('planning.state.hidden') : amount(spend.value),
     limitLine:
       total === null
         ? translate('reports.state.unavailable')
-        : translateDynamic('planning.budget.ofLimit', { limit: amount(total) }),
+        : masked ? '' : translateDynamic('planning.budget.ofLimit', { limit: amount(total) }),
     balanceLine:
       remaining.status !== 'available'
         ? planningReason(remaining.reason)
-        : over
+        : masked
+          ? translate(over ? 'planning.budget.overHidden' : 'planning.budget.usedHidden')
+          : over
           ? translateDynamic('planning.budget.over', { amount: amount(-remaining.value) })
           : translateDynamic('planning.budget.left', { amount: amount(remaining.value) }),
     percentLabel: percentage === null ? null : `${Math.round(percentage)}%`
@@ -80,7 +85,7 @@ export function BudgetProgressSummary({
       <StyledText style={[styles.amountLine, text]}>
         <StyledText
           style={[
-            styles.spent,
+            view.masked ? styles.masked : styles.spent,
             { color: theme.colors.content.primary, fontFamily: fontFamilyForLocale(locale, 700) }
           ]}
         >
@@ -147,6 +152,7 @@ export function BudgetProgressSummary({
 const styles = StyleSheet.create({
   amountLine: { fontSize: 24, lineHeight: 34 },
   spent: { fontSize: 24, lineHeight: 34 },
+  masked: { fontSize: 17, lineHeight: 24 },
   limit: { fontSize: 14, lineHeight: 22 },
   track: { borderRadius: 999, height: 8, overflow: 'hidden' },
   trackRtl: { alignItems: 'flex-end' },

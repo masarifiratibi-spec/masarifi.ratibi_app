@@ -225,7 +225,7 @@ function BudgetCard({ detail }: { detail: BudgetDetail }) {
     hideBalances && !revealed
       ? translate('planning.state.hidden')
       : `⁦${formatMinorAmount(minor, item.currencyCode, currentLocale())}⁩`;
-  const view = budgetProgressView(detail, amount);
+  const view = budgetProgressView(detail, amount, hideBalances && !revealed);
   const { tone, spentLine, limitLine, balanceLine } = view;
   const name = item.name ?? translate('planning.budget.defaultName');
   const paused = item.status !== 'active';

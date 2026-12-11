@@ -2196,6 +2196,8 @@ const ar: MessageCatalog = {
   'planning.receipt.status.undone': 'تم التراجع',
   'planning.budgets.yours': 'ميزانياتك',
   'planning.budgets.showAllAlerts': 'عرض تنبيهات إضافية ({{count}})',
+  'planning.budget.overHidden': 'تجاوزت الحد',
+  'planning.budget.usedHidden': 'نسبة الاستخدام',
   'planning.budget.ofLimit': 'من {{limit}}',
   'planning.budget.left': 'باقي {{amount}}',
   'planning.budget.over': 'فوق الحد بـ {{amount}}',

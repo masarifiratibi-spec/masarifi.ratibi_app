@@ -16,6 +16,7 @@ import { renderWithProviders } from '@/test-utils/render';
 import { BudgetAllocationEditor } from './BudgetAllocationEditor';
 import { BudgetForm } from './BudgetForm';
 import { FoundationProviders } from '@/state/FoundationProviders';
+import { budgetProgressView } from './BudgetProgressSummary';
 import { BudgetOverviewScreen } from './BudgetOverviewScreen';
 import { HttpError } from '@/services/live/http-client';
 import { FinancialPlanningError } from '@/domain/financial-planning';
@@ -90,6 +91,18 @@ it('refreshes the budget totals when another alert opens on the mounted overview
     list.mockRestore();
   }
 });
+it('masks budget amounts once without formatting the underlying amounts or losing the status', async () => {
+  changeLocale('en');
+  const detail = await financialPlanningService.getBudgetById('budget-jan');
+  const amount = jest.fn(() => 'private amount');
+  const masked = budgetProgressView(detail, amount, true);
+  expect(masked.spentLine).toBe('Values are hidden');
+  expect(masked.limitLine).toBe('');
+  expect(masked.balanceLine).toMatch(/^(Over limit|Budget used)$/);
+  expect(amount).not.toHaveBeenCalled();
+  expect(masked.percentLabel).toBe(budgetProgressView(detail, amount).percentLabel);
+});
+
 it('renders budget overview, form, allocation, and transaction states', async () => {
   changeLocale('en');
   usePreferenceStore.setState({ hideBalances: false });
