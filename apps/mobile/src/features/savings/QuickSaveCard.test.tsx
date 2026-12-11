@@ -63,10 +63,7 @@ describe('QuickSaveCard (T30)', () => {
     renderWithProviders(<QuickSaveCard goal={goal} accounts={accounts} />);
     fireEvent.press(screen.getByText('cash'));
     fireEvent.press(screen.getByTestId('quick-save-other'));
-    fireEvent.changeText(
-      screen.getByLabelText(translate('planning.savings.movementAmount')),
-      '250'
-    );
+    fireEvent.changeText(screen.getByLabelText('اكتب المبلغ (AED)'), '250');
     // The button only opens the filled-in transfer; it must not read as moving money.
     expect(screen.getByTestId('quick-save-other-confirm')).toHaveTextContent(
       translate('planning.savings.quick.save')

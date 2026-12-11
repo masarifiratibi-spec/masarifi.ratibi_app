@@ -1184,6 +1184,7 @@ const en = {
   'planning.savings.quick.from': 'From account',
   'planning.savings.quick.to': 'Goes to the goal account: {{account}}',
   'planning.savings.quick.amount': 'Amount ({{currency}})',
+  'planning.savings.quick.otherAmount': 'Enter the amount ({{currency}})',
   'planning.savings.quick.other': 'Other amount',
   'planning.savings.quick.save': 'Continue to transfer',
   'planning.savings.quick.needsAccount': 'Link your goal to the account that will receive your transfers.',

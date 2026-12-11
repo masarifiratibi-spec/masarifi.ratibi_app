@@ -1134,6 +1134,7 @@ const ar: MessageCatalog = {
   'planning.savings.quick.from': 'من حساب',
   'planning.savings.quick.to': 'التحويل يروح لحساب الهدف: {{account}}',
   'planning.savings.quick.amount': 'المبلغ ({{currency}})',
+  'planning.savings.quick.otherAmount': 'اكتب المبلغ ({{currency}})',
   'planning.savings.quick.other': 'مبلغ ثاني',
   'planning.savings.quick.save': 'كمّل للتحويل',
   'planning.savings.quick.needsAccount': 'اربط الهدف بالحساب اللي تبي تحوّل له.',

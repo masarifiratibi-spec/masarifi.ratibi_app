@@ -172,11 +172,15 @@ export function QuickSaveCard({
           {otherOpen ? (
             <View style={local.group}>
               <FormField
-                label={translate('planning.savings.movementAmount')}
+                label={translateDynamic('planning.savings.quick.otherAmount', {
+                  currency: goal.currencyCode
+                })}
                 onChangeText={setOtherAmount}
                 value={otherAmount}
                 variant="amount"
                 suffix={goal.currencyCode}
+                // "Amount (currency)" is already the visible heading above.
+                labelPlacement="accessibility-only"
               />
               <ActionButton
                 testID="quick-save-other-confirm"
