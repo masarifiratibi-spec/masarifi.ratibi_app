@@ -97,7 +97,7 @@ export function QuickSaveCard({
               </StyledText>
               <SavingsSegments
                 value={source.id}
-                options={sources.slice(0, 3).map((item) => ({
+                options={sources.map((item) => ({
                   value: item.id,
                   label: item.name
                 }))}

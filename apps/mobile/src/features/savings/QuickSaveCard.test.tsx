@@ -79,6 +79,22 @@ describe('QuickSaveCard (T30)', () => {
     );
   });
 
+  it('offers every eligible account, not only the first three', () => {
+    renderWithProviders(
+      <QuickSaveCard
+        goal={goal}
+        accounts={[...accounts, account('wallet'), account('family')]}
+      />
+    );
+    fireEvent.press(screen.getByText('family'));
+    fireEvent.press(screen.getByTestId('quick-save-500'));
+    expect(push).toHaveBeenCalledWith(
+      expect.objectContaining({
+        params: expect.objectContaining({ accountId: 'family', amount: '500' })
+      })
+    );
+  });
+
   it('asks to link an account when the goal has none', () => {
     renderWithProviders(
       <QuickSaveCard
