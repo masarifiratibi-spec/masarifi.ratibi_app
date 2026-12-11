@@ -1,6 +1,7 @@
 import { randomUUID } from 'expo-crypto';
 import { assertBenchmarkRead } from '@/config/client-runtime';
 import { markOfflineSnapshot } from '@/services/read-snapshot';
+import { convertMinorUnits } from '@/domain/currencies';
 import {
   accountInputSchema,
   categoryInputSchema,
@@ -188,11 +189,20 @@ export function createLocalCoreFinanceService(
       for (const account of accounts) {
         const originalMinor = repository.accountBalance(account.id);
         const rate = await rates.getRate(account.currencyCode, profileCurrency);
-        if (rate.rate === null || rate.asOf === null) {
+        if (
+          rate.status === 'unavailable' ||
+          rate.rate === null ||
+          rate.asOf === null
+        ) {
           excludedAccountIds.push(account.id);
           continue;
         }
-        const convertedMinor = Math.round(originalMinor * rate.rate);
+        const convertedMinor = convertMinorUnits(
+          originalMinor,
+          account.currencyCode,
+          profileCurrency,
+          rate.rate
+        );
         totalBalanceMinor += convertedMinor;
         components.push({
           accountId: account.id,

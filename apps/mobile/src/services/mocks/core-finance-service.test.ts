@@ -173,6 +173,72 @@ it('converts account balances toward the profile currency and excludes incompara
   expect(summary.dataState).toBe('partial');
 });
 
+it('sums KWD and JPY balances in halalas and omits unavailable quotes', async () => {
+  const amounts = [
+    { currencyCode: 'KWD', openingBalanceMinor: 1000 },
+    { currencyCode: 'JPY', openingBalanceMinor: -25 },
+    { currencyCode: 'SAR', openingBalanceMinor: 13 },
+    { currencyCode: 'AED', openingBalanceMinor: 1000 },
+    { currencyCode: 'GBP', openingBalanceMinor: 1000 }
+  ];
+  const accounts = amounts.map((amount, index) => ({
+    ...fixtureAccounts[0],
+    ...amount,
+    id: amount.currencyCode,
+    isDefault: index === 0
+  }));
+  const summary = await createMockCoreFinanceService(
+    new CoreFinanceRepository({ accounts, transactions: [] }),
+    {
+      rates: createMockExchangeRateService([
+        {
+          baseCurrencyCode: 'KWD',
+          quoteCurrencyCode: 'SAR',
+          rate: 12,
+          asOf: 1,
+          status: 'available'
+        },
+        {
+          baseCurrencyCode: 'JPY',
+          quoteCurrencyCode: 'SAR',
+          rate: 0.024,
+          asOf: 1,
+          status: 'stale'
+        },
+        {
+          baseCurrencyCode: 'AED',
+          quoteCurrencyCode: 'SAR',
+          rate: 1,
+          asOf: 1,
+          status: 'unavailable'
+        }
+      ])
+    }
+  ).getHomeSummary('SAR');
+  expect(summary.totalBalanceMinor).toBe(1153);
+  expect(summary.dataState).toBe('partial');
+  expect(summary.excludedAccountIds.sort()).toEqual(['AED', 'GBP']);
+  expect(summary.components).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        currencyCode: 'KWD',
+        originalMinor: 1000,
+        convertedMinor: 1200
+      }),
+      expect.objectContaining({
+        currencyCode: 'JPY',
+        originalMinor: -25,
+        convertedMinor: -60
+      }),
+      expect.objectContaining({
+        currencyCode: 'SAR',
+        originalMinor: 13,
+        convertedMinor: 13
+      })
+    ])
+  );
+});
+
 it('filters Home period metrics and recent transactions through the shared ledger filters', async () => {
   const sut = service();
   const base = {
