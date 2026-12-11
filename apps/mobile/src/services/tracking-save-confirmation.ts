@@ -16,6 +16,39 @@ import { formatMinorAmount } from '@/utils/format-financial-value';
 import { openDatabase } from '@/storage/database';
 import { useTrackingAdmission } from '@/state/tracking-admission';
 import { captureTrackingNativeLease } from './tracking-native-lease';
+import type { Transaction } from '@/domain/core-finance';
+
+async function lockScreenDetailsAllowed(ownerId: string): Promise<boolean> {
+  try {
+    const { readNotificationAmountPrivacy } = await import('./live/auth-service');
+    const privacy = await readNotificationAmountPrivacy(ownerId);
+    return privacy.hideBalances === false && privacy.hideAmountsOnLockScreen === false;
+  } catch {
+    return false;
+  }
+}
+
+async function noticeLabels(ownerId: string, transaction: Transaction, currentOwner: () => boolean) {
+  try {
+    const database = await openDatabase(ownerId);
+    if (!currentOwner()) return null;
+    return await database.getFirstAsync<{
+      accountName: string | null;
+      categoryAr: string | null;
+      categoryEn: string | null;
+    }>(
+      `SELECT json_extract(a.payload,'$.name') AS accountName,
+        json_extract(c.payload,'$.labelAr') AS categoryAr,
+        json_extract(c.payload,'$.labelEn') AS categoryEn
+       FROM (SELECT 1) LEFT JOIN finance_accounts a ON a.id=?
+       LEFT JOIN sync_id_mappings m ON m.domain='categories' AND m.server_id=?
+       LEFT JOIN finance_categories c ON c.id=COALESCE(m.local_id,?)`,
+      transaction.accountId, transaction.categoryId, transaction.categoryId
+    );
+  } catch {
+    return null;
+  }
+}
 
 export async function reconcileTrackingSaves(
   ownerId: string,
@@ -85,6 +118,7 @@ export async function reconcileTrackingSaves(
       baseUrl: apiUrl
     });
     const presented = new Set<string>();
+    let allowDetails: boolean | undefined;
     for (const item of accepted) {
       if (!currentOwner()) return false;
       if (presented.has(item.transactionId!)) continue;
@@ -103,47 +137,28 @@ export async function reconcileTrackingSaves(
       ) {
         continue;
       }
-      const locale = usePreferenceStore.getState().locale;
-      const direction = translate(
-        transaction.type === 'income'
-          ? 'tracking.notice.deposit'
-          : 'tracking.notice.payment',
-        locale
-      );
-      const title = `${direction} · ${formatMinorAmount(Math.abs(transaction.amountMinor), transaction.currencyCode, locale)}`;
-      let labels: {
-        accountName: string | null;
-        categoryAr: string | null;
-        categoryEn: string | null;
-      } | null = null;
-      try {
-        const database = await openDatabase(ownerId);
+      if (allowDetails === undefined && usePreferenceStore.getState().hideBalances === false) {
+        allowDetails = await lockScreenDetailsAllowed(ownerId);
+        await scope?.assertCurrent();
         if (!currentOwner()) return false;
-        labels = await database.getFirstAsync(
-          `SELECT json_extract(a.payload,'$.name') AS accountName,
-            json_extract(c.payload,'$.labelAr') AS categoryAr,
-            json_extract(c.payload,'$.labelEn') AS categoryEn
-           FROM (SELECT 1) LEFT JOIN finance_accounts a ON a.id=?
-           LEFT JOIN sync_id_mappings m ON m.domain='categories' AND m.server_id=?
-           LEFT JOIN finance_categories c ON c.id=COALESCE(m.local_id,?)`,
-          transaction.accountId,
-          transaction.categoryId,
-          transaction.categoryId
-        );
-      } catch {
-        // Optional cached labels must not delay or suppress verified ledger details.
       }
-      if (!currentOwner()) return false;
+      const labels = allowDetails && usePreferenceStore.getState().hideBalances === false
+        ? await noticeLabels(ownerId, transaction, currentOwner)
+        : null;
       await scope?.assertCurrent();
-      const category =
-        locale === 'ar' ? labels?.categoryAr : labels?.categoryEn;
-      const description = [transaction.merchant || transaction.title, category]
-        .filter(Boolean)
-        .join(' · ');
-      const body = [description, labels?.accountName]
-        .filter(Boolean)
-        .join('\n')
-        .slice(0, 240);
+      if (!currentOwner()) return false;
+      const { locale, hideBalances } = usePreferenceStore.getState();
+      let title = translate('coreFinance.accounts.journey.recorded', locale);
+      let body = '';
+      if (allowDetails && hideBalances === false) {
+        const direction = translate(
+          transaction.type === 'income' ? 'tracking.notice.deposit' : 'tracking.notice.payment', locale
+        );
+        title = `${direction} · ${formatMinorAmount(Math.abs(transaction.amountMinor), transaction.currencyCode, locale)}`;
+        const category = locale === 'ar' ? labels?.categoryAr : labels?.categoryEn;
+        const description = [transaction.merchant || transaction.title, category].filter(Boolean).join(' · ');
+        body = [description, labels?.accountName].filter(Boolean).join('\n').slice(0, 240);
+      }
       // The native encrypted receipt deduplicates this same durable notice
       // across sessions, retries and application restarts.
       if (scope?.lease) {
