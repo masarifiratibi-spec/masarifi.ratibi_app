@@ -1147,6 +1147,7 @@ const ar: MessageCatalog = {
   'planning.savings.link.record': 'سجّل تحويل للهدف',
   'planning.savings.link.required': 'اختر العملية أول.',
   'planning.savings.link.summary': 'من العملية: {{title}}',
+  'planning.savings.link.fromSelection': 'المبلغ ({{currency}}) والتاريخ ناخذهم من العملية اللي تختارها فوق.',
   'planning.savings.quick.transferTitle': 'ادّخار: {{goal}}',
   'planning.obligation.autoPost': 'أضفها تلقائياً يوم موعدها',
   'planning.obligation.autoPostSubtitle': 'تتسجل كمصروف من الحساب المختار يوم الاستحقاق، وتقدر تتراجع عنها من الإشعار',

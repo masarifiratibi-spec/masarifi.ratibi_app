@@ -450,13 +450,18 @@ export function SavingsMovementForm({
                 ? hideBalances && !revealed ? translate('planning.state.hidden') : minorToMajorAmountText(linked.amountMinor, linked.currencyCode)
                 : amount}
               variant="amount"
-              helperText={goal.data.goal.currencyCode}
-              editable={!previewing && !linked}
+              // Live movements take the amount and date of the chosen transaction only.
+              helperText={live && !linked
+                ? translateDynamic('planning.savings.link.fromSelection', {
+                    currency: goal.data.goal.currencyCode
+                  })
+                : goal.data.goal.currencyCode}
+              editable={!live && !previewing && !linked}
             />
             <TransactionDateField
               label={translate('planning.savings.movementDate')}
               value={Date.parse(`${movementDate}T12:00:00`)}
-              disabled={previewing || Boolean(linked)}
+              disabled={live || previewing || Boolean(linked)}
               onChange={(timestamp) =>
                 setMovementDate(localDateFromTimestamp(timestamp))
               }

@@ -1197,6 +1197,7 @@ const en = {
   'planning.savings.link.record': 'Record a transfer to the goal',
   'planning.savings.link.required': 'Choose the transaction first.',
   'planning.savings.link.summary': 'From: {{title}}',
+  'planning.savings.link.fromSelection': 'The amount ({{currency}}) and date come from the transaction you choose above.',
   'planning.savings.quick.transferTitle': 'Savings: {{goal}}',
   'planning.obligation.autoPost': 'Add it automatically on its due day',
   'planning.obligation.autoPostSubtitle': 'Recorded as an expense from the chosen account on the due day; you can undo it from the notification',

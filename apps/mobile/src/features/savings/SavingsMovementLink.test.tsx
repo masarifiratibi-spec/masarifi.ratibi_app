@@ -60,7 +60,11 @@ describe('linking a transaction to a goal movement', () => {
     const screen = renderWithProviders(
       <SavingsMovementForm goalId="goal-emergency" />
     );
-    fireEvent.press(await screen.findByText('Review movement'));
+    // Typing is not offered: the amount and date come from the chosen transaction.
+    const amountField = await screen.findByLabelText('Movement amount');
+    expect(amountField.props.editable).toBe(false);
+    expect(screen.getByText('The amount (SAR) and date come from the transaction you choose above.')).toBeTruthy();
+    fireEvent.press(screen.getByText('Review movement'));
     expect(
       await screen.findByText('Choose the transaction first.')
     ).toBeTruthy();
