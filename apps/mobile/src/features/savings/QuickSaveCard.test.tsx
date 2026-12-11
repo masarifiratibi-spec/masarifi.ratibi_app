@@ -79,6 +79,23 @@ describe('QuickSaveCard (T30)', () => {
     );
   });
 
+  it('names the goal account the transfer goes to and keeps the choice compact', () => {
+    changeLocale('en');
+    renderWithProviders(<QuickSaveCard goal={goal} accounts={accounts} />);
+    expect(screen.getByTestId('quick-save-to')).toHaveTextContent(
+      'Goes to the goal account: savings'
+    );
+    expect(screen.getByText('Amount (AED)')).toBeTruthy();
+    // The default account starts selected; the goal's own account is not a source.
+    expect(screen.getByLabelText('salary')).toHaveAccessibilityState({ selected: true });
+    expect(screen.queryByLabelText('savings')).toBeNull();
+    const other = screen.getByTestId('quick-save-other');
+    expect(other).toHaveAccessibilityState({ expanded: false });
+    fireEvent.press(other);
+    expect(other).toHaveAccessibilityState({ expanded: true });
+    expect(screen.getByText('Continue to transfer')).toBeTruthy();
+  });
+
   it('offers every eligible account, not only the first three', () => {
     renderWithProviders(
       <QuickSaveCard
