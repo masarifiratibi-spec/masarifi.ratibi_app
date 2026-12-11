@@ -52,6 +52,19 @@ beforeEach(() => {
 });
 afterEach(() => jest.restoreAllMocks());
 
+it('reports loading and can retry a failed expense lookup for the selected cycle', async () => {
+  const list = jest.spyOn(coreFinanceService, 'listTransactions')
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce({ items: [], nextCursor: null });
+  renderWithProviders(<TopExpensesScreen now={NOW} />);
+  expect(screen.getByText(translate('designSystem.state.loading'))).toBeTruthy();
+  await screen.findByText(translate('reports.topExpenses.error'));
+  fireEvent.press(screen.getByRole('button', { name: translate('coreFinance.action.retry') }));
+  await screen.findByText(translate('reports.topExpenses.empty'));
+  expect(list).toHaveBeenCalledTimes(2);
+  expect(list.mock.calls[0]).toEqual(list.mock.calls[1]);
+});
+
 it('lists single expenses after refunds without card payments and opens details', async () => {
   jest.spyOn(coreFinanceService, 'listTransactions').mockResolvedValue({
     items: [

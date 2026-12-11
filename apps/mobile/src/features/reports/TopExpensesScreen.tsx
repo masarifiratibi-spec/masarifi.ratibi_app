@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 
 import { StyledText } from '@/components/StyledText';
+import { ActionButton } from '@/design-system/components/ActionButton';
 import { AppBar } from '@/design-system/components/navigation/AppNavigation';
 import { SegmentedControl } from '@/design-system/components/navigation/NavigationControls';
 import { leadingTextStyle } from '@/design-system/direction';
@@ -134,10 +135,17 @@ export function TopExpensesScreen({ now = Date.now() }: { now?: number }) {
         <StyledText variant="caption" style={[text, secondary]}>
           {translate('reports.topExpenses.hint')}
         </StyledText>
-        {query.isError ? (
-          <StyledText variant="body" style={text}>
-            {translate('reports.topExpenses.error')}
+        {query.isFetching ? (
+          <StyledText variant="body" style={text} accessibilityLiveRegion="polite" accessibilityState={{ busy: true }}>
+            {translate('designSystem.state.loading')}
           </StyledText>
+        ) : query.isError ? (
+          <View>
+            <StyledText variant="body" style={text}>
+              {translate('reports.topExpenses.error')}
+            </StyledText>
+            <ActionButton label={translate('coreFinance.action.retry')} onPress={() => void query.refetch()} />
+          </View>
         ) : null}
         {query.isSuccess && items.length === 0 ? (
           <StyledText variant="body" style={text}>
