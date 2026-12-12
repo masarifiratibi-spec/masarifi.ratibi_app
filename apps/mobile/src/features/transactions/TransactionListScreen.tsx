@@ -208,6 +208,11 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
     );
     return [...byId.values()];
   }, [query.data?.pages]);
+  const includesOtherMonths = useMemo(() =>
+    filters.periodStart === null && filters.periodEnd === null &&
+    transactions.some((entry) =>
+      entry.occurredAt < appliedPeriod.periodStart || entry.occurredAt > appliedPeriod.periodEnd
+    ), [filters.periodStart, filters.periodEnd, transactions, appliedPeriod]);
   const rows = useMemo<LedgerRow[]>(() => {
     return buildTransactionSections(transactions, now, firstDayOfWeek, timeZone, filters.sort).flatMap(
       (group) => [
@@ -647,6 +652,9 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
                 </Pressable>
               ))}
             </View>
+          ) : null}
+          {includesOtherMonths ? (
+            <StyledText variant="caption">{translate('coreFinance.ledger.allDatesHint')}</StyledText>
           ) : null}
           {partialOrder ? (
             <StyledText variant="caption" accessibilityLiveRegion="polite">

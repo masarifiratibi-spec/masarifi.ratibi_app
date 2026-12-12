@@ -86,7 +86,7 @@ it('loads the older page for oldest-first and ranks it before the newest transac
   const filters = { ...emptyTransactionFilters, sort: 'oldest' as const };
   useCoreFinanceViewState.setState({ filters, draftFilters: filters });
   const recent = makeTransaction(1, { id: 'first-page', occurredAt: Date.now() });
-  const old = makeTransaction(2, { id: 'next-page', occurredAt: Date.UTC(2026, 7, 3) });
+  const old = makeTransaction(2, { id: 'next-page', occurredAt: Date.UTC(2026, 6, 3) });
   const next = jest.spyOn(coreFinanceService, 'listTransactions')
     .mockResolvedValueOnce({ items: [old], nextCursor: null });
   const view = renderWithQueryData(<TransactionListScreen />, [
@@ -107,6 +107,7 @@ it('loads the older page for oldest-first and ranks it before the newest transac
         .map((row: { key: string }) => row.key)).toEqual(['next-page', 'first-page']);
     });
     expect(next).toHaveBeenCalledTimes(1);
+    expect(view.getByText(translate('coreFinance.ledger.allDatesHint'))).toBeOnTheScreen();
   } finally {
     view.unmount();
   }
