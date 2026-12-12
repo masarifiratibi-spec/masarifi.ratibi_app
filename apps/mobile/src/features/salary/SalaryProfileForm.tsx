@@ -1,7 +1,7 @@
 import { parseUserAmountToMinor as parseAmountToMinor } from '@/domain/user-amount';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { AppState, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { PlanningArchiveAction } from '@/features/financial-planning/PlanningArchiveAction';
 import { StyledText } from '@/components/StyledText';
@@ -27,6 +27,7 @@ import { usePlanningFormDraft } from '@/features/financial-planning/usePlanningD
 import { currentLocale, translate } from '@/localization/i18n';
 import { financialPlanningService } from '@/services/financial-planning-service';
 import { hasReadableSnapshot } from '@/services/read-snapshot';
+import { useSensitiveVisibility } from '@/state/SensitiveVisibilityProvider';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 import { formatMinorAmount } from '@/utils/format-financial-value';
@@ -54,6 +55,18 @@ export function SalaryProfileForm() {
   const [automaticDetectionEnabled, setAutomaticDetectionEnabled] =
     useState(false);
   const [editingField, setEditingField] = useState<EditableField | null>(null);
+  const hideBalances = usePreferenceStore((state) => state.hideBalances);
+  const { revealed } = useSensitiveVisibility();
+  const privateAmount = hideBalances && !revealed;
+  useEffect(() => {
+    if (!hideBalances) return;
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') {
+        setEditingField((current) => current === 'amount' ? null : current);
+      }
+    });
+    return () => subscription.remove();
+  }, [hideBalances]);
   const [error, setError] = useState<string>();
   const [savedPayload, setSavedPayload] = useState<string>();
   const profileLoaded = useRef(false);
@@ -242,8 +255,8 @@ export function SalaryProfileForm() {
               expanded={editingField === 'amount'}
               label={translate('planning.salary.amount')}
               onPress={() => toggleField('amount')}
-              value={amountDisplay}
-              valueDirection="ltr"
+              value={privateAmount ? translate('planning.state.hidden') : amountDisplay}
+              valueDirection={privateAmount ? direction : 'ltr'}
             >
               <FormField
                 autoFocus
