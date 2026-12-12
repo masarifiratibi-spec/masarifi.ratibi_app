@@ -37,6 +37,7 @@ import { useAppShellStore } from '@/state/app-shell';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 import type { BankSmsConfiguration } from '@/services/platform/bank-sms-bridge.ios';
+import { BankSmsGuide } from './BankSmsGuide.ios';
 import { BankSmsSetupFields } from './BankSmsSetupFields.ios';
 
 const steps = [
@@ -63,14 +64,12 @@ function ShortcutSetup() {
   const direction = usePreferenceStore((state) => state.direction);
   const reducedMotion = usePreferenceStore((state) => state.reducedMotion);
   const [helpOpen, setHelpOpen] = useState(false);
-  const [exampleOpen, setExampleOpen] = useState(false);
   const [reviewGuide, setReviewGuide] = useState(false);
   const insets = useContext(SafeAreaInsetsContext);
   const { colors } = useTheme();
   const scroll = useRef<ScrollView>(null);
   const content = useRef<View>(null);
   const accountSection = useRef<View>(null);
-  const exampleSection = useRef<View>(null);
 
   function reveal(section: React.RefObject<View | null>) {
     requestAnimationFrame(() => {
@@ -100,37 +99,6 @@ function ShortcutSetup() {
   const lastStep = steps.length - 1;
   const current = steps[step];
   const modern = Number.parseInt(String(Platform.Version), 10) >= 27;
-  const guide = [
-    {
-      title: 'tracking.bankSms.triggerTitle',
-      lines: [
-        modern
-          ? 'tracking.bankSms.triggerBodyModern'
-          : 'tracking.bankSms.triggerBody',
-        'tracking.bankSms.messageTrigger',
-        'tracking.bankSms.bankFilter',
-        ...(!modern ? (['tracking.bankSms.runImmediately'] as const) : [])
-      ]
-    },
-    {
-      title: 'tracking.bankSms.actionTitle',
-      lines: [
-        modern
-          ? 'tracking.bankSms.actionBodyModern'
-          : 'tracking.bankSms.actionBody',
-        'tracking.bankSms.actionName',
-        'tracking.bankSms.actionInput'
-      ]
-    },
-    {
-      title: 'tracking.bankSms.finishTitle',
-      lines: [
-        ...(modern ? (['tracking.bankSms.runImmediatelyModern'] as const) : []),
-        'tracking.bankSms.actionFinish',
-        'tracking.bankSms.testMessage'
-      ]
-    }
-  ] as const;
   // Finishing the guide never proves that Shortcuts delivered a message.
   const receipt =
     typeof status === 'object' &&
@@ -203,7 +171,6 @@ function ShortcutSetup() {
   function goTo(next: number) {
     setStep(next);
     setReviewGuide(false);
-    setExampleOpen(false);
     setError(undefined);
     scroll.current?.scrollTo({ y: 0, animated: false });
   }
@@ -390,7 +357,11 @@ function ShortcutSetup() {
                   {translate(current.title)}
                 </StyledText>
                 <StyledText style={muted}>
-                  {translate(current.description)}
+                  {translate(
+                    step === 0 && enabled
+                      ? 'tracking.bankSms.readyHint'
+                      : current.description
+                  )}
                 </StyledText>
               </>
             ) : null}
@@ -528,96 +499,7 @@ function ShortcutSetup() {
                   onPress={() => setReviewGuide(!reviewGuide)}
                 />
               )}
-              {showGuide && (
-                <SurfaceCard style={styles.instructions}>
-                  {guide.map(({ title, lines }, index) => (
-                    <View
-                      key={title}
-                      style={[
-                        styles.guideSection,
-                        index > 0 && {
-                          borderTopWidth: StyleSheet.hairlineWidth,
-                          borderColor: colors.borders.default
-                        }
-                      ]}
-                    >
-                      <View style={styles.instruction}>
-                        <View
-                          style={[
-                            styles.number,
-                            { backgroundColor: colors.surfaces.brandSubtle }
-                          ]}
-                        >
-                          <StyledText variant="caption">
-                            {numbers.format(index + 1)}
-                          </StyledText>
-                        </View>
-                        <StyledText
-                          variant="subtitle"
-                          accessibilityRole="header"
-                          style={styles.instructionText}
-                        >
-                          {translate(title)}
-                        </StyledText>
-                      </View>
-                      {lines.map((line) => (
-                        <StyledText key={line} style={muted}>
-                          {translate(line)}
-                        </StyledText>
-                      ))}
-                      {index === 0 && (
-                        <View ref={exampleSection} collapsable={false}>
-                          <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={translate(
-                              'tracking.bankSms.filterExample'
-                            )}
-                            accessibilityState={{ expanded: exampleOpen }}
-                            onPress={() => {
-                              setExampleOpen(!exampleOpen);
-                              if (!exampleOpen) reveal(exampleSection);
-                            }}
-                            style={styles.example}
-                          >
-                            <StyledText
-                              variant="subtitle"
-                              style={[
-                                styles.instructionText,
-                                { color: colors.content.link }
-                              ]}
-                            >
-                              tracking.bankSms.filterExample
-                            </StyledText>
-                            <View style={exampleOpen && styles.rotated}>
-                              <DesignIcon
-                                name="chevronDown"
-                                size="sm"
-                                decorative
-                                color={colors.content.link}
-                              />
-                            </View>
-                          </Pressable>
-                          {exampleOpen && (
-                            <View
-                              style={[
-                                styles.exampleText,
-                                { backgroundColor: colors.surfaces.inset }
-                              ]}
-                            >
-                              <StyledText>
-                                tracking.bankSms.filterHint
-                              </StyledText>
-                              <StyledText style={muted}>
-                                tracking.bankSms.multiple
-                              </StyledText>
-                            </View>
-                          )}
-                        </View>
-                      )}
-                    </View>
-                  ))}
-                </SurfaceCard>
-              )}
+              {showGuide && <BankSmsGuide modern={modern} reveal={reveal} />}
             </>
           )}
           {step === lastStep && !confirmed ? statusCard : null}
@@ -710,34 +592,13 @@ const styles = StyleSheet.create({
   helpScroll: { flexGrow: 0 },
   helpText: { gap: spacing.md, paddingVertical: spacing.lg },
   link: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
-  notices: { gap: spacing.sm },
-  instructions: { paddingVertical: spacing.xs },
-  guideSection: { paddingVertical: spacing.md, gap: spacing.sm },
-  example: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    minHeight: 48
-  },
-  rotated: { transform: [{ rotate: '180deg' }] },
-  exampleText: {
-    borderRadius: radius.control,
-    gap: spacing.sm,
-    padding: spacing.md
-  },
+  notices: { gap: spacing.xs },
   instruction: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md
   },
   instructionText: { flex: 1 },
-  number: {
-    minWidth: 28,
-    minHeight: 28,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
   navigation: {
     gap: spacing.sm,
     borderTopWidth: StyleSheet.hairlineWidth,

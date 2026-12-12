@@ -80,14 +80,20 @@ it('requests notifications independently of recording and keeps the complete Sho
   );
   expect(screen.getByText('Choose Message.')).toBeOnTheScreen();
   const example = screen.getByRole('button', {
-    name: 'Message filter example'
+    name: 'Can’t find your bank?'
   });
   expect(example).toHaveAccessibilityState({ expanded: false });
   fireEvent.press(example);
   expect(screen.getByText(/match both/)).toBeOnTheScreen();
   fireEvent.press(example);
   expect(screen.queryByText(/match both/)).toBeNull();
+  expect(screen.queryByText(/SMS Text.+Content/)).toBeNull();
+  fireEvent.press(screen.getByRole('button', { name: /Connect to Masarifi/ }));
+  expect(screen.queryByText('Choose Message.')).toBeNull();
   expect(screen.getByText(/SMS Text.+Content/)).toBeOnTheScreen();
+  fireEvent.press(
+    screen.getByRole('button', { name: /Save and return to Masarifi/ })
+  );
   expect(screen.getByText(/Confirm Before Run/)).toBeOnTheScreen();
   expect(
     screen.getByText(/Waiting for the first transaction/)
@@ -412,3 +418,40 @@ it.each([
     expect(completeBankSmsSetup).not.toHaveBeenCalled();
   }
 );
+
+it('keeps the selected instruction when opening Shortcuts and offers English labels without changing the app language', async () => {
+  changeLocale('ar');
+  readStatus.mockResolvedValue({
+    enabled: true,
+    pending: 0,
+    setupCompleted: false
+  });
+  const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+  renderWithProviders(<IosShortcutScreen />);
+  const next = () =>
+    screen.getByRole('button', { name: translate('tracking.bankSms.next') });
+  await waitFor(() => expect(next()).toBeEnabled());
+  fireEvent.press(next());
+  const connect = await screen.findByRole('button', {
+    name: /اربط الرسالة بمصاريفي/
+  });
+  fireEvent.press(connect);
+  expect(connect).toHaveAccessibilityState({ expanded: true });
+  expect(screen.queryByText(/Process Bank SMS/)).toBeNull();
+  const english = screen.getByRole('switch', {
+    name: translate('tracking.bankSms.englishLabels')
+  });
+  fireEvent.press(english);
+  expect(screen.getByText(/Process Bank SMS/)).toBeOnTheScreen();
+  fireEvent.press(
+    screen.getByRole('button', { name: translate('tracking.shortcut.open') })
+  );
+  expect(open).toHaveBeenCalledWith('shortcuts://');
+  expect(connect).toHaveAccessibilityState({ expanded: true });
+  expect(
+    screen.getByText(translate('tracking.bankSms.actionInput'))
+  ).toBeOnTheScreen();
+  fireEvent.press(english);
+  expect(screen.queryByText(/Process Bank SMS/)).toBeNull();
+  expect(completeBankSmsSetup).not.toHaveBeenCalled();
+});
