@@ -15,12 +15,14 @@ export function AppBar({
   title,
   onBack,
   onOverflow,
+  trailingAction,
   direction = 'ltr',
   variant = 'default'
 }: {
   title: string;
   onBack: () => void;
   onOverflow?: () => void;
+  trailingAction?: React.ReactNode;
   direction?: LayoutDirection;
   variant?: 'default' | 'page' | 'leading';
 }) {
@@ -82,9 +84,7 @@ export function AppBar({
             decorative
           />
         </Pressable>
-      ) : leading ? null : (
-        <View style={styles.action} />
-      )}
+      ) : trailingAction ?? (leading ? null : <View style={styles.action} />)}
     </View>
   );
 }

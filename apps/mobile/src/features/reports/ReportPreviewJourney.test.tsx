@@ -24,7 +24,10 @@ test('the live preview uses account-email PDF delivery without legacy download o
     await screen.findByText('Report preview');
     const scroll = screen.getByTestId('report-preview-scroll');
     expect(StyleSheet.flatten(scroll.props.style).marginBottom).toBeUndefined();
-    expect(StyleSheet.flatten(scroll.props.contentContainerStyle).paddingBottom).toBeGreaterThanOrEqual(72);
+    expect(screen.queryByTestId('reports-pdf-overlay')).toBeNull();
+    expect(screen.getByTestId('reports-pdf-header')).toBeOnTheScreen();
+    expect(screen.getByTestId('reports-pdf-fab')).toHaveStyle({ width: 48, height: 48 });
+    expect(screen.getByLabelText(translate('appShell.navigation.back'))).toBeOnTheScreen();
     expect(screen.queryByText('Simulate download')).toBeNull();
     expect(screen.queryByText('Simulate share')).toBeNull();
     expect(
