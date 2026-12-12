@@ -4,9 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
 import { hasReadableSnapshot } from '@/services/read-snapshot';
-import { router } from 'expo-router';
-import { AppBar } from '@/design-system/components/navigation/AppNavigation';
-import { usePreferenceStore } from '@/state/preferences';
+import { TrackingPage } from './TrackingPage';
 import { StyledText } from '@/components/StyledText';
 import { FormField } from '@/design-system/components/forms/FormField';
 import { StateView } from '@/design-system/components/feedback/StateView';
@@ -24,17 +22,10 @@ import {
 import { TrackingDemoNotice } from './components/TrackingDemoNotice';
 
 export function SenderRuleList() {
-  const direction = usePreferenceStore((state) => state.direction);
   return (
-    <View style={styles.screen}>
-      <AppBar
-        title={translate('tracking.senders.title')}
-        direction={direction}
-        variant="page"
-        onBack={() => router.canGoBack() ? router.back() : router.replace('/home')}
-      />
+    <TrackingPage title={translate('tracking.senders.title')}>
       <SenderRuleContent />
-    </View>
+    </TrackingPage>
   );
 }
 
@@ -140,7 +131,6 @@ function SenderRuleContent() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1 },
   stack: { flex: 1, gap: 12, paddingHorizontal: 16 },
   list: { gap: 12, paddingBottom: 24, paddingHorizontal: 2 }
 });

@@ -5,7 +5,6 @@ import { TrackingError } from '@/services/contracts/automatic-tracking-service';
 
 import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
 import { hasReadableSnapshot } from '@/services/read-snapshot';
-import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { StateView } from '@/design-system/components/feedback/StateView';
 import {
@@ -23,7 +22,17 @@ import {
   useTrackingHistory
 } from './useAutomaticTracking';
 
+import { TrackingPage } from './TrackingPage';
+
 export function TrackingHistoryList() {
+  return (
+    <TrackingPage title={translate('tracking.action.history')}>
+      <TrackingHistoryListContent />
+    </TrackingPage>
+  );
+}
+
+function TrackingHistoryListContent() {
   const locale = usePreferenceStore((state) => state.locale);
   const timeZone = usePreferenceStore((state) => state.timeZone);
   const ownerId = useAppShellStore((state) => state.session?.userId ?? null);
@@ -51,9 +60,6 @@ export function TrackingHistoryList() {
   const items = query.data?.items ?? [];
   return (
     <View style={styles.stack}>
-      <StyledText variant="title">
-        {translate('tracking.action.history')}
-      </StyledText>
       <TrackingDemoNotice />
       <FinancialRefreshStatus query={query} />
       <FlatList

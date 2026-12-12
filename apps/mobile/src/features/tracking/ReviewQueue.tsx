@@ -25,7 +25,17 @@ import {
 import { useDuplicateCandidates, useReviewItems } from './useAutomaticTracking';
 import { TrackingDemoNotice } from './components/TrackingDemoNotice';
 
+import { TrackingPage } from './TrackingPage';
+
 export function ReviewQueue() {
+  return (
+    <TrackingPage title={translate('tracking.review.title')}>
+      <ReviewQueueContent />
+    </TrackingPage>
+  );
+}
+
+function ReviewQueueContent() {
   const query = useReviewItems();
   const { revealed } = useSensitiveVisibility();
   const hideBalances = usePreferenceStore((state) => state.hideBalances);
@@ -58,9 +68,6 @@ export function ReviewQueue() {
       keyExtractor={(item) => item.id}
       ListHeaderComponent={
         <>
-          <StyledText variant="title">
-            {translate('tracking.review.title')}
-          </StyledText>
           <TrackingDemoNotice />
           <FinancialRefreshStatus query={query} />
           <FinancialRefreshStatus query={duplicates} />

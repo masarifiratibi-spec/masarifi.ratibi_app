@@ -10,12 +10,21 @@ import { AutomaticFeedback } from './AutomaticFeedback';
 import { useProcessMockEvent } from './useAutomaticTracking';
 import { translate } from '@/localization/i18n';
 
+import { TrackingPage } from './TrackingPage';
+
 export function TrackingDemoScreen() {
+  return (
+    <TrackingPage title={translate('tracking.demo.title')}>
+      <TrackingDemoScreenContent />
+    </TrackingPage>
+  );
+}
+
+function TrackingDemoScreenContent() {
   const mutation = useProcessMockEvent();
   const [feedback, setFeedback] = useState<AutomaticFeedbackValue | null>(null);
   return (
     <ScrollView contentContainerStyle={styles.stack}>
-      <StyledText variant="title">{translate('tracking.demo.title')}</StyledText>
       <AutomaticFeedback feedback={feedback} onDone={() => setFeedback(null)} />
       {automaticTrackingScenarios.map((scenario) => (
         <SurfaceCard key={scenario.sourceFingerprint}>

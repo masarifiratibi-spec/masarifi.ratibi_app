@@ -6,13 +6,18 @@ import { ScrollView, StyleSheet } from 'react-native';
 
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
+import { TrackingPage } from '@/features/tracking/TrackingPage';
 import { KeywordEditor } from '@/features/onboarding/KeywordEditor';
 import { translate } from '@/localization/i18n';
 import { StateView } from '@/design-system/components/feedback/StateView';
 
 export default function TrackingKeywordsRoute() {
   const ownerId = useAppShellStore((state) => state.session?.userId ?? null);
-  return <TrackingKeywordsContent key={ownerId} />;
+  return (
+    <TrackingPage title={translate('tracking.keywords.title')}>
+      <TrackingKeywordsContent key={ownerId} />
+    </TrackingPage>
+  );
 }
 
 function TrackingKeywordsContent() {
@@ -34,9 +39,6 @@ function TrackingKeywordsContent() {
 
   return (
     <ScrollView contentContainerStyle={styles.stack}>
-      <StyledText variant="title">
-        {translate('tracking.keywords.title')}
-      </StyledText>
       <StyledText>{translate('tracking.keywords.permissionScope')}</StyledText>
       <FinancialRefreshStatus query={query} />
       {error ? (
