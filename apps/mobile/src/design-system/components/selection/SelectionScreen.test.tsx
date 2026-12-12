@@ -54,7 +54,8 @@ describe('SelectionScreen generic component', () => {
     );
 
     const searchInput = getByTestId('selection-search-input');
-    expect(searchInput).toBeTruthy();
+    expect(searchInput).toHaveStyle({ minHeight: 44 });
+    expect(searchInput).not.toHaveStyle({ height: 44 });
 
     fireEvent.changeText(searchInput, 'Dollar');
     expect(getByText('US Dollar')).toBeTruthy();
