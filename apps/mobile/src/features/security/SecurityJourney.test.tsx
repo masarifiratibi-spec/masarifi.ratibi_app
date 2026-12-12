@@ -127,7 +127,10 @@ describe('security journey', () => {
       const retry = () => view.getByRole('button', { name: translate('planning.action.retry') });
       await waitFor(() => expect(retry()).toBeEnabled());
       fireEvent.press(retry());
-      await waitFor(() => expect(view.queryByText(translate('notifications.privacy.syncError'))).toBeNull());
+      // Compare a count while polling so a transient failure need not serialize the React tree.
+      await waitFor(() =>
+        expect(view.queryAllByText(translate('notifications.privacy.syncError')).length).toBe(0)
+      );
       expect(write).toHaveBeenLastCalledWith(owner, { hideBalances: true }, expect.any(String));
       fireEvent.press(balances());
       await waitFor(() => expect(usePreferenceStore.getState().hideBalances).toBe(false));
