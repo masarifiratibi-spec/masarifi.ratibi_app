@@ -30,6 +30,16 @@ beforeEach(() => {
 
 afterEach(() => jest.restoreAllMocks());
 
+it('defers Android date presets until opening the sheet', () => {
+  const period = todayPeriod(Date.now(), riyadh);
+  const preset = jest.spyOn(periodFormatting, 'yesterdayPeriod');
+  const props = { period, onApply: jest.fn(), onDismiss: jest.fn() };
+  const view = renderWithProviders(<DateRangeSheet {...props} visible={false} />);
+  expect(preset).not.toHaveBeenCalled();
+  view.rerender(<DateRangeSheet {...props} visible />);
+  expect(preset).toHaveBeenCalled();
+});
+
 it.each([
   [1, '2026-07-31T21:00:00.000Z', '2026-08-31T20:59:59.999Z'],
   [25, '2026-07-24T21:00:00.000Z', '2026-08-24T20:59:59.999Z']
