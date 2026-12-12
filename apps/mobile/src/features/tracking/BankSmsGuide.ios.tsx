@@ -67,9 +67,6 @@ export function BankSmsGuide({
 }) {
   const locale = usePreferenceStore((state) => state.locale);
   const [english, setEnglish] = useState(false);
-  const numbers = new Intl.NumberFormat(
-    locale === 'ar' ? 'ar-u-nu-arab' : locale
-  );
 
   return (
     <View style={styles.guide}>
@@ -77,7 +74,7 @@ export function BankSmsGuide({
         <GuideSection
           key={section.title}
           section={section}
-          number={numbers.format(index + 1)}
+          number={String(index + 1)}
           expanded={open === index}
           onToggle={() => onOpen(open === index ? null : index)}
           showEnglish={locale === 'ar' && english}
@@ -97,7 +94,6 @@ export function BankSmsGuide({
 
 function MessageInputSteps({ showEnglish }: { showEnglish: boolean }) {
   const { colors } = useTheme();
-  const locale = usePreferenceStore((state) => state.locale);
   const labels = [
     'tracking.bankSms.shortcutInput',
     'tracking.bankSms.messageContent'
@@ -109,7 +105,7 @@ function MessageInputSteps({ showEnglish }: { showEnglish: boolean }) {
       {labels.map((label, index) => (
         <View key={label} style={styles.inputStep}>
           <StyledText variant="subtitle" style={{ color: colors.content.link }}>
-            {locale === 'ar' ? ['١', '٢'][index] : String(index + 1)}
+            {String(index + 1)}
           </StyledText>
           <View style={styles.grow}>
             <StyledText variant="subtitle">{translate(label)}</StyledText>

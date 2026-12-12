@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { routeForTarget as notificationDestination } from './notification-response-controller';
-import { FlatList, PixelRatio, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, FlatList, PixelRatio, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 
 import type {
@@ -92,7 +92,15 @@ export function NotificationCenterScreen() {
   const query = views[viewIndex].query;
   const notifications = useNotifications(query);
   const unread = useUnreadNotificationCount(notifications);
-  const { mutate: markRead, isError: markReadError } = useMarkNotificationRead();
+  const {
+    mutate: markRead,
+    isError: markReadError,
+    isPending: markingRead
+  } = useMarkNotificationRead();
+  const markOne = React.useCallback(
+    (id: string) => markRead({ id, read: true }),
+    [markRead]
+  );
   const markAllRead = useMarkAllNotificationsRead();
   const remove = useDeleteNotification();
   const { mutate: resolveOpen, isError: openError } = useResolveNotificationOpen();
@@ -100,6 +108,12 @@ export function NotificationCenterScreen() {
   React.useEffect(() => {
     if (hideFigures || !hasSnapshot) setRevealedId(null);
   }, [hideFigures, hasSnapshot]);
+  React.useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => {
+      if (state !== 'active') setRevealedId(null);
+    });
+    return () => subscription.remove();
+  }, []);
   const offline =
     notifications.fetchStatus === 'paused' ||
     (notifications.error instanceof EngagementApiError &&
@@ -130,7 +144,7 @@ export function NotificationCenterScreen() {
   const reported = pages?.[0]?.total ?? legacyData?.total ?? 0;
   const total = Math.max(items.length, reported);
   const partial = notifications.hasNextPage && reported <= items.length;
-  const canMarkRead = hasSnapshot && !markAllRead.isPending &&
+  const canMarkRead = hasSnapshot && !markingRead && !markAllRead.isPending &&
     !(hasReadableSnapshot(unread) && unread.data === 0) &&
     (items.some(item => item.readAt === null) || Boolean(notifications.hasNextPage));
   const count = hasSnapshot ? total.toLocaleString('en-US') : '—';
@@ -145,11 +159,11 @@ export function NotificationCenterScreen() {
           setUnavailableId(item.id);
           return;
         }
-        if (item.readAt === null) markRead({ id: item.id, read: true });
+        if (item.readAt === null) markOne(item.id);
         router.push(destination);
       }
     });
-  }, [resolveOpen, markRead]);
+  }, [resolveOpen, markOne]);
 
   const listHeader = (
     <View style={styles.stack}>
@@ -286,7 +300,9 @@ export function NotificationCenterScreen() {
               canOpen={Boolean(routeForNotification(item.item))}
               setRevealedId={setRevealedId}
               onOpen={openNotification}
-              onDelete={setDeleteTarget}
+              onMarkRead={markOne}
+              readPending={markingRead || markAllRead.isPending}
+              onDelete={remove.supported ? setDeleteTarget : undefined}
             />
           )
         }
@@ -341,6 +357,8 @@ const NotificationRow = React.memo(function NotificationRow({
   expired,
   canOpen,
   onOpen,
+  onMarkRead,
+  readPending,
   onDelete
 }: {
   item: NotificationEvent;
@@ -350,7 +368,9 @@ const NotificationRow = React.memo(function NotificationRow({
   expired: boolean;
   canOpen: boolean;
   onOpen: (item: NotificationEvent) => void;
-  onDelete: (item: NotificationEvent) => void;
+  onMarkRead: (id: string) => void;
+  readPending: boolean;
+  onDelete?: (item: NotificationEvent) => void;
 }) {
   const theme = useTheme();
   const hideFigures = usePreferenceStore(state => !state.hydrated || state.hideBalances);
@@ -366,6 +386,10 @@ const NotificationRow = React.memo(function NotificationRow({
   };
   const title = copy(item.titleKey, 'notifications.fallback.title');
   const body = copy(item.bodyKey, 'notifications.fallback.body');
+  const section = unavailable || !canOpen ? notificationSection(item) : null;
+  const openLabel = section
+    ? translateDynamic('notifications.center.goToSection', { section: t(section.label) })
+    : t('notifications.center.open');
 
   return (
     <View style={[styles.card, { borderColor: theme.colors.border, backgroundColor: theme.colors.surfaces.card }]}>
@@ -411,26 +435,36 @@ const NotificationRow = React.memo(function NotificationRow({
           onHide={() => setRevealedId(null)}
         />
       ) : null}
-      {unavailable ? (
-        <StyledText accessibilityRole="alert">
-          {t('notifications.center.actionUnavailable')}
+      {section ? (
+        <StyledText accessibilityRole={unavailable ? 'alert' : undefined}>
+          {t('notifications.center.linkUnavailable')}
         </StyledText>
       ) : null}
       <View style={styles.actions}>
         {/* Short visible words; the screen reader still hears which notification. */}
         <ActionButton
-          label={t('notifications.center.open')}
-          accessibilityLabel={`${t('notifications.center.openPrefix')} ${title}`}
+          label={openLabel}
+          accessibilityLabel={`${section ? openLabel : t('notifications.center.openPrefix')} ${title}`}
           variant="secondary"
-          disabled={!canOpen}
-          onPress={() => onOpen(item)}
+          onPress={() => section ? router.push(section.route) : onOpen(item)}
         />
-        <IconButton
-          icon="trash"
-          label={`${t('notifications.center.deletePrefix')} ${title}`}
-          style={styles.iconButton}
-          onPress={() => onDelete(item)}
-        />
+        {item.readAt === null && (
+          <ActionButton
+            label={t('notifications.center.markRead')}
+            accessibilityLabel={`${t('notifications.center.markRead')} ${title}`}
+            variant="quiet"
+            disabled={readPending}
+            onPress={() => onMarkRead(item.id)}
+          />
+        )}
+        {onDelete && (
+          <IconButton
+            icon="trash"
+            label={`${t('notifications.center.deletePrefix')} ${title}`}
+            style={styles.iconButton}
+            onPress={() => onDelete(item)}
+          />
+        )}
       </View>
     </View>
   );
@@ -455,6 +489,45 @@ export function buildNotificationCenterRows(
     rows.push({ kind: 'notification', id: item.id, item });
   }
   return rows;
+}
+
+// Never carry an expired or rejected identifier into the section route.
+function notificationSection({ target, category }: NotificationEvent) {
+  switch (target?.kind ?? category) {
+    case 'add_transaction':
+    case 'income':
+    case 'financial_activity':
+    case 'transaction':
+      return { route: '/(tabs)/transactions', label: 'appShell.tabs.transactions' };
+    case 'account':
+      return { route: '/accounts', label: 'appShell.shell.accounts' };
+    case 'review':
+    case 'tracking':
+      return { route: '/tracking', label: 'tracking.home.title' };
+    case 'budget':
+      return { route: '/budgets', label: 'planning.budgets.title' };
+    case 'obligation':
+      return { route: '/obligations', label: 'planning.obligations.title' };
+    case 'goal':
+    case 'savings':
+      return { route: '/savings', label: 'planning.savings.title' };
+    case 'salary':
+      return { route: '/salary', label: 'planning.salary.title' };
+    case 'report':
+      return { route: '/(tabs)/reports', label: 'appShell.tabs.reports' };
+    case 'assistant':
+      return { route: '/assistant', label: 'notifications.center.filter.assistant' };
+    case 'settings':
+      if (target?.kind === 'settings' && target.key === 'notifications')
+        return { route: '/notifications/preferences', label: 'notifications.preferences.title' };
+      if (target?.kind === 'settings' && target.key === 'privacy')
+        return { route: '/profile/privacy', label: 'settings.privacy.title' };
+      return { route: '/security/settings', label: 'notifications.center.filter.security' };
+    case 'security':
+      return { route: '/security/settings', label: 'notifications.center.filter.security' };
+    default:
+      return { route: '/(tabs)/home', label: 'appShell.tabs.home' };
+  }
 }
 
 function routeForNotification(item: NotificationEvent): string | null {

@@ -298,6 +298,7 @@ export function createMockAssistantNotificationsService({
   }
 
   return {
+    supportsDelete: true,
     metadata: {
       id: 'mock-assistant-notifications',
       capability: notificationServiceCapability.capability,

@@ -279,6 +279,9 @@ it.each([
     expect(screen.getByTestId('shortcut-setup')).toHaveStyle({
       backgroundColor: resolveTheme(theme).colors.surfaces.page
     });
+    await screen.findByRole('progressbar', {
+      name: locale === 'ar' ? 'الخطوة 1 من 2' : 'Step 1 of 2'
+    });
     await screen.findByRole('button', {
       name: locale === 'ar' ? 'تفعيل الإشعارات' : 'Enable notifications'
     });

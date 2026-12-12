@@ -1569,3 +1569,23 @@ it('clears empty results for a type filter while preserving the account scope', 
     selectedAccountId, filters: emptyTransactionFilters, draftFilters: emptyTransactionFilters
   });
 });
+
+it('avoids claiming there are no matches while more pages are available', async () => {
+  const filters = { ...emptyTransactionFilters, minMinor: 100, amountCurrencyCode: 'SAR' };
+  useCoreFinanceViewState.setState({ filters, draftFilters: filters, selectedAccountId: null });
+  const item = makeTransaction(7, { title: 'Older match', amountMinor: 350 });
+  const list = jest.spyOn(coreFinanceService, 'listTransactions')
+    .mockResolvedValueOnce({ items: [item], nextCursor: null });
+  renderWithQueryData(<TransactionListScreen />, [
+    [coreFinanceKeys.transactionPages(filters), {
+      pages: [{ items: [], nextCursor: 'older' }], pageParams: [null]
+    }],
+    [coreFinanceKeys.accounts(true), fixtureAccounts],
+    [coreFinanceKeys.categories(true), fixtureCategories],
+    summarySeed
+  ]);
+  expect(screen.queryByText(translate('coreFinance.ledger.filteredEmpty'))).toBeNull();
+  fireEvent.press(screen.getByText('Check more transactions'));
+  expect(await screen.findByText('Older match')).toBeTruthy();
+  expect(list).toHaveBeenCalledTimes(1);
+});

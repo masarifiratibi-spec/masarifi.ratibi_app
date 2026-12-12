@@ -9,7 +9,7 @@ import { useTheme } from '@/state/theme-context';
 
 export function PickerSearch({
   label,
-  placeholder = label,
+  placeholder,
   value,
   onChangeText,
   testID,
@@ -26,63 +26,71 @@ export function PickerSearch({
   const { colors } = useTheme();
   const direction = usePreferenceStore((state) => state.direction);
   return (
-    <View
-      testID={fieldTestID}
-      style={[
-        styles.field,
-        {
-          direction,
-          backgroundColor: colors.surfaces.card,
-          borderColor: colors.borders.default
-        }
-      ]}
-    >
-      <View style={styles.searchIcon}>
-        <DesignIcon
-          name="search"
-          decorative
-          color={colors.textSecondary}
-          size="sm"
-        />
-      </View>
-      <TextInput
-        ref={input}
-        testID={testID}
-        accessibilityLabel={label}
-        placeholder={placeholder}
-        placeholderTextColor={colors.textSecondary}
-        autoCorrect={false}
-        autoCapitalize="none"
-        returnKeyType="search"
-        value={value}
-        onChangeText={onChangeText}
+    <View style={{ direction, gap: spacing.xs }}>
+      <Text
+        accessible={false}
+        style={{ color: colors.textPrimary, fontWeight: '600', writingDirection: direction }}
+      >
+        {label}
+      </Text>
+      <View
+        testID={fieldTestID}
         style={[
-          styles.input,
+          styles.field,
           {
-            color: colors.textPrimary,
-            textAlign: direction === 'rtl' ? 'right' : 'left',
-            writingDirection: direction
+            direction,
+            backgroundColor: colors.surfaces.card,
+            borderColor: colors.borders.default
           }
         ]}
-      />
-      {value.length > 0 && (
-        <Pressable
-          accessibilityLabel={translate('common.clearSearch')}
-          accessibilityRole="button"
-          style={styles.action}
-          onPress={() => {
-            onChangeText('');
-            input.current?.focus();
-          }}
-        >
+      >
+        <View style={styles.searchIcon}>
           <DesignIcon
-            name="close"
-            size="sm"
-            color={colors.textSecondary}
+            name="search"
             decorative
+            color={colors.textSecondary}
+            size="sm"
           />
-        </Pressable>
-      )}
+        </View>
+        <TextInput
+          ref={input}
+          testID={testID}
+          accessibilityLabel={label}
+          placeholder={placeholder}
+          placeholderTextColor={colors.textSecondary}
+          autoCorrect={false}
+          autoCapitalize="none"
+          returnKeyType="search"
+          value={value}
+          onChangeText={onChangeText}
+          style={[
+            styles.input,
+            {
+              color: colors.textPrimary,
+              textAlign: direction === 'rtl' ? 'right' : 'left',
+              writingDirection: direction
+            }
+          ]}
+        />
+        {value.length > 0 && (
+          <Pressable
+            accessibilityLabel={translate('common.clearSearch')}
+            accessibilityRole="button"
+            style={styles.action}
+            onPress={() => {
+              onChangeText('');
+              input.current?.focus();
+            }}
+          >
+            <DesignIcon
+              name="close"
+              size="sm"
+              color={colors.textSecondary}
+              decorative
+            />
+          </Pressable>
+        )}
+      </View>
     </View>
   );
 }

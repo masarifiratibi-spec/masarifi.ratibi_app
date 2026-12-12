@@ -8,6 +8,7 @@ import {
 
 import type { NotificationListQuery } from '@/domain/notifications';
 import { isAuthoritativeReadDenial } from '@/services/read-snapshot';
+import { EngagementApiError } from '@/services/live/engagement-service';
 import { notificationService } from '@/services/engagement-service';
 import { useAppShellStore } from '@/state/app-shell';
 
@@ -32,14 +33,22 @@ export function useNotifications(input: NotificationListQuery = {}) {
 export function useResolveNotificationOpen() {
   return useMutation({
     mutationFn: async (id: string) => {
-      const target = await notificationService.resolveTarget(id);
-      if (
-        (target.status !== 'exact' && target.status !== 'fallback') ||
-        !target.target
-      )
-        return null;
-      const action = await notificationService.revalidateAction(id, 'view');
-      return action.status === 'available' ? action.target : null;
+      try {
+        const target = await notificationService.resolveTarget(id);
+        if (
+          (target.status !== 'exact' && target.status !== 'fallback') ||
+          !target.target
+        )
+          return null;
+        const action = await notificationService.revalidateAction(id, 'view');
+        return action.status === 'available' ? action.target : null;
+      } catch (error) {
+        if (
+          error instanceof EngagementApiError &&
+          (error.code === 'not_found' || error.code === 'expired')
+        ) return null;
+        throw error;
+      }
     }
   });
 }
@@ -93,10 +102,11 @@ export function useMarkAllNotificationsRead() {
 }
 
 export function useDeleteNotification() {
-  return useNotificationMutation(
+  const mutation = useNotificationMutation(
     ({ id, operationId }: { id: string; operationId: string }) =>
       notificationService.delete(id, operationId)
   );
+  return { ...mutation, supported: notificationService.supportsDelete === true };
 }
 
 export function useNotificationMutation<TVariables, TResult>(

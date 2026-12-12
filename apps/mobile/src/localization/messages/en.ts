@@ -985,6 +985,8 @@ const en = {
   'coreFinance.ledger.period.earlier': 'Earlier',
   'coreFinance.ledger.filters': 'Filters',
   'coreFinance.ledger.empty': 'No transactions yet',
+  'coreFinance.ledger.partialEmpty': 'No matches in the transactions loaded so far.',
+  'coreFinance.ledger.checkMore': 'Check more transactions',
   'coreFinance.ledger.filteredEmpty': 'No transactions match these filters',
   'coreFinance.ledger.accountEmpty': 'No transactions in this account yet',
   'coreFinance.ledger.uncategorized': 'Uncategorized',
@@ -2765,6 +2767,10 @@ const en = {
   'notifications.fallback.title': 'Financial update',
   'notifications.fallback.body':
     'Open Masarifi & Ratibi to review the latest update.',
+  'notifications.center.markRead': 'Mark as read',
+  'notifications.center.goToSection': 'Go to {{section}}',
+  'notifications.center.linkUnavailable':
+    'This link is unavailable. You can open the section instead.',
   'notifications.center.markAllRead': 'Mark all read',
   'notifications.center.loaded': 'Notifications loaded',
   'notifications.center.countOne': '1 notification',
