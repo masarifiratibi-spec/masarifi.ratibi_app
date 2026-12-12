@@ -195,7 +195,9 @@ export function BudgetOverviewScreen({ periodKey, budgetId, alertId }: { periodK
   );
 }
 
-function BudgetCard({ detail }: { detail: BudgetDetail }) {
+// The parent observes a separate alert query per budget. Keep settled rows
+// stable as alerts arrive. Each card still observes visibility and theme.
+const BudgetCard = React.memo(function BudgetCard({ detail }: { detail: BudgetDetail }) {
   const [confirmDelete, setConfirmDelete] = React.useState(false);
   const [menuOpen, setMenuOpen] = React.useState(false);
   const hideBalances = usePreferenceStore((state) => state.hideBalances);
@@ -380,7 +382,7 @@ function BudgetCard({ detail }: { detail: BudgetDetail }) {
       />
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   monthRow: { alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },

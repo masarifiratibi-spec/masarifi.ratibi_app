@@ -16,7 +16,7 @@ import { renderWithProviders } from '@/test-utils/render';
 import { BudgetAllocationEditor } from './BudgetAllocationEditor';
 import { BudgetForm } from './BudgetForm';
 import { FoundationProviders } from '@/state/FoundationProviders';
-import { budgetProgressView } from './BudgetProgressSummary';
+import * as progress from './BudgetProgressSummary';
 import { BudgetOverviewScreen } from './BudgetOverviewScreen';
 import { HttpError } from '@/services/live/http-client';
 import { FinancialPlanningError } from '@/domain/financial-planning';
@@ -70,6 +70,39 @@ it.each([
   }
 });
 
+it('keeps unchanged cards stable across alert focus changes while respecting privacy updates', async () => {
+  changeLocale('en');
+  const detail = await financialPlanningService.getBudgetById('budget-jan');
+  const rows = Array.from({ length: 4 }, (_, i) => ({
+    ...detail, budget: { ...detail.budget, id: `stable-${i}`, name: `Stable ${i}` }
+  }));
+  const list = jest.spyOn(financialPlanningService, 'listBudgets').mockResolvedValue(rows);
+  const format = jest.spyOn(progress, 'budgetProgressView');
+  const previous = usePreferenceStore.getState().hideBalances;
+  usePreferenceStore.setState({ hideBalances: false });
+  let focus!: (id: string) => void;
+  function Screen() {
+    const [budgetId, setBudgetId] = React.useState<string>();
+    focus = setBudgetId;
+    return <BudgetOverviewScreen periodKey="2042-08" budgetId={budgetId} />;
+  }
+  const view = renderWithProviders(<Screen />);
+  try {
+    await view.findByText('Stable 3');
+    expect(format).toHaveBeenCalled();
+    format.mockClear();
+    for (const row of rows) act(() => focus(row.budget.id));
+    expect(format).not.toHaveBeenCalled();
+    act(() => usePreferenceStore.setState({ hideBalances: true }));
+    expect(view.getAllByText('Values are hidden')).toHaveLength(rows.length);
+  } finally {
+    view.unmount();
+    usePreferenceStore.setState({ hideBalances: previous });
+    format.mockRestore();
+    list.mockRestore();
+  }
+});
+
 it('refreshes the budget totals when another alert opens on the mounted overview', async () => {
   changeLocale('en');
   await saveBudget('Alert refresh', '2041-05', 'budget-alert-refresh');
@@ -95,12 +128,12 @@ it('masks budget amounts once without formatting the underlying amounts or losin
   changeLocale('en');
   const detail = await financialPlanningService.getBudgetById('budget-jan');
   const amount = jest.fn(() => 'private amount');
-  const masked = budgetProgressView(detail, amount, true);
+  const masked = progress.budgetProgressView(detail, amount, true);
   expect(masked.spentLine).toBe('Values are hidden');
   expect(masked.limitLine).toBe('');
   expect(masked.balanceLine).toMatch(/^(Over limit|Budget used)$/);
   expect(amount).not.toHaveBeenCalled();
-  expect(masked.percentLabel).toBe(budgetProgressView(detail, amount).percentLabel);
+  expect(masked.percentLabel).toBe(progress.budgetProgressView(detail, amount).percentLabel);
 });
 
 it('renders budget overview, form, allocation, and transaction states', async () => {
