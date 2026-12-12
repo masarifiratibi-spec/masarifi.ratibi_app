@@ -54,7 +54,12 @@ describeLiveDatabase('budget FX in the minor units of the budget currency', () =
         );
         const readTotals = async () => {
           await client.query('set local role masarifi_api');
-          const result = await client.query(
+          const result = await client.query<{
+            spent_minor: string;
+            prior_spent_minor: string;
+            remaining_minor: string;
+            data_state: string;
+          }>(
             `select spent_minor,prior_spent_minor,remaining_minor,data_state
              from public.v_budget_utilization where budget_id=$1 and category_id=$2`,
             [budget, category],

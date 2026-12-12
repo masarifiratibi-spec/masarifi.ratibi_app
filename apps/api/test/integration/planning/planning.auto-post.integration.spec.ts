@@ -80,25 +80,45 @@ describeLiveDatabase('obligation auto-post live', () => {
 
   it('resumes a skipped claim once after its account is unarchived', async () => {
     const repository = new PlanningRepository(pool);
-    const claim = (await repository.claimPlanning('planning.auto-payments.post'))
-      .find(row => row.resourceId === dueTodayId);
+    const claim = (await repository.claimPlanning('planning.auto-payments.post')).find(
+      (row) => row.resourceId === dueTodayId,
+    );
     if (!claim) throw new Error('Auto-payment not claimed');
-    await pool.query("update public.accounts set status='archived',deleted_at=now() where id=$1", [accountId]);
+    await pool.query("update public.accounts set status='archived',deleted_at=now() where id=$1", [
+      accountId,
+    ]);
     await repository.executePlanningClaim('planning.auto-payments.post', claim);
     await worker.runJob('planning.auto-payments.post');
     expect(await posted()).toHaveLength(0);
     expect(await balance()).toBe('0');
-    await pool.query("update public.accounts set status='active',deleted_at=null where id=$1", [accountId]);
+    await pool.query("update public.accounts set status='active',deleted_at=null where id=$1", [
+      accountId,
+    ]);
     const jobKey = 'planning.auto-payments.post';
     const scheduled = await pool.query(
-      "update private.scheduled_jobs set next_run_at=now() where job_key=$1 and enabled returning schedule", [jobKey],
+      'update private.scheduled_jobs set next_run_at=now() where job_key=$1 and enabled returning schedule',
+      [jobKey],
     );
-    expect(scheduled.rows).toEqual([{ schedule: { kind: 'interval', everySeconds: 60, timezone: 'UTC' } }]);
+    expect(scheduled.rows).toEqual([
+      { schedule: { kind: 'interval', everySeconds: 60, timezone: 'UTC' } },
+    ]);
     const registry = new OperationsJobRegistry(
-      { runJob: jest.fn() }, undefined, undefined, undefined, undefined, undefined, worker,
+      { runJob: jest.fn() },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      worker,
     );
-    const config = { get: (key: string) => key === 'MASARIFI_OPERATIONS_JOB_KEYS' ? jobKey : undefined };
-    await new OperationsWorker(new OperationsRepository(pool), registry, config as PlatformConfigService).runOnce();
+    const config = {
+      get: (key: string) => (key === 'MASARIFI_OPERATIONS_JOB_KEYS' ? jobKey : undefined),
+    };
+    await new OperationsWorker(
+      new OperationsRepository(pool),
+      registry,
+      config as PlatformConfigService,
+    ).runOnce();
     expect(await posted()).toHaveLength(1);
     await worker.runJob('planning.auto-payments.post');
 
@@ -123,8 +143,13 @@ describeLiveDatabase('obligation auto-post live', () => {
        from private.outbox_events where aggregate_id=$1 and event_type='transaction.created' returning id`,
       [row?.id, owner],
     );
-    const undo = () => planningOwnerQuery(pool, owner,
-      "select private.mark_notification($1,$2::uuid,1,true,true,'undo')", [owner, notification.rows[0]?.id]);
+    const undo = () =>
+      planningOwnerQuery(
+        pool,
+        owner,
+        "select private.mark_notification($1,$2::uuid,1,true,true,'undo')",
+        [owner, notification.rows[0]?.id],
+      );
     await undo();
     await expect(undo()).rejects.toThrow('NOTIFICATION_STALE');
     expect(await balance()).toBe('0');
@@ -137,16 +162,22 @@ describeLiveDatabase('obligation auto-post live', () => {
   it('rechecks the local activation day after claiming an older item', async () => {
     const repository = new PlanningRepository(pool);
     const id = randomUUID();
-    await pool.query("update public.obligations set auto_post_since=now()-interval '3 days' where id=$1", [obligationId]);
-    await pool.query(`insert into public.obligation_schedule_items(id,user_id,obligation_id,due_at,amount_minor,sequence_no)
-      values($1,$2,$3,now()-interval '2 days',100,3)`, [id, owner, obligationId]);
+    await pool.query(
+      "update public.obligations set auto_post_since=now()-interval '3 days' where id=$1",
+      [obligationId],
+    );
+    await pool.query(
+      `insert into public.obligation_schedule_items(id,user_id,obligation_id,due_at,amount_minor,sequence_no)
+      values($1,$2,$3,now()-interval '2 days',100,3)`,
+      [id, owner, obligationId],
+    );
     const claimed = await repository.claimPlanning('planning.auto-payments.post');
-    const claim = claimed.find(row => row.resourceId === id);
+    const claim = claimed.find((row) => row.resourceId === id);
     if (!claim) throw new Error('Auto-payment not claimed');
     await pool.query('update public.obligations set auto_post=false where id=$1', [obligationId]);
     await pool.query('update public.obligations set auto_post=true where id=$1', [obligationId]);
     await repository.executePlanningClaim('planning.auto-payments.post', claim);
-    expect(await item(id)).toMatchObject({paid_minor:'0'});
+    expect(await item(id)).toMatchObject({ paid_minor: '0' });
     expect(await balance()).toBe('0');
   });
 
