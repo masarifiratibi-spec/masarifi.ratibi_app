@@ -86,6 +86,31 @@ export function VoiceReview({
   const accountName = selectedAccount?.name;
   const amountCurrencyCode =
     proposal.currencyCode ?? selectedAccount?.currencyCode ?? null;
+  // A partial decimal or a space between words must survive the parent update.
+  const [amountDraft, setAmountDraft] = useState<string>();
+  const [noteDraft, setNoteDraft] = useState<string>();
+  const [amountBlurred, setAmountBlurred] = useState(false);
+  const amountText =
+    amountDraft ??
+    (proposal.amountMinor !== null && amountCurrencyCode
+      ? minorToMajorAmountText(proposal.amountMinor, amountCurrencyCode)
+      : '');
+
+  function readAmount(text: string, currency: string | null) {
+    const parsed =
+      currency && /^[A-Z]{3}$/.test(currency)
+        ? parseAmountToMinor(text, currency)
+        : null;
+    return parsed !== null && parsed > 0 ? parsed : null;
+  }
+
+  // Reparse the visible amount instead of reusing minor units from another currency.
+  function amountForCurrency(currency: string | null) {
+    if (amountDraft === undefined && !amountCurrencyCode) return {};
+    setAmountDraft(amountText);
+    return { amountMinor: readAmount(amountText, currency) };
+  }
+
   const destinationName = accounts.find(
     (item) => item.id === proposal.destinationAccountId
   )?.name;
@@ -195,17 +220,21 @@ export function VoiceReview({
       <FormField
         label={translate('voice.review.amount')}
         variant="amount"
-        value={
-          proposal.amountMinor !== null && amountCurrencyCode
-            ? minorToMajorAmountText(proposal.amountMinor, amountCurrencyCode)
-            : ''
+        value={amountText}
+        onFocus={() => setAmountBlurred(false)}
+        onBlur={() => setAmountBlurred(true)}
+        errorText={
+          amountBlurred &&
+          amountText.trim() &&
+          amountCurrencyCode &&
+          readAmount(amountText, amountCurrencyCode) === null
+            ? translate('coreFinance.validation.amount')
+            : undefined
         }
         onChangeText={(text) => {
-          const parsed = amountCurrencyCode
-            ? parseAmountToMinor(text, amountCurrencyCode)
-            : null;
+          setAmountDraft(text);
           onChange({
-            amountMinor: parsed !== null && parsed > 0 ? parsed : null,
+            amountMinor: readAmount(text, amountCurrencyCode),
             assessments: resolveField(proposal, 'amount')
           });
         }}
@@ -215,17 +244,18 @@ export function VoiceReview({
         value={proposal.currencyCode ?? ''}
         autoCapitalize="characters"
         maxLength={3}
-        onChangeText={(currencyCode) =>
+        onChangeText={(text) => {
+          const currencyCode = text.trim().toUpperCase() || null;
           onChange({
-            currencyCode: currencyCode.trim().toUpperCase() || null,
+            currencyCode,
+            ...amountForCurrency(currencyCode),
             accountId:
-              selectedAccount?.currencyCode ===
-              currencyCode.trim().toUpperCase()
+              selectedAccount?.currencyCode === currencyCode
                 ? proposal.accountId
                 : null,
             assessments: resolveField(proposal, 'currency')
-          })
-        }
+          });
+        }}
       />
       <FormField
         label={translate('voice.review.merchant')}
@@ -359,6 +389,7 @@ export function VoiceReview({
                 onChange({
                   accountId: account.id,
                   currencyCode: account.currencyCode,
+                  ...amountForCurrency(account.currencyCode),
                   destinationAccountId:
                     proposal.destinationAccountId === account.id
                       ? null
@@ -380,14 +411,16 @@ export function VoiceReview({
       />
       <FormField
         label={translate('coreFinance.form.note')}
-        value={proposal.notes ?? ''}
+        value={noteDraft ?? proposal.notes ?? ''}
         multiline
-        onChangeText={(notes) =>
+        onBlur={() => setNoteDraft(undefined)}
+        onChangeText={(notes) => {
+          setNoteDraft(notes);
           onChange({
             notes: notes.trim() || null,
             assessments: resolveField(proposal, 'notes')
-          })
-        }
+          });
+        }}
       />
       {uncertain.map((item) => (
         <View key={item.field} style={styles.uncertain}>

@@ -135,3 +135,70 @@ it.each([
     });
   }
 );
+
+it('preserves decimal typing in Arabic and applies the range in minor units', () => {
+  usePreferenceStore.setState({ baseCurrencyCode: 'SAR' });
+  renderWithProviders(<TransactionFilters />);
+  const minimum = screen.getByLabelText(
+    translate('coreFinance.filters.minimum')
+  );
+  for (const text of ['١', '١٢', '١٢٫', '١٢٫٥', '١٢٫٥٠']) {
+    fireEvent.changeText(minimum, text);
+    expect(screen.getByDisplayValue(text)).toBeTruthy();
+  }
+  expect(useCoreFinanceViewState.getState().filters.minMinor).toBeNull();
+  fireEvent.press(screen.getByText(translate('coreFinance.filters.apply')));
+  expect(useCoreFinanceViewState.getState().filters).toMatchObject({
+    minMinor: 1250,
+    maxMinor: null,
+    amountCurrencyCode: 'SAR'
+  });
+});
+
+it('keeps an invalid amount visible without silently dropping the applied limit', () => {
+  usePreferenceStore.setState({ baseCurrencyCode: 'SAR' });
+  useCoreFinanceViewState
+    .getState()
+    .editFilters({ maxMinor: 999, amountCurrencyCode: 'SAR' });
+  useCoreFinanceViewState.getState().applyFilters();
+  const applied = jest.fn();
+  renderWithProviders(<TransactionFilters onApplied={applied} />);
+  const maximum = screen.getByLabelText(
+    translate('coreFinance.filters.maximum')
+  );
+  fireEvent.changeText(maximum, '12.3456');
+  fireEvent.press(screen.getByText(translate('coreFinance.filters.apply')));
+  expect(screen.getByDisplayValue('12.3456')).toBeTruthy();
+  expect(maximum.props.accessibilityHint).toContain('SAR');
+  expect(applied).not.toHaveBeenCalled();
+  expect(useCoreFinanceViewState.getState().filters.maxMinor).toBe(999);
+  fireEvent.press(screen.getByText(translate('coreFinance.filters.clear')));
+  expect(maximum.props.value).toBe('');
+  fireEvent.press(screen.getByText(translate('coreFinance.filters.apply')));
+  expect(applied).toHaveBeenCalledTimes(1);
+  expect(useCoreFinanceViewState.getState().filters.maxMinor).toBeNull();
+});
+
+it('can remove just the period and shows all dates instead of the current month', () => {
+  const state = useCoreFinanceViewState.getState();
+  state.editFilters({
+    types: ['expense'],
+    periodStart: Date.UTC(2026, 6, 1),
+    periodEnd: Date.UTC(2026, 7, 1) - 1
+  });
+  state.applyFilters();
+  renderWithProviders(<TransactionFilters />);
+  const allDates = translate('coreFinance.filters.allDates');
+  fireEvent.press(screen.getByText(allDates));
+  expect(
+    screen.getByLabelText(
+      translate('coreFinance.filters.period') + ' ' + allDates
+    )
+  ).toBeTruthy();
+  fireEvent.press(screen.getByText(translate('coreFinance.filters.apply')));
+  expect(useCoreFinanceViewState.getState().filters).toMatchObject({
+    types: ['expense'],
+    periodStart: null,
+    periodEnd: null
+  });
+});

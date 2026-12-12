@@ -139,3 +139,84 @@ it('derives a missing proposal currency from its account before parsing amount e
     expect.objectContaining({ amountMinor: 12_345 })
   );
 });
+
+function EditableReview() {
+  const [proposal, setProposal] = React.useState(() => ({
+    ...fixtureProposalGroup({
+      scenario: 'clear_en',
+      sessionId: 'currency-review',
+      recordedAt: Date.now(),
+      timezoneOffsetMinutes: 0
+    }).proposals[0],
+    amountMinor: 1250 as number | null,
+    currencyCode: 'SAR' as string | null
+  }));
+  return (
+    <VoiceReview
+      live
+      proposal={proposal}
+      accounts={fixtureAccounts}
+      categories={fixtureCategories}
+      onChange={(patch) =>
+        setProposal((previous) => ({ ...previous, ...patch }))
+      }
+      onConfirmField={jest.fn()}
+      onRemove={jest.fn()}
+    />
+  );
+}
+
+it('keeps keyboard separators, Arabic digits and word boundaries during voice corrections', () => {
+  renderWithProviders(<EditableReview />);
+  const amount = screen.getByLabelText(translate('voice.review.amount'));
+  for (const text of ['٠', '٠٫', '٠٫٥', '٠٫٥٠']) {
+    fireEvent.changeText(amount, text);
+    expect(amount.props.value).toBe(text);
+  }
+  const notes = screen.getByLabelText(translate('coreFinance.form.note'));
+  for (const text of ['وجبة', 'وجبة ', 'وجبة غداء ']) {
+    fireEvent.changeText(notes, text);
+    expect(notes.props.value).toBe(text);
+  }
+  fireEvent(notes, 'blur');
+  expect(notes.props.value).toBe('وجبة غداء');
+});
+
+it('keeps the displayed major amount when the currency scale changes and rejects excess precision', () => {
+  const proposal = {
+    ...fixtureProposalGroup({
+      scenario: 'clear_en',
+      sessionId: 'scales',
+      recordedAt: Date.now(),
+      timezoneOffsetMinutes: 0
+    }).proposals[0],
+    amountMinor: 1250,
+    currencyCode: 'SAR'
+  };
+  const change = jest.fn();
+  renderWithProviders(
+    <VoiceReview
+      proposal={proposal}
+      accounts={fixtureAccounts}
+      categories={fixtureCategories}
+      onChange={change}
+      onConfirmField={jest.fn()}
+      onRemove={jest.fn()}
+    />
+  );
+  const currency = screen.getByLabelText(translate('voice.review.currency'));
+  fireEvent.changeText(currency, 'omr');
+  expect(change).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      currencyCode: 'OMR',
+      amountMinor: 12500
+    })
+  );
+  fireEvent.changeText(currency, 'JPY');
+  expect(change).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      currencyCode: 'JPY',
+      amountMinor: null
+    })
+  );
+});

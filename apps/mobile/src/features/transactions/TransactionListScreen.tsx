@@ -114,6 +114,7 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
   const cancelFilterSession = useCoreFinanceViewState(
     (state) => state.cancelFilterSession
   );
+  const clearFilters = useCoreFinanceViewState((state) => state.clearFilters);
   const removeFilter = useCoreFinanceViewState((state) => state.removeFilter);
   const selectedAccountId = useCoreFinanceViewState(
     (state) => state.selectedAccountId
@@ -132,8 +133,12 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
   const today = useZonedToday(timeZone);
   const now = useMemo(() => localDateTimeInstant(today, timeZone), [today, timeZone]);
   const [searchOpen, setSearchOpen] = useState(Boolean(filters.search));
+  const [searchText, setSearchText] = useState(filters.search);
+  useEffect(() => setSearchText(filters.search), [filters.search]);
   const submitSearch = () => {
-    applyFilters();
+    const search = searchText.trim();
+    setSearchText(search);
+    applyQuickFilter({ search });
     Keyboard.dismiss();
   };
   const [quickFiltersOpen, setQuickFiltersOpen] = useState(false);
@@ -361,7 +366,6 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
           label={translate('coreFinance.ledger.search')}
           onPress={() => {
             if (searchOpen) return submitSearch();
-            beginFilterSession();
             setSearchOpen(true);
           }}
         />
@@ -453,8 +457,8 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
                       textAlign: direction === 'rtl' ? 'right' : 'left'
                     }
                   ]}
-                  value={draft.search}
-                  onChangeText={(search) => editFilters({ search })}
+                  value={searchText}
+                  onChangeText={setSearchText}
                   returnKeyType="search"
                   onSubmitEditing={submitSearch}
                 />
@@ -464,8 +468,8 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
                   )}
                   accessibilityRole="button"
                   onPress={() => {
-                    editFilters({ search: '' });
-                    applyFilters();
+                    setSearchText('');
+                    removeFilter('search');
                     setSearchOpen(false);
                   }}
                   style={styles.iconButton}
@@ -670,6 +674,10 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
             filters={filters}
             visible={quickFiltersOpen}
             onChange={applyQuickFilter}
+            onAdvancedPress={() => {
+              setQuickFiltersOpen(false);
+              router.push('/modals/transaction-filters');
+            }}
             onCategoryPress={() => {
               setQuickFiltersOpen(false);
               setQuickCategoryOpen(true);
@@ -715,16 +723,23 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
             actionLabel={translate('coreFinance.action.retry')}
             onAction={() => void query.refetch()}
           />
+        ) : activeFilters.some((filter) => filter.key !== 'sort') ? (
+          <StateView
+            state="no-result"
+            title={translate('coreFinance.ledger.filteredEmpty')}
+            actionLabel={translate('coreFinance.filters.clear')}
+            onAction={() => {
+              setSearchText('');
+              setSearchOpen(false);
+              clearFilters();
+            }}
+          />
         ) : (
           <StateView
             state="empty"
-            title={
-              filters.search
-                ? translate('coreFinance.ledger.filteredEmpty')
-                : selectedAccountId
-                  ? translate('coreFinance.ledger.accountEmpty')
-                  : translate('coreFinance.ledger.empty')
-            }
+            title={translate(selectedAccountId
+              ? 'coreFinance.ledger.accountEmpty'
+              : 'coreFinance.ledger.empty')}
           />
         )
       }
@@ -1092,12 +1107,14 @@ function QuickTransactionFilterMenu({
   filters,
   visible,
   onChange,
+  onAdvancedPress,
   onCategoryPress,
   onDismiss
 }: {
   filters: TransactionFilterSet;
   visible: boolean;
   onChange: (patch: Partial<TransactionFilterSet>) => void;
+  onAdvancedPress: () => void;
   onCategoryPress: () => void;
   onDismiss: () => void;
 }) {
@@ -1199,6 +1216,11 @@ function QuickTransactionFilterMenu({
             label={translate('coreFinance.filters.category')}
             icon="chevronEnd"
             onPress={onCategoryPress}
+          />
+          <QuickFilterOption
+            label={translate('coreFinance.filters.advanced')}
+            icon="chevronEnd"
+            onPress={onAdvancedPress}
           />
         </View>
       </View>

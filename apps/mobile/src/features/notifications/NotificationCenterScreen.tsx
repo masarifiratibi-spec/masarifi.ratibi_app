@@ -77,10 +77,18 @@ export function NotificationCenterScreen() {
   const largeText = PixelRatio.getFontScale() >= 1.5;
   const [choosingType, setChoosingType] = useState(false);
   const [viewIndex, setViewIndex] = useState(0);
+  const [unavailableId, setUnavailableId] = useState<string | null>(null);
   const [revealedId, setRevealedId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<NotificationEvent | null>(
     null
   );
+  const hideFigures = usePreferenceStore(state => !state.hydrated || state.hideBalances);
+
+  function selectView(index: number) {
+    setRevealedId(null);
+    setUnavailableId(null);
+    setViewIndex(index);
+  }
   const query = views[viewIndex].query;
   const notifications = useNotifications(query);
   const unread = useUnreadNotificationCount(notifications);
@@ -89,6 +97,9 @@ export function NotificationCenterScreen() {
   const remove = useDeleteNotification();
   const { mutate: resolveOpen, isError: openError } = useResolveNotificationOpen();
   const hasSnapshot = hasReadableSnapshot(notifications);
+  React.useEffect(() => {
+    if (hideFigures || !hasSnapshot) setRevealedId(null);
+  }, [hideFigures, hasSnapshot]);
   const offline =
     notifications.fetchStatus === 'paused' ||
     (notifications.error instanceof EngagementApiError &&
@@ -98,7 +109,15 @@ export function NotificationCenterScreen() {
     { items?: NotificationEvent[]; total?: number } | undefined;
   const pages = notifications.data?.pages;
   const items = React.useMemo(
-    () => pages?.flatMap((page) => page.items) ?? legacyData?.items ?? [],
+    () => {
+      if (!pages) return legacyData?.items ?? [];
+      const seen = new Set<string>();
+      return pages.flatMap((page) => page.items).filter((item) => {
+        if (seen.has(item.id)) return false;
+        seen.add(item.id);
+        return true;
+      });
+    },
     [pages, legacyData?.items]
   );
   const day = localDayStart();
@@ -111,14 +130,21 @@ export function NotificationCenterScreen() {
   const reported = pages?.[0]?.total ?? legacyData?.total ?? 0;
   const total = Math.max(items.length, reported);
   const partial = notifications.hasNextPage && reported <= items.length;
+  const canMarkRead = hasSnapshot && !markAllRead.isPending &&
+    !(hasReadableSnapshot(unread) && unread.data === 0) &&
+    (items.some(item => item.readAt === null) || Boolean(notifications.hasNextPage));
   const count = hasSnapshot ? total.toLocaleString('en-US') : '—';
   const viewLabels = views.map((view) => t(view.labelKey));
 
   const openNotification = React.useCallback((item: NotificationEvent) => {
+    setUnavailableId(null);
     resolveOpen(item.id, {
       onSuccess: (target) => {
         const destination = routeForTarget(target);
-        if (!destination) return;
+        if (!destination) {
+          setUnavailableId(item.id);
+          return;
+        }
         if (item.readAt === null) markRead({ id: item.id, read: true });
         router.push(destination);
       }
@@ -153,10 +179,10 @@ export function NotificationCenterScreen() {
           notifications.center.shortCount
         </StyledText>
         <ActionButton
-          label={t('notifications.center.markAllRead')}
+          label={t(query.category ? 'notifications.center.markCategoryRead' : 'notifications.center.markAllRead')}
           variant="quiet"
           style={styles.markAction}
-          disabled={!hasSnapshot || markAllRead.isPending}
+          disabled={!canMarkRead}
           onPress={() =>
             markAllRead.mutate({
               filter: query,
@@ -169,7 +195,7 @@ export function NotificationCenterScreen() {
         <ChipSelector
           options={viewLabels.slice(0, 2)}
           selected={viewIndex < 2 ? [viewLabels[viewIndex]] : []}
-          onToggle={(label) => setViewIndex(viewLabels.indexOf(label))}
+          onToggle={(label) => selectView(viewLabels.indexOf(label))}
         />
         <ActionButton
           testID="notification-type-picker"
@@ -210,7 +236,7 @@ export function NotificationCenterScreen() {
                 accessibilityState={{ selected: viewIndex === index + 2 }}
                 variant={viewIndex === index + 2 ? 'secondary' : 'quiet'}
                 onPress={() => {
-                  setViewIndex(index + 2);
+                  selectView(index + 2);
                   setChoosingType(false);
                 }}
               />
@@ -222,9 +248,15 @@ export function NotificationCenterScreen() {
         data={hasSnapshot ? rows : []}
         keyExtractor={(item) => item.id}
         ListHeaderComponent={listHeader}
+        ListHeaderComponentStyle={{ marginBottom: spacing.md }}
         ListEmptyComponent={
           hasSnapshot ? (
-            <StateView state="empty" title={t('notifications.center.empty')} />
+            <StateView
+              state="empty"
+              title={t(query.unreadOnly ? 'notifications.center.noUnread' : 'notifications.center.empty')}
+              actionLabel={viewIndex ? t('notifications.center.showAll') : undefined}
+              onAction={() => selectView(0)}
+            />
           ) : notifications.isError || offline ? (
             <StateView
               state={offline ? 'offline' : 'error'}
@@ -233,7 +265,7 @@ export function NotificationCenterScreen() {
               onAction={() => notifications.refetch()}
             />
           ) : (
-            <View accessibilityState={{ busy: true }} />
+            <StateView state="loading" title={t('notifications.center.loading')} />
           )
         }
         renderItem={({ item }) =>
@@ -245,6 +277,7 @@ export function NotificationCenterScreen() {
             <NotificationRow
               item={item.item}
               revealed={revealedId === item.item.id}
+              unavailable={unavailableId === item.item.id}
               expired={item.item.availableActions.some(
                 (action) => action.expiresAt !== null && action.expiresAt <= Date.now()
               )}
@@ -255,7 +288,23 @@ export function NotificationCenterScreen() {
             />
           )
         }
+        ListFooterComponent={
+          hasSnapshot && notifications.isFetchingNextPage ? (
+            <StateView state="loading" title={t('notifications.center.loading')} />
+          ) : hasSnapshot && notifications.isFetchNextPageError ? (
+            <StateView
+              state="error"
+              title={t('notifications.center.loadMoreError')}
+              actionLabel={t('notifications.center.retry')}
+              onAction={() => {
+                if (!notifications.isFetching) void notifications.fetchNextPage({ cancelRefetch: false });
+              }}
+            />
+          ) : null
+        }
         onEndReached={() =>
+          hasSnapshot &&
+          !notifications.isFetchNextPageError &&
           notifications.hasNextPage &&
           !notifications.isFetching &&
           notifications.fetchNextPage({ cancelRefetch: false })
@@ -285,6 +334,7 @@ export function NotificationCenterScreen() {
 const NotificationRow = React.memo(function NotificationRow({
   item,
   revealed,
+  unavailable,
   setRevealedId,
   expired,
   canOpen,
@@ -293,6 +343,7 @@ const NotificationRow = React.memo(function NotificationRow({
 }: {
   item: NotificationEvent;
   revealed: boolean;
+  unavailable: boolean;
   setRevealedId: (id: string | null) => void;
   expired: boolean;
   canOpen: boolean;
@@ -357,6 +408,11 @@ const NotificationRow = React.memo(function NotificationRow({
           onReveal={() => setRevealedId(item.id)}
           onHide={() => setRevealedId(null)}
         />
+      ) : null}
+      {unavailable ? (
+        <StyledText accessibilityRole="alert">
+          {t('notifications.center.actionUnavailable')}
+        </StyledText>
       ) : null}
       <View style={styles.actions}>
         {/* Short visible words; the screen reader still hears which notification. */}
@@ -471,7 +527,7 @@ const styles = StyleSheet.create({
   },
   filters: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
   filterButton: { paddingHorizontal: spacing.sm, gap: spacing.xs },
-  markAction: { paddingHorizontal: spacing.xs, marginStart: 'auto' },
+  markAction: { paddingHorizontal: spacing.xs, marginStart: 'auto', maxWidth: '100%' },
   iconButton: { borderWidth: 0, borderRadius: radius.control },
   cardTitle: { flexGrow: 1, flexShrink: 1 },
   newBadge: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.pill },

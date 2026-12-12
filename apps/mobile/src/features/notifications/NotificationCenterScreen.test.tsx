@@ -573,3 +573,59 @@ it.each(['ar', 'en'] as const)(
     });
   }
 );
+
+it('keeps one copy of overlapping alerts and retries a failed page only on request', () => {
+  const fetchNextPage = jest.fn();
+  mockUseNotifications.mockReturnValue({
+    data: { pages: [{items: [notification()]}, {items: [notification()]}] },
+    isFetchNextPageError: true, hasNextPage: true, fetchNextPage
+  });
+  const view = renderWithProviders(<NotificationCenterScreen />);
+  expect(screen.getAllByText('Transaction created')).toHaveLength(1);
+  fireEvent(view.UNSAFE_getByType(FlatList), 'endReached');
+  expect(fetchNextPage).not.toHaveBeenCalled();
+  fireEvent.press(screen.getByText('Retry'));
+  expect(fetchNextPage).toHaveBeenCalledWith({ cancelRefetch: false });
+});
+
+it('explains an unavailable destination without marking the notification read', () => {
+  mockResolveOpen.mutate.mockImplementationOnce((_id, options) => options.onSuccess(null));
+  renderWithProviders(<NotificationCenterScreen />);
+  fireEvent.press(screen.getByLabelText('Open Transaction created'));
+  expect(screen.getByText(messages.translate('notifications.center.actionUnavailable'))).toBeTruthy();
+  expect(mockMarkRead.mutate).not.toHaveBeenCalled();
+  expect(router.push).not.toHaveBeenCalled();
+});
+
+it('resets revealed amounts on filter and privacy changes', () => {
+  renderWithProviders(<NotificationCenterScreen />);
+  fireEvent.press(screen.getAllByLabelText('Reveal value')[0]);
+  expect(screen.getByText('200 SAR')).toBeTruthy();
+  fireEvent.press(screen.getByText('Unread'));
+  expect(screen.queryByText('200 SAR')).toBeNull();
+  fireEvent.press(screen.getAllByLabelText('Reveal value')[0]);
+  act(() => usePreferenceStore.setState({ hideBalances: true }));
+  act(() => usePreferenceStore.setState({ hideBalances: false }));
+  expect(screen.queryByText('200 SAR')).toBeNull();
+});
+
+it('identifies a category-wide read action and sends the selected scope', () => {
+  renderWithProviders(<NotificationCenterScreen />);
+  fireEvent.press(screen.getByTestId('notification-type-picker'));
+  fireEvent.press(screen.getByText('Transactions'));
+  fireEvent.press(screen.getByText('Mark this category as read'));
+  expect(mockMarkAllRead.mutate).toHaveBeenCalledWith(expect.objectContaining({
+    filter: { category: 'transaction' }
+  }));
+});
+
+it('offers a way out of an empty unread view without offering a bulk update', () => {
+  mockUseNotifications.mockReturnValue({ data: { items: [], total: 0 } });
+  mockUseUnreadNotificationCount.mockReturnValue({ data: 0 });
+  renderWithProviders(<NotificationCenterScreen />);
+  fireEvent.press(screen.getByText('Unread'));
+  expect(screen.getByText('No unread notifications')).toBeTruthy();
+  expect(screen.getByText('Mark all read')).toBeDisabled();
+  fireEvent.press(screen.getByRole('button', { name: 'Show all notifications' }));
+  expect(mockUseNotifications).toHaveBeenLastCalledWith({});
+});
