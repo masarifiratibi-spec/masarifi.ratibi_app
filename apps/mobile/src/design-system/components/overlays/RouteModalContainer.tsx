@@ -2,7 +2,7 @@ import React, { type ReactNode } from 'react';
 import { KeyboardAvoidingView, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { spacing } from '@/design-system/tokens';
+import { minTouchTarget, spacing } from '@/design-system/tokens';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 
@@ -104,9 +104,9 @@ const styles = StyleSheet.create({
   },
   close: {
     alignItems: 'center',
-    height: 44,
+    height: minTouchTarget,
     justifyContent: 'center',
-    width: 44
+    width: minTouchTarget
   },
   closeText: {
     fontSize: 24,

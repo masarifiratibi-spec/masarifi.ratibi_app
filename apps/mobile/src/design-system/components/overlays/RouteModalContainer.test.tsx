@@ -53,6 +53,7 @@ describe('RouteModalContainer', () => {
       </RouteModalContainer>
     );
 
+    expect(screen.getByLabelText('إغلاق اختيار الحساب')).toHaveStyle({ height: 48, width: 48 });
     expect(screen.getByTestId('route-modal-header')).toHaveStyle({
       flexDirection: 'row-reverse'
     });
