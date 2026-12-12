@@ -374,7 +374,11 @@ function normalizeEvent(value: unknown): NormalizedTrackingEvent {
   if (input.metadata != null) {
     result.metadata = normalizeMetadata(input.metadata);
     if (result.metadata.historyRunId !== undefined) {
-      if (result.metadata.captureMode !== 'sms_history_v1' || input.accountingPolicy !== 'default_account_nominal_v1') invalid();
+      if (
+        result.metadata.captureMode !== 'sms_history_v1' ||
+        input.accountingPolicy !== 'default_account_nominal_v1'
+      )
+        invalid();
       result.metadata.historyRunId = normalizeTrackingId(result.metadata.historyRunId);
     }
   }

@@ -587,9 +587,13 @@ describeLiveDatabase('production installation explicit source consent', () => {
   it('requires an enrolled SMS installation for a historical import', async () => {
     const config = await consent();
     deviceId = randomUUID();
-    const boundary = Date.parse(config.installation.sources.smsActivatedAt!);
+    const activatedAt = config.installation.sources.smsActivatedAt;
+    if (!activatedAt) throw new Error('Expected SMS activation before historical import');
+    const boundary = Date.parse(activatedAt);
     const command = await captureCommand(config, {
-      proof: false, receivedAt: boundary - 1000, history: { activatedAt: boundary - 2000 }
+      proof: false,
+      receivedAt: boundary - 1000,
+      history: { activatedAt: boundary - 2000 },
     });
     await expect(submit(command)).rejects.toMatchObject({ status: 409 });
   });
