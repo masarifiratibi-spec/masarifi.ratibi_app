@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
+import * as Notifications from 'expo-notifications';
 import { createHash } from 'node:crypto';
 import { setImmediate } from 'node:timers';
 import * as database from '@/storage/database';
@@ -11,7 +12,7 @@ import {
 import { clearTrackingIsolation } from '@/test-utils/tracking-admission';
 import { restoreAppShellSession } from '@/features/auth/session-controller';
 import { createMockAuthService } from '@/services/mocks/auth-service';
-import { registerLiveClerkBridge } from '@/services/live/auth-service';
+import * as liveAuth from '@/services/live/auth-service';
 import {
   TrackingSourcePreferences,
   trackingSourcePreferences
@@ -87,7 +88,7 @@ jest.mock('expo-crypto', () => ({
   randomUUID: () => jest.requireActual('node:crypto').randomUUID()
 }));
 jest.mock('expo-notifications', () => ({
-  registerTaskAsync: async () => undefined
+  registerTaskAsync: jest.fn(async () => null)
 }));
 jest.mock('./automatic-tracking-coordinator', () => ({
   syncAutomaticTracking: jest.fn(async () => ({ status: 'idle' }))
@@ -306,7 +307,7 @@ function verifiedSession() {
   const interactive = async (): Promise<never> => {
     throw new Error('interactive_auth_not_expected');
   };
-  registerLiveClerkBridge({
+  liveAuth.registerLiveClerkBridge({
     getSession: async () =>
       sdkUser
         ? {
@@ -647,6 +648,22 @@ it('does not adopt overwrite or clear mismatched source records under an owner k
     );
   }
   expect(await AsyncStorage.getItem(key)).toBe(mismatched);
+});
+
+it('applies a pause without registering push and still registers it on resume', async () => {
+  await restoreAppShellSession(verifiedSession(), () => true, {
+    getProfileSetup: async () => ({ complete: true })
+  } as never);
+  const register = jest.mocked(Notifications.registerTaskAsync);
+  register.mockClear();
+  const rules = { keywords: [], senders: [] };
+  await configureTrackingBackground(owner, rules, 'paused');
+  expect(mockNative.configured).toMatchObject({
+    configuration: { sms: false, notification: false }
+  });
+  expect(register).not.toHaveBeenCalled();
+  await configureTrackingBackground(owner, rules, 'automatic_clear');
+  expect(register).toHaveBeenCalledWith('masarifi-tracking-confirmation-v2');
 });
 
 it('rotates consent generations while keeping unchanged configuration stable', async () => {
@@ -1015,7 +1032,7 @@ it.each(['other-owner', 'new-session'] as const)(
     const raw = mockSecureValues.get(contextKey);
     const calls = jest.mocked(MasarifiSmsInbox!.resumeTrackingOwnerPurgeV4!)
       .mock.calls.length;
-    registerLiveClerkBridge({
+    liveAuth.registerLiveClerkBridge({
       getSession: async () => ({
         userId: changed === 'other-owner' ? 'user_foreign' : owner,
         id: 'sess_replaced'
@@ -1033,6 +1050,9 @@ it.each(['other-owner', 'new-session'] as const)(
 );
 
 it('presents an owned accepted save using the exact native generation', async () => {
+  const readPrivacy = jest
+    .spyOn(liveAuth, 'readNotificationAmountPrivacy')
+    .mockResolvedValue({ hideBalances: false, hideAmountsOnLockScreen: true });
   await restoreAppShellSession(verifiedSession(), () => true, {
     getProfileSetup: async () => ({ complete: true })
   } as never);
@@ -1040,6 +1060,7 @@ it('presents an owned accepted save using the exact native generation', async ()
   expect(await reconcileTrackingSaves(owner, 'owned-import-session')).toBe(
     true
   );
+  expect(readPrivacy).toHaveBeenCalledWith(owner);
   expect(MasarifiSmsInbox!.presentCaptureConfirmationV4).toHaveBeenCalledWith(
     expect.stringContaining(`"generation":"${generation}"`)
   );

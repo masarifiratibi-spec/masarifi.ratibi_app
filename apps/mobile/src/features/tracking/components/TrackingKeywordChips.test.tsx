@@ -1,3 +1,4 @@
+import { translate } from '@/localization/i18n';
 import { renderWithProviders } from '@/test-utils/render';
 import React, { useState } from 'react';
 import { act, render, fireEvent, screen } from '@testing-library/react-native';
@@ -23,6 +24,22 @@ function Harness() {
     />
   );
 }
+it('combines search with language filters without changing a keyword or its status', () => {
+  const onChange = jest.fn();
+  const arabic: KeywordRule = { ...builtin, id: 'arabic', value: 'إيداع', language: 'ar' };
+  renderWithProviders(<TrackingKeywordChips rules={[builtin, arabic]} onChange={onChange} onRestore={jest.fn()} />);
+  const input = screen.getByTestId('tracking-keyword-search');
+  fireEvent.changeText(input, ' PURCH ');
+  expect(screen.getByText('purchase')).toBeTruthy();
+  expect(screen.queryByText('إيداع')).toBeNull();
+  fireEvent.press(screen.getByText(translate('common.arabic')));
+  expect(screen.getByText(translate('tracking.keywords.noMatch'))).toBeTruthy();
+  fireEvent.press(screen.getByLabelText(translate('common.clearSearch')));
+  expect(screen.getByText('إيداع')).toBeTruthy();
+  expect(screen.queryByText('purchase')).toBeNull();
+  expect(onChange).not.toHaveBeenCalled();
+});
+
 it('updates the memoized keyword layout when the phone font scale changes', () => {
   const window = Dimensions.get('window');
   const display = Dimensions.get('screen');

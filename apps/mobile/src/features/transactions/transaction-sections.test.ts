@@ -64,6 +64,34 @@ it('uses the approved relative-time section keys', () => {
   ]);
 });
 
+it.each([
+  ['oldest', ['early', 'middle', 'late']],
+  ['amount_high', ['middle', 'late', 'early']],
+  ['amount_low', ['early', 'late', 'middle']]
+] as const)('orders merged pages across date groups by %s without mutating cache', (sort, ids) => {
+  const entries = [
+    makeTransaction(1, { id: 'late', amountMinor: 20, occurredAt: now }),
+    makeTransaction(2, { id: 'middle', amountMinor: 30, occurredAt: at(15) }),
+    makeTransaction(3, { id: 'early', amountMinor: 10, occurredAt: at(13) })
+  ];
+  const sections = buildTransactionSections(entries, now, 'sunday', 'UTC', sort);
+  expect(sections.flatMap((group) => group.items.map(({ item }) => item.id))).toEqual(ids);
+  expect(entries.map((entry) => entry.id)).toEqual(['late', 'middle', 'early']);
+  if (sort !== 'oldest') expect(sections).toHaveLength(1);
+});
+
+it('keeps yen and riyals in separate rankings with the primary currency first', () => {
+  const entries = [
+    makeTransaction(1, { currencyCode: 'JPY', amountMinor: 50 }),
+    makeTransaction(2, { currencyCode: 'SAR', amountMinor: 1000 }),
+    makeTransaction(3, { currencyCode: 'SAR', amountMinor: 250 })
+  ];
+  const sections = buildTransactionSections(entries, now, 'sunday', 'UTC', 'amount_low', 'SAR');
+  expect(sections.map((section) => section.currencyCode)).toEqual(['SAR', 'JPY']);
+  expect(sections[0].items.map(({ item }) => item.amountMinor)).toEqual([250, 1000]);
+  expect(sections[1].items[0].item.amountMinor).toBe(50);
+});
+
 it('builds ordered sections and grouped row positions', () => {
   const sections = buildTransactionSections(
     [

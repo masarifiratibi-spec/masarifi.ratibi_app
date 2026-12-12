@@ -1350,7 +1350,7 @@ it('passes the source currency to the destination picker for a new transfer', as
 
   await waitFor(() =>
     expect(router.push).toHaveBeenCalledWith(
-      '/modals/account-picker?draft=manual&field=destinationAccountId&currencyCode=SAR'
+      '/modals/account-picker?draft=manual&field=destinationAccountId&currencyCode=SAR&sourceId=account-bank'
     )
   );
 });
@@ -3404,4 +3404,193 @@ it('completes a confirmed edit even when the reports refresh fails', async () =>
   expect(screen.queryByText(translate('coreFinance.manual.edited'))).toBeNull();
   fireEvent.press(screen.getByLabelText('Save transaction'));
   await waitFor(() => expect(coreFinanceService.updateTransaction).toHaveBeenCalledTimes(2));
+});
+
+it('clears a discarded quick save even when Add stays mounted and an autosave is in flight', async () => {
+  let finishWrite: (() => void) | undefined;
+  jest.mocked(coreFinanceService.saveDraft).mockImplementationOnce((draft) =>
+    new Promise((resolve) => { finishWrite = () => resolve(draft); })
+  );
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());
+  try {
+    jest.mocked(useLocalSearchParams).mockReturnValue({
+      type: 'transfer', amount: '500', title: 'Save for goal', prefillId: 'quick-save',
+      goalId: 'goal', goalAccountId: fixtureAccounts[1].id, accountId: fixtureAccounts[0].id
+    });
+    renderWithQueryData(<AddRoute />, [
+      [coreFinanceKeys.accounts(false), fixtureAccounts],
+      [coreFinanceKeys.categories(false), fixtureCategories]
+    ]);
+    await waitFor(() => expect(finishWrite).toEqual(expect.any(Function)));
+    expect(screen.getByLabelText('Amount').props.value).toBe('500');
+    fireEvent.press(screen.getByLabelText('Close'));
+    await act(async () => { alert.mock.calls[0][2]?.[1]?.onPress?.(); });
+    expect(coreFinanceService.discardDraft).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Save transaction')).toBeDisabled();
+    fireEvent.press(screen.getByLabelText('Save transaction'));
+    expect(coreFinanceService.createTransaction).not.toHaveBeenCalled();
+    await act(async () => finishWrite?.());
+    await waitFor(() => expect(coreFinanceService.discardDraft).toHaveBeenCalledWith(MANUAL_TRANSACTION_DRAFT_ID));
+    expect(screen.getByLabelText('Amount').props.value).toBe('');
+    expect(screen.getByLabelText('Description').props.value).toBe('');
+    expect(coreFinanceService.createTransaction).not.toHaveBeenCalled();
+  } finally {
+    alert.mockRestore();
+  }
+});
+
+it('applies a new request immediately on the mounted tab even with the same purchase details', async () => {
+  const params = { type: 'expense', amount: '120', title: 'Headphones', prefillId: 'first' };
+  jest.mocked(useLocalSearchParams).mockReturnValue(params);
+  let refreshRoute!: () => void;
+  function RetainedTab() {
+    [, refreshRoute] = React.useReducer((n: number) => n + 1, 0);
+    return <AddRoute />;
+  }
+  renderWithQueryData(<RetainedTab />, [
+    [coreFinanceKeys.accounts(false), fixtureAccounts],
+    [coreFinanceKeys.categories(false), fixtureCategories]
+  ]);
+  await waitFor(() => expect(screen.getByLabelText('Description').props.value).toBe('Headphones'));
+  fireEvent.changeText(screen.getByLabelText('Description'), 'My edit');
+  jest.mocked(useLocalSearchParams).mockReturnValue({ ...params, prefillId: 'second' });
+  act(() => refreshRoute());
+  await waitFor(() => expect(screen.getByLabelText('Description').props.value).toBe('Headphones'));
+});
+
+it('opens filled in from "I bought it" and the prefill wins over a saved draft (T47)', async () => {
+  const restoredDraft = Promise.resolve({
+    ...requiredDraft(),
+    transactionType: 'income' as const
+  });
+  jest.mocked(coreFinanceService.loadDraft).mockReturnValue(restoredDraft);
+  jest
+    .mocked(useLocalSearchParams)
+    .mockReturnValue({ type: 'expense', amount: '120.5', title: 'Headphones' });
+  renderWithQueryData(<AddRoute />, [
+    [coreFinanceKeys.accounts(false), fixtureAccounts],
+    [coreFinanceKeys.categories(false), fixtureCategories]
+  ]);
+  await act(async () => {
+    await restoredDraft;
+  });
+  await waitFor(() =>
+    expect(screen.getByLabelText('Description').props.value).toBe('Headphones')
+  );
+  expect(String(screen.getByLabelText('Amount').props.value)).toMatch(/120|١٢٠/);
+  const expense = screen.getByTestId('transaction-edit-type-expense');
+  expect(expense.props.accessibilityState.selected).toBe(true);
+});
+
+it.each<Record<string, string>>([
+  { type: 'expense', amount: '120', title: 'New purchase' },
+  { type: 'transfer', amount: '100', goalId: 'goal-1', goalAccountId: 'account-bank' }
+])('keeps the original submission when opening a $type prefill', async (params) => {
+  const draft = requiredDraft('50', 'Original income');
+  const input = transactionInputSchema.parse({
+    type: 'income',
+    amountMinor: 5000,
+    currencyCode: 'SAR',
+    accountId: draft.accountId,
+    categoryId: 'salary',
+    title: draft.merchant,
+    occurredAt: draft.occurredAt
+  });
+  const operationId = '90000000-0000-4000-8000-000000000098';
+  jest.mocked(coreFinanceService.loadDraft).mockResolvedValue({
+    ...draft,
+    transactionType: 'income',
+    categoryId: 'salary',
+    submission: {
+      version: 1,
+      operationId,
+      input,
+      firstAttemptAt: draft.updatedAt,
+      phase: 'unknown'
+    }
+  });
+  jest.mocked(useLocalSearchParams).mockReturnValue(params);
+  jest.mocked(coreFinanceService.createTransaction).mockResolvedValue({
+    value: fixtureTransactions[0],
+    affectedScopes: []
+  });
+  renderWithQueryData(<AddRoute />, [
+    [coreFinanceKeys.accounts(false), fixtureAccounts],
+    [coreFinanceKeys.categories(false), fixtureCategories]
+  ]);
+  await screen.findByText(translate('coreFinance.manual.uncertain'));
+  expect(screen.getByLabelText('Amount').props.value).toBe('50');
+  expect(screen.getByLabelText('Description').props.value).toBe('Original income');
+  fireEvent.press(screen.getByLabelText('Save transaction'));
+  await waitFor(() =>
+    expect(coreFinanceService.createTransaction).toHaveBeenCalledWith(input, operationId)
+  );
+});
+
+it.each([undefined, 'original-goal'])('uses the prepared goal for a recovered transfer (%s)', async (savedGoal) => {
+  const input = transactionInputSchema.parse({
+    type: 'transfer', amountMinor: 5000, currencyCode: 'SAR',
+    accountId: 'account-bank', destinationAccountId: 'account-wallet',
+    title: 'Previous transfer', occurredAt: Date.now()
+  });
+  jest.mocked(coreFinanceService.loadDraft).mockResolvedValue({
+    id: MANUAL_TRANSACTION_DRAFT_ID, transactionType: 'transfer', amountText: '50',
+    accountId: input.accountId, destinationAccountId: input.destinationAccountId, categoryId: null,
+    merchant: input.title, notes: null, occurredAt: input.occurredAt, status: 'editing', updatedAt: input.occurredAt,
+    submission: { version: 1, operationId: '90000000-0000-4000-8000-000000000098', input,
+      savingsGoalId: savedGoal, firstAttemptAt: input.occurredAt, phase: 'saved', transactionId: 'previous-transfer' }
+  });
+  jest.mocked(useLocalSearchParams).mockReturnValue({
+    type: 'transfer', accountId: 'account-bank', goalAccountId: 'account-wallet',
+    goalId: 'different-goal', amount: '100', title: 'New goal'
+  });
+  renderWithQueryData(<AddRoute />, [
+    [coreFinanceKeys.accounts(false), fixtureAccounts],
+    [coreFinanceKeys.categories(false), fixtureCategories]
+  ]);
+  await waitFor(() => expect(screen.getByLabelText('Amount').props.value).toBe('50'));
+  fireEvent.press(screen.getByLabelText('Save transaction'));
+  await waitFor(() => expect(router.replace).toHaveBeenCalledWith(savedGoal
+    ? { pathname: '/savings/[goalId]/movement', params: { goalId: savedGoal, transactionId: 'previous-transfer' } }
+    : '/(tabs)/transactions'));
+  expect(coreFinanceService.createTransaction).not.toHaveBeenCalled();
+});
+
+it('fills a quick-save transfer into the goal account and returns to the goal with it (T30)', async () => {
+  // A transfer still waiting to sync cannot be linked yet, so use a synced one.
+  const synced = { ...fixtureTransactions[1], syncStatus: 'synced' as const };
+  jest
+    .mocked(coreFinanceService.createTransaction)
+    .mockResolvedValue({ value: synced, affectedScopes: [] });
+  jest.mocked(useLocalSearchParams).mockReturnValue({
+    type: 'transfer',
+    accountId: 'account-bank',
+    goalId: 'goal-1',
+    goalAccountId: 'account-wallet',
+    amount: '100',
+    title: 'Savings: Car'
+  });
+  renderWithQueryData(<AddRoute />, [
+    [coreFinanceKeys.accounts(false), fixtureAccounts],
+    [coreFinanceKeys.categories(false), fixtureCategories]
+  ]);
+  await waitFor(() =>
+    expect(screen.getByLabelText('Description').props.value).toBe('Savings: Car')
+  );
+  fireEvent.press(screen.getByLabelText('Save transaction'));
+  await waitFor(() =>
+    expect(router.replace).toHaveBeenCalledWith({
+      pathname: '/savings/[goalId]/movement',
+      params: { goalId: 'goal-1', transactionId: synced.id }
+    })
+  );
+  expect(coreFinanceService.createTransaction).toHaveBeenCalledWith(
+    expect.objectContaining({
+      type: 'transfer',
+      amountMinor: 10_000,
+      accountId: 'account-bank',
+      destinationAccountId: 'account-wallet'
+    }),
+    expect.anything()
+  );
 });

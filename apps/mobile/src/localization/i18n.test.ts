@@ -1,8 +1,11 @@
+import i18next from 'i18next';
 import ar from './messages/ar';
 import en from './messages/en';
 import { directionForLocale, type Locale } from '@/domain/foundation';
 import {
   translate,
+  translateDynamic,
+  currentLocale,
   changeLocale,
   currentDirection,
   isSupportedLocale
@@ -10,6 +13,20 @@ import {
 import { requiredScenarioCoverage } from '@/test-utils/frontend-quality-scenarios';
 
 describe('message catalog parity', () => {
+  it.each(['ar', 'en'] as const)('resolves every UI label identically in %s', (locale) => {
+    const previous = currentLocale();
+    try {
+      changeLocale(locale);
+      const keys = Object.keys(ar) as (keyof typeof ar)[];
+      expect(keys.filter((key) => translate(key) !== i18next.t(key))).toEqual([]);
+      expect(translateDynamic('missing.key')).toBe('missing.key');
+      expect(translateDynamic('toString')).toBe('toString');
+      expect(translateDynamic('abc {{n}}', { n: 3 })).toBe('abc 3');
+    } finally {
+      changeLocale(previous);
+    }
+  });
+
   it('uses Saudi conversational assistant copy while preserving financial labels', () => {
     expect(ar).toMatchObject({
       'assistant.suggestions.spending': 'كم صرفت هالشهر؟',

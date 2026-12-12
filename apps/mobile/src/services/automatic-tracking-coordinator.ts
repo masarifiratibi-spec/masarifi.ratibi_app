@@ -34,6 +34,10 @@ import {
   type SmsImportQueueEntry,
   type SmsRuleSnapshot
 } from '@/storage/sms-import-queue';
+import {
+  smsHistoryImportStore,
+  type SmsHistoryImportStore
+} from '@/storage/sms-history-import-store';
 import { automaticTrackingService } from './automatic-tracking-service';
 import type { AutomaticTrackingService } from './contracts/automatic-tracking-service';
 import type { TrackingPermissionService } from './contracts/app-shell-service';
@@ -100,6 +104,8 @@ interface CoordinatorDependencies {
   listAccounts: CoreFinanceService['listAccounts'];
   listCachedAccounts(): Promise<Account[]>;
   queue: SmsImportQueue;
+  /** Old-SMS import progress (T85). Absent: no historical scan. */
+  history?: Pick<SmsHistoryImportStore, 'load' | 'save'>;
   prepare: typeof prepareFinancialMessageImport;
   now(): number;
   waitForImport?(milliseconds: number): Promise<void>;
@@ -126,6 +132,10 @@ interface ImportObservationBudget {
   remaining: number;
   deadline: number | null;
 }
+
+export const SMS_HISTORY_CAPTURE_MODE = 'sms_history_v1' as const;
+/** Pages of old SMS per sync pass; the caller keeps syncing until the run is done. */
+const SMS_HISTORY_PAGES_PER_SYNC = 6;
 
 export function createAutomaticTrackingCoordinator(
   dependencies: CoordinatorDependencies
@@ -314,6 +324,7 @@ export function createAutomaticTrackingCoordinator(
               ((!config.policyActivatedAt ||
                 entry.submission.events.every(
                   (event) =>
+                    event.metadata?.captureMode === SMS_HISTORY_CAPTURE_MODE ||
                     Date.parse(event.receivedAt) >= config.policyActivatedAt!
                 )) &&
                 (!config.accountingPolicy ||
@@ -426,8 +437,9 @@ export function createAutomaticTrackingCoordinator(
       const capture = async (
         inputs: Parameters<typeof prepareFinancialMessageImport>[0],
         source: 'sms' | 'provider',
-        scanned?: { receivedAt: number; id: string }
-      ) => {
+        scanned?: { receivedAt: number; id: string },
+        history?: { activatedAt: number; runId?: string }
+      ): Promise<number> => {
         phase = `prepare_${source}`;
         const prepared = await dependencies.prepare(inputs, {
           ...rules,
@@ -451,10 +463,12 @@ export function createAutomaticTrackingCoordinator(
           sources.notificationAccountId
             ? { notificationAccountId: sources.notificationAccountId }
             : {}),
-          activatedAt:
-            source === 'sms'
+          activatedAt: history
+            ? history.activatedAt
+            : source === 'sms'
               ? activation.smsActivatedAt
-              : activation.notificationActivatedAt
+              : activation.notificationActivatedAt,
+          ...(history ? { captureMode: SMS_HISTORY_CAPTURE_MODE, historyRunId: history.runId } : {})
         });
         if (config.installation) {
           for (const event of prepared.events) {
@@ -484,7 +498,10 @@ export function createAutomaticTrackingCoordinator(
               if (!event.classification.reasonCodes.includes('rollout_review'))
                 event.classification.reasonCodes.push('rollout_review');
             }
-        if (source === 'sms' && scanned) {
+        // A historical page never moves the live SMS cursor.
+        if (history) {
+          /* live cursor unchanged */
+        } else if (source === 'sms' && scanned) {
           cursor = scanned.receivedAt;
           cursorId = scanned.id;
         } else if (source === 'sms' && inputs.length) {
@@ -533,6 +550,7 @@ export function createAutomaticTrackingCoordinator(
             prepared.consumedSourceKeys
           );
         fingerprints = new Set([...fingerprints, ...seen]);
+        return prepared.events.length;
       };
       if (sources.notificationEnabled && notificationAccess === 'granted') {
         phase = 'read_notifications';
@@ -620,6 +638,64 @@ export function createAutomaticTrackingCoordinator(
             (priorId === cursorId && priorCursor === cursor)
           )
             break;
+        }
+        const history = dependencies.history
+          ? await dependencies.history.load(ownerId)
+          : null;
+        stillOwner();
+        if (history?.status === 'running') {
+          let progress = {
+            ...history,
+            until: history.until ?? activation.smsActivatedAt
+          };
+          try {
+            if (progress.runId && config.accountingPolicy !== 'default_account_nominal_v1')
+              throw new Error('tracking_nominal_policy_required');
+            if (!dependencies.inbox.readHistoryPage)
+              throw new Error('tracking_native_upgrade_required');
+            for (let page = 0; page < SMS_HISTORY_PAGES_PER_SYNC; page++) {
+              phase = 'read_sms_history';
+              const historyPage = await dependencies.inbox.readHistoryPage({
+                since: progress.cursor,
+                afterId: progress.cursorId,
+                limit: capturePageSize,
+                ownerId
+              });
+              const added = await capture(
+                historyPage.messages,
+                'sms',
+                undefined,
+                { activatedAt: progress.from, runId: progress.runId }
+              );
+              const moved =
+                historyPage.lastScanned.receivedAt !== progress.cursor ||
+                historyPage.lastScanned.id !== progress.cursorId;
+              progress = {
+                ...progress,
+                cursor: historyPage.lastScanned.receivedAt,
+                cursorId: historyPage.lastScanned.id,
+                found: progress.found + added
+              };
+              if (!historyPage.hasMore || !moved) {
+                progress = {
+                  ...progress,
+                  status: 'done',
+                  completedAt: dependencies.now()
+                };
+              }
+              stillOwner();
+              await dependencies.history!.save(progress);
+              if (progress.status !== 'running') break;
+            }
+          } catch (error) {
+            stillOwner();
+            await dependencies.history!.save({
+              ...progress,
+              status: 'failed',
+              completedAt: dependencies.now()
+            });
+            throw error;
+          }
         }
       }
       stillOwner();
@@ -1037,6 +1113,7 @@ const coordinator = createAutomaticTrackingCoordinator({
     return cachedAccounts.listAccounts();
   },
   queue: new SmsImportQueue(),
+  history: smsHistoryImportStore,
   prepare: prepareFinancialMessageImport,
   now: Date.now,
   deviceId: getTrackingDeviceId,

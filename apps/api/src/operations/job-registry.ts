@@ -47,6 +47,7 @@ export const GOVERNED_JOB_KEYS = Object.freeze([
   'conflicts.expire',
   'planning.salary-cycle.generate',
   'planning.obligation-schedule.generate',
+  'planning.auto-payments.post',
   'planning.payment-match.propose',
   'planning.overdue.mark',
   'planning.reminders.emit',

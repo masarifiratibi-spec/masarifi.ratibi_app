@@ -122,7 +122,7 @@ it('withholds a mismatched currency and removes rows after an authoritative deni
   try {
     expect(view.getByTestId('account-row').props.accessibilityLabel)
       .toContain(translate('coreFinance.accounts.balanceUnknown'));
-    await waitFor(() => expect(view.queryByTestId('account-row')).toBeNull());
+    await waitFor(() => expect(view.queryAllByTestId('account-row').length).toBe(0));
     expect(view.getByText(translate('coreFinance.action.retry'))).toBeOnTheScreen();
   } finally {
     view.unmount();

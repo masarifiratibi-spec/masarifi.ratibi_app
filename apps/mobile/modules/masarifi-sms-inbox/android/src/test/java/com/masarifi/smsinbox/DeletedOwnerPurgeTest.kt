@@ -96,10 +96,11 @@ class DeletedOwnerPurgeTest {
 
   @Test fun unknownPackagesCannotPurgeAnyOwnerData() {
     val retained = queue(deleted).all
-    for (packageName in listOf("com.masarifi.mobile.dev.fake", "other.app")) {
+    for (packageName in listOf("com.masarifi.mobile.dev.fake", "com.masarifi.mobile.benchmark", "other.app")) {
       val ordinary = object : ContextWrapper(context) {
         override fun getPackageName() = packageName
       }
+      assertFalse(supportsFinancialContentCapture(ordinary))
       try { TrackingOwner.purgeOwner(ordinary, deleted); fail("Package must be rejected") }
       catch (expected: IllegalStateException) { assertEquals("privacy_development_required", expected.message) }
       assertEquals(retained, queue(deleted).all)

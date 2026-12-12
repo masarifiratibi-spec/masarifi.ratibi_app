@@ -11,6 +11,7 @@ let mockDocument = 'terms';
 jest.mock('expo-router', () => ({
   router: {
     push: jest.fn(),
+    setParams: jest.fn(),
     replace: jest.fn(),
     back: jest.fn(),
     canGoBack: () => false
@@ -35,8 +36,12 @@ it.each([
     expect(view.getByTestId('legal-document-body')).toHaveStyle({
       direction: locale === 'ar' ? 'rtl' : 'ltr'
     });
+    jest.clearAllMocks();
+    fireEvent.press(view.getByRole('button', { name: terms, selected: true }));
+    expect(router.setParams).not.toHaveBeenCalled();
     fireEvent.press(view.getByRole('button', { name: privacy }));
-    expect(router.push).toHaveBeenCalledWith('/legal?document=privacy');
+    expect(router.setParams).toHaveBeenCalledWith({ document: 'privacy' });
+    expect(router.push).not.toHaveBeenCalled();
     view.unmount();
   }
 );

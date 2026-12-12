@@ -1,4 +1,5 @@
 import React from 'react';
+import { AppState } from 'react-native';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { coreFinanceKeys } from '@/features/core-finance/core-finance-queries';
@@ -50,6 +51,40 @@ async function ready() {
     name: translate('planning.salary.setup')
   });
 }
+
+it('masks the saved salary and collapses its editor on backgrounding', async () => {
+  const previous = usePreferenceStore.getState().hideBalances;
+  const alreadyMocked = jest.isMockFunction(AppState.addEventListener);
+  const subscriptions = jest.spyOn(AppState, 'addEventListener').mockClear();
+  usePreferenceStore.setState({ hideBalances: true });
+  const view = open('SAR', fixtureSalaryProfile);
+  try {
+    await ready();
+    const label = translate('planning.salary.amount');
+    const row = () => screen.getByRole('button', {
+      name: label + ' ' + translate('planning.state.hidden')
+    });
+    expect(row()).toBeOnTheScreen();
+    expect(screen.queryByText(/12,?000/)).toBeNull();
+    expect(screen.queryByLabelText(/12,?000/)).toBeNull();
+    fireEvent.press(row());
+    expect(await screen.findByDisplayValue(/^12000(\.00)?$/)).toBeOnTheScreen();
+    const changeState = (state: 'background' | 'active') => act(() => {
+      for (const [event, handler] of [...subscriptions.mock.calls]) {
+        if (event === 'change') (handler as (state: string) => void)(state);
+      }
+    });
+    changeState('background');
+    changeState('active');
+    expect(row().props.accessibilityState.expanded).toBe(false);
+    expect(screen.queryByDisplayValue(/^12000(\.00)?$/)).toBeNull();
+  } finally {
+    view.unmount();
+    if (alreadyMocked) subscriptions.mockClear();
+    else subscriptions.mockRestore();
+    usePreferenceStore.setState({ hideBalances: previous });
+  }
+});
 
 it('shows profile failure and restores the existing draft after retry', async () => {
   await financialPlanningService.saveDraft({

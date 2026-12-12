@@ -127,6 +127,8 @@ describe('durable DEV follow-up scheduling', () => {
   let priorEnvironment: Record<string, string | undefined>;
   beforeEach(() => {
     priorEnvironment = {
+      EXPO_PUBLIC_APP_VARIANT: process.env.EXPO_PUBLIC_APP_VARIANT,
+      EXPO_PUBLIC_RELEASE_CHANNEL: process.env.EXPO_PUBLIC_RELEASE_CHANNEL,
       EXPO_PUBLIC_CLIENT_MODE: process.env.EXPO_PUBLIC_CLIENT_MODE,
       EXPO_PUBLIC_API_URL: process.env.EXPO_PUBLIC_API_URL,
       EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY:
@@ -174,6 +176,26 @@ describe('durable DEV follow-up scheduling', () => {
       else process.env.EXPO_PUBLIC_RELEASE_CHANNEL = channel;
     }
   });
+  it.each(['com.masarifi.mobile.testing', 'com.masarifi.mobile.benchmark'])(
+    'checks the Android package before scheduling a testing API follow-up for %s',
+    async packageName => {
+      process.env.EXPO_PUBLIC_APP_VARIANT = 'testing';
+      process.env.EXPO_PUBLIC_RELEASE_CHANNEL = 'testing';
+      process.env.EXPO_PUBLIC_API_URL = 'https://api.testing.masarifiratibi.com';
+      process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY = 'pk_test_dHJ1c3R5LXBvc3N1bS04OTYxLmNsZXJrLmFjY291bnRzLmRldiQ';
+      const android = Constants.expoConfig!.android!;
+      const originalPackage = android.package;
+      try {
+        android.package = packageName;
+        await scheduleTrackingFollowUp('owner-a');
+        if (packageName === 'com.masarifi.mobile.testing')
+          expect(MasarifiSmsInbox!.scheduleTrackingFollowUp).toHaveBeenCalledWith('digest:owner-a', generation);
+        else expect(MasarifiSmsInbox!.scheduleTrackingFollowUp).not.toHaveBeenCalled();
+      } finally {
+        android.package = originalPackage;
+      }
+    }
+  );
   it('requests follow-up using only the authenticated retained owner digest and generation', async () => {
     await scheduleTrackingFollowUp('owner-a');
 
@@ -288,6 +310,13 @@ describe('durable DEV follow-up scheduling', () => {
     );
     expect(SecureStore.deleteItemAsync).not.toHaveBeenCalled();
   });
+});
+
+it('applies a paused configuration without registering a new push task', async () => {
+  jest.mocked(Notifications.registerTaskAsync).mockClear();
+  await configureTrackingBackground('owner-a', rules, 'paused');
+  expect(MasarifiSmsInbox!.configureTrackingOwner).toHaveBeenCalled();
+  expect(Notifications.registerTaskAsync).not.toHaveBeenCalled();
 });
 
 it.each(['com.masarifi.mobile.dev', 'com.masarifi.mobile'])(

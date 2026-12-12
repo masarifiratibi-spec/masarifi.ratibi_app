@@ -1,6 +1,7 @@
 import React from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StateView } from '@/design-system/components/feedback/StateView';
+import { CategoryAppBar } from '@/features/categories/CategoryAppBar';
 import { CategoryDetailScreen } from '@/features/categories/CategoryDetailScreen';
 import { CategoryForm } from '@/features/categories/CategoryForm';
 import { useCategories } from '@/features/core-finance/core-finance-queries';
@@ -11,7 +12,12 @@ export default function CategoryDetailRoute() {
   const query = useCategories(true);
   const category = query.data?.find((item: Category) => item.id === id);
   if (!edit || category?.kind === 'system')
-    return <CategoryDetailScreen id={id ?? ''} />;
+    return (
+      <>
+        <CategoryAppBar detail />
+        <CategoryDetailScreen id={id ?? ''} />
+      </>
+    );
   if (query.isLoading)
     return (
       <StateView

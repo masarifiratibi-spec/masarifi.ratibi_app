@@ -29,7 +29,7 @@ import {
 } from '@/state/tracking-admission';
 import { TrackingError } from '@/services/contracts/automatic-tracking-service';
 import { withReadContext } from '@/services/live/read-context';
-import { listPendingIosShortcutReviews } from './ios-shortcut-reviews';
+import { listPendingReviews } from './pending-reviews';
 
 function assertTrackingReadOwner(ownerId: string | null) {
   if ((useAppShellStore.getState().session?.userId ?? null) !== ownerId)
@@ -91,6 +91,16 @@ function useTrackingRead<T>({
   });
 }
 
+export function useSmsHistoryProgress(ownerId: string | null, runId: string | undefined, found: number) {
+  const admitted = useTrackingAdmission(state => state.ready);
+  return useQuery({
+    queryKey: automaticTrackingReadKey(['tracking', 'sms-history', runId], ownerId),
+    enabled: Boolean(admitted && ownerId && runId && automaticTrackingService.smsHistoryProgress),
+    queryFn: () => automaticTrackingService.smsHistoryProgress!(ownerId!, runId!),
+    refetchInterval: query => (query.state.data?.processed ?? 0) < found ? 10_000 : false
+  });
+}
+
 export function useTrackingStatus() {
   return useTrackingRead({
     queryKey: automaticTrackingKeys.status,
@@ -145,23 +155,28 @@ export function useTrackingHistory() {
 }
 
 export function useReviewItems() {
-  return useTrackingRead({
-    queryKey: automaticTrackingKeys.review(),
-    queryFn: () => automaticTrackingService.listReviewItems()
-  });
+  return usePendingReviews(automaticTrackingKeys.review(), { allowPartial: true });
 }
 
 export function useIosPendingReviewItems() {
+  return usePendingReviews(
+    automaticTrackingKeys.review({ status: 'pending', pageScope: 'all' }),
+    { refetchOnMount: 'always' }
+  );
+}
+
+function usePendingReviews(
+  queryKey: readonly unknown[],
+  { allowPartial, refetchOnMount }: { allowPartial?: boolean; refetchOnMount?: 'always' }
+) {
   return useTrackingRead({
-    queryKey: automaticTrackingKeys.review({
-      status: 'pending',
-      pageScope: 'all'
-    }),
-    refetchOnMount: 'always',
+    queryKey,
+    refetchOnMount,
     queryFn: () => {
       const owner = useAppShellStore.getState().session?.userId ?? null;
       const assertAdmission = captureTrackingAdmission(owner ?? undefined);
-      return listPendingIosShortcutReviews({
+      return listPendingReviews({
+        allowPartial,
         list: (query) => automaticTrackingService.listReviewItems(query),
         assertCurrent: () => {
           assertAdmission();
@@ -265,9 +280,9 @@ export async function invalidateTrackingScopes(
   client: QueryClient,
   scopes: readonly string[]
 ): Promise<void> {
-  await Promise.all(
-    scopes.map((scope) =>
-      client.invalidateQueries({ queryKey: scopeToKey(scope) })
-    )
-  );
+  const keys = scopes.map(scopeToKey);
+  // Processing can be complete even while the owner still has open reviews.
+  if (scopes.some((scope) => scope === 'tracking.reviews' || scope === 'tracking.duplicates'))
+    keys.push(['tracking', 'sms-history']);
+  await Promise.all(keys.map((queryKey) => client.invalidateQueries({ queryKey })));
 }

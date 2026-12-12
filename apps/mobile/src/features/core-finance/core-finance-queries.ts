@@ -405,15 +405,17 @@ export function useTransactions(
 }
 
 export function useInfiniteTransactions(
-  filters: TransactionFilterSet = emptyTransactionFilters
+  filters: TransactionFilterSet = emptyTransactionFilters,
+  enabled = true
 ) {
   return useInfiniteQuery({
+    enabled,
     queryKey: coreFinanceKeys.transactionPages(filters),
     queryFn: ({ pageParam, signal }) =>
       coreFinanceService.listTransactions(
         filters,
         pageParam,
-        undefined,
+        filters.sort === 'newest' ? undefined : 100,
         signal
       ),
     initialPageParam: null as string | null,

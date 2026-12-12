@@ -16,7 +16,8 @@ import { StateView } from '@/design-system/components/feedback/StateView';
 import { ConfirmationDialog } from '@/design-system/components/overlays/ConfirmationDialog';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
-import { translateDynamic, translateDynamicOr } from '@/localization/i18n';
+import { translate, translateDynamic, translateDynamicOr } from '@/localization/i18n';
+import type { Locale } from '@/domain/foundation';
 import { StyledText } from '@/components/StyledText';
 import { EngagementApiError } from '@/services/live/engagement-service';
 import { hasReadableSnapshot } from '@/services/read-snapshot';
@@ -77,11 +78,11 @@ export function NotificationCenterScreen() {
   );
   const query = views[viewIndex].query;
   const notifications = useNotifications(query);
-  const unread = useUnreadNotificationCount();
-  const markRead = useMarkNotificationRead();
+  const unread = useUnreadNotificationCount(notifications);
+  const { mutate: markRead, isError: markReadError } = useMarkNotificationRead();
   const markAllRead = useMarkAllNotificationsRead();
   const remove = useDeleteNotification();
-  const resolveOpen = useResolveNotificationOpen();
+  const { mutate: resolveOpen, isError: openError } = useResolveNotificationOpen();
   const hasSnapshot = hasReadableSnapshot(notifications);
   const offline =
     notifications.fetchStatus === 'paused' ||
@@ -90,14 +91,34 @@ export function NotificationCenterScreen() {
 
   const legacyData = notifications.data as unknown as
     { items?: NotificationEvent[]; total?: number } | undefined;
-  const items: NotificationEvent[] =
-    notifications.data?.pages?.flatMap((page) => page.items) ??
-    legacyData?.items ??
-    [];
-  const rows = buildNotificationCenterRows(items);
-  const total =
-    notifications.data?.pages?.[0]?.total ?? legacyData?.total ?? items.length;
+  const pages = notifications.data?.pages;
+  const items = React.useMemo(
+    () => pages?.flatMap((page) => page.items) ?? legacyData?.items ?? [],
+    [pages, legacyData?.items]
+  );
+  const day = localDayStart();
+  const locale = usePreferenceStore((state) => state.locale);
+  const rows = React.useMemo(
+    () => buildNotificationCenterRows(items, day, locale),
+    [items, day, locale]
+  );
+  // The API supplies a global unread count, but ordinary pages only count their own items.
+  const reported = pages?.[0]?.total ?? legacyData?.total ?? 0;
+  const total = Math.max(items.length, reported);
+  const partial = notifications.hasNextPage && reported <= items.length;
+  const count = hasSnapshot ? total.toLocaleString('en-US') : '—';
   const viewLabels = views.map((view) => t(view.labelKey));
+
+  const openNotification = React.useCallback((item: NotificationEvent) => {
+    resolveOpen(item.id, {
+      onSuccess: (target) => {
+        const destination = routeForTarget(target);
+        if (!destination) return;
+        if (item.readAt === null) markRead({ id: item.id, read: true });
+        router.push(destination);
+      }
+    });
+  }, [resolveOpen, markRead]);
 
   const listHeader = (
     <View style={styles.stack}>
@@ -142,11 +163,13 @@ export function NotificationCenterScreen() {
         }
       />
       <Text style={[styles.count, { color: theme.colors.textSecondary }]}>
-        {`${hasSnapshot ? total.toLocaleString('en-US') : '—'} ${t('notifications.center.countSuffix')}`}
+        {hasSnapshot && partial
+          ? `${t('notifications.center.loaded')} · ${count}`
+          : `${count} ${t('notifications.center.countSuffix')}`}
       </Text>
       <FinancialRefreshStatus query={notifications} />
-      {resolveOpen.isError ||
-      markRead.isError ||
+      {openError ||
+      markReadError ||
       markAllRead.isError ||
       remove.isError ? (
         <StyledText accessibilityRole="alert">
@@ -185,27 +208,20 @@ export function NotificationCenterScreen() {
             <NotificationRow
               item={item.item}
               revealed={revealedId === item.item.id}
-              onReveal={() => setRevealedId(item.item.id)}
-              onHide={() => setRevealedId(null)}
-              onOpen={() => {
-                resolveOpen.mutate(item.item.id, {
-                  onSuccess: (target) => {
-                    const destination = routeForTarget(target);
-                    if (!destination) return;
-                    if (item.item.readAt === null)
-                      markRead.mutate({ id: item.item.id, read: true });
-                    router.push(destination);
-                  }
-                });
-              }}
-              onDelete={() => setDeleteTarget(item.item)}
+              expired={item.item.availableActions.some(
+                (action) => action.expiresAt !== null && action.expiresAt <= Date.now()
+              )}
+              canOpen={Boolean(routeForNotification(item.item))}
+              setRevealedId={setRevealedId}
+              onOpen={openNotification}
+              onDelete={setDeleteTarget}
             />
           )
         }
         onEndReached={() =>
           notifications.hasNextPage &&
-          !notifications.isFetchingNextPage &&
-          notifications.fetchNextPage()
+          !notifications.isFetching &&
+          notifications.fetchNextPage({ cancelRefetch: false })
         }
       />
       <ConfirmationDialog
@@ -229,30 +245,30 @@ export function NotificationCenterScreen() {
   );
 }
 
-function NotificationRow({
+const NotificationRow = React.memo(function NotificationRow({
   item,
   revealed,
-  onReveal,
-  onHide,
+  setRevealedId,
+  expired,
+  canOpen,
   onOpen,
   onDelete
 }: {
   item: NotificationEvent;
   revealed: boolean;
-  onReveal: () => void;
-  onHide: () => void;
-  onOpen: () => void;
-  onDelete: () => void;
+  setRevealedId: (id: string | null) => void;
+  expired: boolean;
+  canOpen: boolean;
+  onOpen: (item: NotificationEvent) => void;
+  onDelete: (item: NotificationEvent) => void;
 }) {
   const theme = useTheme();
   const hideFigures = usePreferenceStore(state => !state.hydrated || state.hideBalances);
   const amount = Object.values(item.messageValues).find(
     (value) => typeof value === 'string' && /\d/.test(value)
   );
-  const expired = item.availableActions.some(
-    (action) => action.expiresAt !== null && action.expiresAt <= Date.now()
-  );
-  const canOpen = Boolean(routeForNotification(item));
+  // The translation helpers read the current locale outside React.
+  usePreferenceStore((state) => state.locale);
   // Live and cached wire records can contain complete localized sentences, with no messageValues.
   const copy = (key: string, fallback: string) => {
     const content = translateDynamicOr(key, fallback, item.messageValues);
@@ -291,8 +307,8 @@ function NotificationRow({
         <SensitiveValue
           value={amount}
           revealed={revealed}
-          onReveal={onReveal}
-          onHide={onHide}
+          onReveal={() => setRevealedId(item.id)}
+          onHide={() => setRevealedId(null)}
         />
       ) : null}
       <View style={styles.actions}>
@@ -302,31 +318,34 @@ function NotificationRow({
           accessibilityLabel={`${t('notifications.center.openPrefix')} ${title}`}
           variant="secondary"
           disabled={!canOpen}
-          onPress={onOpen}
+          onPress={() => onOpen(item)}
         />
         <ActionButton
           label={t('notifications.center.delete')}
           accessibilityLabel={`${t('notifications.center.deletePrefix')} ${title}`}
           variant="quiet"
           labelStyle={{ color: theme.colors.status.danger }}
-          onPress={onDelete}
+          onPress={() => onDelete(item)}
         />
       </View>
     </View>
   );
-}
+});
 
 export function buildNotificationCenterRows(
-  items: readonly NotificationEvent[]
+  items: readonly NotificationEvent[],
+  day = localDayStart(),
+  locale?: Locale
 ): NotificationListRow[] {
   const rows: NotificationListRow[] = [];
-  let currentGroup: string | null = null;
+  // Local days can be shorter or longer than 24 hours.
+  const tomorrow = new Date(day).setHours(24, 0, 0, 0);
+  let currentGroup: boolean | undefined;
   for (const item of items) {
-    const group = isToday(item.occurredAt)
-      ? t('notifications.center.today')
-      : t('notifications.center.earlier');
+    const group = item.occurredAt >= day && item.occurredAt < tomorrow;
     if (group !== currentGroup) {
-      rows.push({ kind: 'group', id: `group-${group}`, label: group });
+      const key = group ? 'notifications.center.today' : 'notifications.center.earlier';
+      rows.push({ kind: 'group', id: `group-${key}-${item.id}`, label: translate(key, locale) });
       currentGroup = group;
     }
     rows.push({ kind: 'notification', id: item.id, item });
@@ -380,8 +399,8 @@ function t(key: string) {
   return translateDynamic(key);
 }
 
-function isToday(value: number): boolean {
-  return new Date(value).toDateString() === new Date(Date.now()).toDateString();
+function localDayStart(): number {
+  return new Date(Date.now()).setHours(0, 0, 0, 0);
 }
 
 const styles = StyleSheet.create({

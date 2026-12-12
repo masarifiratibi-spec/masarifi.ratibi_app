@@ -58,6 +58,21 @@ it('discards a meaningful draft before closing', async () => {
   expect(alert).toHaveBeenCalledTimes(1);
 });
 
+it('asks again for a new draft on the same tab after discarding the last one', async () => {
+  const discard = jest.fn().mockResolvedValue(undefined);
+  const back = jest.spyOn(router, 'back').mockImplementation(jest.fn());
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());
+  const screen = render(<Probe meaningful discard={discard} />);
+  fireEvent.press(screen.getByTestId('close'));
+  alert.mock.calls[0][2]?.[1]?.onPress?.();
+  await waitFor(() => expect(back).toHaveBeenCalledTimes(1));
+  screen.rerender(<Probe meaningful={false} discard={discard} />);
+  screen.rerender(<Probe meaningful discard={discard} />);
+  fireEvent.press(screen.getByTestId('close'));
+  expect(alert).toHaveBeenCalledTimes(2);
+  expect(back).toHaveBeenCalledTimes(1);
+});
+
 it('guards hardware and gesture navigation with the same discard flow', async () => {
   const discard = jest.fn().mockResolvedValue(undefined);
   const dispatch = jest.fn();

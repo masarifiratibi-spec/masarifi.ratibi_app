@@ -17,6 +17,35 @@ const tick = async () => {
   for (let i = 0; i < 12; i++) await Promise.resolve();
 };
 
+it('marks only the restored reads stale without scanning the cache per row', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+  client.setQueryData(['other'], 1);
+  const scans = jest.spyOn(client.getQueryCache(), 'findAll');
+  const rows = Array.from({ length: 64 }, (_, i) => ({
+    key: ['planning', 'salary', String(i), 'Asia/Riyadh'],
+    data: { amount: i },
+    updatedAt: 1000
+  }));
+  const off = bindLocalReadCache(client, {
+    current: () => ({ ownerId: 'a', locale: 'ar' }),
+    load: async () => rows,
+    save: async () => {}
+  });
+  try {
+    await off.ready;
+    expect(scans).not.toHaveBeenCalled();
+    for (const row of rows) {
+      expect(client.getQueryState(row.key)).toMatchObject({
+        data: row.data, dataUpdatedAt: 1000, isInvalidated: true, fetchStatus: 'idle'
+      });
+    }
+    expect(client.getQueryState(['other'])?.isInvalidated).toBe(false);
+  } finally {
+    off();
+    client.clear();
+  }
+});
+
 const homeKey = ['core-finance', 'home', 'balance-source', { ownerId: 'a' }];
 const savedHome = {
   accounts: [{ ...fixtureAccounts[0], currencyCode: 'SAR' }],

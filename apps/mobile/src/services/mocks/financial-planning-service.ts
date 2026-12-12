@@ -1086,6 +1086,7 @@ function normalizeObligation(
     endDate: input.endDate ?? null,
     fundingAccountId: input.fundingAccountId ?? null,
     automaticMatchingEnabled: input.automaticMatchingEnabled ?? false,
+    autoPost: input.autoPost ?? false,
     providerKeywords: input.providerKeywords ?? [],
     reminderTiming: input.reminderTiming ?? null,
     notes: input.notes ?? null

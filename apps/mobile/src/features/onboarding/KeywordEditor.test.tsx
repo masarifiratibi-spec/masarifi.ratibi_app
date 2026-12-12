@@ -3,9 +3,34 @@ import { fireEvent, screen } from '@testing-library/react-native';
 
 import { renderWithProviders } from '@/test-utils/render';
 import { defaultKeywordRules } from '@/services/mocks/default-keywords';
+import * as lists from '@/design-system/components/navigation/GroupedList';
+import * as keywordRules from './keyword-rules';
 import { KeywordEditor } from './KeywordEditor';
 
 describe('KeywordEditor', () => {
+  it('reuses rule summaries and surviving rows while typing', () => {
+    const groups = jest.spyOn(lists, 'GroupedList');
+    const summaries = jest.spyOn(keywordRules, 'deriveKeywordRuleSummaries');
+    try {
+      renderWithProviders(<KeywordEditor onChange={jest.fn()} rules={defaultKeywordRules} />);
+      fireEvent.press(screen.getByText('English'));
+      expect(screen.getByText('Grocery')).toBeOnTheScreen();
+      expect(groups.mock.calls.length).toBeGreaterThan(0);
+      expect(summaries).toHaveBeenCalled();
+      groups.mockClear();
+      summaries.mockClear();
+      for (const value of ['G', 'gR', 'gro']) {
+        fireEvent.changeText(screen.getByLabelText('بحث في الكلمات'), value);
+      }
+      fireEvent.changeText(screen.getByLabelText('كلمة جديدة'), 'C');
+      expect(screen.getByText('Grocery')).toBeOnTheScreen();
+      expect([summaries.mock.calls.length, groups.mock.calls.length]).toEqual([0, 0]);
+    } finally {
+      groups.mockRestore();
+      summaries.mockRestore();
+    }
+  });
+
   it('searches, filters, edits custom values, toggles defaults, and restores safely', () => {
     const onChange = jest.fn();
     renderWithProviders(<KeywordEditor onChange={onChange} rules={defaultKeywordRules} />);

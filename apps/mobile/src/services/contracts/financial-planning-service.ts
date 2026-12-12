@@ -120,6 +120,7 @@ export interface ObligationInput {
   endDate?: LocalDate | null;
   fundingAccountId?: string | null;
   automaticMatchingEnabled?: boolean;
+  autoPost?: boolean;
   providerKeywords?: string[];
   reminderTiming?: string | null;
   notes?: string | null;

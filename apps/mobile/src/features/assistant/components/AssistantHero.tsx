@@ -3,12 +3,63 @@ import { useTheme } from '@/state/theme-context';
 import { View, StyleSheet } from 'react-native';
 import { AssistantBotAvatar } from './AssistantBotAvatar';
 import { StyledText } from '@/components/StyledText';
-import { translate } from '@/localization/i18n';
+import { translate, translateDynamic } from '@/localization/i18n';
+import { useSettingsProfile } from '@/features/settings/settings-queries';
+import { resolvePublicDisplayName } from '@/services/live/clerk-name';
+import { getLiveClerkDisplayName } from '@/services/live/clerk-provider';
+import { useAppShellStore } from '@/state/app-shell';
+import { usePreferenceStore } from '@/state/preferences';
 import { type ThemeColors, spacing } from '@/design-system/tokens';
 import { SparkleIcon } from './AssistantIcons';
 
-export function AssistantHero() {
+/** T42: the first word of the saved or Google name; never an email. */
+export function greetingFirstName(name: string): string | null {
+  const first = name.trim().split(/\s+/)[0] ?? '';
+  if (!first || first.includes('@') || first.length > 24) return null;
+  return first;
+}
+
+/** T42: morning from 04:00 to 11:59 in the user's time zone, evening otherwise. */
+export function greetingPeriod(
+  now: number,
+  timeZone: string
+): 'morning' | 'evening' {
+  const hour = Number(
+    new Intl.DateTimeFormat('en-US', {
+      hour: 'numeric',
+      hourCycle: 'h23',
+      timeZone
+    }).format(new Date(now))
+  );
+  return hour >= 4 && hour < 12 ? 'morning' : 'evening';
+}
+
+function useGreetingName(): string | null {
+  const session = useAppShellStore((state) => state.session);
+  const ownerId = session?.status === 'authenticated' ? session.userId : null;
+  const profile = useSettingsProfile(Boolean(ownerId));
+  if (!ownerId) return null;
+  return greetingFirstName(
+    resolvePublicDisplayName(
+      profile.data?.name,
+      getLiveClerkDisplayName(ownerId),
+      ''
+    )
+  );
+}
+
+export function AssistantHero({ now }: { now?: number } = {}) {
   const { colors } = useTheme();
+  const name = useGreetingName();
+  const timeZone = usePreferenceStore((state) => state.timeZone);
+  const period = greetingPeriod(now ?? Date.now(), timeZone);
+  const greeting = name
+    ? translateDynamic(`assistant.hero.${period}Named`, { name })
+    : translate(
+        period === 'morning'
+          ? 'assistant.hero.morning'
+          : 'assistant.hero.evening'
+      );
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   return (
     <View testID="assistant-hero" style={styles.heroContainer}>
@@ -24,6 +75,13 @@ export function AssistantHero() {
 
       {/* Typography matching reference */}
       <View style={styles.textSection}>
+        <StyledText
+          variant="body"
+          testID="assistant-hero-greeting"
+          style={styles.heroGreeting}
+        >
+          {greeting}
+        </StyledText>
         <StyledText variant="headline" style={styles.heroTitle}>
           {translate('assistant.hero.heading')}
         </StyledText>
@@ -68,6 +126,11 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       gap: spacing.xs,
       maxWidth: 360
+    },
+    heroGreeting: {
+      color: colors.content.secondary,
+      fontSize: 16,
+      textAlign: 'center'
     },
     heroTitle: {
       color: colors.content.link,

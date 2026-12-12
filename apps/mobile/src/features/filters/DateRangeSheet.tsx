@@ -36,19 +36,27 @@ import {
 
 type Step = 'choose' | 'custom';
 
-export function DateRangeSheet({
-  visible,
-  period,
-  monthlyOnly = false,
-  onApply,
-  onDismiss
-}: {
+type DateRangeSheetProps = {
   visible: boolean;
   period: DatePeriod;
   monthlyOnly?: boolean;
   onApply: (period: DatePeriod) => void;
   onDismiss: () => void;
-}) {
+};
+
+export function DateRangeSheet(props: DateRangeSheetProps) {
+  // Android removes hidden modals immediately. Keep iOS mounted for dismissal.
+  if (Platform.OS === 'android' && !props.visible) return null;
+  return <DateRangeSheetContent {...props} />;
+}
+
+function DateRangeSheetContent({
+  visible,
+  period,
+  monthlyOnly = false,
+  onApply,
+  onDismiss
+}: DateRangeSheetProps) {
   const locale = usePreferenceStore((state) => state.locale);
   const direction = usePreferenceStore((state) => state.direction);
   const timeZone = usePreferenceStore((state) => state.timeZone);
@@ -118,9 +126,6 @@ export function DateRangeSheet({
       periodEnd: boundary.endInstant
     };
   }, [monthlyOnly, periodContext, startDate]);
-
-  // Android removes hidden modals immediately; iOS retains dismissal animation.
-  if (Platform.OS === 'android' && !visible) return null;
 
   const isTodaySelected =
     period.periodStart === today.periodStart &&

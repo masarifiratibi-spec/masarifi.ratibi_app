@@ -34,6 +34,50 @@ paths:
         '401': { $ref: '#/components/responses/TrackingUnauthorized' }
         '404': { $ref: '#/components/responses/TrackingNotFound' }
         '409': { $ref: '#/components/responses/TrackingConflict' }
+  /api/v1/tracking/sms-history/{runId}:
+    get:
+      operationId: getSmsHistoryProgress
+      tags: [Tracking Imports]
+      description: Counts confirmed automatic postings, messages awaiting review and processed items for this owner and run.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: runId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Owner-scoped import result.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [posted, processed, review]
+                properties:
+                  posted: { type: integer, minimum: 0 }
+                  processed: { type: integer, minimum: 0 }
+                  review: { type: integer, minimum: 0 }
+        '400': { $ref: '#/components/responses/TrackingBadRequest' }
+        '401': { $ref: '#/components/responses/TrackingUnauthorized' }
+  /api/v1/tracking/sms-history/{runId}/undo:
+    post:
+      operationId: undoSmsHistory
+      tags: [Tracking Imports]
+      description: Cancels pending automatic posting and reverses up to 20 unmodified postings from this run per request. Repeat until complete. The removed count is cumulative.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: runId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Owner-scoped import result.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [removed, complete]
+                properties:
+                  removed: { type: integer, minimum: 0 }
+                  complete: { type: boolean }
+        '400': { $ref: '#/components/responses/TrackingBadRequest' }
+        '401': { $ref: '#/components/responses/TrackingUnauthorized' }
+        '409': { $ref: '#/components/responses/TrackingConflict' }
   /api/v1/tracking/device/rule-snapshot:
     post:
       operationId: enrollTrackingInstallation
@@ -1086,6 +1130,13 @@ components:
               enabled: { type: boolean }
               expectedVersion: { type: integer, minimum: 1 }
     ReviewDecision:
+      description: >
+        For bank SMS reviews with reason source_currency_required,
+        source_currency_account_required, source_currency_account_ambiguous or
+        source_currency_account_invalid, confirming requires edit_accept and
+        exactly accountId and currency in edit. A known source currency is fixed.
+        Confirmation queues the original capture for duplicate checks and posting.
+        Reject discards the proposal.
       required: true
       content:
         application/json:
@@ -1571,7 +1622,17 @@ components:
         id: { $ref: '#/components/schemas/TrackingUuid' }
         importItemId: { $ref: '#/components/schemas/TrackingUuid' }
         reason: { type: string, pattern: '^[a-z][a-z0-9_]{1,79}$' }
-        proposedValues: { type: object, maxProperties: 20 }
+        proposedValues:
+          type: object
+          maxProperties: 20
+          description: >
+            Bank SMS account and currency reviews carry the sourceAmountDecimal
+            string from the message and the source currency when known.
+            The owner chooses an eligible account before confirming.
+        postingStatus:
+          type: string
+          enum: [queued]
+          description: Returned on confirmation of an SMS account or currency choice.
         originalValues: { type: object, maxProperties: 20 }
         acceptedValues: { type: [object, 'null'], maxProperties: 20 }
         status: { type: string, enum: [pending, accepted, rejected, edited] }

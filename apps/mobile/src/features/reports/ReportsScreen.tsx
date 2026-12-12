@@ -69,7 +69,7 @@ import {
   useReport,
   useReportInput
 } from './report-queries';
-import { ReportPdfExport, useReportPdfClearance } from './ReportPdfExport';
+import { ReportPdfExport, pdfClearance } from './ReportPdfExport';
 import { ReportLocalStatus } from './ReportLocalStatus';
 
 const timeframeOptions: readonly ReportTimeframe[] = [
@@ -90,9 +90,14 @@ export function ReportsScreen({ onBack }: { onBack?: () => void } = {}) {
   const selectedAccountId = useCoreFinanceViewState(
     (state) => state.selectedAccountId
   );
-  const { scrollOffset, setPeriod, setScrollOffset } = useReportsViewState();
+  const setPeriod = useReportsViewState((state) => state.setPeriod);
+  const setScrollOffset = useReportsViewState((state) => state.setScrollOffset);
+  // Restore on mount. While browsing, native scrolling owns the offset.
+  const [initialOffset] = useState(() => ({
+    x: 0,
+    y: useReportsViewState.getState().scrollOffset
+  }));
   const { fontScale, width } = useWindowDimensions();
-  const pdfClearance = useReportPdfClearance();
   const stackMetrics = width < 350 || fontScale >= 1.6;
   const [accountSheetOpen, setAccountSheetOpen] = useState(false);
   const [dateSheetOpen, setDateSheetOpen] = useState(false);
@@ -160,11 +165,8 @@ export function ReportsScreen({ onBack }: { onBack?: () => void } = {}) {
       style={{ flex: 1, backgroundColor: theme.colors.surfaces.page }}
     >
       <ScrollView
-        style={{
-          backgroundColor: theme.colors.surfaces.page,
-          marginBottom: pdfClearance
-        }}
-        contentOffset={{ x: 0, y: scrollOffset }}
+        style={{ flex: 1, backgroundColor: theme.colors.surfaces.page }}
+        contentOffset={initialOffset}
         contentContainerStyle={styles.page}
         onMomentumScrollEnd={(event) =>
           setScrollOffset(event.nativeEvent.contentOffset.y)
@@ -280,6 +282,12 @@ export function ReportsScreen({ onBack }: { onBack?: () => void } = {}) {
               reportQuery.data?.period.endDate ??
               localDateInTimeZone(period.periodEnd, timeZone)
             }
+          />
+          <ActionButton
+            testID="reports-top-expenses"
+            variant="secondary"
+            label={translate('reports.topExpenses.open')}
+            onPress={() => router.push('/reports/top-expenses')}
           />
           <AssistantActions
             accountName={selectedAccountId ? selectedAccount?.name : null}
@@ -1389,7 +1397,7 @@ function moneyInline(value: number, currency: string) {
 const styles = StyleSheet.create({
   page: {
     flexGrow: 1,
-    paddingBottom: spacing.sm,
+    paddingBottom: pdfClearance,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg
   },

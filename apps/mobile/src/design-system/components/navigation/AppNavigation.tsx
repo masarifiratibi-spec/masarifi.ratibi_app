@@ -15,12 +15,14 @@ export function AppBar({
   title,
   onBack,
   onOverflow,
+  trailingAction,
   direction = 'ltr',
   variant = 'default'
 }: {
   title: string;
   onBack: () => void;
   onOverflow?: () => void;
+  trailingAction?: React.ReactNode;
   direction?: LayoutDirection;
   variant?: 'default' | 'page' | 'leading';
 }) {
@@ -46,7 +48,6 @@ export function AppBar({
         onPress={onBack}
         style={[
           styles.action,
-          leading && styles.leadingBack,
           page && [
             styles.pageBack,
             { backgroundColor: theme.colors.surfaces.brandSubtle }
@@ -83,9 +84,7 @@ export function AppBar({
             decorative
           />
         </Pressable>
-      ) : leading ? null : (
-        <View style={styles.action} />
-      )}
+      ) : trailingAction ?? (leading ? null : <View style={styles.action} />)}
     </View>
   );
 }
@@ -243,7 +242,6 @@ const styles = StyleSheet.create({
     minHeight: 44
   },
   leadingBar: { minHeight: 58, paddingHorizontal: 12, gap: 4 },
-  leadingBack: { minWidth: 44 },
   leadingTitle: { fontSize: 26, lineHeight: 36 },
   pageBar: {
     minHeight: 64,

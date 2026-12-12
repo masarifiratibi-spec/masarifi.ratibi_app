@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { memo, useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { StyledText } from '@/components/StyledText';
@@ -12,6 +12,7 @@ import {
 import type { KeywordRule } from '@/domain/app-shell';
 import { currentLocale, translate } from '@/localization/i18n';
 import {
+  type KeywordRuleSummary,
   addKeywordRule,
   deleteKeywordRule,
   deriveKeywordRuleSummaries,
@@ -38,17 +39,20 @@ export function KeywordEditor({
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  const visibleRules = useMemo(
+  const locale = currentLocale();
+  const searchIndex = useMemo(
     () =>
-      deriveKeywordRuleSummaries(rules, recentUseByRuleId).filter(
-        (rule) =>
-          rule.language === language &&
-          rule.value
-            .toLocaleLowerCase(currentLocale())
-            .includes(query.toLocaleLowerCase(currentLocale()))
-      ),
-    [language, query, recentUseByRuleId, rules]
+      deriveKeywordRuleSummaries(rules, recentUseByRuleId)
+        .filter((rule) => rule.language === language)
+        .map((rule) => ({ rule, text: rule.value.toLocaleLowerCase(locale) })),
+    [language, locale, recentUseByRuleId, rules]
   );
+  const visibleRules = useMemo(() => {
+    const term = query.toLocaleLowerCase(locale);
+    return term
+      ? searchIndex.filter(({ text }) => text.includes(term))
+      : searchIndex;
+  }, [locale, query, searchIndex]);
 
   function commitAdd() {
     const result = addKeywordRule(rules, {
@@ -69,15 +73,22 @@ export function KeywordEditor({
     }
   }
 
-  function commitDisable(id: string) {
-    const result = disableKeywordRule(rules, id);
-    setError(
-      result.warning === 'last_enabled'
-        ? translate('appShell.tracking.keywords.lastEnabled')
-        : null
-    );
-    if (!result.warning) onChange(result.rules);
-  }
+  const commitDisable = useCallback(
+    (id: string) => {
+      const result = disableKeywordRule(rules, id);
+      setError(
+        result.warning === 'last_enabled'
+          ? translate('appShell.tracking.keywords.lastEnabled')
+          : null
+      );
+      if (!result.warning) onChange(result.rules);
+    },
+    [onChange, rules]
+  );
+  const commitDelete = useCallback(
+    (id: string) => onChange(deleteKeywordRule(rules, id)),
+    [onChange, rules]
+  );
 
   return (
     <View style={styles.stack}>
@@ -108,27 +119,13 @@ export function KeywordEditor({
       {error ? (
         <StyledText accessibilityRole="alert">{error}</StyledText>
       ) : null}
-      {visibleRules.map((rule) => (
-        <GroupedList key={rule.id} label={rule.value}>
-          <NavigationRow
-            label={rule.value}
-            description={translate(
-              'appShell.tracking.keywords.useCount'
-            ).replace('{{value}}', String(rule.recentUseCount))}
-            status={translate('tracking.action.disable')}
-            onPress={() => commitDisable(rule.id)}
-          />
-          {
-            <ActionButton
-              label={translate('appShell.tracking.keywords.delete').replace(
-                '{{value}}',
-                rule.value
-              )}
-              onPress={() => onChange(deleteKeywordRule(rules, rule.id))}
-              variant="quiet"
-            />
-          }
-        </GroupedList>
+      {visibleRules.map(({ rule }) => (
+        <KeywordRow
+          key={rule.id}
+          rule={rule}
+          onDisable={commitDisable}
+          onDelete={commitDelete}
+        />
       ))}
       <ActionButton
         label={translate('appShell.tracking.keywords.restore')}
@@ -138,6 +135,38 @@ export function KeywordEditor({
     </View>
   );
 }
+
+const KeywordRow = memo(function KeywordRow({
+  rule,
+  onDisable,
+  onDelete
+}: {
+  rule: KeywordRuleSummary;
+  onDisable: (id: string) => void;
+  onDelete: (id: string) => void;
+}) {
+  return (
+    <GroupedList label={rule.value}>
+      <NavigationRow
+        label={rule.value}
+        description={translate('appShell.tracking.keywords.useCount').replace(
+          '{{value}}',
+          String(rule.recentUseCount)
+        )}
+        status={translate('tracking.action.disable')}
+        onPress={() => onDisable(rule.id)}
+      />
+      <ActionButton
+        label={translate('appShell.tracking.keywords.delete').replace(
+          '{{value}}',
+          rule.value
+        )}
+        onPress={() => onDelete(rule.id)}
+        variant="quiet"
+      />
+    </GroupedList>
+  );
+});
 
 const styles = StyleSheet.create({
   stack: {

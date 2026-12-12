@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
 import { hasReadableSnapshot } from '@/services/read-snapshot';
+import { TrackingPage } from './TrackingPage';
 import { StyledText } from '@/components/StyledText';
 import { FormField } from '@/design-system/components/forms/FormField';
 import { StateView } from '@/design-system/components/feedback/StateView';
@@ -11,6 +12,7 @@ import {
   GroupedList,
   NavigationRow
 } from '@/design-system/components/navigation/GroupedList';
+import { normalizeSender } from '@/domain/automatic-tracking';
 import { translate } from '@/localization/i18n';
 import { automaticTrackingService } from '@/services/automatic-tracking-service';
 import {
@@ -20,12 +22,27 @@ import {
 import { TrackingDemoNotice } from './components/TrackingDemoNotice';
 
 export function SenderRuleList() {
+  return (
+    <TrackingPage title={translate('tracking.senders.title')}>
+      <SenderRuleContent />
+    </TrackingPage>
+  );
+}
+
+function SenderRuleContent() {
   const client = useQueryClient();
   const [search, setSearch] = useState('');
-  const query = useSenderRules(search);
+  const query = useSenderRules();
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
-  const items = hasReadableSnapshot(query) ? (query.data ?? []) : [];
+  const senders = hasReadableSnapshot(query) ? (query.data ?? []) : [];
+  const term = normalizeSender(search);
+  const items = term
+    ? senders.filter((sender) =>
+        normalizeSender(sender.normalizedSender).includes(term) ||
+        normalizeSender(sender.displayLabel).includes(term)
+      )
+    : senders;
   if (!hasReadableSnapshot(query))
     return (
       <StateView
@@ -39,9 +56,6 @@ export function SenderRuleList() {
     );
   return (
     <View style={styles.stack}>
-      <StyledText variant="title">
-        {translate('tracking.senders.title')}
-      </StyledText>
       <TrackingDemoNotice />
       <FinancialRefreshStatus query={query} />
       {saveFailed ? (
@@ -60,7 +74,7 @@ export function SenderRuleList() {
         ListEmptyComponent={
           <StateView
             state="empty"
-            title={translate('tracking.senders.empty')}
+            title={translate(term ? 'tracking.senders.noMatches' : 'tracking.senders.empty')}
           />
         }
         renderItem={({ item }) => {
@@ -108,12 +122,15 @@ export function SenderRuleList() {
             </GroupedList>
           );
         }}
-        contentContainerStyle={styles.stack}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        contentContainerStyle={styles.list}
       />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  stack: { gap: 12, padding: 16 }
+  stack: { flex: 1, gap: 12, paddingHorizontal: 16 },
+  list: { gap: 12, paddingBottom: 24, paddingHorizontal: 2 }
 });

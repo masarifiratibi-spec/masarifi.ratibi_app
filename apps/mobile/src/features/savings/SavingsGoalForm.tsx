@@ -1,7 +1,7 @@
 import { parseUserAmountToMinor as parseAmountToMinor } from '@/domain/user-amount';
 import React, { useEffect, useRef, useState } from 'react';
 import { randomUUID } from 'expo-crypto';
-import { Pressable, View } from 'react-native';
+import { AppState, Pressable, View } from 'react-native';
 
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
@@ -29,6 +29,7 @@ import { translate } from '@/localization/i18n';
 import { financialPlanningService } from '@/services/financial-planning-service';
 import { hasReadableSnapshot } from '@/services/read-snapshot';
 import { usePreferenceStore } from '@/state/preferences';
+import { useSensitiveVisibility } from '@/state/SensitiveVisibilityProvider';
 import { useTheme } from '@/state/theme-context';
 import { DesignIcon } from '@/design-system/icons';
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
@@ -42,6 +43,19 @@ import { usePlanningMutation, useSavingsGoal } from './savings-queries';
 export function SavingsGoalForm({ goalId = '' }: { goalId?: string }) {
   const existing = useSavingsGoal(goalId);
   const theme = useTheme();
+  const hideBalances = usePreferenceStore((state) => state.hideBalances);
+  const { revealed } = useSensitiveVisibility();
+  const [visibleGoal, setVisibleGoal] = useState<string | null>(null);
+  const privateEdit = Boolean(goalId) && hideBalances && !revealed;
+  const masked = privateEdit && visibleGoal !== goalId;
+  useEffect(() => {
+    setVisibleGoal(null);
+    if (!privateEdit) return;
+    const listener = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') setVisibleGoal(null);
+    });
+    return () => listener.remove();
+  }, [goalId, privateEdit]);
   const hydrated = useRef<string | null>(null);
   const editVersion = useRef<number | undefined>(undefined);
   const saveLock = useRef(false);
@@ -254,13 +268,25 @@ export function SavingsGoalForm({ goalId = '' }: { goalId?: string }) {
           maxLength={120}
           editable={!disabled}
         />
+        {privateEdit ? (
+          <ActionButton
+            variant="quiet"
+            label={translate(
+              masked
+                ? 'coreFinance.accounts.statement.revealAmounts'
+                : 'coreFinance.accounts.statement.hideAmounts'
+            )}
+            onPress={() => setVisibleGoal(masked ? goalId : null)}
+          />
+        ) : null}
         <FormField
+          key={masked ? 'masked' : 'target'}
           label={translate('planning.savings.targetAmount')}
           onChangeText={setTarget}
-          value={target}
+          value={masked ? '••••' : target}
           variant="amount"
           helperText={owningCurrencyCode}
-          editable={!disabled}
+          editable={!disabled && !masked}
         />
         <TransactionDateField
           label={translate('planning.savings.targetDate')}
@@ -295,7 +321,7 @@ export function SavingsGoalForm({ goalId = '' }: { goalId?: string }) {
             <FormField
               label={translate('planning.savings.openingAmount')}
               onChangeText={setOpening}
-              value={opening}
+              value={masked ? '••••' : opening}
               variant="amount"
               helperText={owningCurrencyCode}
               editable={!goalId && !disabled}
@@ -307,7 +333,9 @@ export function SavingsGoalForm({ goalId = '' }: { goalId?: string }) {
                   (account: Account) => account.id === accountId
                 )?.name
               }
-              placeholder={translate('reports.state.unavailable')}
+              placeholder={translate(
+                accountId ? 'reports.state.unavailable' : 'planning.savings.chooseAccount'
+              )}
               onPress={() => !disabled && setAccountPickerOpen(true)}
             />
             <SwitchRow
@@ -333,7 +361,7 @@ export function SavingsGoalForm({ goalId = '' }: { goalId?: string }) {
           }}
         />
         <ActionButton
-          label={translate('planning.obligation.form.noAccount')}
+          label={translate('planning.savings.noLinkedAccount')}
           variant="quiet"
           onPress={() => {
             setAccountId('');

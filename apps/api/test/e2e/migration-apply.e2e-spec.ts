@@ -101,6 +101,8 @@ describeLiveDatabase('migration application', () => {
       'private.security_incident_timeline',
       'private.security_incidents',
       'private.security_provider_outcomes',
+      'private.sms_history_cancellations',
+      'private.sms_history_postings',
       'private.staging_voice_epochs',
       'private.staging_voice_members',
       'private.staging_voice_runtime_control',
@@ -215,6 +217,7 @@ describeLiveDatabase('migration application', () => {
       'claim_notification_deliveries',
       'claim_outbox_batch',
       'claim_parser_corpus',
+      'claim_planning_auto_payments',
       'claim_planning_job',
       'claim_planning_match_candidates',
       'claim_planning_obligation_schedules',
@@ -266,6 +269,7 @@ describeLiveDatabase('migration application', () => {
       'configure_tracking_installation',
       'confirm_ai_action',
       'confirm_ai_action',
+      'confirm_sms_currency_review',
       'create_abuse_report',
       'create_ai_response_report',
       'create_assistant_conversation',
@@ -442,6 +446,7 @@ describeLiveDatabase('migration application', () => {
       'invalidate_linked_obligation_payments',
       'invalidate_linked_obligation_payments_after_ledger_status',
       'is_active_super_admin',
+      'is_sms_currency_review',
       'is_super_admin_role',
       'is_tracking_notification_capture',
       'is_valid_support_scope',
@@ -488,9 +493,12 @@ describeLiveDatabase('migration application', () => {
       'normalize_ledger_note',
       'notification_source_owner',
       'notify_scheduler_wakeup',
+      'obligation_auto_post_since',
+      'open_sms_currency_review',
       'operating_voice_work_due',
       'pending_dev_receipts',
       'planning_thresholds_valid',
+      'post_obligation_auto_payment',
       'post_opening_transaction',
       'post_transaction',
       'prepare_account_owner_erasure',
@@ -542,6 +550,7 @@ describeLiveDatabase('migration application', () => {
       'read_report_work',
       'read_safe_platform_meta',
       'read_security_provider_outcome',
+      'read_sms_history_progress',
       'read_social_media_links',
       'read_support_workspace',
       'read_supported_financial_report',
@@ -644,6 +653,7 @@ describeLiveDatabase('migration application', () => {
       'set_tracking_worker_context',
       'set_updated_at_and_version',
       'sign_out_dev_installation',
+      'sms_currency_choice',
       'soft_delete_transaction',
       'staging_dev_allocate_obligation_payment',
       'staging_dev_allocate_obligation_payment_core',
@@ -695,6 +705,7 @@ describeLiveDatabase('migration application', () => {
       'tracking_verified_correspondence',
       'transfer_funds',
       'transition_report_output',
+      'undo_sms_history',
       'update_assistant_conversation',
       'update_report_schedule',
       'update_tracking_preferences',
@@ -729,6 +740,24 @@ describeLiveDatabase('migration application', () => {
       { role: 'authenticated', allowed: false },
       { role: 'masarifi_api', allowed: false },
       { role: 'masarifi_worker', allowed: false },
+    ]);
+
+    const smsReviewGrants = await pool.query<{ role: string; routine: string }>(
+      `select role, routine
+       from unnest(array['anon','authenticated','service_role','masarifi_api','masarifi_worker']) as role
+       cross join unnest(array[
+         'private.is_sms_currency_review(text)',
+         'private.sms_currency_choice(uuid)',
+         'private.open_sms_currency_review(uuid)',
+         'private.confirm_sms_currency_review(text,uuid,bigint,uuid,jsonb)'
+       ]) as routine
+       where has_function_privilege(role, routine, 'EXECUTE')`,
+    );
+    expect(smsReviewGrants.rows).toEqual([
+      {
+        role: 'masarifi_api',
+        routine: 'private.confirm_sms_currency_review(text,uuid,bigint,uuid,jsonb)',
+      },
     ]);
 
     const walletReviewGrants = await pool.query<{

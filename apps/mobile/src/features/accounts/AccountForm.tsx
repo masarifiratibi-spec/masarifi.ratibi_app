@@ -125,6 +125,7 @@ export function AccountForm({
   const isCreditCard = type === 'credit_card';
   const editingCard = isCreditCard && isEditing;
   const isCash = type === 'cash';
+  const isDebitCard = type === 'debit_card';
 
   const dirty =
     name !== (account?.name ?? '') ||
@@ -483,7 +484,9 @@ export function AccountForm({
                 ? t('coreFinance.accounts.setup.nameExample.cash')
                 : isCreditCard
                   ? t('coreFinance.accounts.setup.nameExample.credit_card')
-                  : t('coreFinance.accounts.setup.nameExample.bank')
+                  : isDebitCard
+                    ? t('coreFinance.accounts.setup.nameExample.debit_card')
+                    : t('coreFinance.accounts.setup.nameExample.bank')
             }
             errorText={errorField === 'name' ? error : undefined}
             autoFocus={!isEditing && !directCardCreation}
@@ -516,7 +519,9 @@ export function AccountForm({
                         ? 'coreFinance.accounts.usedAtSetup'
                         : 'coreFinance.accounts.setup.availableBalance'
                     )
-                  : t('coreFinance.accounts.openingBalance')
+                  : isDebitCard
+                    ? t('coreFinance.accounts.cardBalance')
+                    : t('coreFinance.accounts.openingBalance')
               }
               placeholder={t('common.zeroPlaceholder')}
               value={balance}
@@ -685,7 +690,9 @@ export function AccountForm({
           label={
             isEditing
               ? t('coreFinance.accounts.save')
-              : t('coreFinance.accounts.create')
+              : isDebitCard || isCreditCard
+                ? t('coreFinance.accounts.addCard')
+                : t('coreFinance.accounts.create')
           }
           loading={saving}
           onPress={() => void handleSave()}

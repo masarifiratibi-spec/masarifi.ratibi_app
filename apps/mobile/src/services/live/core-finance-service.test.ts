@@ -3003,6 +3003,29 @@ function useEditStorage() {
   };
 }
 
+it('resolves transaction pages in batches with local priority, ordering and isolation', async () => {
+  const storage = useEditStorage();
+  try {
+    const queue = new SyncRepository(storage.db as never);
+    await queue.mapId('transactions', 'local', 'shared');
+    await queue.mapId('transactions', 'shared', 'remote');
+    await queue.mapId('accounts', 'other', 'unknown');
+    const ids = ['local', 'shared', 'remote', 'unknown', 'remote'];
+    const expected = await Promise.all(ids.map(async (id) =>
+      queue.localId('transactions', await queue.serverId('transactions', id))
+    ));
+    expect(await queue.localTransactionIds([])).toEqual([]);
+    expect(storage.db.getAllAsync).not.toHaveBeenCalled();
+    expect(await queue.localTransactionIds(ids)).toEqual(expected);
+    expect(storage.db.getAllAsync).toHaveBeenCalledTimes(1);
+    const page = Array.from({ length: 100 }, (_, i) => String(i));
+    expect(await queue.localTransactionIds([...page, 'remote'])).toEqual([...page, 'shared']);
+    expect(storage.db.getAllAsync).toHaveBeenCalledTimes(3);
+  } finally {
+    storage.close();
+  }
+});
+
 const frozenEditInput = () => ({
   type: 'expense' as const,
   amountMinor: 1000,

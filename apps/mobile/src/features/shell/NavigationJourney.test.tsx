@@ -560,7 +560,7 @@ describe('navigation journey', () => {
     fireEvent.press(
       await screen.findByLabelText(translate('appShell.navigation.back'))
     );
-    expect(router.dismissTo).toHaveBeenCalledWith('/(tabs)/reports');
+    expect(router.navigate).toHaveBeenCalledWith('/(tabs)/reports');
   });
 
   it('returns from Reports to its sanitized primary origin', () => {

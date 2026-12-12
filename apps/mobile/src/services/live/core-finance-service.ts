@@ -585,7 +585,11 @@ export function createLiveLedgerService({
         (id) => categoryIds?.toLocal(id) ?? id
       )
     };
-    const stable = await Promise.all(projected.map(transaction => mappedTransaction(transaction, owner)));
+    if (!projected.length) return { items: [], nextCursor: page.nextCursor };
+    const repository = new SyncRepository(await openDatabase(owner.userId));
+    const localIds = await repository.localTransactionIds(projected.map((item) => item.id));
+    await owner.assertCurrent();
+    const stable = projected.map((item, index) => ({ ...item, id: localIds[index] }));
     const items = stable.filter((item) =>
       matchesFilters(item, localFilters)
     );

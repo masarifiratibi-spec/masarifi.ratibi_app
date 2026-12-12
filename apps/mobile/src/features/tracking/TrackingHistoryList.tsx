@@ -1,17 +1,18 @@
 import React from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { Alert, FlatList, StyleSheet, View } from 'react-native';
 import { useAppShellStore } from '@/state/app-shell';
 import { TrackingError } from '@/services/contracts/automatic-tracking-service';
 
 import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
 import { hasReadableSnapshot } from '@/services/read-snapshot';
-import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { StateView } from '@/design-system/components/feedback/StateView';
 import {
   GroupedList,
   NavigationRow
 } from '@/design-system/components/navigation/GroupedList';
+import { usePreferenceStore } from '@/state/preferences';
+import { formatDateTime } from '@/utils/format-financial-value';
 import { translate } from '@/localization/i18n';
 import { automaticTrackingService } from '@/services/automatic-tracking-service';
 import { trackingReasonSummary } from './tracking-display';
@@ -21,7 +22,19 @@ import {
   useTrackingHistory
 } from './useAutomaticTracking';
 
+import { TrackingPage } from './TrackingPage';
+
 export function TrackingHistoryList() {
+  return (
+    <TrackingPage title={translate('tracking.action.history')}>
+      <TrackingHistoryListContent />
+    </TrackingPage>
+  );
+}
+
+function TrackingHistoryListContent() {
+  const locale = usePreferenceStore((state) => state.locale);
+  const timeZone = usePreferenceStore((state) => state.timeZone);
   const ownerId = useAppShellStore((state) => state.session?.userId ?? null);
   const clear = useTrackingMutation<{ ownerId: string | null }, number>(
     (intent) => {
@@ -47,9 +60,6 @@ export function TrackingHistoryList() {
   const items = query.data?.items ?? [];
   return (
     <View style={styles.stack}>
-      <StyledText variant="title">
-        {translate('tracking.action.history')}
-      </StyledText>
       <TrackingDemoNotice />
       <FinancialRefreshStatus query={query} />
       <FlatList
@@ -71,12 +81,17 @@ export function TrackingHistoryList() {
             <GroupedList label={action}>
               <NavigationRow
                 label={action}
-                description={trackingReasonSummary(item.reasonCodes)}
+                description={[
+                  trackingReasonSummary(item.reasonCodes),
+                  Number.isFinite(item.occurredAt)
+                    ? formatDateTime(item.occurredAt, locale, timeZone)
+                    : null
+                ].filter(Boolean).join(' · ')}
               />
             </GroupedList>
           );
         }}
-        contentContainerStyle={styles.stack}
+        contentContainerStyle={styles.list}
       />
       {clear.isError ? (
         <StateView state="error" title={translate('tracking.state.error')} />
@@ -91,7 +106,19 @@ export function TrackingHistoryList() {
             clear.isPending
           )
             return;
-          clear.mutate({ ownerId });
+          Alert.alert(
+            translate('tracking.action.clearHistory'),
+            translate('tracking.history.clearPrompt'),
+            [
+              { text: translate('coreFinance.cancel'), style: 'cancel' },
+              {
+                text: translate('tracking.action.clearHistory'),
+                style: 'destructive',
+                onPress: () => clear.mutate({ ownerId })
+              }
+            ],
+            { cancelable: true }
+          );
         }}
         loading={clear.isPending}
         disabled={
@@ -107,5 +134,6 @@ export function TrackingHistoryList() {
 }
 
 const styles = StyleSheet.create({
-  stack: { gap: 12, padding: 16 }
+  stack: { flex: 1, gap: 12, padding: 16 },
+  list: { gap: 10, paddingHorizontal: 2, paddingBottom: 12 }
 });

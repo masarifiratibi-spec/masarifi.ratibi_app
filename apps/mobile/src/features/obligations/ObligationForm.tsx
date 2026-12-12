@@ -54,6 +54,8 @@ import { SurfaceCard } from '@/design-system/components/SurfaceCard';
 
 const obligationTypes: Obligation['type'][] = [
   'custom',
+  'domestic_worker_salary',
+  'driver_salary',
   'car_installment',
   'personal_loan',
   'rent',
@@ -133,6 +135,7 @@ function ObligationFormContent({
   const [frequency, setFrequency] =
     useState<NonNullable<Obligation['frequency']>>('monthly');
   const [title, setTitle] = useState('');
+  const generatedTitle = useRef<string | null>(null);
   const [provider, setProvider] = useState('');
   const [amount, setAmount] = useState('');
   const [installment, setInstallment] = useState('');
@@ -145,6 +148,7 @@ function ObligationFormContent({
   const [reminderTiming, setReminderTiming] = useState<string | null>(null);
   const [automaticMatchingEnabled, setAutomaticMatchingEnabled] =
     useState(false);
+  const [autoPost, setAutoPost] = useState(false);
   const [optionalOpen, setOptionalOpen] = useState(false);
   const [accountPickerOpen, setAccountPickerOpen] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -202,6 +206,7 @@ function ObligationFormContent({
     setAccountId(initialItem.fundingAccountId ?? '');
     setReminderTiming(initialItem.reminderTiming ?? null);
     setAutomaticMatchingEnabled(initialItem.automaticMatchingEnabled);
+    setAutoPost(initialItem.autoPost ?? false);
     setItem(initialItem);
   }, [item, readableItem, obligationId]);
 
@@ -223,7 +228,8 @@ function ObligationFormContent({
       startDate,
       accountId,
       reminderTiming,
-      automaticMatchingEnabled
+      automaticMatchingEnabled,
+      autoPost
     },
     meaningful:
       !saved &&
@@ -303,6 +309,7 @@ function ObligationFormContent({
       if (typeof draft.reminderTiming === 'string' || draft.reminderTiming === null) setReminderTiming(draft.reminderTiming);
       if (typeof draft.automaticMatchingEnabled === 'boolean')
         setAutomaticMatchingEnabled(draft.automaticMatchingEnabled);
+      if (typeof draft.autoPost === 'boolean') setAutoPost(draft.autoPost);
     },
     onError: () => setError(translate('planning.state.error'))
   });
@@ -443,6 +450,9 @@ function ObligationFormContent({
         endDate,
         fundingAccountId: accountId || null,
         automaticMatchingEnabled,
+        // T12/T13: added by itself on its due day; needs an account to pay from.
+        autoPost:
+          autoPost && Boolean(accountId) && obligationDirection === 'payable',
         providerKeywords: item?.providerKeywords,
         reminderTiming,
         notes: item?.notes
@@ -593,6 +603,7 @@ function ObligationFormContent({
               maxLength={120}
               editable={!disabled}
               onChangeText={(value) => {
+                generatedTitle.current = null;
                 setTitle(value);
                 clearErrors();
               }}
@@ -621,7 +632,27 @@ function ObligationFormContent({
                       accessibilityLabel={translate(
                         `planning.obligation.type.${value}` as MessageKey
                       )}
-                      onPress={() => setType(value)}
+                      onPress={() => {
+                        setType(value);
+                        // T56: a worker's or driver's salary is a monthly payment.
+                        if (
+                          !obligationId &&
+                          (value === 'domestic_worker_salary' ||
+                            value === 'driver_salary')
+                        ) {
+                          setPaymentKind('recurring');
+                          setFrequency('monthly');
+                          if (reminderTiming === null)
+                            setReminderTiming('due.before_2d');
+                          if (!title.trim() || title === generatedTitle.current) {
+                            const preset = translate(
+                              `planning.obligation.type.${value}` as MessageKey
+                            );
+                            generatedTitle.current = preset;
+                            setTitle(preset);
+                          }
+                        }
+                      }}
                       style={[
                         styles.typeChip,
                         {
@@ -901,6 +932,23 @@ function ObligationFormContent({
                   if (!disabled) setAutomaticMatchingEnabled(value);
                 }}
               />
+              {obligationDirection === 'payable' ? (
+                <SwitchRow
+                  icon="calendar"
+                  label="planning.obligation.autoPost"
+                  subtext={
+                    accountId
+                      ? 'planning.obligation.autoPostSubtitle'
+                      : 'planning.obligation.autoPostNeedsAccount'
+                  }
+                  value={autoPost && Boolean(accountId)}
+                  onValueChange={(value) => {
+                    if (disabled) return;
+                    setAutoPost(value);
+                    if (value && !accountId) setAccountPickerOpen(true);
+                  }}
+                />
+              ) : null}
             </View>
           ) : null}
           {title.trim() && amountMinor && amountMinor > 0 ? (
@@ -979,6 +1027,7 @@ function ObligationFormContent({
           label={translate('planning.obligation.form.noAccount')}
           onPress={() => {
             setAccountId('');
+            setAutoPost(false);
             setAccountPickerOpen(false);
           }}
         />

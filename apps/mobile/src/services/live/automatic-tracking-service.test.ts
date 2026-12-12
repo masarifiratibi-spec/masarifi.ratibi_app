@@ -1563,6 +1563,47 @@ describe('live automatic tracking adapter', () => {
     expect(request.mock.calls[0]?.[0]).toContain('status=pending');
   });
 
+  it('parses source-account review reasons and sends a selection without an amount', async () => {
+    const item = {
+      id: 'review-source-currency',
+      importItemId: 'item-1',
+      status: 'pending',
+      reason: 'source_currency_account_ambiguous',
+      proposedValues: { sourceAmountDecimal: '12.340', currency: 'EUR' },
+      version: 7,
+      reviewedAt: null,
+      createdAt: '2026-09-02T08:00:00Z',
+      updatedAt: '2026-09-02T08:00:00Z'
+    };
+    const request = jest.fn<ReturnType<typeof fetch>, Parameters<typeof fetch>>(
+      async (_url, init) => init?.method === 'POST'
+        ? response({ resource: {
+            ...item, status: 'edited', postingStatus: 'queued',
+            reviewedAt: '2026-09-02T08:01:00Z'
+          } })
+        : response(item)
+    );
+    const service = createLiveAutomaticTrackingService({ token: async () => 'token', request });
+    await expect(service.getReviewItem(item.id)).resolves.toMatchObject({
+      reasonCodes: ['source_currency_account_ambiguous'],
+      missingFields: ['accountId'],
+      proposedValues: { sourceAmountDecimal: '12.340', currency: 'EUR' }
+    });
+    await expect(service.resolveReview(item.id, { action: 'confirm' })).rejects.toMatchObject({ code: 'invalid_input' });
+    await expect(service.resolveReview(item.id, {
+      action: 'confirm', values: { accountId: 'account-1', currency: 'USD' }
+    })).rejects.toMatchObject({ code: 'invalid_input' });
+    expect(request.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
+    await expect(service.resolveReview(item.id, {
+      action: 'confirm', values: { accountId: 'account-1', currency: 'EUR', amountMinor: 1234 }
+    })).resolves.toMatchObject({ value: { status: 'resolved', postingStatus: 'queued' } });
+    const decision = request.mock.calls.find(([, init]) => init?.method === 'POST');
+    expect(JSON.parse(String(decision?.[1]?.body))).toEqual({
+      decision: 'edit_accept', expectedVersion: 7,
+      edit: { accountId: 'account-1', currency: 'EUR' }
+    });
+  });
+
   it('maps a blocked-account conflict from a review decision', async () => {
     const request = jest
       .fn<ReturnType<typeof fetch>, Parameters<typeof fetch>>()

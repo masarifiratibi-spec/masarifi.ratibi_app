@@ -34,20 +34,41 @@ export function TicketDetailScreen({ ticketId }: { ticketId: string }) {
   const [draft, setDraft] = useState(() => ({ scope: draftScope, body: '' }));
   const body = draft.scope === draftScope ? draft.body : '';
 
-  if (ticket.isLoading)
+  const goBack = () =>
+    router.canGoBack() ? router.back() : router.replace('/support');
+
+  if (ticket.isLoading || !ticket.data || !hasReadableSnapshot(ticket)) {
+    const loading = ticket.isLoading || ticket.isFetching;
     return (
-      <StateView
-        state="loading"
-        title={translateDynamic('support.ticket.loading')}
-      />
+      <KeyboardAwareScrollView
+        contentContainerStyle={[
+          styles.stack,
+          { backgroundColor: theme.colors.surfaces.page }
+        ]}
+      >
+        <AppBar
+          title={translateDynamic('support.ticket.listTitle')}
+          onBack={goBack}
+          direction={direction}
+        />
+        <SurfaceCard>
+          {loading ? (
+            <StateView
+              state="loading"
+              title={translateDynamic('support.ticket.loading')}
+            />
+          ) : (
+            <StateView
+              state="error"
+              title={translateDynamic('support.ticket.error')}
+              actionLabel="support.ticket.refresh"
+              onAction={() => void ticket.refetch({ cancelRefetch: false })}
+            />
+          )}
+        </SurfaceCard>
+      </KeyboardAwareScrollView>
     );
-  if (!ticket.data || !hasReadableSnapshot(ticket))
-    return (
-      <StateView
-        state="error"
-        title={translateDynamic('support.ticket.error')}
-      />
-    );
+  }
   const canReply = ['open', 'waiting_user', 'waiting_support'].includes(
     ticket.data.status
   );
@@ -63,7 +84,7 @@ export function TicketDetailScreen({ ticketId }: { ticketId: string }) {
         title={translateDynamic('support.ticket.detailTitle', {
           reference: ticket.data.reference
         })}
-        onBack={() => router.back()}
+        onBack={goBack}
         direction={direction}
       />
       <SurfaceCard style={styles.card}>

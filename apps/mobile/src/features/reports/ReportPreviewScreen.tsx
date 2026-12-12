@@ -3,6 +3,8 @@ import { useReportAnchorDate } from './useReportAnchorDate';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Share, ScrollView, StyleSheet, View } from 'react-native';
 
+import { router } from 'expo-router';
+import { AppBar } from '@/design-system/components/navigation/AppNavigation';
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import type { ReportBreakdown, ReportOutputAttempt } from '@/domain/reports';
@@ -26,7 +28,7 @@ import {
   useReportSchedule
 } from './report-queries';
 import { outputStateTitle, reportStateTitle } from './report-state';
-import { ReportPdfExport, useReportPdfClearance } from './ReportPdfExport';
+import { ReportPdfExport } from './ReportPdfExport';
 import { reportBreakdownItemLabel } from './report-labels';
 
 type OutputRequest = Parameters<typeof reportsService.requestOutput>[0];
@@ -34,7 +36,6 @@ let outputOperationSequence = 0;
 
 export function ReportPreviewScreen() {
   const fixtureMode = isFixtureModeEnabled();
-  const pdfClearance = useReportPdfClearance();
   const anchorDate = useReportAnchorDate();
   const baseCurrencyCode = usePreferenceStore(
     (state) => state.baseCurrencyCode
@@ -47,8 +48,9 @@ export function ReportPreviewScreen() {
     accounts.data?.find((account) => account.id === selectedAccountId)
       ?.currencyCode ?? baseCurrencyCode;
   const locale = usePreferenceStore((state) => state.locale);
-  const { selectedKind } = useReportsViewState();
+  const selectedKind = useReportsViewState((state) => state.selectedKind);
   const schedule = useReportSchedule();
+  const direction = usePreferenceStore((state) => state.direction);
   const hideBalances = usePreferenceStore((state) => state.hideBalances);
   const downloadFlight = useRef(false);
   const [pendingOutput, setPendingOutput] = useState<{
@@ -172,15 +174,22 @@ export function ReportPreviewScreen() {
 
   return (
     <View style={styles.screen}>
+      <AppBar
+        title={translate('reports.preview.title')}
+        trailingAction={!fixtureMode ? (
+          <ReportPdfExport inHeader input={input} offline={!preview.data && preview.isError} />
+        ) : undefined}
+        direction={direction}
+        variant="page"
+        onBack={() => router.canGoBack() ? router.back() : router.replace('/reports')}
+      />
       <ScrollView
-        style={!fixtureMode ? { marginBottom: pdfClearance } : undefined}
+        testID="report-preview-scroll"
+        style={{ flex: 1 }}
         contentContainerStyle={styles.stack}
       >
-        <StyledText variant="title">
-          {translate('reports.preview.title')}
-        </StyledText>
         {snapshot ? (
-          <View style={styles.stack}>
+          <View style={styles.details}>
             <StyledText>{`${translate('reports.preview.period')}: ${formatDate(snapshot.period.startInstant, currentLocale(), snapshot.period.timeZone)} – ${formatDate(snapshot.period.endExclusiveInstant - 1, currentLocale(), snapshot.period.timeZone)}`}</StyledText>
             <StyledText>{`${translate('reports.preview.generated')}: ${formatDateTime(snapshot.generatedAt, currentLocale())}`}</StyledText>
             <StyledText>{`${translate('reports.preview.dataAsOf')}: ${formatDateTime(snapshot.dataAsOf, currentLocale())}`}</StyledText>
@@ -320,12 +329,6 @@ export function ReportPreviewScreen() {
           />
         ) : null}
       </ScrollView>
-      {!fixtureMode ? (
-        <ReportPdfExport
-          input={input}
-          offline={!preview.data && preview.isError}
-        />
-      ) : null}
     </View>
   );
 }
@@ -333,5 +336,6 @@ export function ReportPreviewScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   stack: { gap: 12, padding: 16 },
+  details: { gap: 12 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }
 });

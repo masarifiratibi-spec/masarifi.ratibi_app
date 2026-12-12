@@ -1,9 +1,14 @@
 import React from 'react';
 
 import { fireEvent, waitFor } from '@testing-library/react-native';
-import { changeLocale } from '@/localization/i18n';
+import { router } from 'expo-router';
+import { changeLocale, translate } from '@/localization/i18n';
 import { renderWithProviders } from '@/test-utils/render';
 import { ReportScheduleScreen } from './ReportScheduleScreen';
+
+jest.mock('expo-router', () => ({
+  router: { canGoBack: () => true, back: jest.fn() }
+}));
 
 test('schedule journey verifies an editable recipient before activation', async () => {
   changeLocale('en');
@@ -20,4 +25,6 @@ test('schedule journey verifies an editable recipient before activation', async 
   expect(screen.getByText('Detailed email includes transaction rows and leaves the app.')).toBeTruthy();
   fireEvent.press(screen.getByText('Pause schedule'));
   await waitFor(() => expect(screen.getByText('Schedule paused')).toBeTruthy());
+  fireEvent.press(screen.getByLabelText(translate('appShell.navigation.back')));
+  expect(router.back).toHaveBeenCalledTimes(1);
 });

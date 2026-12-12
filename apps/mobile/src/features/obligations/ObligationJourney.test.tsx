@@ -22,6 +22,7 @@ it('shows obligation cards and filters during the initial read without claiming 
   const view = renderWithProviders(<ObligationOverviewScreen />);
   try {
     expect(view.getByTestId('obligations-hero')).toBeOnTheScreen();
+    expect(view.getByRole('button', { name: translate('common.back') })).toBeOnTheScreen();
     expect(view.getByTestId('obligations-filters')).toBeOnTheScreen();
     fireEvent.press(
       view.getByText(translate('planning.obligation.filter.completed'))
@@ -393,6 +394,26 @@ it.each(['partial', 'paid', 'cancelled'] as const)(
     ).toBeTruthy();
   }
 );
+
+it('returns the expanded schedule to four rows without changing any installment', async () => {
+  changeLocale('en');
+  const existing = await financialPlanningService.getObligation('obligation-car');
+  const detail = renderWithQueryData(
+    <ObligationDetailScreen obligationId="obligation-car" />,
+    [[financialPlanningKeys.obligation('obligation-car'), {
+      ...existing,
+      schedule: Array.from({ length: 5 }, (_, i) => ({
+        ...existing.schedule[0], id: 'month-' + i, sequence: i + 1
+      }))
+    }]]
+  );
+  const rows = () => detail.getAllByTestId(/^obligation-detail-schedule-row-/);
+  expect(rows()).toHaveLength(4);
+  fireEvent.press(detail.getByText('Show all'));
+  expect(rows()).toHaveLength(5);
+  fireEvent.press(detail.getByRole('button', { name: 'Show less', expanded: true }));
+  expect(rows()).toHaveLength(4);
+});
 
 it('shows an honest schedule state and keeps details and payment history independently expandable', async () => {
   changeLocale('en');

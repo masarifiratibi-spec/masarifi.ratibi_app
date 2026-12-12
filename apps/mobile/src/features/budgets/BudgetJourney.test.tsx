@@ -16,6 +16,7 @@ import { renderWithProviders } from '@/test-utils/render';
 import { BudgetAllocationEditor } from './BudgetAllocationEditor';
 import { BudgetForm } from './BudgetForm';
 import { FoundationProviders } from '@/state/FoundationProviders';
+import * as progress from './BudgetProgressSummary';
 import { BudgetOverviewScreen } from './BudgetOverviewScreen';
 import { HttpError } from '@/services/live/http-client';
 import { FinancialPlanningError } from '@/domain/financial-planning';
@@ -69,6 +70,39 @@ it.each([
   }
 });
 
+it('keeps unchanged cards stable across alert focus changes while respecting privacy updates', async () => {
+  changeLocale('en');
+  const detail = await financialPlanningService.getBudgetById('budget-jan');
+  const rows = Array.from({ length: 4 }, (_, i) => ({
+    ...detail, budget: { ...detail.budget, id: `stable-${i}`, name: `Stable ${i}` }
+  }));
+  const list = jest.spyOn(financialPlanningService, 'listBudgets').mockResolvedValue(rows);
+  const format = jest.spyOn(progress, 'budgetProgressView');
+  const previous = usePreferenceStore.getState().hideBalances;
+  usePreferenceStore.setState({ hideBalances: false });
+  let focus!: (id: string) => void;
+  function Screen() {
+    const [budgetId, setBudgetId] = React.useState<string>();
+    focus = setBudgetId;
+    return <BudgetOverviewScreen periodKey="2042-08" budgetId={budgetId} />;
+  }
+  const view = renderWithProviders(<Screen />);
+  try {
+    await view.findByText('Stable 3');
+    expect(format).toHaveBeenCalled();
+    format.mockClear();
+    for (const row of rows) act(() => focus(row.budget.id));
+    expect(format).not.toHaveBeenCalled();
+    act(() => usePreferenceStore.setState({ hideBalances: true }));
+    expect(view.getAllByText('Values are hidden')).toHaveLength(rows.length);
+  } finally {
+    view.unmount();
+    usePreferenceStore.setState({ hideBalances: previous });
+    format.mockRestore();
+    list.mockRestore();
+  }
+});
+
 it('refreshes the budget totals when another alert opens on the mounted overview', async () => {
   changeLocale('en');
   await saveBudget('Alert refresh', '2041-05', 'budget-alert-refresh');
@@ -90,6 +124,18 @@ it('refreshes the budget totals when another alert opens on the mounted overview
     list.mockRestore();
   }
 });
+it('masks budget amounts once without formatting the underlying amounts or losing the status', async () => {
+  changeLocale('en');
+  const detail = await financialPlanningService.getBudgetById('budget-jan');
+  const amount = jest.fn(() => 'private amount');
+  const masked = progress.budgetProgressView(detail, amount, true);
+  expect(masked.spentLine).toBe('Values are hidden');
+  expect(masked.limitLine).toBe('');
+  expect(masked.balanceLine).toMatch(/^(Over limit|Budget used)$/);
+  expect(amount).not.toHaveBeenCalled();
+  expect(masked.percentLabel).toBe(progress.budgetProgressView(detail, amount).percentLabel);
+});
+
 it('renders budget overview, form, allocation, and transaction states', async () => {
   changeLocale('en');
   usePreferenceStore.setState({ hideBalances: false });
@@ -200,11 +246,102 @@ it('saves a limit entered for the displayed default category without requiring t
   fireEvent.changeText(form.getByLabelText('Category limit'), '125');
   fireEvent.press(form.getByText('Save'));
   expect(await form.findByText('Saved')).toBeTruthy();
+  expect(router.replace).toHaveBeenCalledWith({
+    pathname: '/budgets',
+    params: { periodKey: '2042-09' }
+  });
   expect(
     (await financialPlanningService.getBudget('2042-09'))?.categories
   ).toEqual([
     expect.objectContaining({ categoryId: 'housing', limitMinor: 12500 })
   ]);
+});
+
+it('shows a budget created in the current month on the same overview', async () => {
+  changeLocale('en');
+  const clock = jest
+    .spyOn(Date, 'now')
+    .mockReturnValue(Date.UTC(2043, 5, 15, 12));
+  const view = renderWithProviders(<BudgetOverviewScreen />);
+  try {
+    fireEvent.changeText(
+      await view.findByLabelText('Budget name'),
+      'Current month expenses'
+    );
+    expect(view.getByDisplayValue('2043-06')).toBeTruthy();
+    fireEvent.changeText(view.getByLabelText('Expense limit'), '150');
+    fireEvent.press(view.getByText('Save'));
+    expect(await view.findByText('Current month expenses')).toBeTruthy();
+    expect(router.replace).not.toHaveBeenCalled();
+  } finally {
+    view.unmount();
+    clock.mockRestore();
+  }
+});
+
+it('opens January after changing the month in the empty December overview', async () => {
+  changeLocale('en');
+  const view = renderWithProviders(
+    <BudgetOverviewScreen periodKey="2043-12" />
+  );
+  fireEvent.changeText(
+    await view.findByLabelText('Budget name'),
+    'January expenses'
+  );
+  fireEvent.changeText(view.getByLabelText('Budget month'), '2044-01');
+  fireEvent.changeText(view.getByLabelText('Expense limit'), '150');
+  fireEvent.press(view.getByText('Save'));
+  await waitFor(() =>
+    expect(router.replace).toHaveBeenCalledWith({
+      pathname: '/budgets',
+      params: { periodKey: '2044-01' }
+    })
+  );
+});
+
+it('opens the confirmed month after moving an existing budget', async () => {
+  changeLocale('en');
+  const { value: budget } = await saveBudget(
+    'Move to January',
+    '2044-12',
+    'move-across-year'
+  );
+  const form = renderWithProviders(<BudgetForm budgetId={budget.id} />);
+  await form.findByDisplayValue('2044-12');
+  fireEvent.changeText(form.getByLabelText('Budget month'), '2045-01');
+  fireEvent.press(form.getByText('Save'));
+  await waitFor(() =>
+    expect(router.replace).toHaveBeenCalledWith({
+      pathname: '/budgets',
+      params: { periodKey: '2045-01' }
+    })
+  );
+  expect(
+    (await financialPlanningService.getBudgetById(budget.id)).budget.periodKey
+  ).toBe('2045-01');
+});
+
+it('keeps the form open after a save conflict', async () => {
+  changeLocale('en');
+  const save = jest
+    .spyOn(financialPlanningService, 'saveBudget')
+    .mockRejectedValueOnce(new FinancialPlanningError('conflict'));
+  const form = renderWithProviders(<BudgetForm initialPeriodKey="2046-02" />);
+  try {
+    fireEvent.changeText(
+      await form.findByLabelText('Budget name'),
+      'Keep on conflict'
+    );
+    fireEvent.changeText(form.getByLabelText('Expense limit'), '150');
+    fireEvent.press(form.getByText('Save'));
+    expect(await form.findByRole('alert')).toBeTruthy();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(form.getByDisplayValue('Keep on conflict')).toBeTruthy();
+  } finally {
+    form.unmount();
+    save.mockRestore();
+  }
 });
 
 it('assigns a category without requiring an optional category limit', async () => {

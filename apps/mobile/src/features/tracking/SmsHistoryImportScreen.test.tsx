@@ -1,0 +1,127 @@
+import React from 'react';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { router } from 'expo-router';
+
+import { currentLocale, translate, translateDynamic } from '@/localization/i18n';
+import { useAppShellStore } from '@/state/app-shell';
+import { smsHistoryImportStore, type SmsHistoryImportState } from '@/storage/sms-history-import-store';
+import { renderWithProviders } from '@/test-utils/render';
+
+import { SmsHistoryImportScreen } from './SmsHistoryImportScreen';
+
+jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
+
+const mockStatus = { data: undefined as unknown, isSuccess: true };
+jest.mock('./useAutomaticTracking', () => ({
+  useTrackingStatus: () => mockStatus,
+  useSmsHistoryProgress: () => ({ data: { posted: 1, review: 2, processed: 3 } })
+}));
+
+const done: SmsHistoryImportState = {
+  version: 1,
+  runId: 'be3456e1-62db-43c7-9cb0-a99c24cb73b5',
+  ownerId: 'owner-1',
+  status: 'done',
+  months: 3,
+  from: 0,
+  cursor: 0,
+  cursorId: '0',
+  until: 0,
+  found: 4,
+  startedAt: 0,
+  completedAt: 0
+};
+
+beforeEach(() => {
+  useAppShellStore.setState({
+    session: { status: 'authenticated', userId: 'owner-1' } as never
+  });
+});
+
+it('identifies an already undone run without requesting another undo', async () => {
+  const undo = jest.fn();
+  const history = jest.spyOn(smsHistoryImportStore, 'list')
+    .mockResolvedValue([{ ...done, status: 'undone' }]);
+  try {
+    renderWithProviders(<SmsHistoryImportScreen undo={undo} />);
+    await screen.findByText(translate('tracking.history.runUndone'));
+    const label = translateDynamic('tracking.history.runLabel', {
+      number: 1, date: new Date(done.startedAt).toLocaleString(currentLocale()), months: done.months
+    });
+    expect(screen.getAllByText(label)).toHaveLength(2);
+    fireEvent.press(screen.getByRole('button', { name: label }));
+    expect(undo).not.toHaveBeenCalled();
+    expect(screen.queryByText(translate('tracking.history.importUndo'))).toBeNull();
+  } finally {
+    history.mockRestore();
+  }
+});
+
+it('asks to turn on message tracking before reading old messages', () => {
+  mockStatus.data = {
+    smsTrackingEnabled: false,
+    smsPermissionStatus: 'denied'
+  };
+  renderWithProviders(<SmsHistoryImportScreen />);
+  expect(
+    screen.getByText(translate('tracking.history.importTurnOnSms'))
+  ).toBeTruthy();
+  expect(
+    screen.queryByText(translate('tracking.history.importStart'))
+  ).toBeNull();
+});
+
+it('lets the owner choose an older run after an empty scan and start another scan', async () => {
+  mockStatus.data = { smsTrackingEnabled: true, smsPermissionStatus: 'granted' };
+  const empty = { ...done, runId: '021a0996-53a3-4a12-a997-2e5585a14424', startedAt: 10000, found: 0 };
+  await smsHistoryImportStore.save(done);
+  await smsHistoryImportStore.save(empty);
+  const undo = jest.fn(async () => 4);
+  try {
+    renderWithProviders(<SmsHistoryImportScreen undo={undo} />);
+    await screen.findByText(translate('tracking.history.importNothing'));
+    fireEvent.press(screen.getByRole('button', { name: translateDynamic('tracking.history.runLabel', {
+      number: 1, date: new Date(done.startedAt).toLocaleString(currentLocale()), months: done.months
+    }) }));
+    await screen.findByText(translateDynamic('tracking.history.importDone', { count: 4 }));
+    fireEvent.press(screen.getByText(translate('tracking.history.importUndo')));
+    await waitFor(() => expect(undo).toHaveBeenCalledWith(done.ownerId, done.runId));
+    expect(screen.getByText(translate('tracking.history.importStart'))).toBeTruthy();
+  } finally {
+    await smsHistoryImportStore.clear(done.ownerId);
+  }
+});
+
+it('imports the last 3 months by default, then offers undo', async () => {
+  mockStatus.data = {
+    smsTrackingEnabled: true,
+    smsPermissionStatus: 'granted'
+  };
+  const run = jest.fn(async () => done);
+  const undo = jest.fn(async () => 4);
+  renderWithProviders(<SmsHistoryImportScreen run={run} undo={undo} />);
+
+  fireEvent.press(screen.getByText(translate('tracking.history.importStart')));
+
+  await waitFor(() =>
+    expect(
+      screen.getByText(
+        translateDynamic('tracking.history.importDone', { count: 4 })
+      )
+    ).toBeTruthy()
+  );
+  expect(screen.getByText(translateDynamic('tracking.history.importCounts', { posted: 1, review: 2, pending: 1 }))).toBeTruthy();
+  expect(run).toHaveBeenCalledWith('owner-1', 3, expect.any(Function));
+  fireEvent.press(screen.getByText(translateDynamic('tracking.history.importOpenReview', { count: 2 })));
+  expect(router.push).toHaveBeenCalledWith('/tracking/review');
+
+  fireEvent.press(screen.getByText(translate('tracking.history.importUndo')));
+  await waitFor(() =>
+    expect(
+      screen.getByText(
+        translateDynamic('tracking.history.importUndone', { count: 4 })
+      )
+    ).toBeTruthy()
+  );
+  expect(undo).toHaveBeenCalledWith('owner-1', done.runId);
+});

@@ -127,7 +127,14 @@ export class SyncHandlers {
       idempotencyKey: mutation.operationId,
       requestId,
     };
-    if (mutation.operation === 'create') return this.ledger.createTransaction(common);
+    if (mutation.operation === 'create') {
+      if (mutation.payload.kind === 'transfer') {
+        const body = { ...mutation.payload };
+        delete body.kind;
+        return this.ledger.transfer({ ...common, body });
+      }
+      return this.ledger.createTransaction(common);
+    }
     if (!mutation.resourceId || mutation.baseVersion === null)
       throw new HttpException({ code: 'VALIDATION_FAILED' }, 400);
     const legacyFields = ['title', 'merchant', 'note', 'occurredAt', 'amountMinor'];

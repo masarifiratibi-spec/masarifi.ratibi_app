@@ -151,6 +151,7 @@ test('invalidates only the requested notification list detail and unread caches'
   client.setQueryData(['reports', 'live'], { untouched: true });
   client.setQueryData(['support', 'tickets'], { untouched: true });
 
+  const invalidate = jest.spyOn(client, 'invalidateQueries');
   await invalidateNotificationScopes(client, [
     'notifications.detail.notification-1',
     'notifications.list',
@@ -160,6 +161,7 @@ test('invalidates only the requested notification list detail and unread caches'
     'notifications.delete.notification-1'
   ]);
 
+  expect(invalidate).toHaveBeenCalledTimes(3);
   expect(client.getQueryState(list)?.isInvalidated).toBe(true);
   expect(client.getQueryState(detail)?.isInvalidated).toBe(true);
   expect(client.getQueryState(unread)?.isInvalidated).toBe(true);
@@ -189,6 +191,51 @@ test('maps mark-read, filtered mark-all, and delete mutations to notification-on
   ).toEqual(['notifications', 'detail', 'notification.source.1']);
   expect(notificationScopeToKey('notifications.unknown')).toBeNull();
   expect(notificationScopeToKey('reports.live')).toBeNull();
+});
+
+test.each([0, 159])('one list read supplies the global unread badge %i', async (unreadCount) => {
+  const { wrapper, client } = queryHarness();
+  const list = jest.spyOn(assistantNotificationsService, 'list').mockResolvedValue({
+    items: [notification], nextCursor: null, total: 1, unreadCount
+  });
+  const hook = renderHook(() => {
+    const pages = useNotifications({ category: 'transaction' });
+    return useUnreadNotificationCount(pages);
+  }, { wrapper });
+  await waitFor(() => expect(hook.result.current.data).toBe(unreadCount));
+  expect(list).toHaveBeenCalledTimes(1);
+  hook.unmount();
+  client.clear();
+});
+
+test('only falls back to a separate unread query for pages without a badge', async () => {
+  const { wrapper, client } = queryHarness();
+  const list = jest.spyOn(assistantNotificationsService, 'list')
+    .mockResolvedValueOnce({ items: [], nextCursor: null, total: 0 })
+    .mockResolvedValueOnce({ items: [], nextCursor: null, total: 23 });
+  const hook = renderHook(() => useUnreadNotificationCount(useNotifications()), { wrapper });
+  await waitFor(() => expect(hook.result.current.data).toBe(23));
+  expect(list).toHaveBeenCalledTimes(2);
+  expect(list).toHaveBeenLastCalledWith({ unreadOnly: true, pageSize: 1 });
+  hook.unmount();
+  client.clear();
+});
+
+test('denied lists cannot use cached unread counts or trigger a second read', async () => {
+  const { wrapper, client } = queryHarness();
+  const ownerId = useAppShellStore.getState().session?.userId ?? null;
+  client.setQueryData([...notificationKeys.unread(), ownerId], 42);
+  const list = jest.spyOn(assistantNotificationsService, 'list').mockRejectedValue({ status: 403 });
+  const hook = renderHook(() => {
+    const pages = useNotifications();
+    const unread = useUnreadNotificationCount(pages);
+    return { failed: pages.isError, value: unread.data };
+  }, { wrapper });
+  await waitFor(() => expect(hook.result.current.failed).toBe(true));
+  expect(hook.result.current.value).toBeUndefined();
+  expect(list).toHaveBeenCalledTimes(1);
+  hook.unmount();
+  client.clear();
 });
 
 test('wires list filter page detail and derived unread queries to the notification service', async () => {

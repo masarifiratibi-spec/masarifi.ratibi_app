@@ -13,6 +13,22 @@ internal fun trackingSmsBoundary(state: org.json.JSONObject, since: Long, afterI
   return since to afterId
 }
 
+internal const val HISTORICAL_SMS_MAX_WINDOW_MS=186L*24*60*60*1000
+
+internal data class HistoricalSmsWindow(val since: Long, val afterId: String, val until: Long, val untilId: String)
+
+// Old messages end strictly before the live consent boundary and reach back at most ~6 months.
+internal fun historicalSmsWindow(state: org.json.JSONObject, since: Long, afterId: String, now: Long): HistoricalSmsWindow {
+  val activatedAt=state.getLong("smsActivatedAt")
+  val activationId=state.getString("smsActivationId")
+  require(activatedAt>0 && activationId.matches(Regex("0|[1-9][0-9]{0,18}")) && activationId.toLongOrNull()!=null) {
+    "tracking_activation_boundary_required"
+  }
+  val earliest=maxOf(0L,minOf(activatedAt,now)-HISTORICAL_SMS_MAX_WINDOW_MS)
+  return if(since<earliest) HistoricalSmsWindow(earliest,"0",activatedAt,activationId)
+  else HistoricalSmsWindow(since,afterId,activatedAt,activationId)
+}
+
 internal fun scanFinancialSmsPage(
   rows: Iterator<SmsInboxRow>, since: Long, afterId: String, requestedLimit: Int,
   observedAt: Long, admits: (SmsInboxRow) -> Boolean

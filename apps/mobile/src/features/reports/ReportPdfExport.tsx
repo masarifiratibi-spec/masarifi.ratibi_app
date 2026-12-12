@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -8,7 +8,6 @@ import {
   StyleSheet,
   View
 } from 'react-native';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { randomUUID } from 'expo-crypto';
 
 import { StyledText } from '@/components/StyledText';
@@ -42,13 +41,10 @@ import { stagingReportFilesEnabled } from '@/config/staging-report-files';
 
 const pdfButtonSize = 56;
 
-export function useReportPdfClearance() {
-  return useReportPdfBottomOffset() + pdfButtonSize + spacing.sm;
-}
-
-function useReportPdfBottomOffset() {
-  return Math.max(useContext(SafeAreaInsetsContext)?.bottom ?? 0, spacing.sm);
-}
+// The foundation already applies safe-area insets. Only reserve space at
+// the end of the content so the floating control never clips the last row.
+const bottom = spacing.lg;
+export const pdfClearance = bottom + pdfButtonSize + spacing.sm;
 
 type Pending = { operationId: string; previewId?: string; attemptId?: string };
 type Feedback =
@@ -56,10 +52,12 @@ type Feedback =
 
 export function ReportPdfExport({
   input,
+  inHeader = false,
   offline = false
 }: {
   input: ReportQuery;
   offline?: boolean;
+  inHeader?: boolean;
 }) {
   const owner = useAppShellStore((state) =>
     state.session?.status === 'authenticated' ? state.session.userId : null
@@ -80,6 +78,7 @@ export function ReportPdfExport({
       key={scope}
       owner={owner}
       input={input}
+      inHeader={inHeader}
       offline={offline}
     />
   );
@@ -88,14 +87,15 @@ export function ReportPdfExport({
 function OwnedReportPdfExport({
   owner,
   input,
+  inHeader,
   offline
 }: {
   owner?: string | null;
   input: ReportQuery;
   offline: boolean;
+  inHeader: boolean;
 }) {
   const theme = useTheme();
-  const bottom = useReportPdfBottomOffset();
   const locale = usePreferenceStore((state) => state.locale);
   const reducedMotion = usePreferenceStore((state) => state.reducedMotion);
   const [busy, setBusy] = useState(false);
@@ -244,9 +244,9 @@ function OwnedReportPdfExport({
   return (
     <>
       <View
-        testID="reports-pdf-overlay"
+        testID={inHeader ? 'reports-pdf-header' : 'reports-pdf-overlay'}
         pointerEvents="box-none"
-        style={[
+        style={inHeader ? undefined : [
           styles.export,
           Platform.OS === 'ios' && locale === 'ar' && styles.iosRtlExport,
           { bottom }
@@ -261,7 +261,7 @@ function OwnedReportPdfExport({
           accessibilityState={{ busy, disabled: busy || !owner }}
           disabled={busy || !owner}
           onPress={review}
-          style={[styles.fab, { backgroundColor: theme.colors.primary }]}
+          style={[styles.fab, inHeader && styles.headerButton, { backgroundColor: theme.colors.primary }]}
         >
           {busy ? (
             <ActivityIndicator
@@ -402,6 +402,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     ...elevation.raised
   },
+  headerButton: { width: 48, height: 48 },
   backdrop: { flex: 1 },
   viewport: {
     flexGrow: 1,

@@ -127,7 +127,9 @@ export type PhoneNotificationResponse =
   | { kind: 'app_update'; notificationId: string; action: 'view' };
 
 export interface NotificationService {
-  list(input: NotificationListQuery): Promise<Page<NotificationEvent>>;
+  list(
+    input: NotificationListQuery
+  ): Promise<Page<NotificationEvent> & { unreadCount?: number }>;
   get(id: string): Promise<NotificationEvent>;
   createFromSource(input: NotificationSourceEvent): Promise<NotificationEvent>;
   markRead(

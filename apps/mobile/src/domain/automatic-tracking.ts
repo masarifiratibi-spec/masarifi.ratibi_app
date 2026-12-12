@@ -45,7 +45,19 @@ export const trackingDecisionStatuses = [
   'resolved',
   'failed'
 ] as const;
+const sourceCurrencyReviewReasons = [
+  'source_currency_required',
+  'source_currency_account_required',
+  'source_currency_account_ambiguous',
+  'source_currency_account_invalid'
+] as const;
+
+export function isSourceCurrencyReviewReason(reason: unknown): boolean {
+  return sourceCurrencyReviewReasons.some((candidate) => candidate === reason);
+}
+
 export const trackingReasonCodes = [
+  ...sourceCurrencyReviewReasons,
   'clear_success',
   'low_confidence',
   'review_all',
@@ -210,6 +222,7 @@ export const reviewItemSchema = z.object({
   status: z.enum(['pending', 'resolving', 'resolved', 'ignored', 'failed']),
   reasonCodes: z.array(z.enum(trackingReasonCodes)).min(1),
   missingFields: z.array(z.string()),
+  postingStatus: z.literal('queued').optional(),
   proposedValues: z.record(z.unknown()),
   selectedDuplicateResolution: z
     .enum(['keep_existing', 'keep_new', 'keep_both', 'merge_details'])

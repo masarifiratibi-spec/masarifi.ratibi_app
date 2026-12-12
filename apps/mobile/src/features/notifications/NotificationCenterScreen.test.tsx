@@ -1,11 +1,12 @@
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { PixelRatio } from 'react-native';
+import { FlatList, PixelRatio } from 'react-native';
 import { router } from 'expo-router';
 
 import type { NotificationEvent } from '@/domain/notifications';
 import { renderWithProviders } from '@/test-utils/render';
 import { usePreferenceStore } from '@/state/preferences';
+import * as messages from '@/localization/i18n';
 import { changeLocale } from '@/localization/i18n';
 import { EngagementApiError } from '@/services/live/engagement-service';
 
@@ -90,6 +91,69 @@ beforeEach(() => {
 });
 
 afterEach(() => jest.restoreAllMocks());
+
+it('does not rebuild notification copy for retained events across filter changes', () => {
+  const copy = jest.spyOn(messages, 'translateDynamicOr');
+  const view = renderWithProviders(<NotificationCenterScreen />);
+  expect(copy.mock.calls.filter(([key]) => key === 'Transaction created')).toHaveLength(1);
+  copy.mockClear();
+  mockUseUnreadNotificationCount.mockReturnValue({ data: 21 });
+  fireEvent.press(view.getByText('Unread'));
+  expect(screen.getByText('21')).toBeTruthy();
+  expect(copy.mock.calls.filter(([key]) => key === 'Transaction created')).toHaveLength(0);
+});
+
+it('rechecks time-limited actions even when the event object is unchanged', () => {
+  const item = notification({
+    availableActions: [{ kind: 'view', expiresAt: now + 1, sourceVersion: null }]
+  });
+  mockUseNotifications.mockReturnValue({ data: { items: [item], total: 1 } });
+  const view = renderWithProviders(<NotificationCenterScreen />);
+  expect(screen.getByRole('button', { name: /Open.*Transaction created/ })).toBeEnabled();
+  jest.mocked(Date.now).mockReturnValue(now + 2);
+  fireEvent.press(view.getByText('Unread'));
+  expect(screen.getByRole('button', { name: /Open.*Transaction created/ })).toBeDisabled();
+});
+
+it.each([
+  [true, 1, 'Notifications loaded · 2'],
+  [false, 1, '2 notifications'],
+  [true, 159, '159 notifications']
+] as const)('counts loaded pages without losing a known total (%s, %d)', (hasNextPage, total, label) => {
+  const fetchNextPage = jest.fn();
+  mockUseNotifications.mockReturnValue({
+    data: {
+      pages: [
+        { items: [notification()], total, nextCursor: 'next' },
+        { items: [notification({ id: 'second' })], total: 1, nextCursor: null }
+      ],
+      pageParams: [undefined, 'next']
+    },
+    hasNextPage,
+    fetchNextPage
+  });
+  const view = renderWithProviders(<NotificationCenterScreen />);
+  expect(view.getByText(label)).toBeOnTheScreen();
+  fireEvent(view.UNSAFE_getByType(FlatList), 'endReached');
+  if (hasNextPage) {
+    expect(fetchNextPage).toHaveBeenCalledWith({ cancelRefetch: false });
+  } else {
+    expect(fetchNextPage).not.toHaveBeenCalled();
+  }
+});
+
+it('does not start another page while the list is refreshing', () => {
+  const fetchNextPage = jest.fn();
+  mockUseNotifications.mockReturnValue({
+    data: { pages: [{ items: [notification()], total: 1, nextCursor: 'next' }] },
+    hasNextPage: true,
+    isFetching: true,
+    fetchNextPage
+  });
+  const view = renderWithProviders(<NotificationCenterScreen />);
+  fireEvent(view.UNSAFE_getByType(FlatList), 'endReached');
+  expect(fetchNextPage).not.toHaveBeenCalled();
+});
 
 it('shows notification filters before the first read without false counts or bulk writes', () => {
   mockUseNotifications.mockReturnValue({
@@ -246,6 +310,22 @@ it('shows all eight views, unread count, date groups, and dense notification con
     fireEvent.press(screen.getByText(label as string));
     expect(mockUseNotifications).toHaveBeenLastCalledWith(query);
   });
+});
+
+it('reads the clock once and respects local midnight even for out-of-order events', () => {
+  const today = new Date(now).setHours(0, 0, 0, 0);
+  const tomorrow = new Date(today).setHours(24, 0, 0, 0);
+  const events = [tomorrow, tomorrow - 1, today, today - 1].map((occurredAt, i) =>
+    notification({ id: String(i), occurredAt })
+  );
+  const clock = jest.mocked(Date.now);
+  clock.mockClear();
+  const rows = buildNotificationCenterRows(events);
+  expect(clock).toHaveBeenCalledTimes(1);
+  expect(rows.flatMap(row => row.kind === 'group' ? [row.label] : [row.id])).toEqual([
+    'Earlier', '0', 'Today', '1', '2', 'Earlier', '3'
+  ]);
+  expect(new Set(rows.map(row => row.id)).size).toBe(rows.length);
 });
 
 it('keeps dense notification rows grouped with stable unique keys', () => {

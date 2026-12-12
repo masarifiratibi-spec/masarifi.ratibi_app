@@ -75,6 +75,7 @@ const account = {
   currencyCode: 'SAR',
   status: 'active' as const
 };
+const savingsAccount = { ...account, id: '21000000-0000-4000-8000-000000000099' };
 const expenseCategory = {
   ...fixtureCategories.find((row) => row.financialType === 'expense')!,
   id: 'food',
@@ -164,7 +165,7 @@ beforeEach(async () => {
     signOut: jest.fn()
   });
   const repository = new CoreFinanceRepository({
-    accounts: [account],
+    accounts: [account, savingsAccount],
     categories: [expenseCategory, incomeCategory]
   });
   await repository.persistAll();
@@ -306,6 +307,22 @@ it.each([
     expect(request).not.toHaveBeenCalled();
   }
 );
+
+it('queues both sides of an offline savings transfer once across retries', async () => {
+  const transfer = transactionInputSchema.parse({
+    ...input(), type: 'transfer', categoryId: null, destinationAccountId: savingsAccount.id
+  });
+  const first = await service().createTransaction(transfer, operationId);
+  const again = await service().createTransaction(transfer, operationId);
+  expect(again.value).toEqual(first.value);
+  expect(first.value).toMatchObject({ syncStatus: 'pending', destinationAccountId: savingsAccount.id });
+  const commands = await mockDatabase.getAllAsync<{ payload: string }>('SELECT payload FROM sync_mutation_queue');
+  expect(commands).toHaveLength(1);
+  expect(JSON.parse(commands[0]!.payload)).toMatchObject({
+    kind: 'transfer', sourceAccountId: account.id, destinationAccountId: savingsAccount.id, feeMinor: 0
+  });
+  expect(request).not.toHaveBeenCalled();
+});
 
 it('replays the same durable CREATE after restart and rejects changed input for its operation', async () => {
   const saved = await service().createTransaction(input(), operationId);

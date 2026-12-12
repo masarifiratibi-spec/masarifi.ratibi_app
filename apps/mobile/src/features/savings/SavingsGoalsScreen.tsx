@@ -56,9 +56,10 @@ export function SavingsGoalsScreen() {
     filter === 'all' ? true : goal.status === filter
   );
   const totals = (field: 'currentMinor' | 'remainingMinor') => {
-    if (hidden) return translate('planning.state.hidden');
-    if (!active.length) return '—';
-    return [...new Set(active.map((goal) => goal.currencyCode))]
+    if (hidden) return { text: translate('planning.state.hidden'), isText: true };
+    if (!active.length) return { text: '—', isText: true };
+    let unavailable = false;
+    const text = [...new Set(active.map((goal) => goal.currencyCode))]
       .map((currency) => {
         let sum: number | null = 0;
         for (const goal of active.filter(
@@ -68,10 +69,13 @@ export function SavingsGoalsScreen() {
           sum =
             sum === null || minor === null ? null : safeMinorSum(sum, minor);
         }
+        if (sum === null) unavailable = true;
         return money(sum, currency);
       })
       .join('\n');
+    return { text, isText: unavailable };
   };
+  const saved = totals('currentMinor');
   return (
     <PlanningScreen
       titleKey="planning.savings.title"
@@ -81,7 +85,8 @@ export function SavingsGoalsScreen() {
       <SavingsHeader
         title={translate('planning.savings.title')}
         label={translate('planning.savings.totalSaved')}
-        amount={totals('currentMinor')}
+        amount={saved.text}
+        amountIsText={saved.isText}
         action={{
           icon: 'add',
           label: translate('planning.savings.new'),
@@ -98,7 +103,7 @@ export function SavingsGoalsScreen() {
           </StyledText>
           <StyledText style={styles.headerCopy}>
             {translate('planning.savings.remainingAll')} ·{' '}
-            {totals('remainingMinor')}
+            {totals('remainingMinor').text}
           </StyledText>
         </View>
       </SavingsHeader>
@@ -143,7 +148,11 @@ export function SavingsGoalsScreen() {
               <SurfaceCard key={goal.id} style={styles.card}>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`${goal.title}, ${current}, ${target}`}
+                  accessibilityLabel={
+                    hidden
+                      ? `${goal.title}, ${current}`
+                      : `${goal.title}, ${current}, ${target}`
+                  }
                   onPress={() => router.push(`/savings/${goal.id}`)}
                 >
                   <View style={styles.row}>
@@ -166,11 +175,14 @@ export function SavingsGoalsScreen() {
                     />
                   </View>
                 </Pressable>
-                <StyledText>
-                  {translateDynamic('planning.savings.progressOf', {
-                    current,
-                    target
-                  })}
+                {/* Hidden: say it once, not "hidden of hidden". */}
+                <StyledText accessible={!hidden} importantForAccessibility={hidden ? 'no' : 'auto'}>
+                  {hidden
+                    ? current
+                    : translateDynamic('planning.savings.progressOf', {
+                        current,
+                        target
+                      })}
                 </StyledText>
                 <SavingsProgressBar
                   percentage={value(progress?.percentage)}

@@ -42,6 +42,8 @@ it.each(['other-currency', 'closed'] as const)(
 it.each(['2026-10-16T22:30:00Z', '2026-10-17T02:30:00Z'])(
   'records an early-morning payment at %s on the owner local day without a future ledger timestamp',
   async (now) => {
+    // A slow preceding preview may have autosaved a different day in the shared test service.
+    await financialPlanningService.discardDraft('planning-form-payment:obligation-car');
     jest.useFakeTimers({ now: Date.parse(now) });
     const previousZone = usePreferenceStore.getState().timeZone;
     usePreferenceStore.setState({ timeZone: 'Asia/Riyadh' });

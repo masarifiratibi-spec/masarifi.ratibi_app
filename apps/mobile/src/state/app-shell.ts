@@ -102,6 +102,8 @@ interface AppShellState {
 }
 
 const storage = createAppShellStorage();
+// A cancelled native write must settle before a newer link updates the same owner key.
+let pendingDestinationWrite = Promise.resolve();
 
 const signedOutSession: AuthenticationSession = {
   status: 'signed_out',
@@ -464,10 +466,17 @@ export const useAppShellStore = create<AppShellState>((set, get) => ({
     set({ onboarding: updated });
   },
 
-  setPendingDestination: async (pendingDestination, isCurrent = () => true) => {
-    if (!isCurrent()) return;
-    await storage.savePendingDestination(pendingDestination);
-    if (isCurrent()) set({ pendingDestination });
+  setPendingDestination: (pendingDestination, isCurrent = () => true) => {
+    const owner = get().session?.userId;
+    const write = pendingDestinationWrite.then(async () => {
+      if (owner !== get().session?.userId || !isCurrent()) return;
+      await storage.savePendingDestination(pendingDestination);
+      if (owner !== get().session?.userId) return;
+      if (isCurrent()) set({ pendingDestination });
+      else await storage.savePendingDestination(get().pendingDestination);
+    });
+    pendingDestinationWrite = write.catch(() => undefined);
+    return write;
   },
 
   setPrivacyLock: async (privacyLock) => {

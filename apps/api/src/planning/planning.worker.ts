@@ -11,6 +11,8 @@ export type PlanningJob = ClaimedPlanningJob | 'planning.reconcile';
 const JOBS: readonly PlanningJob[] = [
   'planning.salary-cycle.generate',
   'planning.obligation-schedule.generate',
+  // Due auto-posting items are paid before they could be marked overdue.
+  'planning.auto-payments.post',
   'planning.payment-match.propose',
   'planning.overdue.mark',
   'planning.reminders.emit',

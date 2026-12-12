@@ -110,6 +110,13 @@ type TransactionFormProps = {
   purchaseCardId?: string;
   originalTransactionId?: string;
   transaction?: Transaction;
+  /** Prefill for a new expense (T47 "I bought it"); applied once. */
+  initialAmount?: string;
+  prefillId?: string;
+  initialTitle?: string;
+  initialCategoryId?: string;
+  /** T30: a transfer into this goal's account; the goal links it once saved. */
+  savingsGoal?: { goalId: string; accountId: string };
 };
 
 type TransactionFormContentProps = TransactionFormProps & {
@@ -170,6 +177,11 @@ function TransactionFormContent({
   purchaseCardId = '',
   originalTransactionId = '',
   transaction,
+  initialAmount = '',
+  prefillId,
+  initialTitle = '',
+  initialCategoryId = '',
+  savingsGoal,
   refundOriginal = null,
   refundOriginalError = false,
   refundOriginalLoading = false,
@@ -208,9 +220,9 @@ function TransactionFormContent({
           transaction.amountMinor,
           transaction.currencyCode
         )
-      : initialRepaymentAmount
+      : initialRepaymentAmount || initialAmount
   );
-  const [title, setTitle] = useState(transaction?.title ?? '');
+  const [title, setTitle] = useState(transaction?.title ?? initialTitle);
   const [accountId, setAccountId] = useState(
     transaction?.accountId ?? (repaymentCardId ? '' : initialAccountId)
   );
@@ -218,7 +230,15 @@ function TransactionFormContent({
     transaction?.destinationAccountId ?? ''
   );
   const destinationAccountId = purchaseCardId ? '' : repaymentCardId || enteredDestination;
-  const [categoryId, setCategoryId] = useState(transaction?.categoryId ?? '');
+  const [categoryId, setCategoryId] = useState(
+    transaction?.categoryId ?? initialCategoryId
+  );
+  const savingsGoalId = savingsGoal?.goalId ?? '';
+  const savingsAccountId = savingsGoal?.accountId ?? '';
+  const prefillKey = !transaction && (initialAmount || initialTitle || initialCategoryId || savingsGoal)
+    ? prefillId ?? JSON.stringify([initialType, initialAmount, initialTitle, initialCategoryId, initialAccountId, savingsGoalId, savingsAccountId])
+    : null;
+  const appliedPrefill = useRef<string | null>(null);
   const [notes, setNotes] = useState(transaction?.notes ?? '');
   const [occurredAt, setOccurredAt] = useState(
     transaction?.occurredAt ?? Date.now()
@@ -268,6 +288,7 @@ function TransactionFormContent({
     input.current?.focus();
   }, [paymentDetailsOpen]);
   const [saving, setSaving] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
   const savingRef = useRef(false);
   const submission = useRef<ManualSubmission | null>(null);
   const savedEdit = useRef<MutationResult<Transaction> | null>(null);
@@ -283,7 +304,7 @@ function TransactionFormContent({
   const [operationPending, setOperationPending] = useState(false);
   const [recoveryBlocked, setRecoveryBlocked] = useState(false);
   const draftWrites = useRef<Promise<unknown>>(Promise.resolve());
-  const discardingCardDraft = useRef(false);
+  const discardingDraft = useRef(false);
   const owner = useAppShellStore((state) => state.session?.userId ?? null);
   const ownerRef = useRef(owner);
   ownerRef.current = owner;
@@ -375,17 +396,34 @@ function TransactionFormContent({
     [persistManualDraft]
   );
   const discard = useCallback(async () => {
-    if (!cardEntryId) return coreFinanceService.discardDraft(draftId);
+    if (!cardEntryId && draftId !== MANUAL_TRANSACTION_DRAFT_ID)
+      return coreFinanceService.discardDraft(draftId);
     const expectedOwner = ownerRef.current;
-    discardingCardDraft.current = true;
+    discardingDraft.current = true;
+    setDiscarding(true);
     try {
-      // Finish writes already in flight so a discarded card draft cannot reappear.
+      // Drain autosaves before deletion, including transfers opened by Quick Save.
       await draftWrites.current.catch(() => undefined);
       if (expectedOwner !== (useAppShellStore.getState().session?.userId ?? null))
         throw new Error('stale draft owner');
       await coreFinanceService.discardDraft(draftId);
+      // A tab can remain mounted after closing. Its last prefill was consumed.
+      // Successful submissions clear their own fields in the save path.
+      if (draftId === MANUAL_TRANSACTION_DRAFT_ID && !submission.current &&
+          !savingRef.current && mounted.current && ownerRef.current === expectedOwner) {
+        setType('expense');
+        setAmount('');
+        setTitle('');
+        setAccountId('');
+        setDestination('');
+        setCategoryId('');
+        setNotes('');
+        setError(undefined);
+        setOccurredAt(Date.now());
+      }
     } catch (caught) {
-      discardingCardDraft.current = false;
+      discardingDraft.current = false;
+      setDiscarding(false);
       throw caught;
     }
   }, [draftId, cardEntryId]);
@@ -421,7 +459,8 @@ function TransactionFormContent({
   }, [draftCloseTarget, owner, cardEntryId]);
   useFocusEffect(
     useCallback(() => {
-      discardingCardDraft.current = false;
+      discardingDraft.current = false;
+      setDiscarding(false);
       setDraftCloseTarget(null);
     }, [])
   );
@@ -572,7 +611,7 @@ function TransactionFormContent({
     useCallback(() => {
       if (transaction || savingRef.current || submission.current) return;
       const expectedOwner = owner;
-      if (skipNextDraftReload.current) {
+      if (skipNextDraftReload.current && prefillKey === appliedPrefill.current) {
         skipNextDraftReload.current = false;
         return;
       }
@@ -645,6 +684,19 @@ function TransactionFormContent({
               }
             }
           }
+          // The prefill wins over a saved draft, but never over a submission
+          // being recovered.
+          if (prefillKey && appliedPrefill.current !== prefillKey && !draft?.submission) {
+            setType(initialType);
+            setAmount(initialAmount);
+            setTitle(initialTitle);
+            setCategoryId(initialCategoryId);
+            setAccountId(initialAccountId);
+            setDestination(savingsAccountId);
+            setNotes('');
+            setOccurredAt(Date.now());
+          }
+          appliedPrefill.current = prefillKey;
           setRestoredDraft({ owner: expectedOwner, id: draftId });
           setDraftReady(true);
         })
@@ -661,7 +713,7 @@ function TransactionFormContent({
       return () => {
         current = false;
       };
-    }, [initialType, draftId, transaction, owner, draftLoadAttempt, repaymentCardId, purchaseCardId])
+    }, [initialType, draftId, transaction, owner, draftLoadAttempt, repaymentCardId, purchaseCardId, initialAmount, initialTitle, initialCategoryId, savingsAccountId, initialAccountId, prefillKey])
   );
 
   useEffect(() => {
@@ -675,7 +727,7 @@ function TransactionFormContent({
     )
       return;
     const timeout = setTimeout(() => {
-      if (discardingCardDraft.current) return;
+      if (discardingDraft.current) return;
       void saveManualDraft().catch(() =>
         setError(translate('coreFinance.state.error'))
       );
@@ -692,7 +744,7 @@ function TransactionFormContent({
     transaction
   ]);
   const save = async (confirmedRepayment?: string) => {
-    if (editSaved || savingRef.current || deleted || recoveryBlocked || !draftReady ||
+    if (discardingDraft.current || editSaved || savingRef.current || deleted || recoveryBlocked || !draftReady ||
       !cardAccountsReadable || !purchaseCategoriesReadable) return;
     savingRef.current = true;
     const expectedOwner = ownerRef.current;
@@ -726,6 +778,11 @@ function TransactionFormContent({
       const cardTransactionId = cardReturnTo ? submission.current?.transactionId : undefined;
       const salaryIncomeId = reviewSalaryIncome && type === 'income' && !submission.current?.pendingSync
         ? submission.current?.transactionId : undefined;
+      const saved = submission.current;
+      const savingsReview = saved?.savingsGoalId && saved.input.type === 'transfer' &&
+        saved.transactionId && !saved.pendingSync
+        ? { goalId: saved.savingsGoalId, transactionId: saved.transactionId }
+        : null;
       if (!transaction) {
         await draftWrites.current;
         if (!stillCurrent()) return;
@@ -753,6 +810,11 @@ function TransactionFormContent({
           });
         } else if (cardReturnTo) {
           setDraftCloseTarget(cardReturnTo);
+        } else if (savingsReview) {
+          router.replace({
+            pathname: '/savings/[goalId]/movement',
+            params: savingsReview
+          });
         } else {
           router.replace(salaryIncomeId ? `/salary/receipt/${salaryIncomeId}` : '/(tabs)/transactions');
         }
@@ -955,6 +1017,9 @@ function TransactionFormContent({
           version: 1,
           operationId: randomUUID(),
           input,
+          ...(savingsGoalId && input.type === 'transfer' && input.destinationAccountId === savingsAccountId
+            ? { savingsGoalId }
+            : {}),
           firstAttemptAt: Date.now(),
           phase: 'submitting',
           ...(refundLocked && lockedOriginal
@@ -1224,7 +1289,8 @@ function TransactionFormContent({
         target === 'account' ? 'accountId' : 'destinationAccountId'
       }${
         target === 'destination'
-          ? `&currencyCode=${encodeURIComponent(selectedCurrencyCode)}`
+          ? `&currencyCode=${encodeURIComponent(selectedCurrencyCode)}` +
+            (sourceAccountId ? `&sourceId=${encodeURIComponent(sourceAccountId)}` : '')
           : ''
       }`
     );
@@ -1232,7 +1298,7 @@ function TransactionFormContent({
   const headerSaveLabel = translate(repaymentCardId && !operationPending
     ? 'coreFinance.cardRepayment.review'
     : purchaseCardId && !operationPending ? 'coreFinance.cardPurchase.save' : 'coreFinance.form.save');
-  const saveDisabled = editSaved || !draftReady || saving || recoveryBlocked || Boolean(transaction && deleted) ||
+  const saveDisabled = discarding || editSaved || !draftReady || saving || recoveryBlocked || Boolean(transaction && deleted) ||
     (cardUnavailable && !submission.current);
   const repaymentAmount = repaymentReview ? parseManualAmount(amount, selectedCurrencyCode) : null;
   const dateField = (

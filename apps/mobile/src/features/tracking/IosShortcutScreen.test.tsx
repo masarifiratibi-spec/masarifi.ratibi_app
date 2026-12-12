@@ -45,7 +45,7 @@ afterEach(() => {
   usePreferenceStore.setState({ theme: 'system' });
 });
 
-it('requests notifications independently of recording and guides all four stages', async () => {
+it('requests notifications independently of recording and keeps the complete Shortcuts guide on the second screen', async () => {
   const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
   const done = jest
     .spyOn(router, 'replace')
@@ -74,38 +74,38 @@ it('requests notifications independently of recording and guides all four stages
   await waitFor(() =>
     expect(screen.getByRole('progressbar')).toHaveAccessibilityValue({
       min: 1,
-      max: 4,
+      max: 2,
       now: 2
     })
   );
   expect(screen.getByText('Choose Message.')).toBeOnTheScreen();
+  expect(screen.getByText(/SMS Text.+Content/)).toBeOnTheScreen();
+  expect(screen.getByText(/Confirm Before Run/)).toBeOnTheScreen();
+  expect(
+    screen.getByText(/Waiting for the first transaction/)
+  ).toBeOnTheScreen();
+  expect(
+    screen.queryByText('A transaction from Shortcuts was saved.')
+  ).toBeNull();
   fireEvent.press(screen.getByRole('button', { name: 'Open Shortcuts' }));
   expect(openURL).toHaveBeenCalledWith('shortcuts://');
-  fireEvent.press(screen.getByRole('button', { name: 'Next' }));
-  expect(screen.getByText(/SMS Text.+Content/)).toBeOnTheScreen();
+  expect(completeBankSmsSetup).not.toHaveBeenCalled();
   fireEvent.press(screen.getByRole('button', { name: 'Back' }));
   expect(screen.getByRole('progressbar')).toHaveAccessibilityValue({
     min: 1,
-    max: 4,
-    now: 2
+    max: 2,
+    now: 1
   });
   fireEvent.press(screen.getByRole('button', { name: 'Next' }));
-  fireEvent.press(screen.getByRole('button', { name: 'Next' }));
-  expect(screen.getByRole('progressbar')).toHaveAccessibilityValue({
-    min: 1,
-    max: 4,
-    now: 4
+  await screen.findByRole('button', { name: 'Open Shortcuts' });
+  readStatus.mockResolvedValueOnce({
+    enabled: true,
+    setupCompleted: false,
+    pending: 0,
+    outcome: 'saved'
   });
-  expect(screen.getByText(/Confirm Before Run/)).toBeOnTheScreen();
-  expect(screen.queryByText('Tracking status')).toBeNull();
-  for (const name of [
-    'Check status',
-    'View transactions',
-    'Refresh accounts and categories',
-    'Disable capture in this app'
-  ]) {
-    expect(screen.queryByRole('button', { name })).toBeNull();
-  }
+  fireEvent.press(screen.getByRole('button', { name: 'Check status' }));
+  await screen.findByText('A transaction from Shortcuts was saved.');
   fireEvent.press(screen.getByRole('button', { name: 'Done' }));
   await waitFor(() => expect(done).toHaveBeenCalledWith('/(tabs)/home'));
   expect(completeBankSmsSetup).toHaveBeenCalledTimes(1);
@@ -181,7 +181,10 @@ it('starts from stage one for returning users and keeps consent reversible there
       checked: true
     })
   );
-  expect(screen.queryByRole('progressbar')).toBeNull();
+  expect(screen.getByRole('progressbar')).toHaveAccessibilityValue({
+    now: 1,
+    max: 2
+  });
   expect(
     screen.queryByText('A transaction from Shortcuts was saved.')
   ).toBeNull();
@@ -232,8 +235,6 @@ it('keeps the older iOS Automation-tab instructions and Run Immediately option',
   );
   fireEvent.press(screen.getByRole('button', { name: 'Next' }));
   await screen.findByText('In Shortcuts, open the Automation tab and tap +.');
-  fireEvent.press(screen.getByRole('button', { name: 'Next' }));
-  fireEvent.press(screen.getByRole('button', { name: 'Next' }));
   expect(
     screen.getByText('Choose Run Immediately, then tap Next.')
   ).toBeOnTheScreen();
@@ -257,7 +258,10 @@ it.each([
     await screen.findByRole('button', {
       name: locale === 'ar' ? 'تفعيل الإشعارات' : 'Enable notifications'
     });
-    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(screen.getByRole('progressbar')).toHaveAccessibilityValue({
+      now: 1,
+      max: 2
+    });
     fireEvent.press(
       screen.getByRole('link', {
         name: locale === 'ar' ? 'كيف يعمل التتبّع؟' : 'How does tracking work?'

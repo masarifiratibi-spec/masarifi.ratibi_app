@@ -239,11 +239,9 @@ export function bindLocalReadCache(
           const data = isCardStatement(row.key) ? markOfflineSnapshot(row.data) : row.data;
           client.setQueryData(row.key, data, { updatedAt: row.updatedAt });
           // A persisted projection must be checked against current local/synced state on first use.
-          void client.invalidateQueries({
-            queryKey: row.key,
-            exact: true,
-            refetchType: 'none'
-          });
+          // Direct lookup avoids scanning every cached read for each restored row.
+          const { queryHash } = client.defaultQueryOptions({ queryKey: row.key });
+          client.getQueryCache().get(queryHash)?.invalidate();
         }
       } finally {
         restoring = false;

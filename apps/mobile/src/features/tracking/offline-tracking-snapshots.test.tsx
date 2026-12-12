@@ -1,4 +1,5 @@
 import React from 'react';
+import { Alert } from 'react-native';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import { renderWithProviders } from '@/test-utils/render';
 import { changeLocale, translate } from '@/localization/i18n';
@@ -7,6 +8,8 @@ import * as trackingPermission from '@/services/platform/tracking-permission-ser
 import { permissionState } from '@/services/mocks/tracking-permission-service';
 import { trackingSourcePreferences } from '@/services/tracking-source-preferences';
 import { TrackingStatusScreen } from './TrackingStatusScreen';
+import { usePreferenceStore } from '@/state/preferences';
+import { formatDateTime } from '@/utils/format-financial-value';
 import { TrackingHistoryList } from './TrackingHistoryList';
 import { ReviewQueue } from './ReviewQueue';
 import { ReviewDetail } from './ReviewDetail';
@@ -101,7 +104,8 @@ it('keeps history visible and reports a failed clear without an unhandled action
     isError: false,
     error: null
   } as never);
-  jest
+  const prompt = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const clearHistory = jest
     .spyOn(automaticTrackingService, 'clearHistory')
     .mockRejectedValue(Error('connection lost'));
   const view = renderWithProviders(<TrackingHistoryList />);
@@ -112,6 +116,12 @@ it('keeps history visible and reports a failed clear without an unhandled action
       })
     )
   );
+  const actions = prompt.mock.calls[0][2]!;
+  expect(actions[0].style).toBe('cancel');
+  expect(clearHistory).not.toHaveBeenCalled();
+  await act(async () => { actions[1].onPress?.(); });
+  expect(clearHistory).toHaveBeenCalledTimes(1);
+  prompt.mockRestore();
   await waitFor(() =>
     expect(view.getByText(translate('tracking.state.error'))).toBeTruthy()
   );
@@ -139,6 +149,7 @@ it.each(['ar', 'en'] as const)(
     );
     const view = renderWithProviders(<TrackingHistoryList />);
     expect(view.getByText(translate('tracking.history.detected'))).toBeTruthy();
+    expect(view.getByText(formatDateTime(1, locale, usePreferenceStore.getState().timeZone))).toBeTruthy();
     expect(
       view.getByText(translate('coreFinance.state.refreshFailedSnapshot'))
     ).toBeTruthy();

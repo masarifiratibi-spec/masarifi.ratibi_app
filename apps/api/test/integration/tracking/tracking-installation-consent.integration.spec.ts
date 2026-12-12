@@ -326,6 +326,7 @@ describeLiveDatabase('production installation explicit source consent', () => {
       channel?: 'android_sms' | 'android_notification';
       receivedAt?: number;
       native?: string;
+      history?: { activatedAt: number };
     } = {},
   ) {
     const receivedAt = changes.receivedAt ?? Date.now();
@@ -353,7 +354,9 @@ describeLiveDatabase('production installation explicit source consent', () => {
         {
           accountingPolicy: 'default_account_nominal_v1',
           sourceAmountDecimal: parsed.sourceAmountDecimal,
-          activatedAt: config.installation.sources.smsActivatedAt,
+          activatedAt: changes.history
+            ? new Date(changes.history.activatedAt).toISOString()
+            : config.installation.sources.smsActivatedAt,
           sourceItemKey: native,
           sender,
           receivedAt: new Date(receivedAt).toISOString(),
@@ -383,6 +386,7 @@ describeLiveDatabase('production installation explicit source consent', () => {
             sourceAdmissionPolicy: 'financial_content_v1',
             ruleConfigurationRevision: current.configurationRevision,
             ...(channel === 'android_notification' ? { sourcePackage: sender } : {}),
+            ...(changes.history ? { captureMode: 'sms_history_v1' } : {}),
           },
         },
       ],
@@ -579,6 +583,45 @@ describeLiveDatabase('production installation explicit source consent', () => {
     };
     const command = await captureCommand(old, { receivedAt: Date.parse('2026-01-01T01:00:00Z') });
     await expect(submit(command)).rejects.toMatchObject({ status: 409 });
+  });
+  it('requires an enrolled SMS installation for a historical import', async () => {
+    const config = await consent();
+    deviceId = randomUUID();
+    const activatedAt = config.installation.sources.smsActivatedAt;
+    if (!activatedAt) throw new Error('Expected SMS activation before historical import');
+    const boundary = Date.parse(activatedAt);
+    const command = await captureCommand(config, {
+      proof: false,
+      receivedAt: boundary - 1000,
+      history: { activatedAt: boundary - 2000 },
+    });
+    await expect(submit(command)).rejects.toMatchObject({ status: 409 });
+  });
+  it('admits an explicitly requested old SMS from the 186 days before consent', async () => {
+    const config = await consent();
+    const day = 24 * 60 * 60 * 1000;
+    const boundary = Date.parse(config.installation.sources.smsActivatedAt ?? '');
+    const command = await captureCommand(config, {
+      receivedAt: boundary - 10 * day,
+      history: { activatedAt: boundary - 90 * day },
+    });
+    await expect(submit(command)).resolves.toEqual(expect.any(String));
+  });
+  it('rejects an old SMS import beyond the 186-day window or for a notification', async () => {
+    const config = await consent();
+    const day = 24 * 60 * 60 * 1000;
+    const boundary = Date.parse(config.installation.sources.smsActivatedAt ?? '');
+    const tooOld = await captureCommand(config, {
+      receivedAt: boundary - 190 * day,
+      history: { activatedAt: boundary - 190 * day },
+    });
+    await expect(submit(tooOld)).rejects.toMatchObject({ status: 409 });
+    const notification = await captureCommand(config, {
+      channel: 'android_notification',
+      receivedAt: boundary - 10 * day,
+      history: { activatedAt: boundary - 90 * day },
+    });
+    await expect(submit(notification)).rejects.toMatchObject({ status: 409 });
   });
   it.each(['consent', 'device', 'preferences'] as const)(
     'serializes %s revocation with an already admitted in-flight capture',

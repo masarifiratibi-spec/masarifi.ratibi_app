@@ -84,7 +84,7 @@ export function NavigationRow({
           }
       ]}
     >
-      <View style={styles.text}>
+      <View testID="navigation-row-text" style={[styles.text, !largeText && styles.horizontalText]}>
         <Text
           style={[
             styles.label,
@@ -148,8 +148,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md
   },
+  horizontalText: { flex: 1 },
   text: {
-    flex: 1,
     gap: spacing.xs
   },
   label: {

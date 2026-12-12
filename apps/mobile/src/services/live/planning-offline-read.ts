@@ -107,6 +107,8 @@ const obligation = z.object({
     'utility',
     'subscription',
     'debt',
+    'domestic_worker_salary',
+    'driver_salary',
     'custom'
   ]),
   scheduleKind: z.enum(['fixed_term', 'open_ended', 'irregular']),
@@ -134,6 +136,7 @@ const obligation = z.object({
   endDate: localDate.nullable(),
   fundingAccountId: z.string().nullable(),
   automaticMatchingEnabled: z.boolean(),
+  autoPost: z.boolean().optional(),
   providerKeywords: z.array(z.string()),
   reminderTiming: z.string().nullable(),
   notes: z.string().nullable(),

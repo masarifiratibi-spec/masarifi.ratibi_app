@@ -79,6 +79,21 @@ function mappedError(error: unknown): HttpException | Error {
 export class TrackingRepository {
   constructor(private readonly pool: PoolService) {}
 
+  smsHistoryProgress(principal: ClerkPrincipal, runId: string) {
+    return this.ownerJson(
+      principal,
+      'select private.read_sms_history_progress($1,$2::uuid) result',
+      [principal.userId, runId],
+    );
+  }
+
+  undoSmsHistory(principal: ClerkPrincipal, runId: string) {
+    return this.ownerJson(principal, 'select private.undo_sms_history($1,$2::uuid) result', [
+      principal.userId,
+      runId,
+    ]);
+  }
+
   updateInstallationConsent(
     principal: ClerkPrincipal,
     input: Omit<NormalizedTrackingInstallationConsent, 'deviceRegistration'> & {
@@ -693,6 +708,36 @@ export class TrackingRepository {
       }
       return claim;
     });
+  }
+
+  confirmSmsCurrencyReview(
+    principal: ClerkPrincipal,
+    id: string,
+    command: Record<string, unknown>,
+    decisionToken: string,
+    key: string,
+    requestId: string,
+  ): Promise<Record<string, unknown>> {
+    return this.idempotent(
+      principal,
+      'tracking.review.decide',
+      key,
+      { id, ...command },
+      200,
+      requestId,
+      (client) =>
+        this.queryJson(
+          client,
+          'select private.confirm_sms_currency_review($1,$2::uuid,$3,$4::uuid,$5::jsonb) result',
+          [
+            principal.userId,
+            id,
+            command.expectedVersion,
+            decisionToken,
+            JSON.stringify(command.patch),
+          ],
+        ),
+    );
   }
 
   decideReview(

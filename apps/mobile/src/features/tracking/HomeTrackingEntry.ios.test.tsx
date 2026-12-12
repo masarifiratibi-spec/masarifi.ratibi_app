@@ -79,7 +79,7 @@ it('hides the completed setup after a fresh mount and shows it again if tracking
   readStatus.mockResolvedValue({ enabled: true, pending: 0, setupCompleted: true });
   const listener = jest.spyOn(AppState, 'addEventListener');
   renderWithProviders(<HomeTrackingEntry />);
-  await waitFor(() => expect(screen.queryByTestId('ios-tracking-home-card')).toBeNull());
+  await waitFor(() => expect(screen.queryAllByTestId('ios-tracking-home-card').length).toBe(0));
   readStatus.mockResolvedValue({ enabled: false, pending: 0, setupCompleted: true });
   await act(async () => {
     for (const [event, onChange] of listener.mock.calls)
@@ -103,7 +103,7 @@ it('shows a verification action after Done and clears it after the native queue 
   const completed = { enabled: true, pending: 0, setupCompleted: true };
   readStatus.mockResolvedValue(completed);
   renderWithProviders(<HomeTrackingEntry />);
-  await waitFor(() => expect(screen.queryByTestId('ios-tracking-home-card')).toBeNull());
+  await waitFor(() => expect(screen.queryAllByTestId('ios-tracking-home-card').length).toBe(0));
   const changed = jest.mocked(subscribeBankSmsVerification).mock.calls[0]![0];
   readStatus.mockResolvedValue({ ...completed, pending: 1, verificationEpoch: 'enrollment' });
   await act(async () => { await changed(); });

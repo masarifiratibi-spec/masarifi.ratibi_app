@@ -128,6 +128,7 @@ interface ObligationRow extends QueryResultRow {
   status: string;
   default_account_id: string | null;
   automatic_matching_enabled: boolean;
+  auto_post: boolean;
   provider: string | null;
   provider_keywords: string[];
   reminder_timing: string | null;
@@ -272,7 +273,8 @@ export type ClaimedPlanningJob =
   | 'planning.obligation-schedule.generate'
   | 'planning.payment-match.propose'
   | 'planning.overdue.mark'
-  | 'planning.reminders.emit';
+  | 'planning.reminders.emit'
+  | 'planning.auto-payments.post';
 
 function stableUuid(seed: string): string {
   const value = createHash('sha256').update(seed).digest('hex').slice(0, 32).split('');
@@ -1249,6 +1251,7 @@ export class PlanningRepository {
       'planning.payment-match.propose': 'claim_planning_match_candidates',
       'planning.overdue.mark': 'claim_planning_overdue',
       'planning.reminders.emit': 'claim_planning_reminders',
+      'planning.auto-payments.post': 'claim_planning_auto_payments',
     }[job];
     return this.withWorkerTransaction(async (client) =>
       (
@@ -1458,6 +1461,7 @@ export class PlanningRepository {
       status: row.status,
       defaultAccountId: row.default_account_id,
       automaticMatchingEnabled: row.automatic_matching_enabled,
+      autoPost: row.auto_post,
       provider: row.provider,
       providerKeywords: row.provider_keywords,
       reminderTiming: row.reminder_timing,

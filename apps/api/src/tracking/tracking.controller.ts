@@ -7,6 +7,7 @@ import {
   HttpCode,
   HttpException,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Put,
@@ -181,6 +182,19 @@ export class TrackingController {
   @ApiOperation({ operationId: 'listImportSessions' })
   imports(@Req() request: Request, @Query() query: Record<string, unknown>): Promise<unknown> {
     return this.tracking.list(this.principal(request), 'sessions', query);
+  }
+
+  @Get('api/v1/tracking/sms-history/:runId')
+  @ApiOperation({ operationId: 'getSmsHistoryProgress' })
+  smsHistoryProgress(@Req() request: Request, @Param('runId', ParseUUIDPipe) runId: string) {
+    return this.tracking.repository.smsHistoryProgress(this.principal(request), runId);
+  }
+
+  @Post('api/v1/tracking/sms-history/:runId/undo')
+  @HttpCode(200)
+  @ApiOperation({ operationId: 'undoSmsHistory' })
+  undoSmsHistory(@Req() request: Request, @Param('runId', ParseUUIDPipe) runId: string) {
+    return this.tracking.repository.undoSmsHistory(this.principal(request), runId);
   }
 
   @Post('api/v1/imports')

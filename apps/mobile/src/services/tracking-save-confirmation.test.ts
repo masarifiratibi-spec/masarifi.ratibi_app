@@ -16,6 +16,13 @@ import Constants from 'expo-constants';
 import { resolveClientRuntime } from '@/config/client-runtime';
 import { usePreferenceStore } from '@/state/preferences';
 import { openDatabase } from '@/storage/database';
+import { readLogoutSessionAnchor, readNotificationAmountPrivacy } from './live/auth-service';
+import { admitTrackingOwner, beginTrackingAdmission } from '@/state/tracking-admission';
+import { clearTrackingIsolation } from '@/test-utils/tracking-admission';
+jest.mock('./live/auth-service', () => ({
+  readLogoutSessionAnchor: jest.fn(),
+  readNotificationAmountPrivacy: jest.fn()
+}));
 jest.mock('expo-constants', () => ({
   expoConfig: { android: { package: 'com.masarifi.mobile.dev' } }
 }));
@@ -53,13 +60,19 @@ jest.mock('./platform/phone-notification-service', () => ({
   phoneNotificationService: { getPermission: jest.fn(async () => 'granted') }
 }));
 jest.mock('./platform/tracking-native-runtime', () => ({
-  trackingNativeRuntime: { presentCaptureConfirmation: jest.fn() }
+  trackingNativeRuntime: {
+    presentCaptureConfirmation: jest.fn(),
+    presentCaptureConfirmationV4: jest.fn()
+  }
 }));
 beforeEach(() => {
   jest.clearAllMocks();
+  clearTrackingIsolation();
+  jest.mocked(readLogoutSessionAnchor).mockResolvedValue('session');
+  jest.mocked(readNotificationAmountPrivacy).mockResolvedValue({});
   jest
     .mocked(usePreferenceStore.getState)
-    .mockReturnValue({ locale: 'ar' } as never);
+    .mockReturnValue({ locale: 'ar', hideBalances: false } as never);
   jest.mocked(openDatabase).mockResolvedValue({
     getFirstAsync: jest.fn(async () => ({
       accountName: 'الحساب الافتراضي',
@@ -175,6 +188,40 @@ it.each(['posted', 'pending'] as const)(
     ).toHaveBeenCalledTimes(status === 'posted' ? 1 : 0);
   }
 );
+it.each([
+  ['https://api.testing.masarifiratibi.com', 'posted', 1],
+  ['https://api.testing.masarifiratibi.com', 'pending', 0],
+  ['https://api.staging.masarifiratibi.com', 'posted', 0],
+  ['https://api.masarifiratibi.com', 'posted', 0]
+] as const)(
+  'checks the testing package origin %s and ledger status %s before showing a notice',
+  async (apiUrl, status, notices) => {
+    Constants.expoConfig!.android!.package = 'com.masarifi.mobile.testing';
+    jest.mocked(resolveClientRuntime).mockReturnValueOnce({
+      apiUrl,
+      mode: 'live'
+    } as never);
+    const transactionId = '10000000-0000-4000-8000-000000000011';
+    jest.mocked(automaticTrackingService.listImportOutcomes!).mockResolvedValue([
+      {
+        itemId: 'item',
+        status: 'accepted',
+        transactionId,
+        notificationId: '20000000-0000-4000-8000-000000000019'
+      }
+    ]);
+    const transaction = await coreFinanceService.getTransaction(transactionId);
+    jest.mocked(coreFinanceService.getTransaction).mockResolvedValue({
+      ...transaction,
+      status
+    });
+    await reconcileTrackingSaves('owner', 'session');
+    expect(trackingNativeRuntime!.presentCaptureConfirmation).toHaveBeenCalledTimes(
+      notices
+    );
+    expect(synchronizeLiveCoreFinance).toHaveBeenCalledTimes(1);
+  }
+);
 it('verifies a DEV save independently of category mapping preparation', async () => {
   jest.mocked(automaticTrackingService.listImportOutcomes!).mockResolvedValue([
     {
@@ -212,6 +259,7 @@ it('verifies a DEV save independently of category mapping preparation', async ()
   ).toHaveBeenCalledTimes(1);
 });
 it('refreshes accepted ledger effects and presents their details without waiting for push delivery', async () => {
+  jest.mocked(readNotificationAmountPrivacy).mockResolvedValue({ hideBalances: false, hideAmountsOnLockScreen: false });
   jest.mocked(automaticTrackingService.listImportOutcomes!).mockResolvedValue([
     {
       itemId: 'item',
@@ -260,6 +308,7 @@ it('presents one stable transaction identity when both channels report its accep
   ).toHaveBeenCalledTimes(1);
 });
 it('presents a verified save in the ordinary Staging package', async () => {
+  jest.mocked(readNotificationAmountPrivacy).mockResolvedValue({ hideBalances: false, hideAmountsOnLockScreen: false });
   Constants.expoConfig!.android!.package = 'com.masarifi.mobile';
   jest.mocked(automaticTrackingService.listImportOutcomes!).mockResolvedValue([
     {
@@ -349,6 +398,7 @@ it('reconciles finance even when no notice was prepared', async () => {
   ).not.toHaveBeenCalled();
 });
 it('reports incoming money as income and formats the owned transaction currency', async () => {
+  jest.mocked(readNotificationAmountPrivacy).mockResolvedValue({ hideBalances: false, hideAmountsOnLockScreen: false });
   jest.mocked(automaticTrackingService.listImportOutcomes!).mockResolvedValue([
     {
       itemId: 'item',
@@ -434,6 +484,76 @@ it('does not present a second notice from legacy push callbacks', async () => {
     trackingNativeRuntime?.presentCaptureConfirmation
   ).not.toHaveBeenCalled();
 });
+
+describe('owner-scoped lock screen privacy', () => {
+  const firstId = '10000000-0000-4000-8000-000000000011';
+  const firstNotice = '20000000-0000-4000-8000-000000000019';
+  const lease = { ownerDigest: 'a'.repeat(64), generation: 'generation-1' };
+  const optedIn = { hideBalances: false, hideAmountsOnLockScreen: false };
+  const v4 = jest.mocked(trackingNativeRuntime!.presentCaptureConfirmationV4!);
+  beforeEach(() => {
+    admitTrackingOwner('owner', lease, 'session');
+    jest.mocked(automaticTrackingService.listImportOutcomes!).mockResolvedValue([
+      { itemId: 'sms', status: 'accepted', transactionId: firstId, notificationId: firstNotice }
+    ]);
+  });
+  afterEach(clearTrackingIsolation);
+
+  it.each(['default', 'server-hidden', 'lock-screen-hidden', 'local-hidden', 'read-error'] as const)(
+    'uses generic V4 text with privacy state %s',
+    async scenario => {
+      if (scenario === 'server-hidden')
+        jest.mocked(readNotificationAmountPrivacy).mockResolvedValue({ ...optedIn, hideBalances: true });
+      if (scenario === 'lock-screen-hidden')
+        jest.mocked(readNotificationAmountPrivacy).mockResolvedValue({ ...optedIn, hideAmountsOnLockScreen: true });
+      if (scenario === 'local-hidden') {
+        jest.mocked(usePreferenceStore.getState).mockReturnValue({ locale: 'ar', hideBalances: true } as never);
+        jest.mocked(readNotificationAmountPrivacy).mockResolvedValue(optedIn);
+      }
+      if (scenario === 'read-error')
+        jest.mocked(readNotificationAmountPrivacy).mockRejectedValue(new Error('offline'));
+      await expect(reconcileTrackingSaves('owner', 'session')).resolves.toBe(true);
+      expect(v4).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(v4.mock.calls[0]![0])).toEqual({
+        ownerId: 'owner', generation: lease.generation, notificationId: firstNotice,
+        title: 'تم تسجيل العملية', body: ''
+      });
+      expect(openDatabase).not.toHaveBeenCalled();
+    }
+  );
+
+  it('reads the verified owner settings once for two detailed V4 notices', async () => {
+    const secondId = '10000000-0000-4000-8000-000000000012';
+    jest.mocked(readNotificationAmountPrivacy).mockResolvedValue(optedIn);
+    jest.mocked(automaticTrackingService.listImportOutcomes!).mockResolvedValue([
+      { itemId: 'a', status: 'accepted', transactionId: firstId, notificationId: firstNotice },
+      { itemId: 'b', status: 'accepted', transactionId: secondId, notificationId: '20000000-0000-4000-8000-000000000020' }
+    ]);
+    const transaction = await coreFinanceService.getTransaction(firstId);
+    jest.mocked(coreFinanceService.getTransaction).mockImplementation(async id => ({ ...transaction, id }));
+    await expect(reconcileTrackingSaves('owner', 'session')).resolves.toBe(true);
+    expect(readNotificationAmountPrivacy).toHaveBeenCalledTimes(1);
+    expect(readNotificationAmountPrivacy).toHaveBeenCalledWith('owner');
+    expect(v4).toHaveBeenCalledTimes(2);
+    for (const [request] of v4.mock.calls)
+      expect(JSON.parse(request)).toMatchObject({
+        title: expect.stringMatching(/^دفع · .*1\.00.*SAR$/u),
+        body: 'متجر الاختبار · التسوق\nالحساب الافتراضي'
+      });
+  });
+
+  it.each(['session', 'lease'] as const)('stops if the %s changes while reading privacy', async changed => {
+    jest.mocked(readNotificationAmountPrivacy).mockImplementationOnce(async () => {
+      if (changed === 'session') useAppShellStore.setState({ session: null });
+      else beginTrackingAdmission();
+      return optedIn;
+    });
+    const reconciliation = reconcileTrackingSaves('owner', 'session');
+    if (changed === 'session') await expect(reconciliation).resolves.toBe(false);
+    else await expect(reconciliation).rejects.toThrow('tracking_owner_isolated');
+    expect(v4).not.toHaveBeenCalled();
+  });
+});
 it('completes finance reconciliation when Android declines notification presentation', async () => {
   jest.mocked(automaticTrackingService.listImportOutcomes!).mockResolvedValue([
     {
@@ -508,6 +628,7 @@ it('does not refresh a different owner after cache synchronization fails', async
   }
 });
 it('presents a verified DEV save while whole-finance synchronization is still pending', async () => {
+  jest.mocked(readNotificationAmountPrivacy).mockResolvedValue({ hideBalances: false, hideAmountsOnLockScreen: false });
   jest.mocked(automaticTrackingService.listImportOutcomes!).mockResolvedValue([
     {
       itemId: 'item',
@@ -618,9 +739,10 @@ it('retains the capture when sync-device registration fails', async () => {
   expect(synchronizeLiveCoreFinance).not.toHaveBeenCalled();
 });
 it('shows English transaction content without a saved-status heading', async () => {
+  jest.mocked(readNotificationAmountPrivacy).mockResolvedValue({ hideBalances: false, hideAmountsOnLockScreen: false });
   jest
     .mocked(usePreferenceStore.getState)
-    .mockReturnValue({ locale: 'en' } as never);
+    .mockReturnValue({ locale: 'en', hideBalances: false } as never);
   jest.mocked(automaticTrackingService.listImportOutcomes!).mockResolvedValue([
     {
       itemId: 'item',
@@ -641,6 +763,7 @@ it('shows English transaction content without a saved-status heading', async () 
   expect(openDatabase).toHaveBeenCalledWith('owner');
 });
 it('still presents verified transaction details when optional cached labels are unavailable', async () => {
+  jest.mocked(readNotificationAmountPrivacy).mockResolvedValue({ hideBalances: false, hideAmountsOnLockScreen: false });
   jest
     .mocked(openDatabase)
     .mockRejectedValueOnce(new Error('cache unavailable'));
@@ -663,6 +786,7 @@ it('still presents verified transaction details when optional cached labels are 
   );
 });
 it('does not present cached details after ownership changes while reading them', async () => {
+  jest.mocked(readNotificationAmountPrivacy).mockResolvedValue({ hideBalances: false, hideAmountsOnLockScreen: false });
   jest.mocked(openDatabase).mockImplementationOnce(async () => {
     useAppShellStore.setState({ session: null });
     throw new Error('owner changed');

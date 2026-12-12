@@ -184,17 +184,19 @@ export function createEngagementApi({
     listNotifications: ({
       cursor,
       type,
+      category,
       unread,
       limit = 50
     }: {
       cursor?: string;
       type?: string;
+      category?: 'transaction';
       unread?: boolean;
       limit?: number;
     } = {}) =>
       send(
         'GET',
-        `${notificationPath()}?limit=${Math.min(100, Math.max(1, Math.trunc(limit)))}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}${type ? `&type=${encodeURIComponent(type)}` : ''}${unread === undefined ? '' : `&unread=${String(unread)}`}`
+        `${notificationPath()}?limit=${Math.min(100, Math.max(1, Math.trunc(limit)))}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}${type ? `&type=${encodeURIComponent(type)}` : ''}${category ? `&category=${encodeURIComponent(category)}` : ''}${unread === undefined ? '' : `&unread=${String(unread)}`}`
       ),
     getNotification: (id: string) =>
       send('GET', `${notificationPath()}/${encodeURIComponent(id)}`),
@@ -827,6 +829,13 @@ function notificationFromApi(input: unknown): NotificationEvent {
   });
 }
 
+function notificationQueryFilter(category?: NotificationCategory) {
+  if (category === 'transaction') return { category } as const;
+  return {
+    type: category === 'budget' ? 'planning.budget_category_threshold.v1' : category
+  };
+}
+
 function notificationScopes(id: string): readonly string[] {
   return [
     `notifications.detail.${id}`,
@@ -951,7 +960,7 @@ export function createLiveNotificationService(
       const raw = notificationPageApiSchema.parse(
         await api.listNotifications({
           cursor: input.cursor,
-          type: input.category === 'budget' ? 'planning.budget_category_threshold.v1' : input.category,
+          ...notificationQueryFilter(input.category),
           unread: input.unreadOnly,
           limit: input.pageSize
         })
@@ -963,6 +972,7 @@ export function createLiveNotificationService(
       return {
         items,
         nextCursor: raw.nextCursor,
+        unreadCount: raw.unreadCount,
         total: input.unreadOnly ? raw.unreadCount : items.length
       };
     },
@@ -996,7 +1006,7 @@ export function createLiveNotificationService(
       do {
         const raw = notificationPageApiSchema.parse(
           await api.listNotifications({
-            ...filter,
+            ...notificationQueryFilter(filter.category),
             cursor,
             unread: true,
             limit: 100

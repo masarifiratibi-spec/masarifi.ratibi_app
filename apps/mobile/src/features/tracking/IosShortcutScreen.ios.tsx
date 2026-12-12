@@ -40,35 +40,11 @@ import { BankSmsSetupFields } from './BankSmsSetupFields.ios';
 const steps = [
   {
     title: 'tracking.bankSms.permissionTitle',
-    description: 'tracking.bankSms.permissionBody',
-    instructions: []
+    description: 'tracking.bankSms.permissionBody'
   },
   {
-    title: 'tracking.bankSms.triggerTitle',
-    description: 'tracking.bankSms.triggerIntro',
-    instructions: [
-      'tracking.bankSms.triggerBody',
-      'tracking.bankSms.messageTrigger',
-      'tracking.bankSms.bankFilter'
-    ]
-  },
-  {
-    title: 'tracking.bankSms.actionTitle',
-    description: 'tracking.bankSms.actionBody',
-    instructions: [
-      'tracking.bankSms.actionName',
-      'tracking.bankSms.actionInput',
-      'tracking.bankSms.actionDestination'
-    ]
-  },
-  {
-    title: 'tracking.bankSms.finishTitle',
-    description: 'tracking.bankSms.finishBody',
-    instructions: [
-      'tracking.bankSms.runImmediately',
-      'tracking.bankSms.actionFinish',
-      'tracking.bankSms.testMessage'
-    ]
+    title: 'tracking.bankSms.guideTitle',
+    description: 'tracking.bankSms.guideBody'
   }
 ] as const;
 
@@ -107,20 +83,57 @@ function ShortcutSetup() {
   const lastStep = steps.length - 1;
   const current = steps[step];
   const modern = Number.parseInt(String(Platform.Version), 10) >= 27;
-  const instructions: readonly MessageKey[] =
-    step === 1 && modern
-      ? [
-          'tracking.bankSms.triggerBodyModern',
-          'tracking.bankSms.messageTrigger',
-          'tracking.bankSms.bankFilter'
-        ]
-      : step === lastStep && modern
-        ? [
-            'tracking.bankSms.runImmediatelyModern',
-            'tracking.bankSms.actionFinish',
-            'tracking.bankSms.testMessage'
-          ]
-        : current.instructions;
+  const guide = [
+    {
+      title: 'tracking.bankSms.triggerTitle',
+      lines: [
+        modern
+          ? 'tracking.bankSms.triggerBodyModern'
+          : 'tracking.bankSms.triggerBody',
+        'tracking.bankSms.messageTrigger',
+        'tracking.bankSms.bankFilter',
+        'tracking.bankSms.multiple'
+      ]
+    },
+    {
+      title: 'tracking.bankSms.actionTitle',
+      lines: [
+        modern
+          ? 'tracking.bankSms.actionBodyModern'
+          : 'tracking.bankSms.actionBody',
+        'tracking.bankSms.actionName',
+        'tracking.bankSms.actionInput'
+      ]
+    },
+    {
+      title: 'tracking.bankSms.finishTitle',
+      lines: [
+        modern
+          ? 'tracking.bankSms.runImmediatelyModern'
+          : 'tracking.bankSms.runImmediately',
+        'tracking.bankSms.actionFinish',
+        'tracking.bankSms.testMessage'
+      ]
+    }
+  ] as const;
+  // Finishing the guide never proves that Shortcuts delivered a message.
+  const receipt =
+    typeof status === 'object' &&
+    status.enabled &&
+    (status.setupCompleted || step === lastStep)
+      ? status
+      : null;
+  const receiptKey: MessageKey = receipt?.verificationEpoch
+    ? 'tracking.bankSms.verifyPending'
+    : receipt?.pending
+      ? 'tracking.bankSms.pending'
+      : receipt?.outcome === 'duplicate'
+        ? 'tracking.bankSms.duplicateStatus'
+        : receipt?.outcome && !['enabled', 'saved'].includes(receipt.outcome)
+          ? 'tracking.bankSms.notSavedStatus'
+          : receipt?.lastSaved || receipt?.outcome === 'saved'
+            ? 'tracking.bankSms.confirmed'
+            : 'tracking.bankSms.waiting';
   const numbers = new Intl.NumberFormat(
     locale === 'ar' ? 'ar-u-nu-arab' : locale
   );
@@ -201,10 +214,6 @@ function ShortcutSetup() {
       } finally {
         setBusy(false);
       }
-      return;
-    }
-    if (step > 0) {
-      goTo(step + 1);
       return;
     }
     setBusy(true);
@@ -288,47 +297,61 @@ function ShortcutSetup() {
         contentContainerStyle={styles.content}
       >
         <View style={[styles.layout, layoutDirectionStyle(direction)]}>
-          {step > 0 && (
-            <View style={styles.heading}>
-              <View
-                accessible
-                accessibilityRole="progressbar"
-                accessibilityLabel={stepLabel}
-                accessibilityValue={{
-                  min: 1,
-                  max: steps.length,
-                  now: step + 1
-                }}
-                style={styles.heading}
-              >
-                <StyledText variant="caption" style={muted} accessible={false}>
-                  {stepLabel}
-                </StyledText>
-                <View style={styles.progress} accessible={false}>
-                  {steps.map(({ title }, index) => (
-                    <View
-                      key={title}
-                      style={[
-                        styles.segment,
-                        {
-                          backgroundColor:
-                            index <= step
-                              ? colors.interactions.primary
-                              : colors.borders.strong
-                        }
-                      ]}
-                    />
-                  ))}
-                </View>
+          <View style={styles.heading}>
+            <View
+              accessible
+              accessibilityRole="progressbar"
+              accessibilityLabel={stepLabel}
+              accessibilityValue={{
+                min: 1,
+                max: steps.length,
+                now: step + 1
+              }}
+              style={styles.heading}
+            >
+              <StyledText variant="caption" style={muted} accessible={false}>
+                {stepLabel}
+              </StyledText>
+              <View style={styles.progress} accessible={false}>
+                {steps.map(({ title }, index) => (
+                  <View
+                    key={title}
+                    style={[
+                      styles.segment,
+                      {
+                        backgroundColor:
+                          index <= step
+                            ? colors.interactions.primary
+                            : colors.borders.strong
+                      }
+                    ]}
+                  />
+                ))}
               </View>
-              <StyledText variant="title" accessibilityRole="header">
-                {translate(current.title)}
-              </StyledText>
-              <StyledText style={muted}>
-                {translate(current.description)}
-              </StyledText>
             </View>
-          )}
+            <StyledText variant="title" accessibilityRole="header">
+              {translate(current.title)}
+            </StyledText>
+            <StyledText style={muted}>
+              {translate(current.description)}
+            </StyledText>
+          </View>
+          {receipt ? (
+            <SurfaceCard style={styles.recordingCard}>
+              <StyledText variant="subtitle" accessibilityRole="header">
+                {translate('tracking.bankSms.statusTitle')}
+              </StyledText>
+              <StyledText accessibilityLiveRegion="polite">
+                {translate(receiptKey)}
+              </StyledText>
+              <ActionButton
+                variant="quiet"
+                label={translate('tracking.bankSms.checkStatus')}
+                onPress={() => void retrySetup()}
+                disabled={busy}
+              />
+            </SurfaceCard>
+          ) : null}
 
           {step === 0 ? (
             <View style={styles.preparation}>
@@ -440,29 +463,39 @@ function ShortcutSetup() {
             </View>
           ) : (
             <View style={styles.instructions}>
-              {instructions.map((instruction, index) => (
-                <View key={instruction} style={styles.instruction}>
-                  <View
-                    style={[
-                      styles.number,
-                      { backgroundColor: colors.surfaces.inset }
-                    ]}
-                    accessible={false}
-                  >
-                    <StyledText variant="caption" accessible={false}>
-                      {numbers.format(index + 1)}
+              <ActionButton
+                label={translate('tracking.shortcut.open')}
+                onPress={() => void openShortcuts()}
+                disabled={!enabled || busy}
+              />
+              {guide.map(({ title, lines }, index) => (
+                <SurfaceCard key={title} style={styles.recordingCard}>
+                  <View style={styles.instruction}>
+                    <View
+                      style={[
+                        styles.number,
+                        { backgroundColor: colors.surfaces.inset }
+                      ]}
+                    >
+                      <StyledText variant="caption">
+                        {numbers.format(index + 1)}
+                      </StyledText>
+                    </View>
+                    <StyledText
+                      variant="subtitle"
+                      accessibilityRole="header"
+                      style={styles.instructionText}
+                    >
+                      {translate(title)}
                     </StyledText>
                   </View>
-                  <StyledText style={styles.instructionText}>
-                    {translate(instruction)}
-                  </StyledText>
-                </View>
+                  {lines.map((line) => (
+                    <StyledText key={line} style={muted}>
+                      {translate(line)}
+                    </StyledText>
+                  ))}
+                </SurfaceCard>
               ))}
-              {step === 2 ? (
-                <StyledText variant="caption" style={muted}>
-                  {translate('tracking.bankSms.multiple')}
-                </StyledText>
-              ) : null}
             </View>
           )}
 
@@ -486,15 +519,8 @@ function ShortcutSetup() {
           ) : null}
 
           <View style={styles.navigation}>
-            {step > 0 ? (
-              <ActionButton
-                label={translate('tracking.shortcut.open')}
-                variant="secondary"
-                onPress={() => void openShortcuts()}
-                disabled={!enabled || busy}
-              />
-            ) : null}
             <ActionButton
+              variant={step === lastStep && enabled ? 'secondary' : 'primary'}
               label={translate(
                 status === 'unavailable'
                   ? 'tracking.bankSms.retry'

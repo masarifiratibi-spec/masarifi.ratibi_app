@@ -24,6 +24,7 @@ paths:
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/CustomerLimit'
         - { name: type, in: query, schema: { type: string, maxLength: 96 } }
+        - { name: category, in: query, description: "Matches transaction, transfer and balance events before pagination. Intersects with an exact type.", schema: { type: string, enum: [transaction] } }
         - { name: unread, in: query, schema: { type: boolean } }
       responses:
         '200': { description: Owner-safe notification page, content: { application/json: { schema: { $ref: '#/components/schemas/NotificationPage' } } } }
@@ -68,6 +69,7 @@ paths:
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/CustomerLimit'
         - { name: type, in: query, schema: { type: string, maxLength: 96 } }
+        - { name: category, in: query, description: "Matches transaction, transfer and balance events before pagination. Intersects with an exact type.", schema: { type: string, enum: [transaction] } }
         - { name: unread, in: query, schema: { type: boolean } }
       responses:
         '200': { description: Owner-safe notification page, content: { application/json: { schema: { $ref: '#/components/schemas/NotificationPage' } } } }

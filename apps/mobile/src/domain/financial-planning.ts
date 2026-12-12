@@ -143,6 +143,8 @@ export interface Obligation extends RecordMetadata {
     | 'utility'
     | 'subscription'
     | 'debt'
+    | 'domestic_worker_salary'
+    | 'driver_salary'
     | 'custom';
   scheduleKind: 'fixed_term' | 'open_ended' | 'irregular';
   frequency?:
@@ -166,6 +168,8 @@ export interface Obligation extends RecordMetadata {
   endDate: LocalDate | null;
   fundingAccountId: string | null;
   automaticMatchingEnabled: boolean;
+  /** T12/T13: the due payment is added to the ledger by itself on its day. */
+  autoPost?: boolean;
   providerKeywords: string[];
   reminderTiming: string | null;
   notes: string | null;

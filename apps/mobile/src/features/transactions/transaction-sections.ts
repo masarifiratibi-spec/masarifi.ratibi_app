@@ -1,4 +1,4 @@
-import type { Transaction } from '@/domain/core-finance';
+import { transactionSorter, type Transaction, type TransactionFilterSet } from '@/domain/core-finance';
 import {
   addLocalDays,
   localDateInTimeZone,
@@ -53,8 +53,28 @@ export function buildTransactionSections(
   transactions: Transaction[],
   now: number,
   _firstDayOfWeek: FirstDayOfWeek,
-  timeZone?: string
+  timeZone?: string,
+  sort: TransactionFilterSet['sort'] = 'newest',
+  primaryCurrency?: string
 ) {
+  // Only compare minor amounts within a single currency. No exchange rate is implied.
+  if (sort === 'amount_high' || sort === 'amount_low') {
+    const currencies = new Map<string, Transaction[]>();
+    for (const transaction of transactions) {
+      const items = currencies.get(transaction.currencyCode);
+      if (items) items.push(transaction);
+      else currencies.set(transaction.currencyCode, [transaction]);
+    }
+    const compare = transactionSorter(sort);
+    return [...currencies.keys()]
+      .sort((a, b) => Number(b === primaryCurrency) - Number(a === primaryCurrency) || a.localeCompare(b))
+      .map((currencyCode) => ({
+        key: sort, currencyCode,
+        items: withGroupedPositions(currencies.get(currencyCode)!.sort(compare))
+      }));
+  }
+  // The live API pages by date. Rank a copy of the merged list, never the query cache.
+  const ordered = sort === 'newest' ? transactions : [...transactions].sort(transactionSorter(sort));
   const boundaries = dayBoundaries(now, timeZone);
   const groups: Record<TransactionPeriodKey, Transaction[]> = {
     today: [],
@@ -62,15 +82,16 @@ export function buildTransactionSections(
     lastWeek: [],
     earlier: []
   };
-  for (const transaction of transactions) {
+  for (const transaction of ordered) {
     groups[relativePeriod(transaction.occurredAt, boundaries)].push(
       transaction
     );
   }
-  return periodOrder.flatMap((key) => {
+  const periods = sort === 'oldest' ? [...periodOrder].reverse() : periodOrder;
+  return periods.flatMap((key) => {
     const items = groups[key];
     if (!items.length) return [];
-    return [{ key, items: withGroupedPositions(items) }];
+    return [{ key, currencyCode: undefined, items: withGroupedPositions(items) }];
   });
 }
 

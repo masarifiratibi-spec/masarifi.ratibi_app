@@ -265,7 +265,7 @@ internal object TrackingOwnerPartitions {
   }
 
   private fun purgePartition(context: Context, lease: TrackingPartitionLease, authorize: () -> Unit) {
-    check(context.packageName in listOf("com.masarifi.mobile", "com.masarifi.mobile.dev", "com.masarifi.mobile.dev.privacy")) {
+    check(supportsTrackingOwnerPurge(context)) {
       "privacy_development_required"
     }
     val registry = admission(context)

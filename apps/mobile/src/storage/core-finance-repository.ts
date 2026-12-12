@@ -14,6 +14,7 @@ import {
   type SyncConflict,
   type Transaction,
   type TransactionDraft,
+  transactionSorter,
   type TransactionFilterSet,
   type TransactionInput
 } from '@/domain/core-finance';
@@ -527,9 +528,10 @@ export class CoreFinanceRepository {
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
         operationId
       ) ||
-      !['income', 'expense'].includes(value.type) ||
+      !['income', 'expense', 'transfer'].includes(value.type) ||
       value.feeMinor !== 0 ||
-      value.destinationAccountId ||
+      (value.type !== 'transfer' && value.destinationAccountId) ||
+      (value.type === 'transfer' && (source !== 'manual' || value.transferPurpose === 'card_payoff')) ||
       value.originalTransactionId ||
       value.obligationId
     )
@@ -588,27 +590,30 @@ export class CoreFinanceRepository {
           this.assertSelectable(
             value.accountId,
             value.categoryId,
-            null,
+            value.destinationAccountId,
             value.currencyCode
           );
-          const category = this.requireCategory(value.categoryId!);
-          if (category.financialType !== value.type)
-            throw new CoreFinanceError('validation', {
-              domainCode: 'CATEGORY_INVALID',
-              uncertain: false
-            });
-          const mapping = await transaction.getFirstAsync<{
-            server_id: string;
-          }>(
-            "SELECT server_id FROM sync_id_mappings WHERE domain='categories' AND local_id=?",
-            value.categoryId
-          );
-          const categoryId = mapping?.server_id ?? value.categoryId;
-          if (!categoryId || !/^[0-9a-f-]{36}$/i.test(categoryId))
-            throw new CoreFinanceError('validation', {
-              domainCode: 'CATEGORY_INVALID',
-              uncertain: false
-            });
+          let categoryId: string | null = null;
+          if (value.type !== 'transfer') {
+            const category = this.requireCategory(value.categoryId!);
+            if (category.financialType !== value.type)
+              throw new CoreFinanceError('validation', {
+                domainCode: 'CATEGORY_INVALID',
+                uncertain: false
+              });
+            const mapping = await transaction.getFirstAsync<{
+              server_id: string;
+            }>(
+              "SELECT server_id FROM sync_id_mappings WHERE domain='categories' AND local_id=?",
+              value.categoryId
+            );
+            categoryId = mapping?.server_id ?? value.categoryId;
+            if (!categoryId || !/^[0-9a-f-]{36}$/i.test(categoryId))
+              throw new CoreFinanceError('validation', {
+                domainCode: 'CATEGORY_INVALID',
+                uncertain: false
+              });
+          }
           const now = Date.now();
           saved = {
             ...value,
@@ -640,13 +645,12 @@ export class CoreFinanceRepository {
               kind: value.type,
               amountMinor: value.amountMinor,
               currency: value.currencyCode,
-              accountId: value.accountId,
-              categoryId,
+              ...(value.type === 'transfer'
+                ? { sourceAccountId: value.accountId, destinationAccountId: value.destinationAccountId, feeMinor: value.feeMinor }
+                : { accountId: value.accountId, categoryId, merchant: value.merchant, source }),
               title: value.title,
-              merchant: value.merchant,
               note: value.notes,
-              occurredAt: new Date(value.occurredAt).toISOString(),
-              source
+              occurredAt: new Date(value.occurredAt).toISOString()
             }
           });
           await assertOwner(transaction);
@@ -1769,26 +1773,6 @@ async function persistConflict(
     conflict.status,
     conflict.createdAt
   );
-}
-
-function transactionSorter(sort: TransactionFilterSet['sort']) {
-  return (a: Transaction, b: Transaction) => {
-    if (sort === 'oldest')
-      return a.occurredAt - b.occurredAt || a.id.localeCompare(b.id);
-    if (sort === 'amount_high')
-      return (
-        b.amountMinor - a.amountMinor ||
-        b.occurredAt - a.occurredAt ||
-        b.id.localeCompare(a.id)
-      );
-    if (sort === 'amount_low')
-      return (
-        a.amountMinor - b.amountMinor ||
-        b.occurredAt - a.occurredAt ||
-        b.id.localeCompare(a.id)
-      );
-    return b.occurredAt - a.occurredAt || b.id.localeCompare(a.id);
-  };
 }
 
 function copy<T>(value: T): T {

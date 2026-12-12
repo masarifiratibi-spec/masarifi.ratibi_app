@@ -192,6 +192,22 @@ export function getCurrencyMinorUnitScale(currencyCode: string): number {
   return getCurrencyDetails(currencyCode).minorUnitScale;
 }
 
+/** The rate is in target major units per source major unit. */
+export function convertMinorUnits(
+  amountMinor: number,
+  sourceCurrency: string,
+  targetCurrency: string,
+  rate: number
+): number {
+  const scaleDifference =
+    getCurrencyMinorUnitScale(sourceCurrency) -
+    getCurrencyMinorUnitScale(targetCurrency);
+  const magnitude = Math.round(
+    (Math.abs(amountMinor) * rate) / 10 ** scaleDifference
+  );
+  return amountMinor < 0 && magnitude > 0 ? -magnitude : magnitude;
+}
+
 export function minorToMajorAmount(
   minorUnits: number,
   currencyCode: string

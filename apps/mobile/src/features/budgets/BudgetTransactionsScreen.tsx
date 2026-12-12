@@ -136,7 +136,7 @@ export function BudgetTransactionsScreen({
                 .join(' · ')}
             </StyledText>
             <BudgetProgressSummary
-              view={budgetProgressView(query.data, isolated)}
+              view={budgetProgressView(query.data, isolated, hideBalances && !revealed)}
               muted={query.data.budget.status !== 'active'}
             />
           </View>

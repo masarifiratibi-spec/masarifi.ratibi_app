@@ -76,6 +76,12 @@ test('support home directly renders contact support form in Arabic and English',
 
   expect(screen.getByText(t('support.form.title'))).toBeTruthy();
   expect(screen.getByText(t('support.form.category'))).toBeTruthy();
+  for (const category of ['technical', 'privacy', 'account', 'feedback']) {
+    const state = category === 'technical' ? 'selected' : 'available';
+    expect(screen.getByLabelText(
+      `${t('support.category.' + category)} ${t('designSystem.state.' + state)}`
+    )).toHaveStyle({ flexBasis: '46%', flexGrow: 1 });
+  }
   expect(screen.getByText(t('support.form.submit'))).toBeTruthy();
 });
 

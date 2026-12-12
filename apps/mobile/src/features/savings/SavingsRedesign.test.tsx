@@ -86,6 +86,20 @@ it('shows real progress and keeps completed goals reachable through filters', as
   expect(screen.getByRole('button', { name: 'New savings goal' })).toBeTruthy();
 });
 
+it('says hidden once on a goal card instead of "hidden of hidden"', async () => {
+  usePreferenceStore.setState({ hideBalances: true });
+  const screen = renderWithProviders(<SavingsGoalsScreen />);
+  expect(await screen.findByText('Emergency fund')).toBeTruthy();
+  expect(screen.queryByText(/Values are hidden.*Values are hidden/)).toBeNull();
+  expect(
+    screen.getAllByText('Values are hidden', { includeHiddenElements: true })
+      .some((node) => node.props.accessible === false && node.props.importantForAccessibility === 'no')
+  ).toBe(true);
+  expect(
+    screen.getByRole('button', { name: 'Emergency fund, Values are hidden' })
+  ).toBeTruthy();
+});
+
 it('masks savings progress as well as amounts when balances are hidden', async () => {
   usePreferenceStore.setState({ hideBalances: true });
   const screen = renderWithProviders(
@@ -94,8 +108,36 @@ it('masks savings progress as well as amounts when balances are hidden', async (
   expect(await screen.findByText('Emergency fund')).toBeTruthy();
   expect(screen.queryByRole('progressbar')).toBeNull();
   expect(screen.queryByText(/\d+%/)).toBeNull();
+  // Hidden words are set as a title, not in the 36pt figure style.
+  expect(screen.getByTestId('savings-header-amount')).toHaveTextContent(
+    'Values are hidden'
+  );
+  expect(screen.getByTestId('savings-header-amount')).not.toHaveStyle({
+    fontSize: 36
+  });
+  // History rows: a short neutral mask, read out as hidden, never a signed amount.
+  const rows = screen.getAllByTestId(/^savings-movement-amount-/);
+  expect(rows.length).toBeGreaterThan(0);
+  for (const row of rows) {
+    expect(row).toHaveTextContent('••••');
+    expect(row.props.accessibilityLabel).toBe('Values are hidden');
+    expect(row).not.toHaveStyle({ color: colorTokens.financial.positive });
+  }
   fireEvent.press(screen.getByRole('button', { name: 'More actions' }));
   expect(screen.getByRole('button', { name: 'Pause goal' })).toBeTruthy();
+});
+
+it.each(['ar', 'en'] as const)('offers an optional linked account for a new goal in %s', async (locale) => {
+  changeLocale(locale);
+  const screen = renderWithProviders(<SavingsGoalForm />);
+  fireEvent.press(await screen.findByRole('button', {
+    name: translate('planning.savings.optionalDetails')
+  }));
+  const placeholder = translate('planning.savings.chooseAccount');
+  fireEvent.press(screen.getByText(placeholder));
+  expect(screen.queryByText(translate('planning.obligation.form.noAccount'))).toBeNull();
+  fireEvent.press(await screen.findByText(translate('planning.savings.noLinkedAccount')));
+  expect(screen.getByText(placeholder)).toBeOnTheScreen();
 });
 
 it('saves a localized goal with optional fields and removes the draft', async () => {
@@ -199,6 +241,9 @@ it('keeps missing progress unavailable rather than assuming an opening balance o
   ]);
   expect(await screen.findByText('Total saved')).toBeTruthy();
   expect(screen.getAllByText(/Unavailable/).length).toBeGreaterThan(0);
+  const header = screen.getByTestId('savings-header-amount');
+  expect(header).toHaveTextContent(/Unavailable/);
+  expect(header).not.toHaveStyle({ fontSize: 36 });
   expect(screen.queryByRole('progressbar')).toBeNull();
 });
 
@@ -291,6 +336,38 @@ it('retries a failed draft read before it can issue a new creation ID', async ()
     read.mockRestore();
     create.mockRestore();
   }
+});
+
+it('masks both amounts on edit and preserves their values on a private rename', async () => {
+  const { value: goal } = await financialPlanningService.createGoal(
+    {
+      title: 'Private goal',
+      targetMinor: 12345,
+      openingTrackedMinor: 678,
+      currencyCode: 'SAR',
+      targetDate: '2028-01-01'
+    },
+    'private-edit-setup'
+  );
+  usePreferenceStore.setState({ hideBalances: true });
+  const form = renderWithProviders(<SavingsGoalForm goalId={goal.id} />);
+  const title = await form.findByDisplayValue(goal.title);
+  expect(form.getAllByDisplayValue('••••')).toHaveLength(2);
+  expect(form.queryByDisplayValue('123.45')).toBeNull();
+  expect(form.queryByDisplayValue('6.78')).toBeNull();
+  fireEvent.press(form.getByText(translate('coreFinance.accounts.statement.revealAmounts')));
+  expect(form.getByDisplayValue('123.45')).toHaveProp('editable', true);
+  expect(form.getByDisplayValue('6.78')).toHaveProp('editable', false);
+  fireEvent.press(form.getByText(translate('coreFinance.accounts.statement.hideAmounts')));
+  expect(form.getAllByDisplayValue('••••')).toHaveLength(2);
+  fireEvent.changeText(title, 'Updated private goal');
+  fireEvent.press(form.getByRole('button', { name: 'Save goal' }));
+  await form.findByText(translate('planning.state.saved'));
+  expect((await financialPlanningService.getGoal(goal.id)).goal).toMatchObject({
+    title: 'Updated private goal',
+    targetMinor: 12345,
+    openingTrackedMinor: 678
+  });
 });
 
 it('shows the original opening amount as read-only when editing', async () => {

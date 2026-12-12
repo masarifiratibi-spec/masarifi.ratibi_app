@@ -600,15 +600,21 @@ const styles = StyleSheet.create({
   },
   chip: {
     alignItems: 'center',
+    justifyContent: 'center',
+    flexBasis: '46%',
+    flexGrow: 1,
+    minWidth: 132,
     borderRadius: 12,
     borderWidth: 1.5,
     flexDirection: 'row',
     gap: 8,
     minHeight: 48,
-    paddingHorizontal: 14,
+    paddingHorizontal: 10,
     paddingVertical: 8
   },
   chipText: {
+    flexShrink: 1,
+    textAlign: 'center',
     fontSize: 14
   },
   input: {

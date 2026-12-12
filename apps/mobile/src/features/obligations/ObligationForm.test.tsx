@@ -364,3 +364,70 @@ it('keeps a restored and edited working copy bound to its original version after
     title: 'Concurrent server name', version: refreshed.obligation.version
   });
 });
+
+it.each([
+  ['domestic_worker_salary', 'Domestic worker salary'],
+  ['driver_salary', 'Driver salary']
+] as const)(
+  'sets up %s as a monthly payment with a reminder before pay day (T56)',
+  async (type, label) => {
+    const screen = renderWithProviders(<ObligationForm />);
+    fireEvent.press(await screen.findByRole('button', { name: label }));
+    expect(screen.getByLabelText('Obligation name').props.value).toBe(label);
+    fireEvent.changeText(screen.getByLabelText('Payment amount'), '1500');
+    fireEvent.press(screen.getByRole('button', { name: 'Save obligation' }));
+    await screen.findByText('Saved');
+    const item = (await financialPlanningService.listObligations({})).items.find(
+      (candidate) => candidate.type === type
+    );
+    expect(item).toMatchObject({
+      title: label,
+      scheduleKind: 'open_ended',
+      frequency: 'monthly',
+      installmentAmountMinor: 150000,
+      reminderTiming: 'due.before_2d'
+    });
+  }
+);
+
+it('updates an untouched salary label while preserving an explicitly typed name', async () => {
+  const screen = renderWithProviders(<ObligationForm />);
+  fireEvent.press(await screen.findByRole('button', { name: 'Domestic worker salary' }));
+  fireEvent.press(screen.getByRole('button', { name: 'Driver salary' }));
+  expect(screen.getByLabelText('Obligation name').props.value).toBe('Driver salary');
+  fireEvent.changeText(screen.getByLabelText('Obligation name'), 'My driver');
+  fireEvent.press(screen.getByRole('button', { name: 'Domestic worker salary' }));
+  expect(screen.getByLabelText('Obligation name').props.value).toBe('My driver');
+});
+
+it('adds a payable obligation automatically on its due day once an account is chosen (T12)', async () => {
+  const { coreFinanceService } = jest.requireMock<
+    typeof import('@/services/mocks/core-finance-service')
+  >('@/services/mocks/core-finance-service');
+  const account = (await coreFinanceService.listAccounts()).find(
+    (candidate) => candidate.currencyCode === 'SAR' && candidate.status === 'active'
+  );
+  expect(account).toBeTruthy();
+  const screen = renderWithProviders(<ObligationForm />);
+  fireEvent.changeText(await screen.findByLabelText('Obligation name'), 'Rent auto');
+  fireEvent.changeText(screen.getByLabelText('Amount'), '2000');
+  fireEvent.press(screen.getByRole('button', { name: 'Optional details' }));
+  const toggle = await screen.findByRole('switch', {
+    name: /^Add it automatically on its due day/
+  });
+  expect(toggle.props.accessibilityLabel).toContain('Choose the account you pay from');
+  fireEvent.press(toggle);
+  fireEvent.press((await screen.findAllByText(account!.name)).at(-1)!);
+  await waitFor(() =>
+    expect(
+      screen.getByRole('switch', { name: /^Add it automatically on its due day/ }).props
+        .accessibilityState
+    ).toMatchObject({ checked: true })
+  );
+  fireEvent.press(screen.getByRole('button', { name: 'Save obligation' }));
+  await screen.findByText('Saved');
+  const item = (await financialPlanningService.listObligations({})).items.find(
+    (candidate) => candidate.title === 'Rent auto'
+  );
+  expect(item).toMatchObject({ autoPost: true, fundingAccountId: account!.id });
+});

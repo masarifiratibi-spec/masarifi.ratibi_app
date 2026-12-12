@@ -11,7 +11,7 @@ import type {
 
 interface NativeSmsInbox extends Pick<
   MasarifiSmsInboxModule,
-  'readFinancialSmsPageV4'
+  'readFinancialSmsPageV4' | 'readHistoricalFinancialSmsPageV4'
 > {
   readRecentSms(since: number, limit: number): Promise<unknown>;
   readSmsPage?(since: number, afterId: string, limit: number): Promise<unknown>;
@@ -144,6 +144,44 @@ export function createAndroidSmsInboxService(
         )
       )
         throw new Error('sms_inbox_invalid_response');
+      return { ...page, messages };
+    },
+    async readHistoryPage({ since, limit, afterId, ownerId }) {
+      const scope = await captureTrackingNativeLease(ownerId);
+      validateBounds(since, limit);
+      const initial = { receivedAt: since, id: afterId || '0' };
+      if (!boundary(initial) || !ownerId)
+        throw new Error('sms_inbox_invalid_request');
+      if (!scope.lease || !native?.readHistoricalFinancialSmsPageV4)
+        throw new Error('tracking_native_upgrade_required');
+      await scope.assertCurrent();
+      const value = await native.readHistoricalFinancialSmsPageV4(
+        JSON.stringify({ ...scope.lease, since, afterId: initial.id, limit })
+      );
+      await scope.assertCurrent();
+      if (!value || typeof value !== 'object')
+        throw new Error('sms_inbox_invalid_response');
+      const page = value as SmsInboxPage;
+      if (
+        page.version !== 2 ||
+        !Array.isArray(page.messages) ||
+        page.messages.length > limit ||
+        !boundary(page.lastScanned) ||
+        typeof page.hasMore !== 'boolean' ||
+        !Number.isSafeInteger(page.scanned) ||
+        page.scanned < page.messages.length ||
+        page.scanned > 1000 ||
+        (page.hasMore && compare(page.lastScanned, initial) <= 0)
+      )
+        throw new Error('sms_inbox_invalid_response');
+      // The native window may move an early cursor forward; never backward.
+      const messages = validMessages(page.messages).filter(
+        (message) =>
+          compare(
+            { receivedAt: message.receivedAt, id: message.id },
+            page.lastScanned
+          ) <= 0
+      );
       return { ...page, messages };
     },
     async isNetworkAvailable() {

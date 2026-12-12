@@ -9,16 +9,21 @@ import {
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { translate, currentLocale } from '@/localization/i18n';
 import { formatMinorAmount } from '@/utils/format-financial-value';
+import { usePreferenceStore } from '@/state/preferences';
+import { useSensitiveVisibility } from '@/state/SensitiveVisibilityProvider';
 import { hasReadableSnapshot } from '@/services/read-snapshot';
 import {
   useIosPendingReviewItems,
   useDuplicateCandidates
 } from './useAutomaticTracking';
-import { trackingReasonSummary } from './tracking-display';
+import { firstDuplicateByEvent, trackingReasonSummary } from './tracking-display';
 
 export function IosShortcutReviewQueue() {
+  const { revealed } = useSensitiveVisibility();
+  const hideBalances = usePreferenceStore((state) => state.hideBalances);
   const reviews = useIosPendingReviewItems();
   const duplicates = useDuplicateCandidates();
+  const byEvent = React.useMemo(() => firstDuplicateByEvent(duplicates.data), [duplicates.data]);
   const pending = (reviews.data?.items ?? []).filter(
     (item) => item.status === 'pending'
   );
@@ -45,9 +50,7 @@ export function IosShortcutReviewQueue() {
       ) : null}
       {hasReadableSnapshot(reviews)
         ? pending.map((item) => {
-            const duplicate = duplicates.data?.find(
-              (row) => row.detectedEventId === item.detectedEventId
-            );
+            const duplicate = byEvent.get(item.detectedEventId);
             const amount = item.proposedValues.amountMinor;
             const currency =
               item.proposedValues.currency ?? item.proposedValues.currencyCode;
@@ -60,7 +63,9 @@ export function IosShortcutReviewQueue() {
                   label={trackingReasonSummary(item.reasonCodes)}
                   value={
                     typeof amount === 'number' && typeof currency === 'string'
-                      ? formatMinorAmount(amount, currency, currentLocale())
+                      ? hideBalances && !revealed
+                        ? translate('planning.state.hidden')
+                        : formatMinorAmount(amount, currency, currentLocale())
                       : undefined
                   }
                   disabled={

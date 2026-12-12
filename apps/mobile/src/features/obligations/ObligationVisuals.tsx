@@ -227,6 +227,9 @@ export function obligationVisual(
   if (type === 'buy_now_pay_later')
     return { icon: 'shopping', paletteIndex: 1 };
   if (type === 'utility') return { icon: 'bill', paletteIndex: 1 };
+  if (type === 'domestic_worker_salary')
+    return { icon: 'profile', paletteIndex: 0 };
+  if (type === 'driver_salary') return { icon: 'car', paletteIndex: 0 };
   return { icon: 'obligation', paletteIndex: 4 };
 }
 

@@ -14,6 +14,13 @@ export interface SmsInboxService {
     afterId?: string;
     ownerId: string;
   }): Promise<SmsInboxPage>;
+  /** Bank SMS received before the live consent boundary (explicit user request only). */
+  readHistoryPage?(input: {
+    since: number;
+    limit: number;
+    afterId?: string;
+    ownerId: string;
+  }): Promise<SmsInboxPage>;
   readRecent(input: {
     since: number;
     limit: number;

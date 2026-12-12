@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import { isTestingAndroidTrackingClient } from './tracking-client';
 import { AppRegistry, Platform } from 'react-native';
 import { registerTrackingNotificationTask } from './platform/tracking-notification-task';
 import type { TokenCache } from '@clerk/expo';
@@ -230,6 +231,7 @@ export async function scheduleTrackingFollowUp(ownerId: string): Promise<void> {
     Platform.OS !== 'android' ||
     runtime.mode !== 'live' ||
     (runtime.apiUrl !== 'https://api.staging.masarifiratibi.com' &&
+      !isTestingAndroidTrackingClient(Constants.expoConfig?.android?.package, runtime.apiUrl) &&
       !(
         process.env.EXPO_PUBLIC_RELEASE_CHANNEL === 'production' &&
         runtime.apiUrl
@@ -297,7 +299,9 @@ export async function configureTrackingBackground(
     if (Platform.OS === 'android' && supportsTrackingOwnerPartitions()) {
       try {
         await configureOwnerPartition(ownerId, rules, mode, current);
-        if (current())
+        // A pause still commits the disabled native configuration. Do not
+        // re-register a remote task while idle or disturb existing receipts.
+        if (mode !== 'paused' && current())
           await registerTrackingNotificationTask(
             'masarifi-tracking-confirmation-v2'
           );
@@ -403,7 +407,7 @@ export async function configureTrackingBackground(
       resolveClientRuntime().mode === 'live' &&
       resolveClientRuntime().apiUrl ===
         'https://api.staging.masarifiratibi.com';
-    if (!localOnlyDev)
+    if (mode !== 'paused' && !localOnlyDev)
       await registerTrackingNotificationTask(
         'masarifi-tracking-confirmation-v2'
       );

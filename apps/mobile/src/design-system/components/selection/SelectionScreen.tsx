@@ -203,7 +203,7 @@ export function SelectionScreen<T = string>({
                 accessibilityLabel={translate('common.clearSearch')}
                 accessibilityRole="button"
                 onPress={() => setQuery('')}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                 style={styles.clearButton}
               >
                 <DesignIcon
@@ -291,7 +291,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginHorizontal: spacing.lg,
     marginBottom: spacing.md,
-    height: 48,
+    minHeight: 48,
     paddingHorizontal: spacing.md,
     shadowColor: colorTokens.raw['103F37'],
     shadowOffset: { width: 0, height: 2 },
@@ -302,7 +302,7 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: 15,
-    height: 44,
+    minHeight: 44,
     paddingVertical: 0
   },
   clearButton: {

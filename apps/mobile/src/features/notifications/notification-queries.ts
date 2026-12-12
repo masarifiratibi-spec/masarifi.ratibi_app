@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-query';
 
 import type { NotificationListQuery } from '@/domain/notifications';
+import { isAuthoritativeReadDenial } from '@/services/read-snapshot';
 import { notificationService } from '@/services/engagement-service';
 import { useAppShellStore } from '@/state/app-shell';
 
@@ -52,13 +53,24 @@ export function useNotification(id: string) {
   });
 }
 
-export function useUnreadNotificationCount() {
+export function useUnreadNotificationCount(
+  list?: ReturnType<typeof useNotifications>
+) {
   const ownerId = useAppShellStore((state) => state.session?.userId ?? null);
-  return useQuery({
+  const denied = list?.isError && isAuthoritativeReadDenial(list.error);
+  // Every live page carries the owner's global count, even under a category filter.
+  const count = list?.data?.pages.at(-1)?.unreadCount;
+  const fallback = useQuery({
+    enabled: !denied && !list?.isPending && count === undefined,
     queryKey: [...notificationKeys.unread(), ownerId],
     queryFn: async () =>
       (await notificationService.list({ unreadOnly: true, pageSize: 1 })).total
   });
+  if (denied || list?.isPending)
+    return { data: undefined, isError: Boolean(denied), error: list.error };
+  if (count !== undefined)
+    return { data: count, isError: false, error: null };
+  return fallback;
 }
 
 export function useMarkNotificationRead() {
@@ -125,12 +137,13 @@ export async function invalidateNotificationScopes(
   client: QueryClient,
   scopes: readonly string[]
 ): Promise<void> {
+  // A mutation can return both an operation scope and the resource it changed.
+  const keys = new Map<string, readonly unknown[]>();
+  for (const scope of scopes) {
+    const key = notificationScopeToKey(scope);
+    if (key) keys.set(JSON.stringify(key), key);
+  }
   await Promise.all(
-    scopes.map((scope) => {
-      const key = notificationScopeToKey(scope);
-      return key
-        ? client.invalidateQueries({ queryKey: key })
-        : Promise.resolve();
-    })
+    Array.from(keys.values(), (queryKey) => client.invalidateQueries({ queryKey }))
   );
 }

@@ -5,20 +5,44 @@ import { router } from 'expo-router';
 import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
 import { hasReadableSnapshot } from '@/services/read-snapshot';
 import { StyledText } from '@/components/StyledText';
+import { ActionButton } from '@/design-system/components/ActionButton';
 import { StateView } from '@/design-system/components/feedback/StateView';
 import {
   GroupedList,
   NavigationRow
 } from '@/design-system/components/navigation/GroupedList';
-import { currentLocale, translate } from '@/localization/i18n';
-import { formatMinorAmount } from '@/utils/format-financial-value';
-import { trackingReasonSummary } from './tracking-display';
+import { isSourceCurrencyReviewReason } from '@/domain/automatic-tracking';
+import { translate, translateDynamic } from '@/localization/i18n';
+import { useSensitiveVisibility } from '@/state/SensitiveVisibilityProvider';
+import { usePreferenceStore } from '@/state/preferences';
+import {
+  firstDuplicateByEvent,
+  sourceCurrencyReviewContext,
+  trackingReasonShort,
+  trackingReasonSummary,
+  trackingReviewAmount
+} from './tracking-display';
 import { useDuplicateCandidates, useReviewItems } from './useAutomaticTracking';
 import { TrackingDemoNotice } from './components/TrackingDemoNotice';
 
+import { TrackingPage } from './TrackingPage';
+
 export function ReviewQueue() {
+  return (
+    <TrackingPage title={translate('tracking.review.title')}>
+      <ReviewQueueContent />
+    </TrackingPage>
+  );
+}
+
+function ReviewQueueContent() {
   const query = useReviewItems();
+  const { revealed } = useSensitiveVisibility();
+  const hideBalances = usePreferenceStore((state) => state.hideBalances);
+  const timeZone = usePreferenceStore((state) => state.timeZone);
   const duplicates = useDuplicateCandidates();
+  const candidates = hasReadableSnapshot(duplicates) ? duplicates.data : undefined;
+  const byEvent = React.useMemo(() => firstDuplicateByEvent(candidates), [candidates]);
   const pending =
     (query.isLoading || query.isPending) && !hasReadableSnapshot(query);
   if (!pending && !hasReadableSnapshot(query))
@@ -31,18 +55,36 @@ export function ReviewQueue() {
       />
     );
   const items = query.data?.items ?? [];
+  // Restored data and interrupted downloads can both contain partial results.
+  const more = Boolean(query.data?.nextCursor);
   return (
     <FlatList
       data={items}
+      refreshing={Boolean(query.isRefetching || duplicates.isRefetching)}
+      onRefresh={() => {
+        void query.refetch();
+        void duplicates.refetch();
+      }}
       keyExtractor={(item) => item.id}
       ListHeaderComponent={
         <>
-          <StyledText variant="title">
-            {translate('tracking.review.title')}
-          </StyledText>
           <TrackingDemoNotice />
           <FinancialRefreshStatus query={query} />
           <FinancialRefreshStatus query={duplicates} />
+          {items.length ? (
+            <StyledText testID="review-queue-summary">
+              {more
+                ? translateDynamic('tracking.review.queueMore', { count: items.length })
+                : translateDynamic('tracking.review.queueCount', { count: items.length })}
+            </StyledText>
+          ) : null}
+          {more ? (
+            <ActionButton
+              label={translate('coreFinance.action.retry')}
+              disabled={query.isFetching}
+              onPress={() => void query.refetch()}
+            />
+          ) : null}
         </>
       }
       ListEmptyComponent={
@@ -53,31 +95,23 @@ export function ReviewQueue() {
         )
       }
       renderItem={({ item }) => {
-        const reason = trackingReasonSummary(item.reasonCodes);
+        const reason = trackingReasonShort(item.reasonCodes) ?? trackingReasonSummary(item.reasonCodes);
         const proposed = item.proposedValues;
-        const duplicate = (
-          hasReadableSnapshot(duplicates) ? duplicates.data : undefined
-        )?.find(
-          (candidate) => candidate.detectedEventId === item.detectedEventId
-        );
-        const merchant =
-          typeof proposed.merchant === 'string' && proposed.merchant
+        const duplicate = byEvent.get(item.detectedEventId);
+        const sourceCurrencyReview = item.reasonCodes.some(isSourceCurrencyReviewReason);
+        const context = sourceCurrencyReview
+          ? sourceCurrencyReviewContext(proposed, timeZone)
+          : typeof proposed.merchant === 'string' && proposed.merchant
             ? proposed.merchant
             : undefined;
-        const amount =
-          typeof proposed.amountMinor === 'number' &&
-          typeof (proposed.currencyCode ?? proposed.currency) === 'string'
-            ? formatMinorAmount(
-                proposed.amountMinor,
-                String(proposed.currencyCode ?? proposed.currency),
-                currentLocale()
-              )
-            : translate('tracking.review.notDetected');
+        const amount = hideBalances && !revealed
+          ? translate('planning.state.hidden')
+          : trackingReviewAmount(proposed, sourceCurrencyReview);
         return (
           <GroupedList label={translate('tracking.review.title')}>
             <NavigationRow
               label={reason}
-              description={merchant}
+              description={context}
               value={amount}
               onPress={() =>
                 router.push(

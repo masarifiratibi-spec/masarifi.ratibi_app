@@ -2156,3 +2156,91 @@ it('resync waits for the stale pass then installs current source configuration',
   await Promise.all([first, second]);
   expect(background).toHaveBeenCalledTimes(2);
 });
+
+describe('old SMS import (T85)', () => {
+  const historyStore = (initial: Record<string, unknown> | null) => {
+    let state = initial;
+    return {
+      load: jest.fn(async () => state),
+      save: jest.fn(async (next: Record<string, unknown>) => {
+        state = next;
+      }),
+      current: () => state
+    };
+  };
+  const running = {
+    version: 1,
+    ownerId: 'owner-1',
+    status: 'running',
+    months: 3,
+    from: 10,
+    cursor: 10,
+    cursorId: '0',
+    until: null,
+    found: 0,
+    startedAt: 1,
+    completedAt: null
+  };
+
+  it('reads pre-consent SMS as history events without moving the live cursor', async () => {
+    const history = historyStore(running);
+    const context = setup({ history });
+    context.setOnline(false);
+    context.dependencies.sources.load.mockResolvedValue({
+      smsEnabled: true,
+      notificationEnabled: false,
+      smsActivatedAt: 5000,
+      smsActivationId: '50'
+    });
+    context.inbox.readRecent.mockResolvedValue([]);
+    const readHistoryPage = jest.fn().mockResolvedValue({
+      version: 2,
+      messages: [{ id: '7', sender: 'BANK', body: 'Paid 12 SAR', receivedAt: 100 }],
+      lastScanned: { receivedAt: 200, id: '9' },
+      hasMore: false,
+      scanned: 3
+    });
+    Object.assign(context.inbox, { readHistoryPage });
+
+    await context.coordinator.sync();
+
+    expect(readHistoryPage).toHaveBeenCalledWith(
+      expect.objectContaining({ since: 10, afterId: '0', ownerId: 'owner-1' })
+    );
+    expect(context.prepare).toHaveBeenCalledWith(
+      [expect.objectContaining({ id: '7' })],
+      expect.objectContaining({ activatedAt: 10, captureMode: 'sms_history_v1' })
+    );
+    expect(history.current()).toMatchObject({
+      status: 'done',
+      found: 1,
+      cursor: 200,
+      cursorId: '9',
+      until: 5000
+    });
+    const queue = await context.queue.load('owner-1');
+    expect(queue.pending).toHaveLength(1);
+    expect(queue.cursor).not.toBe(200);
+  });
+
+  it('marks the run failed when this app build cannot read old SMS', async () => {
+    const history = historyStore(running);
+    const context = setup({ history });
+    context.setOnline(false);
+    context.inbox.readRecent.mockResolvedValue([]);
+
+    expect((await context.coordinator.sync()).status).toBe('error');
+    expect(history.current()).toMatchObject({ status: 'failed' });
+  });
+
+  it('leaves live tracking alone when no old-SMS import was requested', async () => {
+    const history = historyStore(null);
+    const context = setup({ history });
+    context.setOnline(false);
+    const readHistoryPage = jest.fn();
+    Object.assign(context.inbox, { readHistoryPage });
+    await context.coordinator.sync();
+    expect(readHistoryPage).not.toHaveBeenCalled();
+    expect(history.save).not.toHaveBeenCalled();
+  });
+});

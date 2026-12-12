@@ -307,6 +307,7 @@ export function BudgetCategoryAlerts({
           testID="budget-category-alert-summary"
           accessibilityRole="button"
           accessibilityLabel={`${summaryLabel}، ${t('show')}`}
+          accessibilityState={{ expanded: false }}
           onPress={() => setOpen(true)}
           style={({ pressed }) => [
             styles.summaryRow,
@@ -553,6 +554,14 @@ export function BudgetCategoryAlerts({
                     }
                   })
                 }
+              />
+            ) : null}
+            {collapsed ? (
+              <ActionButton
+                variant="secondary"
+                label={t('collapse')}
+                disabled={change.isPending}
+                onPress={() => setOpen(false)}
               />
             ) : null}
             <ActionButton

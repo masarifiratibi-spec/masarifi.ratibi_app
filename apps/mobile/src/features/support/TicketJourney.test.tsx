@@ -1,4 +1,5 @@
 import React from 'react';
+import { router } from 'expo-router';
 import { FlatList } from 'react-native';
 import {
   act,
@@ -18,6 +19,10 @@ import type { SupportTicket } from '@/domain/support';
 import * as queries from './support-queries';
 import { TicketListScreen } from './TicketListScreen';
 import { TicketDetailScreen } from './TicketDetailScreen';
+
+jest.mock('expo-router', () => ({
+  router: { canGoBack: jest.fn(), back: jest.fn(), replace: jest.fn() }
+}));
 
 jest.mock('./support-queries', () => ({
   useSupportTickets: jest.fn(),
@@ -108,6 +113,41 @@ test('a failed detail refresh does not pretend that an unsent reply failed', () 
   expect(screen.queryByText(t('support.ticket.replyFailed'))).toBeNull();
   expect(
     screen.getByText(t('coreFinance.state.refreshFailedSnapshot'))
+  ).toBeTruthy();
+});
+
+test.each(['ar', 'en'] as const)(
+  'an unavailable ticket can be retried and exited in %s',
+  (locale) => {
+    changeLocale(locale);
+    const refetch = jest.fn();
+    mockQueries.useSupportTicket.mockReturnValue({
+      isLoading: false,
+      isError: true,
+      refetch
+    });
+    jest.mocked(router.canGoBack).mockReturnValue(locale === 'ar');
+    renderWithProviders(<TicketDetailScreen ticketId="missing" />);
+    fireEvent.press(screen.getByText(t('support.ticket.refresh')));
+    expect(refetch).toHaveBeenCalledWith({ cancelRefetch: false });
+    fireEvent.press(
+      screen.getByRole('button', { name: t('appShell.navigation.back') })
+    );
+    if (locale === 'ar') expect(router.back).toHaveBeenCalledTimes(1);
+    else expect(router.replace).toHaveBeenCalledWith('/support');
+  }
+);
+
+test('a pending ticket retry keeps navigation but hides the retry action', () => {
+  mockQueries.useSupportTicket.mockReturnValue({
+    isLoading: false,
+    isFetching: true
+  });
+  renderWithProviders(<TicketDetailScreen ticketId="missing" />);
+  expect(screen.getByText(t('support.ticket.loading'))).toBeTruthy();
+  expect(screen.queryByText(t('support.ticket.refresh'))).toBeNull();
+  expect(
+    screen.getByRole('button', { name: t('appShell.navigation.back') })
   ).toBeTruthy();
 });
 

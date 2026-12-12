@@ -6,6 +6,7 @@ const jobs = new Set([
   'planning.payment-match.propose',
   'planning.overdue.mark',
   'planning.reminders.emit',
+  'planning.auto-payments.post',
 ]);
 
 export function recordPlanningJob(job: string, outcome: string): void {

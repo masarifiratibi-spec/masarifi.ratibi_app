@@ -10,6 +10,7 @@ import {
   View
 } from 'react-native';
 
+import { AppBar } from '@/design-system/components/navigation/AppNavigation';
 import { StateView } from '@/design-system/components/feedback/StateView';
 import { DesignIcon } from '@/design-system/icons';
 import { accountScreenColors } from '@/design-system/tokens';
@@ -117,20 +118,36 @@ export function AccountListScreen() {
     search
   );
 
+  const header = (
+    <View testID="accounts-screen-masthead">
+      <AppBar
+        title={translate('appShell.shell.accounts', locale)}
+        variant="page"
+        direction={direction}
+        onBack={() =>
+          router.canGoBack() ? router.back() : router.replace('/(tabs)/more')
+        }
+      />
+    </View>
+  );
+
   if (
     (accounts.isError && !hasReadableSnapshot(accounts)) ||
     (balances.isError && !hasReadableSnapshot(balances))
   ) {
     return (
-      <StateView
-        state="error"
-        title={translate('coreFinance.state.error', locale)}
-        actionLabel={translate('coreFinance.action.retry', locale)}
-        onAction={() => {
-          void accounts.refetch();
-          void balances.refetch();
-        }}
-      />
+      <>
+        {header}
+        <StateView
+          state="error"
+          title={translate('coreFinance.state.error', locale)}
+          actionLabel={translate('coreFinance.action.retry', locale)}
+          onAction={() => {
+            void accounts.refetch();
+            void balances.refetch();
+          }}
+        />
+      </>
     );
   }
 
@@ -139,6 +156,7 @@ export function AccountListScreen() {
       onLayout={onPerformanceLayout}
       style={[styles.root, { backgroundColor: palette.page }]}
     >
+      {header}
       <SectionList
         sections={sections}
         keyExtractor={(item) => item.account.id}
@@ -160,18 +178,6 @@ export function AccountListScreen() {
                 isError: accounts.isError || balances.isError
               }}
             />
-            <View testID="accounts-screen-masthead" style={styles.header}>
-              <Text
-                accessibilityRole="header"
-                style={[
-                  styles.title,
-                  textDirection,
-                  { color: palette.ink, fontFamily: semibold }
-                ]}
-              >
-                {translate('appShell.shell.accounts', locale)}
-              </Text>
-            </View>
             <View
               testID="accounts-total-card"
               style={[
@@ -456,8 +462,6 @@ export function AccountListScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, direction: 'ltr' },
   content: { paddingHorizontal: 19, paddingBottom: 24 },
-  header: { minHeight: 54, justifyContent: 'center' },
-  title: { fontSize: 25, width: '100%' },
   summary: {
     direction: 'ltr',
     minHeight: 118,

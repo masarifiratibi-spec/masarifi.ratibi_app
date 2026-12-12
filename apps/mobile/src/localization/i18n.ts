@@ -53,15 +53,21 @@ export function translate(key: MessageKey, locale?: Locale): string {
     const catalog = CATALOGS[locale];
     return catalog[key] ?? key;
   }
+  const label = CATALOGS[currentLocale()][key];
+  // Static UI labels need no interpolation, nesting or namespace resolution.
+  if (typeof label === 'string' && !label.includes('{{') &&
+      !label.includes('$t(') && !key.includes(':')) return label;
   return i18next.t(key) ?? key;
 }
 
 export function translateDynamic(
   key: string,
-  values: Record<string, string | number | boolean> = {},
+  values?: Record<string, string | number | boolean>,
   locale: Locale = currentLocale()
 ): string {
   const template = (CATALOGS[locale] as Record<string, string>)[key] ?? key;
+  if (typeof template !== 'string') return key;
+  if (!values) return template;
   return Object.entries(values).reduce(
     (message, [name, value]) => message.replaceAll(`{{${name}}}`, String(value)),
     template
@@ -71,7 +77,7 @@ export function translateDynamic(
 export function translateDynamicOr(
   key: string,
   fallbackKey: string,
-  values: Record<string, string | number | boolean> = {},
+  values?: Record<string, string | number | boolean>,
   locale: Locale = currentLocale()
 ): string {
   const translated = translateDynamic(key, values, locale);
