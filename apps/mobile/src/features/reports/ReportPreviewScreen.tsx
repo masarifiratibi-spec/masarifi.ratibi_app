@@ -46,7 +46,7 @@ export function ReportPreviewScreen() {
     accounts.data?.find((account) => account.id === selectedAccountId)
       ?.currencyCode ?? baseCurrencyCode;
   const locale = usePreferenceStore((state) => state.locale);
-  const { selectedKind } = useReportsViewState();
+  const selectedKind = useReportsViewState((state) => state.selectedKind);
   const schedule = useReportSchedule();
   const hideBalances = usePreferenceStore((state) => state.hideBalances);
   const downloadFlight = useRef(false);

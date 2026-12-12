@@ -90,7 +90,13 @@ export function ReportsScreen({ onBack }: { onBack?: () => void } = {}) {
   const selectedAccountId = useCoreFinanceViewState(
     (state) => state.selectedAccountId
   );
-  const { scrollOffset, setPeriod, setScrollOffset } = useReportsViewState();
+  const setPeriod = useReportsViewState((state) => state.setPeriod);
+  const setScrollOffset = useReportsViewState((state) => state.setScrollOffset);
+  // Restore on mount. While browsing, native scrolling owns the offset.
+  const [initialOffset] = useState(() => ({
+    x: 0,
+    y: useReportsViewState.getState().scrollOffset
+  }));
   const { fontScale, width } = useWindowDimensions();
   const stackMetrics = width < 350 || fontScale >= 1.6;
   const [accountSheetOpen, setAccountSheetOpen] = useState(false);
@@ -160,7 +166,7 @@ export function ReportsScreen({ onBack }: { onBack?: () => void } = {}) {
     >
       <ScrollView
         style={{ flex: 1, backgroundColor: theme.colors.surfaces.page }}
-        contentOffset={{ x: 0, y: scrollOffset }}
+        contentOffset={initialOffset}
         contentContainerStyle={styles.page}
         onMomentumScrollEnd={(event) =>
           setScrollOffset(event.nativeEvent.contentOffset.y)

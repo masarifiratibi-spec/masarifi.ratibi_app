@@ -49,8 +49,9 @@ export function ReportDrillDownScreen() {
   const accounts = useAccounts(false);
   const currencyCode = accounts.data?.find((account) => account.id === selectedAccountId)?.currencyCode ?? baseCurrencyCode;
   const hideBalances = usePreferenceStore((state) => state.hideBalances);
-  const { selectedKind, returnContext, setReturnContext } =
-    useReportsViewState();
+  const selectedKind = useReportsViewState((state) => state.selectedKind);
+  const returnContext = useReportsViewState((state) => state.returnContext);
+  const setReturnContext = useReportsViewState((state) => state.setReturnContext);
   const editFilters = useCoreFinanceViewState((state) => state.editFilters);
   const applyFilters = useCoreFinanceViewState((state) => state.applyFilters);
   const input = useReportInput(selectedKind, anchorDate, currencyCode, selectedAccountId ? [selectedAccountId] : []);

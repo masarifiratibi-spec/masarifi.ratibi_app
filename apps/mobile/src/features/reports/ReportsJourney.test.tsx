@@ -631,10 +631,12 @@ test('2026-08-10 native regression preserves report scroll context after drill-d
   const first = renderWithProviders(<ReportsScreen />);
   await first.findByText('Explain this report');
 
+  const initialOffset = first.UNSAFE_getByType(ScrollView).props.contentOffset;
   fireEvent(first.UNSAFE_getByType(ScrollView), 'momentumScrollEnd', {
     nativeEvent: { contentOffset: { x: 0, y: 640 } }
   });
   expect(useReportsViewState.getState().scrollOffset).toBe(640);
+  expect(first.UNSAFE_getByType(ScrollView).props.contentOffset).toBe(initialOffset);
   first.unmount();
 
   const returned = renderWithProviders(<ReportsScreen />);
