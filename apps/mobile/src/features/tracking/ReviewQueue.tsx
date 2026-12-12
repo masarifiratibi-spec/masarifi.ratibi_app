@@ -13,6 +13,7 @@ import {
 } from '@/design-system/components/navigation/GroupedList';
 import { isSourceCurrencyReviewReason } from '@/domain/automatic-tracking';
 import { translate, translateDynamic } from '@/localization/i18n';
+import { useSensitiveVisibility } from '@/state/SensitiveVisibilityProvider';
 import { usePreferenceStore } from '@/state/preferences';
 import {
   firstDuplicateByEvent,
@@ -26,6 +27,8 @@ import { TrackingDemoNotice } from './components/TrackingDemoNotice';
 
 export function ReviewQueue() {
   const query = useReviewItems();
+  const { revealed } = useSensitiveVisibility();
+  const hideBalances = usePreferenceStore((state) => state.hideBalances);
   const timeZone = usePreferenceStore((state) => state.timeZone);
   const duplicates = useDuplicateCandidates();
   const candidates = hasReadableSnapshot(duplicates) ? duplicates.data : undefined;
@@ -94,7 +97,9 @@ export function ReviewQueue() {
           : typeof proposed.merchant === 'string' && proposed.merchant
             ? proposed.merchant
             : undefined;
-        const amount = trackingReviewAmount(proposed, sourceCurrencyReview);
+        const amount = hideBalances && !revealed
+          ? translate('planning.state.hidden')
+          : trackingReviewAmount(proposed, sourceCurrencyReview);
         return (
           <GroupedList label={translate('tracking.review.title')}>
             <NavigationRow

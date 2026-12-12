@@ -18,6 +18,7 @@ import { renderWithQueryData } from '@/test-utils/render';
 import { DuplicateComparison } from './DuplicateComparison';
 import { ReviewDetail } from './ReviewDetail';
 import { firstDuplicateByEvent } from './tracking-display';
+import { IosShortcutReviewQueue } from './IosShortcutReviewQueue';
 import { ReviewQueue } from './ReviewQueue';
 import { QueryClient } from '@tanstack/react-query';
 import { invalidateTrackingScopes } from './useAutomaticTracking';
@@ -297,6 +298,29 @@ describe('ReviewJourney', () => {
     expect(firstDuplicateByEvent([first, next]).get('event')).toBe(first);
     expect(firstDuplicateByEvent([first, next]).get('absent')).toBeUndefined();
     expect(firstDuplicateByEvent(undefined).size).toBe(0);
+  });
+
+  it.each([
+    ['Android', ReviewQueue, automaticTrackingKeys.review()],
+    ['iOS', IosShortcutReviewQueue, automaticTrackingKeys.review({ status: 'pending', pageScope: 'all' })]
+  ] as const)('masks amounts in %s queue labels and text', (_, Queue, key) => {
+    const previous = usePreferenceStore.getState().hideBalances;
+    usePreferenceStore.setState({ hideBalances: true });
+    try {
+      const view = renderWithQueryData(<Queue />, [
+        [automaticTrackingKeys.duplicates(), []],
+        [key, { items: [{
+          id: 'row', status: 'pending', detectedEventId: 'e', reasonCodes: ['duplicate'],
+          proposedValues: { amountMinor: 12500, currencyCode: 'SAR' }
+        }], total: 1, nextCursor: null }]
+      ]);
+      expect(view.getByText(translate('planning.state.hidden'))).toBeOnTheScreen();
+      expect(view.queryByText(/125/)).toBeNull();
+      expect(view.queryByLabelText(/125/)).toBeNull();
+      view.unmount();
+    } finally {
+      usePreferenceStore.setState({ hideBalances: previous });
+    }
   });
 
   it('opens review items and renders duplicate actions accessibly', () => {
