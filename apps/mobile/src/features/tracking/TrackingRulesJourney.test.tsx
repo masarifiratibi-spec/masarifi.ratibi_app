@@ -12,12 +12,21 @@ describe('TrackingRulesJourney', () => {
     renderWithQueryData(<SenderRuleList />, [
       [
         automaticTrackingKeys.senders({ search: '' }),
-        [makeSenderRule('masarifi-bank', { displayLabel: 'Masarifi Bank' })]
+        [makeSenderRule('masarifi-bank', { displayLabel: 'Masarifi Bank', normalizedSender: 'msa123' })]
       ]
     ]);
 
     expect(screen.getByText('Masarifi Bank')).toBeOnTheScreen();
-    fireEvent.changeText(screen.getByLabelText(translate('tracking.senders.search')), '');
+    const input = screen.getByLabelText(translate('tracking.senders.search'));
+    fireEvent.changeText(input, '  FI ba ');
+    expect(screen.getByText('Masarifi Bank')).toBeOnTheScreen();
+    fireEvent.changeText(input, 'MSA123');
+    expect(screen.getByText('Masarifi Bank')).toBeOnTheScreen();
+    fireEvent.changeText(input, 'other');
+    expect(screen.queryByText('Masarifi Bank')).toBeNull();
+    expect(screen.getByText(translate('tracking.senders.noMatches'))).toBeOnTheScreen();
+    expect(screen.getByLabelText(translate('tracking.senders.search'))).toBe(input);
+    fireEvent.changeText(input, '');
     expect(
       screen.getByLabelText(
         [

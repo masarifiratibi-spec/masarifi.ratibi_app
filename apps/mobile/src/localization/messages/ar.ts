@@ -1728,6 +1728,7 @@ const ar: MessageCatalog = {
     'الكلمات ترشّح المعاملات، ولا تغيّر صلاحية النظام.',
   'tracking.senders.title': 'قواعد المرسلين',
   'tracking.senders.search': 'بحث في المرسلين',
+  'tracking.senders.noMatches': 'لا يوجد مرسل يطابق بحثك',
   'tracking.senders.empty': 'لا يوجد مرسلون',
   'tracking.senders.enabled': 'مفعل',
   'tracking.senders.disabled': 'متوقف',

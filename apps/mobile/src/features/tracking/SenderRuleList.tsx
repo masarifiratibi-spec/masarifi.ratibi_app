@@ -11,6 +11,7 @@ import {
   GroupedList,
   NavigationRow
 } from '@/design-system/components/navigation/GroupedList';
+import { normalizeSender } from '@/domain/automatic-tracking';
 import { translate } from '@/localization/i18n';
 import { automaticTrackingService } from '@/services/automatic-tracking-service';
 import {
@@ -22,10 +23,17 @@ import { TrackingDemoNotice } from './components/TrackingDemoNotice';
 export function SenderRuleList() {
   const client = useQueryClient();
   const [search, setSearch] = useState('');
-  const query = useSenderRules(search);
+  const query = useSenderRules();
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
-  const items = hasReadableSnapshot(query) ? (query.data ?? []) : [];
+  const senders = hasReadableSnapshot(query) ? (query.data ?? []) : [];
+  const term = normalizeSender(search);
+  const items = term
+    ? senders.filter((sender) =>
+        normalizeSender(sender.normalizedSender).includes(term) ||
+        normalizeSender(sender.displayLabel).includes(term)
+      )
+    : senders;
   if (!hasReadableSnapshot(query))
     return (
       <StateView
@@ -60,7 +68,7 @@ export function SenderRuleList() {
         ListEmptyComponent={
           <StateView
             state="empty"
-            title={translate('tracking.senders.empty')}
+            title={translate(term ? 'tracking.senders.noMatches' : 'tracking.senders.empty')}
           />
         }
         renderItem={({ item }) => {
