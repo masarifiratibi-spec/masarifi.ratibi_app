@@ -183,6 +183,7 @@ export function CanAffordScreen() {
               </View>
             ) : null}
             <ActionButton
+              size="large"
               label={translate('planning.canAfford.check')}
               disabled={amountMinor === null}
               onPress={check}

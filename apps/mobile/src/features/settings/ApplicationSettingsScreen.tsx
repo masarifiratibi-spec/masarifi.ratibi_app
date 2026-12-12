@@ -624,7 +624,7 @@ export function ApplicationSettingsScreen() {
 
 const styles = StyleSheet.create({
   stack: {
-    gap: spacing.md,
+    gap: spacing.xl,
     padding: spacing.lg,
     paddingBottom: spacing.xxl
   },
@@ -633,7 +633,7 @@ const styles = StyleSheet.create({
   },
   sectionHeading: {
     color: colorTokens.raw['707870'],
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '600',
     paddingHorizontal: 4
   },

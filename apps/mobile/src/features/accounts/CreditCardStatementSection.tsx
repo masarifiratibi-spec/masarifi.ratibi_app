@@ -220,6 +220,7 @@ export function CreditCardStatementSection({
         <StatementFeedback accountId={accountId} query={query} />
         {data?.reason === 'missing_terms' && onEdit ? (
           <ActionButton
+            size="large"
             label={translate('coreFinance.accounts.statement.editTerms')}
             onPress={onEdit}
           />

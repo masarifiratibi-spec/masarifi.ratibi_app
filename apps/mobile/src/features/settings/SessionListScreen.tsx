@@ -69,6 +69,7 @@ function SessionListContent() {
           </StyledText>
           {!session.isCurrentDevice && session.status === 'active' ? (
             <ActionButton
+              size="large"
               label={translateDynamic('settings.sessions.revoke', {
                 device: session.deviceLabel
               })}

@@ -85,7 +85,7 @@ afterAll(() => {
 });
 
 test.each(['ar', 'en'] as const)(
-  'keeps the circular PDF action above clear scroll space during report failure in %s',
+  'keeps PDF export in the header without covering charts during report failure in %s',
   async (locale) => {
     changeLocale(locale);
     const summary = jest
@@ -97,29 +97,10 @@ test.each(['ar', 'en'] as const)(
         name: locale === 'ar' ? 'إرسال تقرير PDF إلى بريدي' : 'Email report PDF'
       });
       const scroll = view.UNSAFE_getByType(ScrollView);
-      expect(
-        within(scroll).queryByRole('button', {
-          name:
-            locale === 'ar' ? 'إرسال تقرير PDF إلى بريدي' : 'Email report PDF'
-        })
-      ).toBeNull();
-      expect(button).toHaveStyle({ width: 56, height: 56, borderRadius: 28 });
-      expect(view.getByTestId('reports-pdf-overlay')).toHaveProp(
-        'pointerEvents',
-        'box-none'
-      );
-      expect(
-        StyleSheet.flatten(view.getByTestId('reports-pdf-overlay').props.style)
-      ).toMatchObject({
-        position: 'absolute',
-        right: 16,
-        direction: 'ltr',
-        alignItems: Platform.OS === 'ios' && locale === 'ar' ? 'flex-start' : 'flex-end'
-      });
-      expect(StyleSheet.flatten(scroll.props.style).marginBottom).toBeUndefined();
-      const bottomClearance = StyleSheet.flatten(scroll.props.contentContainerStyle).paddingBottom;
-      expect(bottomClearance).toBeGreaterThanOrEqual(72);
-      expect(bottomClearance).toBeLessThanOrEqual(88);
+      expect(within(scroll).getByTestId('reports-pdf-header')).toBeOnTheScreen();
+      expect(view.queryByTestId('reports-pdf-overlay')).toBeNull();
+      expect(button).toHaveStyle({ width: 48, height: 48 });
+      expect(StyleSheet.flatten(scroll.props.contentContainerStyle).paddingBottom).toBe(24);
       expect(view.queryByTestId('reports-pdf-dock')).toBeNull();
       expect(view.queryByText(translate('reports.pdf.download'))).toBeNull();
       expect(
@@ -136,7 +117,7 @@ test.each(['ar', 'en'] as const)(
   }
 );
 
-test('keeps duration controls above the PDF action at 327dp and 140% font', async () => {
+test('keeps the PDF action in the header at 327dp and 140% font', async () => {
   const size = { ...Dimensions.get('window'), width: 327, fontScale: 1.4 };
   const dimensions = jest.spyOn(Dimensions, 'get').mockReturnValue(size);
   const view = renderWithProviders(<ReportsScreen />);
@@ -144,7 +125,7 @@ test('keeps duration controls above the PDF action at 327dp and 140% font', asyn
     await view.findByTestId('reports-net-worth');
     const scroll = view.UNSAFE_getByType(ScrollView);
     expect(StyleSheet.flatten(scroll.props.style).marginBottom).toBeUndefined();
-    expect(StyleSheet.flatten(scroll.props.contentContainerStyle).paddingBottom).toBeGreaterThanOrEqual(72);
+    expect(within(scroll).getByTestId('reports-pdf-header')).toBeOnTheScreen();
     expect(view.getByTestId('reports-pdf-fab')).toBeOnTheScreen();
   } finally {
     view.unmount();

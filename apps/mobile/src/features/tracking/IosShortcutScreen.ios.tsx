@@ -450,6 +450,7 @@ function ShortcutSetup() {
                     </StyledText>
                   </ScrollView>
                   <ActionButton
+                    size="large"
                     label="tracking.bankSms.understood"
                     onPress={() => setHelpOpen(false)}
                   />
@@ -464,6 +465,7 @@ function ShortcutSetup() {
           ) : (
             <View style={styles.instructions}>
               <ActionButton
+                size="large"
                 label={translate('tracking.shortcut.open')}
                 onPress={() => void openShortcuts()}
                 disabled={!enabled || busy}

@@ -151,6 +151,7 @@ export function StagingReportFiles({ owner, input }: Props) {
       )}
       {!loaded && (
         <ActionButton
+          size="large"
           label="reports.pdf.refreshFile"
           disabled={busy}
           onPress={() => void run(recover)}
@@ -158,6 +159,7 @@ export function StagingReportFiles({ owner, input }: Props) {
       )}
       {loaded && !id && (
         <ActionButton
+          size="large"
           label="reports.pdf.createFile"
           disabled={busy}
           onPress={() => void run(create)}
@@ -165,6 +167,7 @@ export function StagingReportFiles({ owner, input }: Props) {
       )}
       {id && !ready && (
         <ActionButton
+          size="large"
           label="reports.pdf.refreshFile"
           disabled={busy}
           onPress={() =>
@@ -177,12 +180,14 @@ export function StagingReportFiles({ owner, input }: Props) {
       {id && ready && !confirm && (
         <>
           <ActionButton
+            size="large"
             label="reports.pdf.saveFile"
             disabled={busy}
             onPress={() => void run(download)}
           />
           {saved && (
             <ActionButton
+              size="large"
               label="reports.pdf.open"
               disabled={busy}
               onPress={() => void run(() => openReportPdf(saved, check))}

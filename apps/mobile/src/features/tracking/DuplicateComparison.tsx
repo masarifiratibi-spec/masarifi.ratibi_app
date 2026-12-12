@@ -109,6 +109,7 @@ function DuplicateComparisonContent({ id }: { id: string }) {
         />
       ) : null}
       <ActionButton
+        size="large"
         label={translate('tracking.duplicate.keepExisting')}
         loading={resolving}
         disabled={query.isError || query.isFetching}

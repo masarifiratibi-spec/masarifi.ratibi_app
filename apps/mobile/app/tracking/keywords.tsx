@@ -48,6 +48,7 @@ function TrackingKeywordsContent() {
       ) : null}
       <KeywordEditor rules={rules} onChange={setRules} />
       <ActionButton
+        size="large"
         label={translate('tracking.action.save')}
         onPress={() => void save()}
         disabled={blocked}

@@ -1,10 +1,8 @@
 import { parseUserAmountToMinor as parseAmountToMinor } from '@/domain/user-amount';
 import React, { useEffect, useState } from 'react';
 import {
-  KeyboardAvoidingView,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View
@@ -29,6 +27,8 @@ import { minorToMajorAmountText } from '@/domain/currencies';
 import { normalizeLocalizedNumber } from '@/domain/localized-number';
 import { translate, translateDynamic } from '@/localization/i18n';
 import { usePreferenceStore } from '@/state/preferences';
+import { KeyboardAwareScrollView } from '@/design-system/components/KeyboardAwareScrollView';
+import { useFooterKeyboardLift } from '@/design-system/useFooterKeyboardLift';
 import { useTheme } from '@/state/theme-context';
 import { coreFinanceService } from '@/services/mocks/core-finance-service';
 import { invalidateCoreFinanceScopes } from '@/features/core-finance/core-finance-queries';
@@ -54,6 +54,7 @@ export function AccountForm({
 }) {
   const client = useQueryClient();
   const theme = useTheme();
+  const keyboardLift = useFooterKeyboardLift(true);
   const direction = usePreferenceStore((state) => state.direction);
   const locale = usePreferenceStore((state) => state.locale);
   const baseCurrencyCode = usePreferenceStore(
@@ -349,11 +350,11 @@ export function AccountForm({
     );
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={[styles.screen, { backgroundColor: theme.colors.surfaces.page }]}
+    <View
+      style={[styles.screen, { backgroundColor: theme.colors.surfaces.page, paddingBottom: keyboardLift }]}
     >
-      <ScrollView
+      <KeyboardAwareScrollView
+        pinnedFooter
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -673,7 +674,7 @@ export function AccountForm({
             <Text style={styles.formErrorText}>{error}</Text>
           ) : null}
         </View>
-      </ScrollView>
+      </KeyboardAwareScrollView>
 
       {/* Pinned Safe-Area Bottom Action Container */}
       <View
@@ -687,6 +688,7 @@ export function AccountForm({
         ]}
       >
         <ActionButton
+          size="large"
           label={
             isEditing
               ? t('coreFinance.accounts.save')
@@ -706,7 +708,7 @@ export function AccountForm({
         onSelect={(code) => setCurrency(code)}
         onClose={() => setCurrencySheetVisible(false)}
       />
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -725,7 +727,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: spacing.lg,
     paddingTop: spacing.sm,
-    paddingBottom: 120,
+    paddingBottom: spacing.xl,
     gap: spacing.lg
   },
   topBar: {
@@ -750,8 +752,8 @@ const styles = StyleSheet.create({
     paddingVertical: 2
   },
   backButton: {
-    width: 36,
-    height: 36,
+    width: 48,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 18

@@ -275,12 +275,13 @@ it('shows all eight views, unread count, date groups, and dense notification con
   renderWithProviders(<NotificationCenterScreen />);
 
   expect(screen.getByText('Notifications')).toBeTruthy();
-  fireEvent.press(screen.getByText('Notification preferences'));
+  fireEvent.press(screen.getByLabelText('Notification preferences'));
   expect(router.push).toHaveBeenCalledWith('/notifications/preferences');
   expect(screen.getByLabelText(/All selected/)).toBeTruthy();
+  expect(screen.queryByText('Transactions')).toBeNull();
+  expect(screen.getByText('Unread')).toBeTruthy();
+  fireEvent.press(screen.getByTestId('notification-type-picker'));
   [
-    'All',
-    'Unread',
     'Transactions',
     'Obligations',
     'Budgets',
@@ -288,6 +289,7 @@ it('shows all eight views, unread count, date groups, and dense notification con
     'Assistant',
     'Security'
   ].forEach((view) => expect(screen.getByText(view)).toBeTruthy());
+  fireEvent.press(screen.getByText('Security'));
   expect(screen.getByLabelText('Unread notifications')).toBeTruthy();
   expect(screen.getByText('3')).toBeTruthy();
   expect(screen.getByText('2 notifications')).toBeTruthy();
@@ -307,6 +309,9 @@ it('shows all eight views, unread count, date groups, and dense notification con
     ['Security', { category: 'security' }],
     ['All', {}]
   ].forEach(([label, query]) => {
+    if (label !== 'Unread' && label !== 'All') {
+      fireEvent.press(screen.getByTestId('notification-type-picker'));
+    }
     fireEvent.press(screen.getByText(label as string));
     expect(mockUseNotifications).toHaveBeenLastCalledWith(query);
   });

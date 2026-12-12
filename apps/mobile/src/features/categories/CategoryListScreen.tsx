@@ -283,21 +283,21 @@ export function CategoryListScreen() {
                   styles.quickAction,
                   {
                     backgroundColor: pressed
-                      ? colorTokens.teal[100]
-                      : colorTokens.raw['EEF2FF'],
+                      ? theme.colors.primaryPressed
+                      : theme.colors.primary,
                     flexDirection: isRtl ? 'row-reverse' : 'row',
                     justifyContent: 'center'
                   }
                 ]}
               >
                 <View style={styles.quickActionIcon}>
-                  <Text style={styles.quickActionIconText}>＋</Text>
+                  <DesignIcon name="add" label="" decorative size="sm" color={theme.colors.textInverse} />
                 </View>
                 <Text
                   style={[
                     styles.quickActionLabel,
                     {
-                      color: colorTokens.teal[800],
+                      color: theme.colors.textInverse,
                       textAlign: 'center',
                       writingDirection: direction
                     }
@@ -318,21 +318,21 @@ export function CategoryListScreen() {
                   styles.quickAction,
                   {
                     backgroundColor: pressed
-                      ? colorTokens.teal[100]
-                      : colorTokens.raw['EEF2FF'],
+                      ? theme.colors.surfaces.brandSubtle
+                      : theme.colors.surfaceMuted,
                     flexDirection: isRtl ? 'row-reverse' : 'row',
                     justifyContent: 'center'
                   }
                 ]}
               >
                 <View style={styles.quickActionIcon}>
-                  <Text style={styles.quickActionIconText}>📁</Text>
+                  <DesignIcon name="folder" label="" decorative size="sm" color={theme.colors.primary} />
                 </View>
                 <Text
                   style={[
                     styles.quickActionLabel,
                     {
-                      color: colorTokens.teal[800],
+                      color: theme.colors.primary,
                       textAlign: 'center',
                       writingDirection: direction
                     }
@@ -439,13 +439,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     ...layoutDirectionStyle('ltr'),
     gap: spacing.sm,
-    minHeight: 46,
+    minHeight: 52,
     paddingHorizontal: spacing.md
   },
   searchInput: {
     flex: 1,
     fontSize: 15,
-    minHeight: 44
+    minHeight: 48
   },
 
   // Quick actions
@@ -456,7 +456,7 @@ const styles = StyleSheet.create({
   },
   quickAction: {
     alignItems: 'center',
-    borderRadius: 14,
+    borderRadius: 18,
     flex: 1,
     gap: spacing.xs,
     justifyContent: 'center',
@@ -469,10 +469,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     width: 24
   },
-  quickActionIconText: {
-    fontSize: 16
-  },
   quickActionLabel: {
+    flexShrink: 1,
     fontSize: 14,
     fontWeight: '700',
     letterSpacing: -0.1

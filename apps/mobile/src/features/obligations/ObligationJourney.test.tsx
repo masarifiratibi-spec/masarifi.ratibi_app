@@ -255,7 +255,7 @@ it('keeps obligation rows in the native RTL order without reversing them twice',
       flexDirection: 'row'
     });
     expect(screen.getByTestId('obligations-hero')).toHaveStyle({
-      minHeight: 292
+      minHeight: 252
     });
     expect(screen.getByTestId('obligations-filters')).toHaveStyle({
       flexDirection: 'row'

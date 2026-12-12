@@ -347,7 +347,7 @@ export function AccountListScreen() {
                   <Text
                     style={{
                       fontFamily: status === key ? semibold : regular,
-                      fontSize: 13.5,
+                      fontSize: 15,
                       color: status === key ? palette.action : palette.secondary
                     }}
                   >
@@ -461,16 +461,16 @@ export function AccountListScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, direction: 'ltr' },
-  content: { paddingHorizontal: 19, paddingBottom: 24 },
+  content: { paddingHorizontal: 16, paddingBottom: 24 },
   summary: {
     direction: 'ltr',
     minHeight: 118,
     alignItems: 'center',
     justifyContent: 'space-between',
     borderWidth: 1,
-    borderRadius: 15,
-    paddingVertical: 13,
-    paddingHorizontal: 15,
+    borderRadius: 18,
+    paddingVertical: 16,
+    paddingHorizontal: 16,
     gap: 10
   },
   summaryCopy: { flex: 1, minWidth: 0, gap: 1 },
@@ -485,7 +485,7 @@ const styles = StyleSheet.create({
   searchShell: {
     direction: 'ltr',
     marginTop: 12,
-    borderRadius: 11,
+    borderRadius: 16,
     borderWidth: 1,
     alignItems: 'center',
     paddingHorizontal: 12,
@@ -493,16 +493,16 @@ const styles = StyleSheet.create({
   },
   search: {
     flex: 1,
-    minHeight: 44,
+    minHeight: 48,
     paddingHorizontal: 0,
     paddingVertical: 5,
-    fontSize: 13.5
+    fontSize: 15
   },
   clear: {
     justifyContent: 'center',
     alignItems: 'center',
-    minWidth: 44,
-    minHeight: 44
+    minWidth: 48,
+    minHeight: 48
   },
   tabs: {
     direction: 'ltr',
@@ -511,8 +511,8 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap'
   },
   tab: {
-    minHeight: 44,
-    minWidth: 44,
+    minHeight: 48,
+    minWidth: 48,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 2
@@ -526,21 +526,21 @@ const styles = StyleSheet.create({
   actions: {
     direction: 'ltr',
     gap: 8,
-    paddingHorizontal: 19,
+    paddingHorizontal: 16,
     paddingTop: 9,
     paddingBottom: 12,
     borderTopWidth: StyleSheet.hairlineWidth
   },
   addButton: {
-    minHeight: 44,
+    minHeight: 56,
     alignItems: 'center',
     justifyContent: 'center',
     columnGap: 5,
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: 18,
     paddingVertical: 5,
     paddingHorizontal: 6
   },
   expand: { flex: 1 },
-  buttonText: { fontSize: 13.5, textAlign: 'center', flexShrink: 1 }
+  buttonText: { fontSize: 15, textAlign: 'center', flexShrink: 1 }
 });

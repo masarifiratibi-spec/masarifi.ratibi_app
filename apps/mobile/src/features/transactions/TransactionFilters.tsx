@@ -292,6 +292,7 @@ export function TransactionFilters({
         ]}
       >
         <ActionButton
+          size="large"
           label={translate('coreFinance.filters.apply')}
           onPress={() => {
             if (

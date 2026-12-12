@@ -1,5 +1,5 @@
 import React, { type ReactNode } from 'react';
-import { PixelRatio, Pressable, StyleSheet, Text, View } from 'react-native';
+import { PixelRatio, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import {
   elevation,
@@ -51,7 +51,8 @@ export function NavigationRow({
 }) {
   const theme = useTheme();
   const direction = usePreferenceStore((state) => state.direction);
-  const largeText = PixelRatio.getFontScale() >= 1.2;
+  const { width } = useWindowDimensions();
+  const largeText = PixelRatio.getFontScale() >= 1.2 || (width < 360 && Boolean(value || status));
   const accessibleLabel = [label, description, value, status]
     .filter(Boolean)
     .join(', ');
@@ -120,7 +121,7 @@ export function NavigationRow({
           {value}
         </Text>
       ) : null}
-      {onPress ? (
+      {onPress && !largeText ? (
         <Text
           accessible={false}
           testID="navigation-row-disclosure"
@@ -162,10 +163,12 @@ const styles = StyleSheet.create({
     lineHeight: 20
   },
   status: {
+    flexShrink: 1,
     fontSize: 12,
     fontWeight: '700'
   },
   value: {
+    flexShrink: 1,
     fontSize: 14,
     lineHeight: 20
   },

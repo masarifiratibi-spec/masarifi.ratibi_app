@@ -104,7 +104,7 @@ afterEach(() => {
 });
 
 it('keeps restored native fields mounted but blocks edits and actions while refocus verifies the draft', async () => {
-  const restoredDraft = Promise.resolve(requiredDraft());
+  const restoredDraft = Promise.resolve({ ...requiredDraft(), notes: 'Draft note' });
   jest.mocked(coreFinanceService.loadDraft).mockReturnValue(restoredDraft);
   renderWithQueryData(<TransactionForm />, [
     [coreFinanceKeys.accounts(false), fixtureAccounts],
@@ -1151,6 +1151,9 @@ it('uses compact picker hierarchy and card-colored text fields', async () => {
   expect(screen.getByLabelText('Description')).toHaveStyle({
     backgroundColor: lightThemeColors.surfaces.card
   });
+  expect(screen.getByTestId('transaction-save-footer')).toBeOnTheScreen();
+  expect(screen.queryByLabelText('Note')).toBeNull();
+  fireEvent.press(screen.getByText('Additional details'));
   expect(screen.getByLabelText('Note')).toHaveStyle({
     backgroundColor: lightThemeColors.surfaces.card,
     minHeight: 64
@@ -1315,9 +1318,10 @@ it.each(['ar', 'en'] as const)(
       expect(amount).toHaveStyle({
         textAlign: 'center',
         textAlignVertical: 'center',
-        fontSize: 46,
-        lineHeight: 58,
-        minWidth: 40,
+        fontSize: 30,
+        lineHeight: 44,
+        minWidth: 48,
+        minHeight: 48,
         padding: 0
       });
       fireEvent.changeText(amount, '0');
@@ -2103,8 +2107,8 @@ it('groups the edit types and hero amount with the selected Masarifi treatment',
   });
   expect(screen.getByDisplayValue('3430')).toHaveStyle({
     flexShrink: 1,
-    fontSize: 46,
-    lineHeight: 58
+    fontSize: 30,
+    lineHeight: 44
   });
 });
 
@@ -2142,7 +2146,7 @@ it.each(['ar', 'en'] as const)(
 
     const input = await screen.findByDisplayValue('50000');
     expect(StyleSheet.flatten(input.props.style).width).toBeUndefined();
-    expect(input).toHaveStyle({ minWidth: 40, maxWidth: 300, flexShrink: 1 });
+    expect(input).toHaveStyle({ minWidth: 48, maxWidth: 300, flexShrink: 1 });
 
     fireEvent.changeText(input, '5000');
     fireEvent(input, 'blur');
@@ -2296,6 +2300,8 @@ it('uses the approved manual workspace with exactly three transaction types', as
   }
   expect(screen.queryByText('Refund')).toBeNull();
   expect(screen.queryByText('Obligation payment')).toBeNull();
+  expect(screen.queryByLabelText('Note')).toBeNull();
+  fireEvent.press(screen.getByText('Additional details'));
   expect(screen.getByLabelText('Note')).toBeTruthy();
   expect(screen.getByLabelText('Date')).toBeTruthy();
   expect(screen.getByText('Account')).toBeTruthy();

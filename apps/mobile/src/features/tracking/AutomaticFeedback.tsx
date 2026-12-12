@@ -33,6 +33,7 @@ export function AutomaticFeedback({
         <StyledText>{translate('tracking.feedback.undoWindow')}</StyledText>
         <View style={styles.actions}>
           <ActionButton
+            size="large"
             label={translate('tracking.action.view')}
             onPress={() =>
               router.push(`/transactions/${feedback.transactionId}`)

@@ -145,7 +145,76 @@ export default function MoreRoute() {
         </View>
       </View>
 
-      {/* Section 1: Account and Settings */}
+      {/* Finance and Planning */}
+      <View style={styles.section}>
+        <StyledText style={styles.sectionHeading} variant="subtitle">
+          {translate('appShell.more.financePlanning')}
+        </StyledText>
+        <View
+          style={[
+            styles.cardGroup,
+            {
+              backgroundColor: theme.colors.surface,
+              borderColor: theme.colors.border
+            }
+          ]}
+        >
+          <MenuLink
+            label={translate('appShell.shell.accounts')}
+            icon="accounts"
+            iconBackground={colorTokens.raw['E7F3EF']}
+            iconColor={colorTokens.raw['175B4F']}
+            showChevron
+            hideBorder
+            onPress={() => {
+              beginScreenNavigation('/accounts');
+              router.push('/accounts');
+            }}
+          />
+          <Divider />
+          <MenuLink
+            label={translate('coreFinance.action.categories')}
+            icon="category"
+            iconBackground={colorTokens.raw['EBF5EC']}
+            iconColor={colorTokens.raw['1F7A5A']}
+            showChevron
+            hideBorder
+            onPress={() => router.push('/categories')}
+          />
+          <Divider />
+          <MenuLink
+            label={translate('planning.budgets.title')}
+            icon="budget"
+            iconBackground={colorTokens.raw['EAF2FB']}
+            iconColor={colorTokens.raw['2E7087']}
+            showChevron
+            hideBorder
+            onPress={() => router.push('/budgets')}
+          />
+          <Divider />
+          <MenuLink
+            label={translate('planning.salary.title')}
+            icon="profile"
+            iconBackground={colorTokens.raw['E3F7F2']}
+            iconColor={colorTokens.raw['0F6B58']}
+            showChevron
+            hideBorder
+            onPress={() => router.push('/salary')}
+          />
+          <Divider />
+          <MenuLink
+            label={translate('planning.obligations.title')}
+            icon="receipt"
+            iconBackground={colorTokens.raw['FCECEB']}
+            iconColor={colorTokens.raw['B4473F']}
+            showChevron
+            hideBorder
+            onPress={() => router.push('/obligations')}
+          />
+        </View>
+      </View>
+
+      {/* Account and Settings */}
       <View style={styles.section}>
         <StyledText style={styles.sectionHeading} variant="subtitle">
           {translate('appShell.more.accountSettings')}
@@ -235,78 +304,7 @@ export default function MoreRoute() {
         </View>
       </View>
 
-      {ownerId ? <FinancialResetCard ownerId={ownerId} key={ownerId} /> : null}
-
-      {/* Section 2: Finance and Planning */}
-      <View style={styles.section}>
-        <StyledText style={styles.sectionHeading} variant="subtitle">
-          {translate('appShell.more.financePlanning')}
-        </StyledText>
-        <View
-          style={[
-            styles.cardGroup,
-            {
-              backgroundColor: theme.colors.surface,
-              borderColor: theme.colors.border
-            }
-          ]}
-        >
-          <MenuLink
-            label={translate('appShell.shell.accounts')}
-            icon="accounts"
-            iconBackground={colorTokens.raw['E7F3EF']}
-            iconColor={colorTokens.raw['175B4F']}
-            showChevron
-            hideBorder
-            onPress={() => {
-              beginScreenNavigation('/accounts');
-              router.push('/accounts');
-            }}
-          />
-          <Divider />
-          <MenuLink
-            label={translate('coreFinance.action.categories')}
-            icon="category"
-            iconBackground={colorTokens.raw['EBF5EC']}
-            iconColor={colorTokens.raw['1F7A5A']}
-            showChevron
-            hideBorder
-            onPress={() => router.push('/categories')}
-          />
-          <Divider />
-          <MenuLink
-            label={translate('planning.budgets.title')}
-            icon="budget"
-            iconBackground={colorTokens.raw['EAF2FB']}
-            iconColor={colorTokens.raw['2E7087']}
-            showChevron
-            hideBorder
-            onPress={() => router.push('/budgets')}
-          />
-          <Divider />
-          <MenuLink
-            label={translate('planning.salary.title')}
-            icon="profile"
-            iconBackground={colorTokens.raw['E3F7F2']}
-            iconColor={colorTokens.raw['0F6B58']}
-            showChevron
-            hideBorder
-            onPress={() => router.push('/salary')}
-          />
-          <Divider />
-          <MenuLink
-            label={translate('planning.obligations.title')}
-            icon="receipt"
-            iconBackground={colorTokens.raw['FCECEB']}
-            iconColor={colorTokens.raw['B4473F']}
-            showChevron
-            hideBorder
-            onPress={() => router.push('/obligations')}
-          />
-        </View>
-      </View>
-
-      {/* Section 4: Services */}
+      {/* Services */}
       <View style={styles.section}>
         <StyledText style={styles.sectionHeading} variant="subtitle">
           {translate('appShell.more.services')}
@@ -353,6 +351,8 @@ export default function MoreRoute() {
           />
         </View>
       </View>
+
+      {ownerId ? <FinancialResetCard ownerId={ownerId} key={ownerId} /> : null}
 
       <View style={styles.actionsWrapper}>
         <View
@@ -410,7 +410,7 @@ function Divider() {
 
 const styles = StyleSheet.create({
   stack: {
-    gap: spacing.lg,
+    gap: spacing.xl,
     padding: spacing.lg,
     paddingBottom: spacing.xxl
   },

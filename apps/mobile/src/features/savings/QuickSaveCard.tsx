@@ -183,6 +183,7 @@ export function QuickSaveCard({
                 labelPlacement="accessibility-only"
               />
               <ActionButton
+                size="large"
                 testID="quick-save-other-confirm"
                 label={translate('planning.savings.quick.save')}
                 disabled={!otherMinor}

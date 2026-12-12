@@ -227,6 +227,7 @@ function ReviewDetailContent({ id }: { id: string }) {
         <TrackingReviewFields proposed={proposed} edits={edits} onChange={setEdits} />
       )}
       <ActionButton
+        size="large"
         label={translate(sourceCurrencyReview
           ? 'tracking.review.sourceCurrency.confirm'
           : 'tracking.action.confirm')}

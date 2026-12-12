@@ -159,6 +159,7 @@ function SmsHistoryImportForOwner({
               {translate('tracking.history.importNeedsSms')}
             </StyledText>
             <ActionButton
+              size="large"
               label={translate('tracking.history.importTurnOnSms')}
               onPress={() => router.push('/tracking')}
             />
@@ -189,6 +190,7 @@ function SmsHistoryImportForOwner({
               </StyledText>
             ) : null}
             <ActionButton
+              size="large"
               label={translate('tracking.history.importStart')}
               onPress={() => void start()}
             />
@@ -229,6 +231,7 @@ function SmsHistoryImportForOwner({
             {/* Messages waiting for the owner come first: nothing from them is recorded until reviewed. */}
             {counts && counts.review > 0 ? (
               <ActionButton
+                size="large"
                 label={translateDynamic('tracking.history.importOpenReview', { count: counts.review })}
                 onPress={() => router.push('/tracking/review')}
               />

@@ -256,6 +256,7 @@ function OwnedAccountDeletionPanel({
       ) : null}
       {error === 'settings.deletion.verificationUnavailable' ? (
         <ActionButton
+          size="large"
           label="appShell.auth.signOut"
           loading={pending}
           onPress={() => void run(completeSignOut)}
@@ -267,6 +268,7 @@ function OwnedAccountDeletionPanel({
             settings.deletion.recentAuth
           </StyledText>
           <ActionButton
+            size="large"
             label="settings.deletion.reverify"
             loading={pending}
             onPress={() =>
@@ -293,6 +295,7 @@ function OwnedAccountDeletionPanel({
             autoComplete="one-time-code"
           />
           <ActionButton
+            size="large"
             label="settings.deletion.verify"
             disabled={!code.trim()}
             loading={pending}
@@ -373,6 +376,7 @@ function OwnedAccountDeletionPanel({
       ) : null}
       {status === 'completed' ? (
         <ActionButton
+          size="large"
           label="appShell.auth.signOut"
           loading={pending}
           onPress={() => void run(completeSignOut)}

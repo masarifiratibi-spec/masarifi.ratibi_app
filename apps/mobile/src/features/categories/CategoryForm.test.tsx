@@ -25,7 +25,6 @@ it('requires a category name and shows alert on empty submit', () => {
   renderWithQueryData(<CategoryForm />, [
     [coreFinanceKeys.categories(), fixtureCategories]
   ]);
-  // Save button is an icon button with save accessibilityLabel
   fireEvent.press(
     screen.getByLabelText(translate('coreFinance.categories.save'))
   );
@@ -48,7 +47,7 @@ it('shows hero emoji picker button and opens sheet on press', () => {
   });
   expect(
     screen.getByLabelText(translate('coreFinance.categories.save'))
-  ).toHaveStyle({ height: 48, width: 48 });
+  ).toHaveStyle({ minHeight: 56, minWidth: 48 });
 });
 
 it('persists the selected income meaning and returns it after save', async () => {

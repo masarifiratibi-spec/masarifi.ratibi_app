@@ -99,8 +99,7 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
 }: {
   onBack?: () => void;
 }) {
-  // Native layout changes must still reach PixelRatio-based child layouts.
-  useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
   const theme = useTheme();
   const client = useQueryClient();
   const filters = useCoreFinanceViewState((state) => state.filters);
@@ -124,7 +123,7 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
   const baseCurrencyCode = usePreferenceStore(
     (state) => state.baseCurrencyCode
   );
-  const largeText = PixelRatio.getFontScale() >= 1.5;
+  const largeText = PixelRatio.getFontScale() >= 1.5 || (width > 0 && width < 360 * fontScale);
   const firstDayOfWeek = usePreferenceStore((state) => state.firstDayOfWeek);
   const timeZone = usePreferenceStore((state) => state.timeZone);
   const monthStartDay = usePreferenceStore((state) => state.monthStartDay);
@@ -503,6 +502,7 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
                   onPress={() => setAccountScopeOpen(true)}
                   style={({ pressed }) => [
                     styles.filterBarCard,
+                  { backgroundColor: theme.colors.surfaces.card, borderColor: theme.colors.borders.default },
                     styles.physicalLtr,
                     {
                       flexDirection:
@@ -519,7 +519,7 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
                     <DesignIcon
                       name="accounts"
                       size="sm"
-                      color={colorTokens.teal['700']}
+                      color={theme.colors.primary}
                       direction={direction}
                       decorative
                     />
@@ -529,7 +529,7 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
                   <StyledText
                     variant="subtitle"
                     numberOfLines={undefined}
-                    style={styles.filterBarText}
+                    style={[styles.filterBarText, { color: theme.colors.content.primary }]}
                   >
                     {(selectedAccountId &&
                       accountById.get(selectedAccountId)?.name) ||
@@ -558,6 +558,7 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
                 }}
                 style={({ pressed }) => [
                   styles.filterBarCard,
+                  { backgroundColor: theme.colors.surfaces.card, borderColor: theme.colors.borders.default },
                   styles.physicalLtr,
                   {
                     alignSelf: 'center',
@@ -575,7 +576,7 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
                   <DesignIcon
                     name="calendar"
                     size="sm"
-                    color={colorTokens.teal['700']}
+                    color={theme.colors.primary}
                     direction={direction}
                     decorative
                   />
@@ -585,7 +586,7 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
                 <StyledText
                   variant="subtitle"
                   numberOfLines={undefined}
-                  style={styles.filterBarText}
+                  style={[styles.filterBarText, { color: theme.colors.content.primary }]}
                 >
                   {periodLabel}
                 </StyledText>
@@ -788,7 +789,8 @@ function MonthlySummary({
   currencyCode: string;
 }) {
   const theme = useTheme();
-  const largeText = PixelRatio.getFontScale() >= 1.5;
+  const { width, fontScale } = useWindowDimensions();
+  const largeText = PixelRatio.getFontScale() >= 1.5 || (width > 0 && width < 360 * fontScale);
   const direction = usePreferenceStore((state) => state.direction);
   const hideBalances = usePreferenceStore((state) => state.hideBalances);
   const { revealed } = useSensitiveVisibility();
@@ -1295,9 +1297,9 @@ const styles = StyleSheet.create({
   },
   iconButton: {
     alignItems: 'center',
-    height: 44,
+    height: 48,
     justifyContent: 'center',
-    width: 44
+    width: 48
   },
   headerIconButton: {
     backgroundColor: colorTokens.surface.white,
@@ -1327,19 +1329,15 @@ const styles = StyleSheet.create({
   },
   filterIconBadge: {
     alignItems: 'center',
-    backgroundColor: colorTokens.teal['50'],
-    borderColor: colorTokens.teal['100'],
-    borderRadius: radius.md,
-    borderWidth: 1,
-    height: 36,
+    height: 24,
     justifyContent: 'center',
-    width: 36
+    width: 24
   },
   filterBarText: {
     color: colorTokens.ink['900'],
     flex: 1,
-    fontSize: 14.5,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '600',
     marginHorizontal: spacing.xs,
     textAlign: 'center'
   },
@@ -1354,7 +1352,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
     gap: spacing.sm,
-    minHeight: 44,
+    minHeight: 48,
     paddingHorizontal: spacing.lg
   },
   summaryValues: {
@@ -1367,7 +1365,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     flex: 1,
     gap: spacing.sm,
-    minHeight: 96,
+    minHeight: 84,
     minWidth: 0,
     padding: spacing.md
   },
@@ -1406,7 +1404,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
     justifyContent: 'center',
-    minHeight: 44,
+    minHeight: 48,
     paddingHorizontal: 10
   },
   quickFilterOverlay: { flex: 1 },
@@ -1444,10 +1442,10 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     borderWidth: 1,
     flexDirection: 'row',
-    minHeight: 44,
+    minHeight: 48,
     paddingHorizontal: spacing.md
   },
-  searchInput: { flex: 1, minHeight: 44, paddingHorizontal: 10 },
+  searchInput: { flex: 1, minHeight: 48, paddingHorizontal: 10 },
   sectionHeading: {
     marginBottom: spacing.md,
     marginTop: spacing.lg,

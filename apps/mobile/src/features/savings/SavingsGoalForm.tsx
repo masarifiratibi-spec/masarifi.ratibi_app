@@ -374,6 +374,7 @@ export function SavingsGoalForm({ goalId = '' }: { goalId?: string }) {
         <StyledText accessibilityRole="alert">{error}</StyledText>
       ) : null}
       <ActionButton
+        size="large"
         label={translate('planning.savings.saveGoal')}
         loading={save.isPending}
         disabled={saved}

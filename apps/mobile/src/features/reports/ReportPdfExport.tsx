@@ -347,6 +347,7 @@ function OwnedReportPdfExport({
                         {identity.email}
                       </StyledText>
                       <ActionButton
+                        size="large"
                         label="reports.pdf.confirmSend"
                         onPress={() => void start()}
                       />

@@ -396,7 +396,7 @@ export function SalaryOverviewScreen({ details = false }: { details?: boolean } 
               <SalaryHeading title={overviewCopy[locale].setupHeading} direction={direction} />
               <StyledText style={salaryTextStyle(direction)}>{translate('planning.salary.emptySubtitle')}</StyledText>
               <SetupPreview direction={direction} />
-              <ActionButton label={translate('planning.salary.setup')} onPress={() => router.push('/salary/profile')} />
+              <ActionButton size="large" label={translate('planning.salary.setup')} onPress={() => router.push('/salary/profile')} />
             </>
           ) : useConfirmedCycle && data && details ? (
             <>
@@ -505,6 +505,7 @@ export function SalaryOverviewScreen({ details = false }: { details?: boolean } 
               ) : null}
               {showReceiptConfirmation ? (
                 <ActionButton
+                  size="large"
                   label={translate(received ? 'planning.salary.received' : 'planning.salary.confirmReceipt')}
                   disabled={!profile || profileQuery.isError || data.dataState === 'offline' ||
                     (monthly && (received || !plan.data || plan.isError || query.isError))}

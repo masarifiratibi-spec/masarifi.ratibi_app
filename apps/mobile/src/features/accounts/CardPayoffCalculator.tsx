@@ -104,6 +104,7 @@ export function CardPayoffCalculator({
         }}
       />
       <ActionButton
+        size="large"
         label={translate('coreFinance.accounts.payoff.calculate')}
         onPress={calculate}
       />

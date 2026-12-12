@@ -62,6 +62,7 @@ export function VoiceRecorder({
       {recording ? (
         <>
           <ActionButton
+            size="large"
             label={translate('voice.record.stop')}
             onPress={onStop}
             style={styles.stop}
@@ -76,6 +77,7 @@ export function VoiceRecorder({
         </>
       ) : (
         <ActionButton
+          size="large"
           label={translate('voice.record.start')}
           onPress={onStart}
         />

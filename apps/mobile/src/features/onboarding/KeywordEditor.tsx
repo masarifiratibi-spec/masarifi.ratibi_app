@@ -113,6 +113,7 @@ export function KeywordEditor({
         value={draft}
       />
       <ActionButton
+        size="large"
         label={translate('appShell.tracking.keywords.add')}
         onPress={commitAdd}
       />

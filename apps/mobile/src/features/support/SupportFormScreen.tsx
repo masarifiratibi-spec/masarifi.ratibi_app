@@ -171,6 +171,7 @@ export function SupportFormScreen({
             {translate('support.form.sentDescription')}
           </StyledText>
           <ActionButton
+            size="large"
             label="support.form.done"
             onPress={() => router.back()}
             style={styles.doneButton}
@@ -524,6 +525,7 @@ export function SupportFormScreen({
             </StyledText>
           ) : null}
           <ActionButton
+            size="large"
             label="support.form.submit"
             loading={isPending}
             disabled={draft.loading}
@@ -563,7 +565,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs
   },
   heroTitle: {
-    fontSize: 26,
+    fontSize: 22,
     fontWeight: '800',
     lineHeight: 34
   },
@@ -574,7 +576,7 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: radius.card,
     borderWidth: 1,
-    gap: 18,
+    gap: spacing.xl,
     padding: spacing.lg
   },
   sectionGroup: {

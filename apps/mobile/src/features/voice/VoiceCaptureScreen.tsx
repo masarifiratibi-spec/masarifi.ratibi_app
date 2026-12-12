@@ -153,6 +153,7 @@ export function VoiceCaptureScreen({
               </StyledText>
               <StyledText>{translate('voice.permission.body')}</StyledText>
               <ActionButton
+                size="large"
                 label={translate('voice.permission.request')}
                 onPress={() => void voice.start()}
               />
@@ -192,6 +193,7 @@ export function VoiceCaptureScreen({
               onChangeText={voice.editTranscript}
             />
             <ActionButton
+              size="large"
               label={translate('voice.transcript.analyze')}
               onPress={() => void voice.analyze()}
             />
@@ -292,6 +294,7 @@ export function VoiceCaptureScreen({
             ) : null}
             {!voice.automatic && session.state === 'confirmation_unknown' ? (
               <ActionButton
+                size="large"
                 label={translate('voice.action.checkResult')}
                 onPress={() => void voice.retry()}
               />

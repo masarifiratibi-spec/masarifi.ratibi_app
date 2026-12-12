@@ -1,5 +1,5 @@
 import React from 'react';
-import { FlatList, PixelRatio } from 'react-native';
+import { Dimensions, FlatList, PixelRatio } from 'react-native';
 import {
   act,
   fireEvent,
@@ -951,8 +951,10 @@ it('uses semantic cards without text-glyph trend arrows', () => {
   expect(screen.queryByText('↘')).toBeNull();
 });
 
-it('stacks both monthly summary values at 200% text', () => {
-  jest.spyOn(PixelRatio, 'getFontScale').mockReturnValue(2);
+it.each([[390, 2], [320, 1]])('stacks monthly values at width %i and scale %i', (width, fontScale) => {
+  const size = { ...Dimensions.get('window'), width, fontScale };
+  jest.spyOn(Dimensions, 'get').mockReturnValue(size);
+  jest.spyOn(PixelRatio, 'getFontScale').mockReturnValue(fontScale);
   renderWithQueryData(<TransactionListScreen />, [
     [
       coreFinanceKeys.transactionPages(emptyTransactionFilters),

@@ -426,6 +426,16 @@ export function BudgetForm({
       </PlanningScreen>
     );
 
+  const saveButton = (
+      <ActionButton
+        size="large"
+        style={{ minHeight: 56 }}
+        disabled={save.isPending || draftOnly}
+        label={translate('planning.action.save')}
+        loading={save.isPending}
+        onPress={submit}
+      />
+  );
   const fields = (
     <View style={{ gap: spacing.md }}>
       {draftOnly ? (
@@ -577,12 +587,7 @@ export function BudgetForm({
         />
       </SurfaceCard>
 
-      <ActionButton
-        disabled={save.isPending || draftOnly}
-        label={translate('planning.action.save')}
-        loading={save.isPending}
-        onPress={submit}
-      />
+      {embedded ? saveButton : null}
       {error ? (
         <StyledText accessibilityRole="alert">{error}</StyledText>
       ) : null}
@@ -618,6 +623,7 @@ export function BudgetForm({
       backgroundColor={theme.colors.surfaces.page}
       titleKey={budgetId ? 'planning.budgets.edit' : 'planning.budgets.new'}
       onBack={leaveBudgetScreen}
+      footer={saveButton}
     >
       {fields}
     </PlanningScreen>

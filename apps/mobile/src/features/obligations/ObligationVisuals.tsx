@@ -434,7 +434,7 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 28,
     borderBottomRightRadius: 28,
     gap: spacing.sm,
-    minHeight: 292,
+    minHeight: 252,
     paddingBottom: spacing.lg,
     paddingHorizontal: spacing.lg + spacing.xs,
     paddingTop: spacing.md
@@ -445,12 +445,12 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     minHeight: minTouchTarget
   },
-  headerTopOverview: { minHeight: 46 },
+  headerTopOverview: { minHeight: minTouchTarget },
   headerCompact: { gap: spacing.sm, minHeight: 0, paddingBottom: spacing.lg },
   headerTitleCompact: { fontSize: 20, lineHeight: 28 },
   heroRowCompact: { minHeight: 0 },
   headerTitle: { flex: 1, flexShrink: 1, fontSize: 24, lineHeight: 32 },
-  headerTitleOverview: { fontSize: 24, lineHeight: 30 },
+  headerTitleOverview: { fontSize: 22, lineHeight: 30 },
   headerButtonStart: { flexShrink: 0 },
   headerButtonEnd: { flexShrink: 0 },
   headerButton: {
@@ -463,7 +463,7 @@ const styles = StyleSheet.create({
   },
   headerButtonOverview: { height: 42, width: 42 },
   heroRow: { alignItems: 'center', flexDirection: 'row' },
-  heroRowOverview: { minHeight: 106 },
+  heroRowOverview: { minHeight: 84 },
   heroCopy: { flex: 1, gap: spacing.xs / 2 },
   heroCopyOverview: { gap: 1, maxWidth: '100%' },
   heroCopyLtr: { alignItems: 'flex-start' },
@@ -471,7 +471,7 @@ const styles = StyleSheet.create({
   eyebrow: { fontSize: 14, lineHeight: 20, opacity: 0.74 },
   eyebrowOverview: { fontSize: 15, lineHeight: 21, opacity: 0.72 },
   heroAmount: { fontSize: 32, lineHeight: 40 },
-  heroAmountOverview: { fontSize: 34, lineHeight: 42 },
+  heroAmountOverview: { fontSize: 30, lineHeight: 40, fontVariant: ['tabular-nums'] },
   description: { fontSize: 15, lineHeight: 20, opacity: 0.9 },
   descriptionOverview: {
     fontSize: 17,
@@ -492,8 +492,8 @@ const styles = StyleSheet.create({
   },
   metricStripOverview: {
     borderRadius: 16,
-    marginHorizontal: spacing.sm,
-    minHeight: 82
+    marginHorizontal: 0,
+    minHeight: 72
   },
   metric: {
     alignItems: 'center',

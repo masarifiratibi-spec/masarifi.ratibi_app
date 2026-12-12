@@ -316,6 +316,7 @@ export function SavingsMovementForm({
                 </StyledText>
               ) : null}
               <ActionButton
+                size="large"
                 label={translate('planning.savings.backToGoal')}
                 style={styles.button}
                 onPress={() =>
@@ -521,6 +522,7 @@ export function SavingsMovementForm({
           ) : null}
           <SavingsInfo />
           <ActionButton
+            size="large"
             label={translate('planning.savings.previewMovement')}
             loading={previewing}
             onPress={() => void buildPreview()}

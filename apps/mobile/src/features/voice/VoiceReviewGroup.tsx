@@ -64,6 +64,7 @@ export function VoiceReviewGroup({
         </View>
       ))}
       <ActionButton
+        size="large"
         label={translate('voice.review.confirmSelected')}
         onPress={onSave}
         disabled={!visible.some((item) => item.selected)}

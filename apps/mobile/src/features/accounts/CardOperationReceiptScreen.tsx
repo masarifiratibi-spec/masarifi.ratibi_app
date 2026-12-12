@@ -157,6 +157,7 @@ export function CardOperationReceiptScreen({
           ) : null}
         </View>
         <ActionButton
+          size="large"
           label={translate('coreFinance.accounts.journey.returnCard')}
           onPress={goBack}
         />

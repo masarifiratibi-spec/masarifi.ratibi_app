@@ -57,6 +57,7 @@ export function FinancialResetDialog({
               financialReset.stale
             </StyledText>
             <ActionButton
+              size="large"
               label="financialReset.reviewAgain"
               loading={reset.busy}
               onPress={() => void reset.reviewAgain()}
@@ -69,6 +70,7 @@ export function FinancialResetDialog({
               financialReset.complete
             </StyledText>
             <ActionButton
+              size="large"
               label="financialReset.done"
               loading={reset.busy}
               onPress={() => void reset.finish(onClose)}

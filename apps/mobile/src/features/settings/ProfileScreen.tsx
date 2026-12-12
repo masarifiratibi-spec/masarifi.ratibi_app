@@ -217,6 +217,7 @@ export function ProfileScreen() {
           errorText={error ? translateDynamic(error) : undefined}
         />
         <ActionButton
+          size="large"
           label={translateDynamic('settings.profile.save')}
           loading={save.isPending}
           disabled={saveBlocked}
@@ -399,6 +400,7 @@ export function ProfileScreen() {
             />
           )}
           <ActionButton
+            size="large"
             label="settings.profile.save"
             disabled={saveBlocked}
             onPress={() => saveBirthday(birthdayPicker.date)}

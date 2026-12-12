@@ -667,6 +667,7 @@ export function SalaryCycleForecastCard({
         </View>
         {simulationAvailable ? (
           <ActionButton
+            size="large"
             label={translate('planning.forecast.tryReduction')}
             onPress={startSimulation}
           />

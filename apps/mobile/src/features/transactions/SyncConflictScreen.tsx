@@ -101,6 +101,7 @@ export function SyncConflictScreen({ id }: { id: string }) {
         onPress={() => setSelected('keep_later')}
       />
       <ActionButton
+        size="large"
         disabled={!selected || working}
         loading={working}
         label={translate('coreFinance.conflict.resolve')}

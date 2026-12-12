@@ -418,11 +418,11 @@ const styles = StyleSheet.create({
   itemCard: {
     ...elevation.raised,
     borderRadius: 21,
-    gap: spacing.md + 1,
+    gap: spacing.md,
     overflow: 'hidden',
-    paddingBottom: 15,
-    paddingHorizontal: 15,
-    paddingTop: 17
+    paddingBottom: spacing.lg,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg
   },
   itemTop: {
     alignItems: 'center',

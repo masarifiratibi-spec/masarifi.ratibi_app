@@ -188,6 +188,7 @@ function ProfilePhoneContent() {
           errorText={errorText ? translateDynamic(errorText) : undefined}
         />
         <ActionButton
+          size="large"
           label={translateDynamic('settings.profile.phone.save')}
           loading={save.isPending}
           disabled={saveBlocked}

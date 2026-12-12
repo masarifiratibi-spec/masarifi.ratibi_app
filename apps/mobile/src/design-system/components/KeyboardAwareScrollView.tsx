@@ -8,8 +8,13 @@ import { useKeyboardAwareScroll } from '@/design-system/useKeyboardAwareScroll';
  * under the content while the keyboard is open, so a field near the bottom
  * can scroll clear of it.
  */
-export function KeyboardAwareScrollView({ children, onScroll, ...props }: ScrollViewProps) {
-  const keyboard = useKeyboardAwareScroll();
+export function KeyboardAwareScrollView({
+  children,
+  onScroll,
+  pinnedFooter = false,
+  ...props
+}: ScrollViewProps & { pinnedFooter?: boolean }) {
+  const keyboard = useKeyboardAwareScroll(pinnedFooter ? 128 : undefined);
   return (
     <ScrollView
       ref={keyboard.scrollRef}
@@ -21,7 +26,7 @@ export function KeyboardAwareScrollView({ children, onScroll, ...props }: Scroll
       }}
     >
       {children}
-      {keyboard.keyboardInset ? <View style={{ height: keyboard.keyboardInset }} /> : null}
+      {!pinnedFooter && keyboard.keyboardInset ? <View style={{ height: keyboard.keyboardInset }} /> : null}
     </ScrollView>
   );
 }

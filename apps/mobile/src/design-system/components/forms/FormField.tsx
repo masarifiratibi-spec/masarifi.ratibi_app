@@ -10,6 +10,7 @@ import {
 import { useTheme } from '@/state/theme-context';
 import { translateDynamic } from '@/localization/i18n';
 import { usePreferenceStore } from '@/state/preferences';
+import { fontFamilyForLocale } from '@/design-system/typography';
 import { radius } from '@/design-system/tokens';
 
 type FormFieldVariant = 'text' | 'phone' | 'otp' | 'search' | 'amount';
@@ -29,6 +30,8 @@ export interface FormFieldProps extends TextInputProps {
 
 export function FormField({
   inputRef,
+  onFocus,
+  onBlur,
   label,
   variant = 'text',
   helperText,
@@ -41,6 +44,14 @@ export function FormField({
 }: FormFieldProps) {
   const theme = useTheme();
   const direction = usePreferenceStore((state) => state.direction);
+  const locale = usePreferenceStore((state) => state.locale);
+  const [focused, setFocused] = React.useState(false);
+  const fieldColors = {
+    backgroundColor: props.editable === false ? theme.colors.surfaceMuted : theme.colors.surfaces.card,
+    borderColor: errorText
+      ? theme.colors.borders.error
+      : focused ? theme.colors.primary : theme.colors.borders.default
+  };
   const localizedLabel = translateDynamic(label);
   const localizedHelper = helperText ? translateDynamic(helperText) : undefined;
   const localizedError = errorText ? translateDynamic(errorText) : undefined;
@@ -71,14 +82,22 @@ export function FormField({
       ref={inputRef}
       accessibilityLabel={localizedLabel}
       keyboardType={keyboardType}
+      onFocus={(event) => {
+        setFocused(true);
+        onFocus?.(event);
+      }}
+      onBlur={(event) => {
+        setFocused(false);
+        onBlur?.(event);
+      }}
+      accessibilityHint={localizedError ?? localizedHelper}
+      selectionColor={theme.colors.primary}
       placeholderTextColor={theme.colors.textSecondary}
       style={[
         styles.input,
         {
-          backgroundColor: theme.colors.surfaces.card,
-          borderColor: errorText
-            ? theme.colors.borders.error
-            : theme.colors.borders.subtle,
+          ...fieldColors,
+          fontFamily: fontFamilyForLocale(locale, 400),
           color: theme.colors.textPrimary,
           textAlign: direction === 'rtl' ? 'right' : 'left',
           writingDirection: physicalLtr ? 'ltr' : direction
@@ -107,12 +126,7 @@ export function FormField({
         <View
           style={[
             styles.frame,
-            {
-              backgroundColor: theme.colors.surfaces.card,
-              borderColor: errorText
-                ? theme.colors.borders.error
-                : theme.colors.borders.subtle
-            }
+            fieldColors
           ]}
         >
           {input}
@@ -142,15 +156,17 @@ export function FormField({
 
 const styles = StyleSheet.create({
   stack: {
-    gap: 6
+    gap: 8
   },
   label: {
+    fontSize: 15,
+    lineHeight: 22,
     fontWeight: '600'
   },
   frame: {
     alignItems: 'center',
     borderRadius: radius.control,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     flexDirection: 'row',
     gap: 8,
     minHeight: 48,
@@ -160,8 +176,10 @@ const styles = StyleSheet.create({
   suffix: { fontWeight: '600' },
   input: {
     borderRadius: radius.control,
-    borderWidth: StyleSheet.hairlineWidth,
-    minHeight: 48,
-    paddingHorizontal: 12
+    borderWidth: 1,
+    minHeight: 52,
+    fontSize: 15,
+    paddingVertical: 10,
+    paddingHorizontal: 14
   }
 });

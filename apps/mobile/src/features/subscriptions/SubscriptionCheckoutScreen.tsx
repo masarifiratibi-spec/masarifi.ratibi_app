@@ -34,7 +34,7 @@ export function SubscriptionCheckoutScreen({ offerId }: { offerId?: string }) {
       </GroupedList>
       <StyledText>subscriptions.representative.notice</StyledText>
       {failed ? <StyledText accessibilityRole="alert">subscriptions.checkout.failed</StyledText> : null}
-      <ActionButton label="subscriptions.checkout.confirm" loading={start.isPending} onPress={() => setConfirmVisible(true)} />
+      <ActionButton size="large" label="subscriptions.checkout.confirm" loading={start.isPending} onPress={() => setConfirmVisible(true)} />
       <ConfirmationDialog
         visible={confirmVisible}
         title="subscriptions.checkout.confirm.title"

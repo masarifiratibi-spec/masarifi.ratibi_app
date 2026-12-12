@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { routeForTarget as notificationDestination } from './notification-response-controller';
-import { FlatList, PixelRatio, StyleSheet, Text, View } from 'react-native';
+import { FlatList, PixelRatio, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 
 import type {
@@ -10,6 +10,10 @@ import type {
 } from '@/domain/notifications';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { ChipSelector } from '@/design-system/components/forms/ChipControls';
+import { IconButton } from '@/design-system/components/IconButton';
+import { AppSheet } from '@/design-system/components/overlays/AppSheet';
+import { DesignIcon } from '@/design-system/icons';
+import { radius, spacing } from '@/design-system/tokens';
 import { SensitiveValue } from '@/design-system/components/SensitiveValue';
 import { StatusBadge } from '@/design-system/components/StatusBadge';
 import { StateView } from '@/design-system/components/feedback/StateView';
@@ -71,6 +75,7 @@ const views: readonly { labelKey: string; query: NotificationListQuery }[] = [
 export function NotificationCenterScreen() {
   const theme = useTheme();
   const largeText = PixelRatio.getFontScale() >= 1.5;
+  const [choosingType, setChoosingType] = useState(false);
   const [viewIndex, setViewIndex] = useState(0);
   const [revealedId, setRevealedId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<NotificationEvent | null>(
@@ -130,9 +135,10 @@ export function NotificationCenterScreen() {
         ]}
       >
         <StyledText variant="title">appShell.shell.notifications</StyledText>
-        <ActionButton
+        <IconButton
+          icon="settings"
+          style={styles.iconButton}
           label={t('notifications.preferences.title')}
-          variant="secondary"
           onPress={() => router.push('/notifications/preferences')}
         />
       </View>
@@ -143,9 +149,13 @@ export function NotificationCenterScreen() {
         <Text style={[styles.unread, { color: theme.colors.textPrimary }]}>
           {hasReadableSnapshot(unread) ? unread.data : '—'}
         </Text>
+        <StyledText style={{ color: theme.colors.textSecondary }}>
+          notifications.center.shortCount
+        </StyledText>
         <ActionButton
           label={t('notifications.center.markAllRead')}
-          variant="secondary"
+          variant="quiet"
+          style={styles.markAction}
           disabled={!hasSnapshot || markAllRead.isPending}
           onPress={() =>
             markAllRead.mutate({
@@ -155,18 +165,27 @@ export function NotificationCenterScreen() {
           }
         />
       </View>
-      <ChipSelector
-        options={viewLabels}
-        selected={[viewLabels[viewIndex]]}
-        onToggle={(label) =>
-          setViewIndex(Math.max(0, viewLabels.indexOf(label)))
-        }
-      />
-      <Text style={[styles.count, { color: theme.colors.textSecondary }]}>
+      <View style={styles.filters}>
+        <ChipSelector
+          options={viewLabels.slice(0, 2)}
+          selected={viewIndex < 2 ? [viewLabels[viewIndex]] : []}
+          onToggle={(label) => setViewIndex(viewLabels.indexOf(label))}
+        />
+        <ActionButton
+          testID="notification-type-picker"
+          accessibilityState={{ expanded: choosingType, selected: viewIndex >= 2 }}
+          variant={viewIndex >= 2 ? 'primary' : 'secondary'}
+          label={viewIndex >= 2 ? viewLabels[viewIndex] : t('notifications.center.categories')}
+          icon={<DesignIcon name="chevronDown" size="sm" decorative color={viewIndex >= 2 ? theme.colors.textInverse : theme.colors.primary} />}
+          style={styles.filterButton}
+          onPress={() => setChoosingType(true)}
+        />
+      </View>
+      {hasSnapshot ? <Text style={[styles.count, { color: theme.colors.textSecondary }]}>
         {hasSnapshot && partial
           ? `${t('notifications.center.loaded')} · ${count}`
           : `${count} ${t('notifications.center.countSuffix')}`}
-      </Text>
+      </Text> : null}
       <FinancialRefreshStatus query={notifications} />
       {openError ||
       markReadError ||
@@ -181,6 +200,24 @@ export function NotificationCenterScreen() {
 
   return (
     <View style={styles.container}>
+      {choosingType ? (
+        <AppSheet visible title={t('notifications.center.categories')} onDismiss={() => setChoosingType(false)}>
+          <ScrollView>
+            {viewLabels.slice(2).map((label, index) => (
+              <ActionButton
+                key={label}
+                label={label}
+                accessibilityState={{ selected: viewIndex === index + 2 }}
+                variant={viewIndex === index + 2 ? 'secondary' : 'quiet'}
+                onPress={() => {
+                  setViewIndex(index + 2);
+                  setChoosingType(false);
+                }}
+              />
+            ))}
+          </ScrollView>
+        </AppSheet>
+      ) : null}
       <FlatList
         data={hasSnapshot ? rows : []}
         keyExtractor={(item) => item.id}
@@ -278,11 +315,20 @@ const NotificationRow = React.memo(function NotificationRow({
   const body = copy(item.bodyKey, 'notifications.fallback.body');
 
   return (
-    <View style={[styles.card, { borderColor: theme.colors.border }]}>
-      <StyledText variant="subtitle">{title}</StyledText>
+    <View style={[styles.card, { borderColor: theme.colors.border, backgroundColor: theme.colors.surfaces.card }]}>
+      <View style={styles.badgeRow}>
+        <StyledText variant="subtitle" style={styles.cardTitle}>{title}</StyledText>
+        {item.readAt === null ? (
+          <View style={[styles.newBadge, { backgroundColor: theme.colors.surfaces.brandSubtle }]}>
+            <View style={[styles.dot, { backgroundColor: theme.colors.primary }]} />
+            <StyledText variant="caption" style={{ color: theme.colors.primary }}>notifications.center.new</StyledText>
+          </View>
+        ) : null}
+      </View>
       <StyledText style={{ color: theme.colors.textSecondary }}>
         {body}
       </StyledText>
+      {item.syncStatus === 'pending' || !item.target || item.safeFailure === 'unavailable' || expired ? (
       <View style={styles.badgeRow}>
         {item.syncStatus === 'pending' ? (
           <StatusBadge
@@ -303,6 +349,7 @@ const NotificationRow = React.memo(function NotificationRow({
           />
         ) : null}
       </View>
+      ) : null}
       {!hideFigures && typeof amount === 'string' ? (
         <SensitiveValue
           value={amount}
@@ -320,11 +367,10 @@ const NotificationRow = React.memo(function NotificationRow({
           disabled={!canOpen}
           onPress={() => onOpen(item)}
         />
-        <ActionButton
-          label={t('notifications.center.delete')}
-          accessibilityLabel={`${t('notifications.center.deletePrefix')} ${title}`}
-          variant="quiet"
-          labelStyle={{ color: theme.colors.status.danger }}
+        <IconButton
+          icon="trash"
+          label={`${t('notifications.center.deletePrefix')} ${title}`}
+          style={styles.iconButton}
           onPress={() => onDelete(item)}
         />
       </View>
@@ -423,29 +469,38 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 8
   },
+  filters: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
+  filterButton: { paddingHorizontal: spacing.sm, gap: spacing.xs },
+  markAction: { paddingHorizontal: spacing.xs, marginStart: 'auto' },
+  iconButton: { borderWidth: 0, borderRadius: radius.control },
+  cardTitle: { flexGrow: 1, flexShrink: 1 },
+  newBadge: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.pill },
+  dot: { width: 7, height: 7, borderRadius: radius.pill },
   unread: {
-    fontSize: 24,
+    fontSize: 18,
     fontWeight: '700'
   },
   count: {
     fontWeight: '600'
   },
   group: {
-    fontSize: 18,
+    marginTop: spacing.lg,
+    fontSize: 17,
     fontWeight: '700'
   },
   card: {
-    borderRadius: 8,
-    borderWidth: 1,
-    gap: 8,
-    marginTop: 12,
-    padding: 12
+    borderRadius: radius.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    gap: spacing.xs,
+    marginTop: spacing.sm,
+    padding: spacing.md
   },
   title: {
     fontSize: 16,
     fontWeight: '700'
   },
   actions: {
+    justifyContent: 'space-between',
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8

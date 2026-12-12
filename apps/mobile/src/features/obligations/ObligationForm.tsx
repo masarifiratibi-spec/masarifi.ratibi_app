@@ -996,6 +996,7 @@ function ObligationFormContent({
         ]}
       >
         <ActionButton
+          size="large"
           label={translate('planning.obligation.form.save')}
           loading={save.isPending}
           disabled={saved}

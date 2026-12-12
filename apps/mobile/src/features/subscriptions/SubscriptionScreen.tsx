@@ -16,8 +16,25 @@ export function SubscriptionScreen() {
   const state = useSubscriptionState();
   const start = useStartSubscriptionOperation();
 
-  if (catalog.isLoading || state.isLoading) return <StateView state="loading" title={translateDynamic('subscriptions.state.loading')} />;
-  if (catalog.isError || state.isError || !catalog.data || !state.data) return <StateView state="error" title={translateDynamic('subscriptions.state.error')} />;
+  if (catalog.isLoading || state.isLoading || catalog.isError || state.isError || !catalog.data || !state.data) {
+    const loading = catalog.isLoading || state.isLoading;
+    return (
+      <ScrollView contentContainerStyle={styles.stack}>
+        <StyledText variant="title">subscriptions.title</StyledText>
+        <SurfaceCard style={styles.offer}>
+          <StateView
+            state={loading ? 'loading' : 'error'}
+            title={translateDynamic(loading ? 'subscriptions.state.loading' : 'subscriptions.state.error')}
+            actionLabel={loading ? undefined : translateDynamic('coreFinance.action.retry')}
+            onAction={() => {
+              void catalog.refetch();
+              void state.refetch();
+            }}
+          />
+        </SurfaceCard>
+      </ScrollView>
+    );
+  }
 
   const offers = catalog.data.offers as SubscriptionOffer[];
   const restoreOffer = offers.find((offer) => offer.plan !== 'free') ?? offers[0];
@@ -34,13 +51,13 @@ export function SubscriptionScreen() {
       {offers.map((offer) => (
         <SurfaceCard key={offer.offerId} style={styles.offer}>
           <StyledText variant="subtitle">{planLabel(offer.plan)}</StyledText>
-          <StyledText>{priceFor(offer)}</StyledText>
+          <StyledText style={styles.price}>{priceFor(offer)}</StyledText>
           {offer.features.map((feature) => <StyledText key={feature}>{feature.startsWith('subscriptions.') ? feature : `subscriptions.feature.${feature}`}</StyledText>)}
           {Object.entries(offer.limits).map(([key, value]) => <StyledText key={key}>{translateDynamic(`subscriptions.limit.${key}`, { count: value })}</StyledText>)}
           {offer.trial.eligible ? <StyledText>{translateDynamic('subscriptions.trial.eligible', { days: offer.trial.durationDays })}</StyledText> : null}
           <StyledText>{offer.renewalTermsKey}</StyledText>
           <StyledText>{offer.cancellationTermsKey}</StyledText>
-          {offer.plan !== 'free' ? <ActionButton label={translateDynamic('subscriptions.action.choose', { plan: planLabel(offer.plan) })} onPress={() => router.push(`/subscriptions/checkout?offerId=${offer.offerId}`)} /> : null}
+          {offer.plan !== 'free' ? <ActionButton size="large" label={translateDynamic('subscriptions.action.choose', { plan: planLabel(offer.plan) })} onPress={() => router.push(`/subscriptions/checkout?offerId=${offer.offerId}`)} /> : null}
         </SurfaceCard>
       ))}
       <StyledText>subscriptions.representative.notice</StyledText>
@@ -59,9 +76,10 @@ export function SubscriptionScreen() {
 
 const styles = StyleSheet.create({
   stack: {
-    gap: 12,
+    gap: 24,
     padding: 16
   },
+  price: { fontSize: 22, lineHeight: 32, fontWeight: '700', fontVariant: ['tabular-nums'] },
   offer: {
     gap: 8
   }

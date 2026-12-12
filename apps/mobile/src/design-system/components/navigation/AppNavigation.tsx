@@ -239,13 +239,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexDirection: 'row',
     gap: 12,
-    minHeight: 44
+    minHeight: 48
   },
   leadingBar: { minHeight: 58, paddingHorizontal: 12, gap: 4 },
-  leadingTitle: { fontSize: 26, lineHeight: 36 },
+  leadingTitle: { fontSize: 22, lineHeight: 32 },
   pageBar: {
     minHeight: 64,
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingVertical: 6
   },
   pageBack: {
@@ -255,6 +255,8 @@ const styles = StyleSheet.create({
   },
   title: {
     flex: 1,
+    fontSize: 22,
+    lineHeight: 32,
     fontWeight: '700',
     textAlign: 'center'
   },
@@ -274,7 +276,7 @@ const styles = StyleSheet.create({
   masthead: {
     borderBottomWidth: 1,
     paddingBottom: 20,
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingTop: 12
   },
   mastheadTopline: {

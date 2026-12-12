@@ -289,6 +289,7 @@ export function BudgetAllocationEditor({
             )
           ) : null}
           <ActionButton
+            size="large"
             label={translate('planning.budget.previewMove')}
             loading={previewing}
             onPress={() => void buildPreview()}

@@ -711,6 +711,7 @@ describe('TrackingStatusScreen', () => {
       activeSenderCount: 0,
       lastUpdatedAt: Date.now()
     });
+    fireEvent.press(await screen.findByTestId('tracking-keywords-expand'));
     const toggle = await screen.findByTestId(
       'tracking-keyword-toggle-expense-en-default'
     );
@@ -776,11 +777,12 @@ describe('TrackingStatusScreen', () => {
     await waitFor(() => {
       expect(
         screen.getByText(
-          new RegExp(translate('tracking.keywords.sectionTitle'))
+          new RegExp(`^${translate('tracking.keywords.sectionTitle')}`)
         )
       ).toBeOnTheScreen();
     });
 
+    fireEvent.press(screen.getByTestId('tracking-keywords-expand'));
     // Grocery / مصروف should be in the default keywords
     expect(screen.getByText('Grocery')).toBeOnTheScreen();
     expect(screen.getByText('مصروف')).toBeOnTheScreen();
@@ -1472,9 +1474,13 @@ describe('TrackingStatusScreen', () => {
       marginHorizontal: -4,
       padding: 18
     });
+    const manage = await screen.findByTestId('tracking-keywords-expand');
+    expect(manage).toHaveAccessibilityState({ expanded: false });
+    expect(screen.queryByTestId('tracking-keyword-chip-expense-en-default')).toBeNull();
+    fireEvent.press(manage);
     expect(
       await screen.findByTestId('tracking-keyword-chip-expense-en-default')
-    ).toHaveStyle({ minHeight: 40 });
+    ).toHaveStyle({ minHeight: 48 });
   });
 
   it('anchors Arabic tracking rows to a physical LTR canvas and mirrors them explicitly', async () => {
@@ -1743,6 +1749,7 @@ describe('TrackingStatusScreen', () => {
       lastUpdatedAt: Date.now()
     });
 
+    fireEvent.press(await screen.findByTestId('tracking-keywords-expand'));
     await screen.findByText('Grocery');
     await act(async () => {
       fireEvent.press(screen.getByTestId('tracking-add-keyword-toggle'));
@@ -1795,6 +1802,7 @@ describe('TrackingStatusScreen', () => {
       fireEvent.press(screen.getByTestId('tracking-restore-keywords-button'));
     });
 
+    fireEvent.press(screen.getByTestId('tracking-keywords-expand'));
     expect(screen.getByText('Salary')).toBeOnTheScreen();
     expect(screen.getByText('راتب')).toBeOnTheScreen();
   });

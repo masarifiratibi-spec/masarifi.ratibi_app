@@ -141,6 +141,7 @@ function ScheduleForm() {
         value={input.recipientEmail}
       />
       <ActionButton
+        size="large"
         disabled={!input.recipientEmail.trim()}
         label={translate('reports.schedule.verify')}
         loading={verify.isPending}
@@ -239,6 +240,7 @@ function ScheduleForm() {
         </>
       ) : null}
       <ActionButton
+        size="large"
         disabled={!verified}
         label={translate('reports.action.saveSchedule')}
         loading={save.isPending}
