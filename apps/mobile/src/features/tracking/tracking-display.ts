@@ -1,6 +1,19 @@
 import { currentLocale, translate } from '@/localization/i18n';
 import { formatDateTime, formatExactDecimalAmount, formatMinorAmount } from '@/utils/format-financial-value';
 
+// Match Array.find semantics if multiple candidates refer to one detected event.
+export function firstDuplicateByEvent<T extends { detectedEventId: string }>(
+  candidates: readonly T[] | undefined
+) {
+  const first = new Map<string, T>();
+  for (const candidate of candidates ?? []) {
+    if (!first.has(candidate.detectedEventId)) {
+      first.set(candidate.detectedEventId, candidate);
+    }
+  }
+  return first;
+}
+
 export function trackingReasonSummary(reasonCodes: readonly string[]): string {
   return reasonCodes
     .map((code) => translate(`tracking.reason.${code}` as never))

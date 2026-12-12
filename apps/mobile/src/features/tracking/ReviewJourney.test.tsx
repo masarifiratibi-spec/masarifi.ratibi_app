@@ -17,6 +17,7 @@ import {
 import { renderWithQueryData } from '@/test-utils/render';
 import { DuplicateComparison } from './DuplicateComparison';
 import { ReviewDetail } from './ReviewDetail';
+import { firstDuplicateByEvent } from './tracking-display';
 import { ReviewQueue } from './ReviewQueue';
 import { QueryClient } from '@tanstack/react-query';
 import { invalidateTrackingScopes } from './useAutomaticTracking';
@@ -290,6 +291,14 @@ describe('ReviewJourney', () => {
       occurredAt: '2026-10-22T00:00:00+03:00'
     });
   });
+  it('indexes duplicates without changing the first match for an event', () => {
+    const first = { detectedEventId: 'event', id: 'first' };
+    const next = { detectedEventId: 'event', id: 'second' };
+    expect(firstDuplicateByEvent([first, next]).get('event')).toBe(first);
+    expect(firstDuplicateByEvent([first, next]).get('absent')).toBeUndefined();
+    expect(firstDuplicateByEvent(undefined).size).toBe(0);
+  });
+
   it('opens review items and renders duplicate actions accessibly', () => {
     renderWithQueryData(<ReviewQueue />, [
       [

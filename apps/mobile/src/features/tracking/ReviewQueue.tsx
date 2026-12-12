@@ -15,6 +15,7 @@ import { isSourceCurrencyReviewReason } from '@/domain/automatic-tracking';
 import { translate, translateDynamic } from '@/localization/i18n';
 import { usePreferenceStore } from '@/state/preferences';
 import {
+  firstDuplicateByEvent,
   sourceCurrencyReviewContext,
   trackingReasonShort,
   trackingReasonSummary,
@@ -27,6 +28,8 @@ export function ReviewQueue() {
   const query = useReviewItems();
   const timeZone = usePreferenceStore((state) => state.timeZone);
   const duplicates = useDuplicateCandidates();
+  const candidates = hasReadableSnapshot(duplicates) ? duplicates.data : undefined;
+  const byEvent = React.useMemo(() => firstDuplicateByEvent(candidates), [candidates]);
   const pending =
     (query.isLoading || query.isPending) && !hasReadableSnapshot(query);
   if (!pending && !hasReadableSnapshot(query))
@@ -84,11 +87,7 @@ export function ReviewQueue() {
       renderItem={({ item }) => {
         const reason = trackingReasonShort(item.reasonCodes) ?? trackingReasonSummary(item.reasonCodes);
         const proposed = item.proposedValues;
-        const duplicate = (
-          hasReadableSnapshot(duplicates) ? duplicates.data : undefined
-        )?.find(
-          (candidate) => candidate.detectedEventId === item.detectedEventId
-        );
+        const duplicate = byEvent.get(item.detectedEventId);
         const sourceCurrencyReview = item.reasonCodes.some(isSourceCurrencyReviewReason);
         const context = sourceCurrencyReview
           ? sourceCurrencyReviewContext(proposed, timeZone)

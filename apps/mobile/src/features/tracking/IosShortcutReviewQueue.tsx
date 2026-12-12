@@ -14,11 +14,12 @@ import {
   useIosPendingReviewItems,
   useDuplicateCandidates
 } from './useAutomaticTracking';
-import { trackingReasonSummary } from './tracking-display';
+import { firstDuplicateByEvent, trackingReasonSummary } from './tracking-display';
 
 export function IosShortcutReviewQueue() {
   const reviews = useIosPendingReviewItems();
   const duplicates = useDuplicateCandidates();
+  const byEvent = React.useMemo(() => firstDuplicateByEvent(duplicates.data), [duplicates.data]);
   const pending = (reviews.data?.items ?? []).filter(
     (item) => item.status === 'pending'
   );
@@ -45,9 +46,7 @@ export function IosShortcutReviewQueue() {
       ) : null}
       {hasReadableSnapshot(reviews)
         ? pending.map((item) => {
-            const duplicate = duplicates.data?.find(
-              (row) => row.detectedEventId === item.detectedEventId
-            );
+            const duplicate = byEvent.get(item.detectedEventId);
             const amount = item.proposedValues.amountMinor;
             const currency =
               item.proposedValues.currency ?? item.proposedValues.currencyCode;
