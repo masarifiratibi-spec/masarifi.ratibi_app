@@ -214,17 +214,17 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
       entry.occurredAt < appliedPeriod.periodStart || entry.occurredAt > appliedPeriod.periodEnd
     ), [filters.periodStart, filters.periodEnd, transactions, appliedPeriod]);
   const rows = useMemo<LedgerRow[]>(() => {
-    return buildTransactionSections(transactions, now, firstDayOfWeek, timeZone, filters.sort).flatMap(
+    return buildTransactionSections(transactions, now, firstDayOfWeek, timeZone, filters.sort, summaryCurrencyCode).flatMap(
       (group) => [
         {
           kind: 'header' as const,
-          key: `header-${group.key}`,
+          key: `header-${group.key}-${group.currencyCode ?? ''}`,
           label: translate(
             group.key === 'amount_high' || group.key === 'amount_low'
               ? `coreFinance.filters.sort.${group.key}`
               : `coreFinance.ledger.period.${group.key}` as never,
             locale
-          )
+          ) + (group.currencyCode ? ` · ${group.currencyCode}` : '')
         },
         ...group.items.map(({ item, groupedPosition }) => ({
           kind: 'transaction' as const,
@@ -234,7 +234,7 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
         }))
       ]
     );
-  }, [filters.sort, firstDayOfWeek, locale, now, timeZone, transactions]);
+  }, [filters.sort, firstDayOfWeek, locale, now, summaryCurrencyCode, timeZone, transactions]);
   const activeFilters = useMemo(() => {
     const values: { key: keyof TransactionFilterSet; label: string }[] = [];
     const addCount = (
