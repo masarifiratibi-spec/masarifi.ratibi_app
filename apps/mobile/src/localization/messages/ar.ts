@@ -345,6 +345,7 @@ const ar: MessageCatalog = {
   'common.tip': 'نصيحة',
   'common.search': 'بحث',
   'common.searchPlaceholder': 'Search...',
+  'common.noSearchMatches': 'لا توجد نتائج مطابقة. جرّب بحثًا آخر.',
   'common.clearSearch': 'مسح البحث',
   'common.zeroPlaceholder': '0',
   'common.lastFourPlaceholder': '1234',
@@ -581,6 +582,7 @@ const ar: MessageCatalog = {
   'appShell.auth.required.saveFailed':
     'تعذر تجهيز تسجيل الدخول. حاول مرة أخرى.',
   'appShell.auth.signUp.title': 'إنشاء حسابك',
+  'appShell.auth.phone.searchCountry': 'ابحث باسم الدولة أو رمز الاتصال',
   'appShell.auth.phone.countryCode': 'رمز الدولة',
   'appShell.auth.phone.title': 'رقم الجوال',
   'appShell.auth.phone.number': 'رقم الهاتف',
@@ -1393,6 +1395,7 @@ const ar: MessageCatalog = {
   'coreFinance.categories.noParent': 'بدون تصنيف أب',
   'coreFinance.categories.parent': 'التصنيف الأب',
   'coreFinance.categories.favorite': 'تصنيف مفضل',
+  'coreFinance.categories.searchIcons': 'ابحث عن أيقونة',
   'coreFinance.categories.chooseIcon': 'أيقونة التصنيف',
   'coreFinance.categories.icon.category': 'أيقونة تصنيف عامة',
   'coreFinance.categories.icon.home': 'أيقونة المنزل',

@@ -148,6 +148,7 @@ export function TransactionFilters({
         </FilterSection>
         {picker === 'accounts' ? (
           <AppSheet
+            appearance="picker"
             title={translate('coreFinance.filters.accounts')}
             visible
             onDismiss={() => setPicker(null)}
@@ -162,6 +163,7 @@ export function TransactionFilters({
         ) : null}
         {picker === 'categories' ? (
           <AppSheet
+            appearance="picker"
             title={translate('coreFinance.filters.categories')}
             visible
             onDismiss={() => setPicker(null)}

@@ -1,5 +1,12 @@
 import React from 'react';
-import { PixelRatio, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  PixelRatio,
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View
+} from 'react-native';
 
 import { DesignIcon, type DesignIconName } from '@/design-system/icons';
 import { layoutDirectionStyle } from '@/design-system/direction';
@@ -49,7 +56,9 @@ export function AccountRow({
   const direction = usePreferenceStore((state) => state.direction);
   const locale = usePreferenceStore((state) => state.locale);
   const isRtl = direction === 'rtl';
-  const largeText = PixelRatio.getFontScale() >= 1.5;
+  const { width } = useWindowDimensions();
+  const fontScale = PixelRatio.getFontScale();
+  const largeText = fontScale >= 1.5;
 
   const { account, balanceMinor, balanceState, statusLabelKey } = presentation;
 
@@ -70,6 +79,9 @@ export function AccountRow({
         ? `--.-- ${account.currencyCode}`
         : formatMinorAmount(balanceMinor, account.currencyCode, 'en');
 
+  const stackBalance =
+    !groupedPosition &&
+    (largeText || width / fontScale < 400 || groupedBalance.length > 14);
   const typeLabel = translate(
     `coreFinance.accountType.${account.type}` as never
   );
@@ -116,6 +128,7 @@ export function AccountRow({
           opacity: disabled ? 0.56 : 1
         },
         styles.physicalLtr,
+        stackBalance && styles.stackedRow,
         !groupedPosition && elevation.card,
         groupedPosition && styles.grouped,
         groupedPosition === 'first' && styles.groupedFirst,
@@ -132,6 +145,7 @@ export function AccountRow({
       <View
         style={[
           styles.identityGroup,
+          !stackBalance && styles.inlineIdentity,
           { flexDirection: isRtl ? 'row-reverse' : 'row' }
         ]}
       >
@@ -165,7 +179,7 @@ export function AccountRow({
           ]}
         >
           <Text
-            numberOfLines={largeText ? undefined : 1}
+            numberOfLines={largeText || stackBalance ? undefined : 1}
             style={[
               styles.name,
               groupedPosition && styles.groupedName,
@@ -183,7 +197,7 @@ export function AccountRow({
           </Text>
 
           <Text
-            numberOfLines={largeText ? undefined : 1}
+            numberOfLines={largeText || stackBalance ? undefined : 1}
             style={[
               styles.meta,
               groupedPosition && styles.groupedMeta,
@@ -250,13 +264,15 @@ export function AccountRow({
         testID="account-row-balance"
         style={[
           styles.balanceGroup,
+          stackBalance && styles.stackedBalance,
           groupedPosition && styles.groupedBalanceGroup,
           {
-            alignItems: largeText
-              ? isRtl
-                ? 'flex-end'
-                : 'flex-start'
-              : 'center',
+            alignItems:
+              largeText || stackBalance
+                ? isRtl
+                  ? 'flex-end'
+                  : 'flex-start'
+                : 'center',
             direction: 'ltr',
             marginTop: largeText ? spacing.xs : 0
           }
@@ -279,7 +295,12 @@ export function AccountRow({
                 balanceMinor !== null && balanceMinor < 0
                   ? theme.colors.financial.expense
                   : theme.colors.content.primary,
-              textAlign: largeText ? (isRtl ? 'right' : 'left') : 'center'
+              textAlign:
+                largeText || stackBalance
+                  ? isRtl
+                    ? 'right'
+                    : 'left'
+                  : 'center'
             }
           ]}
         >
@@ -306,9 +327,15 @@ const styles = StyleSheet.create({
   },
   identityGroup: {
     alignItems: 'center',
-    flex: 1,
     gap: spacing.md
   },
+  stackedRow: {
+    alignItems: 'stretch',
+    flexDirection: 'column',
+    gap: spacing.sm
+  },
+  inlineIdentity: { flex: 1 },
+  stackedBalance: { alignSelf: 'stretch' },
   iconBadge: {
     alignItems: 'center',
     backgroundColor: colorTokens.teal['50'],

@@ -114,6 +114,14 @@ it.each([
     expect(screen.getByLabelText(coffee)).toBeTruthy();
     expect(screen.getByLabelText(pizza)).toBeTruthy();
     expect(screen.getByLabelText(cake)).toBeTruthy();
+    const search = screen.getByLabelText(translate('coreFinance.categories.searchIcons'));
+    fireEvent.changeText(search, locale === 'ar' ? 'COFFEE' : 'القهوة');
+    expect(screen.getByLabelText(coffee)).toBeTruthy();
+    expect(screen.queryByLabelText(cake)).toBeNull();
+    fireEvent.changeText(search, 'unknown-icon');
+    expect(screen.getByText(translate('common.noSearchMatches'))).toBeTruthy();
+    fireEvent.press(screen.getByLabelText(translate('common.clearSearch')));
+    expect(screen.getByLabelText(cake)).toBeTruthy();
   }
 );
 

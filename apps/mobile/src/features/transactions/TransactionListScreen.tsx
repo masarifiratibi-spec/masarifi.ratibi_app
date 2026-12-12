@@ -9,11 +9,13 @@ import {
   Modal,
   PixelRatio,
   Pressable,
+  ScrollView,
   StyleSheet,
   TextInput,
   useWindowDimensions,
   View
 } from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { router, usePathname } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -1101,6 +1103,8 @@ function QuickTransactionFilterMenu({
 }) {
   const theme = useTheme();
   const direction = usePreferenceStore((state) => state.direction);
+  const insets = React.useContext(SafeAreaInsetsContext);
+  const { height } = useWindowDimensions();
   const selectedType =
     filters.types.length === 0
       ? null
@@ -1118,7 +1122,16 @@ function QuickTransactionFilterMenu({
       <View
         accessibilityLabel={translate('coreFinance.filters.quick')}
         accessibilityViewIsModal
-        style={styles.quickFilterOverlay}
+        style={[
+          styles.quickFilterOverlay,
+          {
+            paddingTop: (insets?.top ?? 0) + (height < 620 ? spacing.sm : 72),
+            paddingBottom: (insets?.bottom ?? 0) + spacing.sm,
+            paddingLeft: (insets?.left ?? 0) + spacing.lg,
+            paddingRight: (insets?.right ?? 0) + spacing.lg,
+            alignItems: direction === 'rtl' ? 'flex-start' : 'flex-end'
+          }
+        ]}
       >
         <Pressable
           accessibilityElementsHidden
@@ -1134,9 +1147,6 @@ function QuickTransactionFilterMenu({
           accessibilityRole="menu"
           style={[
             styles.quickFilterMenu,
-            direction === 'rtl'
-              ? styles.quickFilterMenuRtl
-              : styles.quickFilterMenuLtr,
             elevation.raised,
             {
               backgroundColor: theme.colors.surfaces.overlay,
@@ -1144,39 +1154,41 @@ function QuickTransactionFilterMenu({
             }
           ]}
         >
-          <QuickFilterHeading label={translate('coreFinance.filters.sort')} />
-          {quickSortValues.map((sort) => (
-            <QuickFilterOption
-              key={sort}
-              label={translate(`coreFinance.filters.sort.${sort}` as never)}
-              selected={filters.sort === sort}
-              onPress={() => onChange({ sort })}
+          <ScrollView style={styles.quickFilterScroll} persistentScrollbar>
+            <QuickFilterHeading label={translate('coreFinance.filters.sort')} />
+            {quickSortValues.map((sort) => (
+              <QuickFilterOption
+                key={sort}
+                label={translate(`coreFinance.filters.sort.${sort}` as never)}
+                selected={filters.sort === sort}
+                onPress={() => onChange({ sort })}
+              />
+            ))}
+            <View
+              style={[
+                styles.quickFilterDivider,
+                { backgroundColor: theme.colors.borders.subtle }
+              ]}
             />
-          ))}
-          <View
-            style={[
-              styles.quickFilterDivider,
-              { backgroundColor: theme.colors.borders.subtle }
-            ]}
-          />
-          <QuickFilterHeading label={translate('coreFinance.filters.type')} />
-          <QuickFilterOption
-            label={translate('coreFinance.filters.typeAll')}
-            selected={selectedType === null}
-            onPress={() => onChange({ types: [] })}
-          />
-          {quickTypeValues.map((type) => (
+            <QuickFilterHeading label={translate('coreFinance.filters.type')} />
             <QuickFilterOption
-              key={type}
-              label={translate(
-                type === 'expense'
-                  ? 'coreFinance.filters.type.expenses'
-                  : (`coreFinance.type.${type}` as never)
-              )}
-              selected={selectedType === type}
-              onPress={() => onChange({ types: [type] })}
+              label={translate('coreFinance.filters.typeAll')}
+              selected={selectedType === null}
+              onPress={() => onChange({ types: [] })}
             />
-          ))}
+            {quickTypeValues.map((type) => (
+              <QuickFilterOption
+                key={type}
+                label={translate(
+                  type === 'expense'
+                    ? 'coreFinance.filters.type.expenses'
+                    : (`coreFinance.type.${type}` as never)
+                )}
+                selected={selectedType === type}
+                onPress={() => onChange({ types: [type] })}
+              />
+            ))}
+          </ScrollView>
           <View
             style={[
               styles.quickFilterDivider,
@@ -1407,19 +1419,17 @@ const styles = StyleSheet.create({
     minHeight: 48,
     paddingHorizontal: 10
   },
-  quickFilterOverlay: { flex: 1 },
+  quickFilterOverlay: { flex: 1, ...layoutDirectionStyle('ltr') },
+  quickFilterScroll: { flexShrink: 1, flexGrow: 0 },
   quickCategoryPicker: { flexShrink: 1, height: 560 },
   quickFilterMenu: {
     borderRadius: radius.overlay,
     borderWidth: StyleSheet.hairlineWidth,
     maxWidth: 320,
     padding: spacing.sm,
-    position: 'absolute',
-    top: 72,
-    width: '78%'
+    flexShrink: 1,
+    width: '86%'
   },
-  quickFilterMenuRtl: { left: spacing.lg },
-  quickFilterMenuLtr: { right: spacing.lg },
   quickFilterHeading: {
     paddingBottom: spacing.xs,
     paddingHorizontal: spacing.sm,

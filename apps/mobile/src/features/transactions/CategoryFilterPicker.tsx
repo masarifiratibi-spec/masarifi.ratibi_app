@@ -3,7 +3,7 @@ import { FlatList, SectionList, StyleSheet } from 'react-native';
 
 import { StyledText } from '@/components/StyledText';
 import { StateView } from '@/design-system/components/feedback/StateView';
-import { FormField } from '@/design-system/components/forms/FormField';
+import { PickerSearch } from '@/design-system/components/forms/PickerSearch';
 import type { Category } from '@/domain/core-finance';
 import { CategoryRow } from '@/features/categories/CategoryRow';
 import {
@@ -70,11 +70,10 @@ export function CategoryFilterPicker({
     );
   }
   const header = (
-    <FormField
+    <PickerSearch
       label={translate('coreFinance.categories.search')}
       value={search}
       onChangeText={setSearch}
-      variant="search"
     />
   );
   const empty = (
@@ -127,6 +126,8 @@ export function CategoryFilterPicker({
 
     return (
       <SectionList
+        keyboardShouldPersistTaps="handled"
+        ListHeaderComponentStyle={styles.header}
         contentContainerStyle={styles.stack}
         sections={sections}
         keyExtractor={(item) => item.category.id}
@@ -146,6 +147,8 @@ export function CategoryFilterPicker({
 
   return (
     <FlatList
+      keyboardShouldPersistTaps="handled"
+      ListHeaderComponentStyle={styles.header}
       contentContainerStyle={styles.stack}
       data={filtered}
       keyExtractor={(item) => item.category.id}
@@ -158,5 +161,6 @@ export function CategoryFilterPicker({
 
 const styles = StyleSheet.create({
   stack: { padding: 16 },
+  header: { marginBottom: 12 },
   sectionHeader: { paddingBottom: 8, paddingTop: 16 }
 });

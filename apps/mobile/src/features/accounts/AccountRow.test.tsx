@@ -151,3 +151,20 @@ it('stacks account identity and balance at 200% text', () => {
   expect(screen.getByText(account.name).props.numberOfLines).toBeUndefined();
   fontScale.mockRestore();
 });
+
+it('gives long balances a separate line so the card suffix stays visible', () => {
+  const account = { ...fixtureAccounts[0], lastFour: '4821' };
+  renderWithProviders(
+    <AccountRow
+      presentation={projectAccount(account, {
+        accountId: account.id,
+        balanceMinor: 99_999_999_00,
+        currencyCode: account.currencyCode
+      })}
+    />
+  );
+
+  expect(screen.getByTestId('account-row')).toHaveStyle({ flexDirection: 'column' });
+  expect(screen.getByText(/4821/)).toBeTruthy();
+  expect(screen.getByText(account.name).props.numberOfLines).toBeUndefined();
+});

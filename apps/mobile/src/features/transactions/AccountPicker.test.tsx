@@ -34,10 +34,12 @@ it('searches active accounts and disambiguates duplicate names', () => {
       [coreFinanceKeys.categories(true), fixtureCategories]
     ]
   );
-  fireEvent.changeText(
-    screen.getByLabelText(translate('coreFinance.accounts.search')),
-    '2048'
-  );
+  const search = screen.getByLabelText(translate('coreFinance.accounts.search'));
+  for (const digits of ['2048', '٢٠٤٨', '۲۰۴۸']) {
+    fireEvent.changeText(search, digits);
+    expect(screen.getByText(/2048/)).toBeTruthy();
+    expect(screen.queryByText(/0019/)).toBeNull();
+  }
   fireEvent.press(screen.getByText(/2048/));
   expect(onSelect).toHaveBeenCalledWith(
     expect.objectContaining({ id: 'account-bank' })
@@ -64,6 +66,9 @@ it('distinguishes no eligible accounts from no search matches', () => {
     'missing'
   );
   expect(screen.getByText(translate('coreFinance.accounts.noSearchResults'))).toBeTruthy();
+  fireEvent.press(screen.getByLabelText(translate('common.clearSearch')));
+  expect(screen.queryByText(translate('coreFinance.accounts.noSearchResults'))).toBeNull();
+  expect(screen.getByTestId('account-row')).toBeTruthy();
 });
 
 it('filters incompatible currencies but retains the existing selection', () => {

@@ -1,18 +1,16 @@
 import React from 'react';
-import {
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View
-} from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { layoutDirectionStyle } from '@/design-system/direction';
 import { radius, spacing } from '@/design-system/tokens';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
-import { colorTokens } from '@/design-system/tokens';
+import { translate } from '@/localization/i18n';
+import { AppSheet } from '@/design-system/components/overlays/AppSheet';
+import {
+  NoSearchMatches,
+  PickerSearch
+} from '@/design-system/components/forms/PickerSearch';
 
 /**
  * Emoji sections matching the reference visual groups.
@@ -289,141 +287,119 @@ export function CategoryIconPickerSheet({
   const locale = usePreferenceStore((state) => state.locale);
   const isRtl = direction === 'rtl';
 
+  const [search, setSearch] = React.useState('');
+
   if (!visible) return null;
+  const dismiss = () => {
+    setSearch('');
+    onClose();
+  };
+  const term = search.trim().toLowerCase();
+  const sections = ICON_SECTIONS.map((section) => ({
+    ...section,
+    tiles: section.tiles.filter((tile) =>
+      [
+        tile.labelAr,
+        tile.labelEn,
+        tile.emoji,
+        section.titleAr,
+        section.titleEn
+      ].some((label) => label.toLowerCase().includes(term))
+    )
+  })).filter((section) => section.tiles.length > 0);
 
   return (
-    <Modal
+    <AppSheet
+      appearance="picker"
+      testIDPrefix="category-icon-picker"
+      title={translate('coreFinance.categories.chooseIcon')}
       visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
+      onDismiss={dismiss}
     >
-      <Pressable
-        testID="category-icon-picker-backdrop"
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        style={styles.backdrop}
-        onPress={onClose}
+      <PickerSearch
+        label={translate('coreFinance.categories.searchIcons')}
+        value={search}
+        onChangeText={setSearch}
+        testID="icon-search-input"
       />
-      <View
-        testID="category-icon-picker-sheet"
-        accessibilityViewIsModal
-        style={[styles.sheet, { backgroundColor: theme.colors.surface }]}
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.scrollContent}
       >
-        {/* Handle bar */}
-        <View style={styles.handleContainer}>
-          <View
-            style={[
-              styles.handle,
-              {
-                backgroundColor:
-                  theme.colors.borders?.subtle ?? colorTokens.raw['E0E0E0']
-              }
-            ]}
-          />
-        </View>
+        {sections.length === 0 && <NoSearchMatches />}
+        {sections.map((section) => (
+          <View key={section.titleEn} style={styles.section}>
+            {/* Section title */}
+            <Text
+              style={[
+                styles.sectionTitle,
+                {
+                  color: theme.colors.textSecondary,
+                  textAlign: isRtl ? 'right' : 'left',
+                  writingDirection: direction
+                }
+              ]}
+            >
+              {locale === 'ar' ? section.titleAr : section.titleEn}
+            </Text>
 
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.scrollContent}
-        >
-          {ICON_SECTIONS.map((section) => (
-            <View key={section.titleEn} style={styles.section}>
-              {/* Section title */}
-              <Text
-                style={[
-                  styles.sectionTitle,
-                  {
-                    color: theme.colors.textSecondary,
-                    textAlign: isRtl ? 'right' : 'left',
-                    writingDirection: direction
-                  }
-                ]}
-              >
-                {locale === 'ar' ? section.titleAr : section.titleEn}
-              </Text>
-
-              {/* Emoji grid */}
-              <View
-                style={[
-                  styles.grid,
-                  { flexDirection: isRtl ? 'row-reverse' : 'row' }
-                ]}
-              >
-                {section.tiles.map((tile) => {
-                  const isSelected = selectedKey === tile.key;
-                  return (
-                    <Pressable
-                      key={tile.key}
-                      accessibilityRole="button"
-                      accessibilityLabel={
-                        locale === 'ar' ? tile.labelAr : tile.labelEn
+            {/* Emoji grid */}
+            <View
+              style={[
+                styles.grid,
+                { flexDirection: isRtl ? 'row-reverse' : 'row' }
+              ]}
+            >
+              {section.tiles.map((tile) => {
+                const isSelected = selectedKey === tile.key;
+                return (
+                  <Pressable
+                    key={tile.key}
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      locale === 'ar' ? tile.labelAr : tile.labelEn
+                    }
+                    accessibilityState={{ selected: isSelected }}
+                    onPress={() => {
+                      onSelect(tile.key);
+                      dismiss();
+                    }}
+                    style={[
+                      styles.tile,
+                      {
+                        backgroundColor: isSelected
+                          ? theme.colors.surfaces.brandSubtle
+                          : theme.colors.surfaces.grouped,
+                        borderColor: isSelected
+                          ? theme.colors.borders.selected
+                          : 'transparent',
+                        borderWidth: isSelected ? 2 : 0
                       }
-                      accessibilityState={{ selected: isSelected }}
-                      onPress={() => {
-                        onSelect(tile.key);
-                        onClose();
-                      }}
-                      style={[
-                        styles.tile,
-                        {
-                          backgroundColor: isSelected
-                            ? (theme.colors.surfaces?.brandSubtle ??
-                              colorTokens.raw['E8F5F0'])
-                            : (theme.colors.surfaces?.grouped ??
-                              colorTokens.raw['F6F7F5']),
-                          borderColor: isSelected
-                            ? (theme.colors.primary ??
-                              colorTokens.raw['103F37'])
-                            : 'transparent',
-                          borderWidth: isSelected ? 2 : 0
-                        }
-                      ]}
-                    >
-                      <Text style={styles.tileEmoji}>{tile.emoji}</Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
+                    ]}
+                  >
+                    <Text style={styles.tileEmoji}>{tile.emoji}</Text>
+                  </Pressable>
+                );
+              })}
             </View>
-          ))}
-        </ScrollView>
-      </View>
-    </Modal>
+          </View>
+        ))}
+      </ScrollView>
+    </AppSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(6, 29, 25, 0.52)'
-  },
-  sheet: {
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    maxHeight: '75%',
-    paddingBottom: 32
-  },
-  handleContainer: {
-    alignItems: 'center',
-    paddingVertical: 10
-  },
-  handle: {
-    borderRadius: 3,
-    height: 4,
-    width: 40
-  },
   scrollContent: {
-    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
     paddingBottom: spacing.xl
   },
   section: {
     marginBottom: spacing.xl
   },
   sectionTitle: {
-    fontSize: 11,
+    fontSize: 14,
     fontWeight: '700',
-    letterSpacing: 1.1,
     marginBottom: spacing.md,
     textTransform: 'uppercase'
   },
@@ -435,9 +411,9 @@ const styles = StyleSheet.create({
   tile: {
     alignItems: 'center',
     borderRadius: radius.lg,
-    height: 52,
+    minHeight: 50,
     justifyContent: 'center',
-    width: 52
+    width: 50
   },
   tileEmoji: {
     fontSize: 26

@@ -11,8 +11,7 @@ jest.mock('./settings-queries', () => ({
   useSaveSettingsProfile: jest.fn()
 }));
 
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const mockQueries = require('./settings-queries') as {
+const mockQueries = jest.requireMock('./settings-queries') as {
   useSettingsProfile: jest.Mock;
   useSaveSettingsProfile: jest.Mock;
 };
@@ -74,6 +73,10 @@ test('selects Egypt by its calling code and saves Arabic local digits without it
   mockQueries.useSaveSettingsProfile.mockReturnValue({ mutate: save, isPending: false });
   renderWithProviders(<ProfilePhoneScreen />);
   fireEvent.press(screen.getByRole('button', { name: t('appShell.auth.phone.countryCode') }));
+  fireEvent.changeText(screen.getByLabelText(t('common.search')), '+999999');
+  expect(screen.getByText(t('common.noSearchMatches'))).toBeTruthy();
+  fireEvent.press(screen.getByLabelText(t('common.clearSearch')));
+  expect(screen.queryByText(t('common.noSearchMatches'))).toBeNull();
   fireEvent.changeText(screen.getByLabelText(t('common.search')), '+٢٠');
   fireEvent.press(screen.getByText(/Egypt/));
   fireEvent.changeText(screen.getByLabelText(t('appShell.auth.phone.number')), '٠١٠٠١٢٣٤٥٦٧');

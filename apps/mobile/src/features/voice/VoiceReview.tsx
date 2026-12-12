@@ -314,6 +314,7 @@ export function VoiceReview({
                 ['only_this_time', 'always_for_merchant', 'not_now'] as const
               ).map((choice) => (
                 <RadioCard
+                  indicator
                   key={choice}
                   label={translate(
                     choice === 'only_this_time'

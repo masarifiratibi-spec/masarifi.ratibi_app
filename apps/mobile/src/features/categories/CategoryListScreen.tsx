@@ -9,9 +9,9 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
   View
 } from 'react-native';
+import { PickerSearch } from '@/design-system/components/forms/PickerSearch';
 import { router } from 'expo-router';
 import { CategoryAppBar } from './CategoryAppBar';
 import { useQueryClient } from '@tanstack/react-query';
@@ -31,7 +31,7 @@ import {
   translateDynamic
 } from '@/localization/i18n';
 import { coreFinanceService } from '@/services/mocks/core-finance-service';
-import { spacing, colorTokens } from '@/design-system/tokens';
+import { spacing } from '@/design-system/tokens';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 import { CategoryRow } from './CategoryRow';
@@ -213,6 +213,7 @@ export function CategoryListScreen() {
     <>
       <CategoryAppBar />
       <FlatList
+        keyboardShouldPersistTaps="handled"
         data={items}
         keyExtractor={(item, index) =>
           item.category.id
@@ -231,41 +232,11 @@ export function CategoryListScreen() {
                 onAction={() => void query.refetch()}
               />
             ) : null}
-            {/* Search input */}
-            <View
-              style={[
-                styles.searchContainer,
-                {
-                  backgroundColor: theme.colors.surface,
-                  borderColor:
-                    theme.colors.borders?.subtle ?? colorTokens.raw['E8EFEC'],
-                  flexDirection: isRtl ? 'row-reverse' : 'row'
-                }
-              ]}
-            >
-              <DesignIcon
-                name="search"
-                label=""
-                color={theme.colors.textSecondary}
-                size="sm"
-                decorative
-              />
-              <TextInput
-                accessibilityLabel={translate('coreFinance.categories.search')}
-                placeholder={translate('coreFinance.categories.search')}
-                placeholderTextColor={theme.colors.textSecondary}
-                value={search}
-                onChangeText={setSearch}
-                style={[
-                  styles.searchInput,
-                  {
-                    color: theme.colors.textPrimary,
-                    textAlign: isRtl ? 'right' : 'left',
-                    writingDirection: direction
-                  }
-                ]}
-              />
-            </View>
+            <PickerSearch
+              label={translate('coreFinance.categories.search')}
+              value={search}
+              onChangeText={setSearch}
+            />
 
             {/* Quick action buttons row */}
             <View
@@ -430,22 +401,6 @@ const styles = StyleSheet.create({
   header: {
     gap: spacing.md,
     marginBottom: spacing.lg
-  },
-
-  // Search
-  searchContainer: {
-    alignItems: 'center',
-    borderRadius: 12,
-    borderWidth: 1,
-    ...layoutDirectionStyle('ltr'),
-    gap: spacing.sm,
-    minHeight: 52,
-    paddingHorizontal: spacing.md
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 15,
-    minHeight: 48
   },
 
   // Quick actions
