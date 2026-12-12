@@ -54,7 +54,8 @@ async function ready() {
 
 it('masks the saved salary and collapses its editor on backgrounding', async () => {
   const previous = usePreferenceStore.getState().hideBalances;
-  const subscriptions = jest.spyOn(AppState, 'addEventListener');
+  const alreadyMocked = jest.isMockFunction(AppState.addEventListener);
+  const subscriptions = jest.spyOn(AppState, 'addEventListener').mockClear();
   usePreferenceStore.setState({ hideBalances: true });
   const view = open('SAR', fixtureSalaryProfile);
   try {
@@ -68,16 +69,19 @@ it('masks the saved salary and collapses its editor on backgrounding', async () 
     expect(screen.queryByLabelText(/12,?000/)).toBeNull();
     fireEvent.press(row());
     expect(await screen.findByDisplayValue(/^12000(\.00)?$/)).toBeOnTheScreen();
-    act(() => {
-      for (const [event, handler] of subscriptions.mock.calls) {
-        if (event === 'change') (handler as (state: string) => void)('background');
+    const changeState = (state: 'background' | 'active') => act(() => {
+      for (const [event, handler] of [...subscriptions.mock.calls]) {
+        if (event === 'change') (handler as (state: string) => void)(state);
       }
     });
+    changeState('background');
+    changeState('active');
     expect(row().props.accessibilityState.expanded).toBe(false);
     expect(screen.queryByDisplayValue(/^12000(\.00)?$/)).toBeNull();
   } finally {
     view.unmount();
-    subscriptions.mockRestore();
+    if (alreadyMocked) subscriptions.mockClear();
+    else subscriptions.mockRestore();
     usePreferenceStore.setState({ hideBalances: previous });
   }
 });
