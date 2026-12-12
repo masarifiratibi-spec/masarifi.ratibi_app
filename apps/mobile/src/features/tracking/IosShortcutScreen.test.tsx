@@ -87,10 +87,12 @@ it('requests notifications independently of recording and keeps the complete Sho
   expect(screen.getByText(/match both/)).toBeOnTheScreen();
   fireEvent.press(example);
   expect(screen.queryByText(/match both/)).toBeNull();
-  expect(screen.queryByText(/SMS Text.+Content/)).toBeNull();
+  expect(screen.queryByText('Shortcut Input')).toBeNull();
   fireEvent.press(screen.getByRole('button', { name: /Connect to Masarifi/ }));
   expect(screen.queryByText('Choose Message.')).toBeNull();
-  expect(screen.getByText(/SMS Text.+Content/)).toBeOnTheScreen();
+  expect(screen.getByText(/Tap SMS Text/)).toBeOnTheScreen();
+  expect(screen.getByText('Shortcut Input')).toBeOnTheScreen();
+  expect(screen.getByText('Content')).toBeOnTheScreen();
   fireEvent.press(
     screen.getByRole('button', { name: /Save and return to Masarifi/ })
   );
@@ -124,7 +126,7 @@ it('requests notifications independently of recording and keeps the complete Sho
   fireEvent.press(
     screen.getByRole('button', { name: 'Review setup instructions' })
   );
-  expect(screen.getByText('Choose Message.')).toBeOnTheScreen();
+  expect(screen.getByText(/Confirm Before Run/)).toBeOnTheScreen();
   fireEvent.press(screen.getByRole('button', { name: 'Done' }));
   await waitFor(() => expect(done).toHaveBeenCalledWith('/(tabs)/home'));
   expect(completeBankSmsSetup).toHaveBeenCalledTimes(1);
@@ -162,6 +164,9 @@ it('identifies a partial account suffix before submitting settings', async () =>
   ).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
   expect(enable).not.toHaveBeenCalled();
+  expect(
+    screen.queryByText(translate('tracking.bankSms.readyHint'))
+  ).toBeNull();
   fireEvent.changeText(field, '١٢٣٤');
   expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
 });
@@ -415,6 +420,10 @@ it.each([
       screen.queryByText(translate('tracking.bankSms.confirmed'))
     ).toBeNull();
     expect(screen.getByText(translate(key))).toBeOnTheScreen();
+    expect(screen.queryByText(/Last saved/)).toBeNull();
+    expect(
+      screen.queryByText(translate('tracking.bankSms.checkedWaiting'))
+    ).toBeNull();
     expect(completeBankSmsSetup).not.toHaveBeenCalled();
   }
 );
@@ -443,6 +452,8 @@ it('keeps the selected instruction when opening Shortcuts and offers English lab
   });
   fireEvent.press(english);
   expect(screen.getByText(/Process Bank SMS/)).toBeOnTheScreen();
+  expect(screen.getByText('Shortcut Input')).toBeOnTheScreen();
+  expect(screen.getByText('المحتوى')).toBeOnTheScreen();
   fireEvent.press(
     screen.getByRole('button', { name: translate('tracking.shortcut.open') })
   );
@@ -454,4 +465,42 @@ it('keeps the selected instruction when opening Shortcuts and offers English lab
   fireEvent.press(english);
   expect(screen.queryByText(/Process Bank SMS/)).toBeNull();
   expect(completeBankSmsSetup).not.toHaveBeenCalled();
+});
+
+it('shows a recovery route after an empty check without finishing setup or changing permissions', async () => {
+  readStatus.mockResolvedValue({
+    enabled: true,
+    pending: 0,
+    setupCompleted: false
+  });
+  renderWithProviders(<IosShortcutScreen />);
+  const next = () => screen.getByRole('button', { name: 'Next' });
+  await waitFor(() => expect(next()).toBeEnabled());
+  fireEvent.press(next());
+  const check = await screen.findByRole('button', { name: 'Check status' });
+  expect(screen.queryByText('Review message setup')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Return home' })).toBeOnTheScreen();
+  fireEvent.press(check);
+  await screen.findByText(translate('tracking.bankSms.checkedWaiting'));
+  fireEvent.press(screen.getByRole('button', { name: 'Review message setup' }));
+  expect(screen.getByText('Shortcut Input')).toBeOnTheScreen();
+  expect(screen.getByText('Content')).toBeOnTheScreen();
+  expect(completeBankSmsSetup).not.toHaveBeenCalled();
+  expect(enable).toHaveBeenCalledTimes(1);
+  expect(disable).not.toHaveBeenCalled();
+  const lastSaved = Date.UTC(2026, 11, 12, 12, 45);
+  readStatus.mockResolvedValueOnce({
+    enabled: true,
+    pending: 0,
+    setupCompleted: false,
+    outcome: 'saved',
+    lastSaved
+  });
+  fireEvent.press(screen.getByRole('button', { name: 'Check status' }));
+  await screen.findByText(/Last saved .*2026/);
+  expect(screen.queryByText('Review message setup')).toBeNull();
+  expect(
+    screen.queryByText(translate('tracking.bankSms.checkedWaiting'))
+  ).toBeNull();
+  expect(screen.getByRole('button', { name: 'Done' })).toBeOnTheScreen();
 });

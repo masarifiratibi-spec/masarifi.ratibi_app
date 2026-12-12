@@ -56,13 +56,16 @@ function instructions(modern: boolean): Section[] {
 
 export function BankSmsGuide({
   modern,
+  open,
+  onOpen,
   reveal
 }: {
   modern: boolean;
+  open: number | null;
+  onOpen: (section: number | null) => void;
   reveal: Reveal;
 }) {
   const locale = usePreferenceStore((state) => state.locale);
-  const [open, setOpen] = useState<number | null>(0);
   const [english, setEnglish] = useState(false);
   const numbers = new Intl.NumberFormat(
     locale === 'ar' ? 'ar-u-nu-arab' : locale
@@ -76,7 +79,7 @@ export function BankSmsGuide({
           section={section}
           number={numbers.format(index + 1)}
           expanded={open === index}
-          onToggle={() => setOpen(open === index ? null : index)}
+          onToggle={() => onOpen(open === index ? null : index)}
           showEnglish={locale === 'ar' && english}
           reveal={reveal}
         />
@@ -88,6 +91,39 @@ export function BankSmsGuide({
           onValueChange={setEnglish}
         />
       )}
+    </View>
+  );
+}
+
+function MessageInputSteps({ showEnglish }: { showEnglish: boolean }) {
+  const { colors } = useTheme();
+  const locale = usePreferenceStore((state) => state.locale);
+  const labels = [
+    'tracking.bankSms.shortcutInput',
+    'tracking.bankSms.messageContent'
+  ] as const;
+  return (
+    <View
+      style={[styles.inputSteps, { backgroundColor: colors.surfaces.inset }]}
+    >
+      {labels.map((label, index) => (
+        <View key={label} style={styles.inputStep}>
+          <StyledText variant="subtitle" style={{ color: colors.content.link }}>
+            {locale === 'ar' ? ['١', '٢'][index] : String(index + 1)}
+          </StyledText>
+          <View style={styles.grow}>
+            <StyledText variant="subtitle">{translate(label)}</StyledText>
+            {showEnglish && (
+              <StyledText
+                variant="caption"
+                style={[styles.english, { color: colors.textSecondary }]}
+              >
+                {translate(label, 'en')}
+              </StyledText>
+            )}
+          </View>
+        </View>
+      ))}
     </View>
   );
 }
@@ -186,12 +222,15 @@ function GuideSection({
                       </StyledText>
                     )}
                     {text === 'tracking.bankSms.actionInput' && (
-                      <StyledText
-                        variant="caption"
-                        style={{ color: colors.textSecondary }}
-                      >
-                        tracking.bankSms.inputHint
-                      </StyledText>
+                      <>
+                        <MessageInputSteps showEnglish={showEnglish} />
+                        <StyledText
+                          variant="caption"
+                          style={{ color: colors.textSecondary }}
+                        >
+                          tracking.bankSms.inputHint
+                        </StyledText>
+                      </>
                     )}
                   </View>
                 </View>
@@ -264,6 +303,17 @@ function GuideSection({
 
 const styles = StyleSheet.create({
   guide: { gap: spacing.md },
+  inputSteps: {
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.control,
+    marginVertical: spacing.xs
+  },
+  inputStep: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.md
+  },
   card: { paddingVertical: 0 },
   header: {
     minHeight: 60,
