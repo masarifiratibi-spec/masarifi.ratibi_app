@@ -361,15 +361,16 @@ export function AccountForm({
       >
         {/* Top Header with Progress Accent Bar and Back Button */}
         <View style={styles.topBar}>
-          {!editingCard ? (
+          {!isEditing && !directCardCreation ? (
             <View
               style={[
                 styles.progressBarTrack,
+                { backgroundColor: theme.colors.borders.default },
                 styles.physicalLtr,
                 { flexDirection: isRtl ? 'row-reverse' : 'row' }
               ]}
             >
-              <View style={styles.progressBarActive} />
+              <View style={[styles.progressBarActive, { backgroundColor: theme.colors.primary }]} />
             </View>
           ) : null}
 
@@ -403,15 +404,11 @@ export function AccountForm({
             <Text
               style={[styles.stepLabel, { color: theme.colors.textSecondary }]}
             >
-              {editingCard
+              {isEditing
                 ? account?.name
-                : isEditing
-                  ? t('coreFinance.accounts.edit')
-                  : t(
-                      directCardCreation
-                        ? 'coreFinance.accountType.credit_card'
-                        : 'coreFinance.accounts.step2Of2'
-                    )}
+                : t(directCardCreation
+                    ? 'coreFinance.accountType.credit_card'
+                    : 'coreFinance.accounts.step2Of2')}
             </Text>
           </View>
         </View>
@@ -431,7 +428,6 @@ export function AccountForm({
           <StyledText
             style={[
               styles.mainTitle,
-              editingCard && { color: theme.colors.content.primary },
               {
                 textAlign: isRtl ? 'right' : 'left',
                 writingDirection: direction,
@@ -456,6 +452,7 @@ export function AccountForm({
             <StyledText
               style={[
                 styles.subTitle,
+                { color: theme.colors.content.secondary },
                 {
                   textAlign: isRtl ? 'right' : 'left',
                   writingDirection: direction,
@@ -671,7 +668,9 @@ export function AccountForm({
             </>
           ) : null}
           {errorField === 'form' && error ? (
-            <Text style={styles.formErrorText}>{error}</Text>
+            <Text accessibilityRole="alert" style={[styles.formErrorText, { color: theme.colors.status.danger }]}>
+              {error}
+            </Text>
           ) : null}
         </View>
       </KeyboardAwareScrollView>
@@ -735,7 +734,6 @@ const styles = StyleSheet.create({
   },
   progressBarTrack: {
     height: 3,
-    backgroundColor: colorTokens.raw['E2EAE6'],
     borderRadius: 2,
     overflow: 'hidden',
     marginBottom: spacing.xs
@@ -743,7 +741,6 @@ const styles = StyleSheet.create({
   progressBarActive: {
     height: '100%',
     width: '100%',
-    backgroundColor: colorTokens.raw['103F37'],
     borderRadius: 2
   },
   navRow: {
@@ -759,6 +756,7 @@ const styles = StyleSheet.create({
     borderRadius: 18
   },
   stepLabel: {
+    flexShrink: 1,
     fontSize: 12,
     fontWeight: '600'
   },
@@ -768,12 +766,11 @@ const styles = StyleSheet.create({
   },
   mainTitle: {
     fontSize: 22,
-    fontWeight: '800',
-    color: colorTokens.raw['10231F']
+    lineHeight: 32,
+    fontWeight: '700'
   },
   subTitle: {
     fontSize: 14,
-    color: colorTokens.raw['707870'],
     lineHeight: 20
   },
   formContainer: {
@@ -783,7 +780,6 @@ const styles = StyleSheet.create({
     gap: spacing.sm
   },
   formErrorText: {
-    color: colorTokens.raw['C04B45'],
     fontSize: 13,
     textAlign: 'center'
   },

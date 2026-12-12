@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { layoutDirectionStyle } from '@/design-system/direction';
 import { DesignIcon } from '@/design-system/icons';
-import { colorTokens, minTouchTarget, radius, spacing, typography } from '@/design-system/tokens';
+import { minTouchTarget, radius, spacing, typography } from '@/design-system/tokens';
 import { useTheme } from '@/state/theme-context';
 import type { SelectionItem, SelectionItemRenderProps } from './selection-types';
 
@@ -33,7 +33,7 @@ export function DefaultListItem<T = string>({
               ? theme.colors.surfaceMuted
               : theme.colors.surface,
           borderColor: isSelected
-            ? colorTokens.teal[300]
+            ? theme.colors.primary
             : theme.colors.borders.subtle,
           flexDirection: isRtl ? 'row-reverse' : 'row'
         },
@@ -63,7 +63,7 @@ export function DefaultListItem<T = string>({
             styles.title,
             {
               color: isSelected
-                ? colorTokens.teal[900]
+                ? theme.colors.primary
                 : theme.colors.textPrimary,
               textAlign: isRtl ? 'right' : 'left',
               writingDirection: direction
@@ -96,7 +96,7 @@ export function DefaultListItem<T = string>({
           <DesignIcon
             name="check"
             label="Selected"
-            color={colorTokens.teal[700]}
+            color={theme.colors.primary}
             size="sm"
             decorative
           />

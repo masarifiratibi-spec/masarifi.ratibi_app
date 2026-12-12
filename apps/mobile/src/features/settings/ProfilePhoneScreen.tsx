@@ -136,7 +136,7 @@ function ProfilePhoneContent() {
         >
           {translateDynamic('settings.profile.phone.title')}
         </StyledText>
-        <StyledText style={styles.heroSubtitle}>
+        <StyledText style={[styles.heroSubtitle, { color: theme.colors.content.secondary }]}>
           {translateDynamic('settings.profile.phone.subtitle')}
         </StyledText>
       </View>
@@ -152,7 +152,7 @@ function ProfilePhoneContent() {
           }
         ]}
       >
-        <StyledText style={styles.cardLabel} variant="caption">
+        <StyledText style={[styles.cardLabel, { color: theme.colors.content.secondary }]} variant="caption">
           {translateDynamic('settings.profile.phone.current')}
         </StyledText>
         <StyledText
@@ -247,7 +247,6 @@ const styles = StyleSheet.create({
   },
   heroSubtitle: {
     fontSize: 13,
-    color: colorTokens.raw['707870'],
     textAlign: 'center',
     paddingHorizontal: spacing.lg
   },
@@ -258,7 +257,6 @@ const styles = StyleSheet.create({
     gap: spacing.md
   },
   cardLabel: {
-    color: colorTokens.raw['707870'],
     fontSize: 12
   },
   currentPhoneValue: {

@@ -170,10 +170,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 8,
     minHeight: 48,
-    paddingEnd: 12
+    paddingHorizontal: 12
   },
-  inputInFrame: { borderWidth: 0, flex: 1, backgroundColor: 'transparent' },
-  suffix: { fontWeight: '600' },
+  inputInFrame: {
+    borderWidth: 0,
+    flex: 1,
+    minWidth: 0,
+    paddingHorizontal: 2,
+    backgroundColor: 'transparent'
+  },
+  suffix: { flexShrink: 0, fontWeight: '600', writingDirection: 'ltr' },
   input: {
     borderRadius: radius.control,
     borderWidth: 1,

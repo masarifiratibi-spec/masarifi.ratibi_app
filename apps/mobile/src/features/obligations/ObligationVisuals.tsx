@@ -91,7 +91,6 @@ export function ObligationHeroHeader({
               icon="add"
               label={translate('planning.obligations.new')}
               onPress={onAction}
-              variant={overview ? 'overview' : 'default'}
             />
           </View>
         ) : null}
@@ -270,7 +269,7 @@ export function ObligationMetricStrip({
 }) {
   const overview = variant === 'overview';
   const { width, fontScale } = useWindowDimensions();
-  const stackMetrics = (width > 0 && width < 350 && fontScale >= 1.2) || fontScale >= 1.5;
+  const stackMetrics = fontScale >= 1.5 || (width > 0 && width < 350 * fontScale);
   return (
     <View
       accessible={Boolean(accessibilityLabel)}
@@ -297,7 +296,7 @@ export function ObligationMetricStrip({
               ]}
             />
           ) : null}
-          <View style={[styles.metric, overview && styles.metricOverview, stackMetrics && { flex: 0, paddingVertical: spacing.xs }]}>
+          <View style={stackMetrics ? styles.stackedMetric : [styles.metric, overview && styles.metricOverview]}>
             {metric.icon ? (
               <DesignIcon
                 name={metric.icon}
@@ -311,6 +310,7 @@ export function ObligationMetricStrip({
               style={[
                 styles.metricValue,
                 overview && styles.metricValueOverview,
+                stackMetrics && styles.stackedValue,
                 { color: colorTokens.surface.white }
               ]}
             >
@@ -320,6 +320,7 @@ export function ObligationMetricStrip({
               style={[
                 styles.metricLabel,
                 overview && styles.metricLabelOverview,
+                stackMetrics && styles.stackedLabel,
                 { color: colorTokens.surface.white }
               ]}
             >
@@ -386,16 +387,13 @@ export function ObligationSegmentedControl<T extends string>({
 export function HeaderIconButton({
   icon,
   label,
-  onPress,
-  variant = 'default'
+  onPress
 }: {
   icon: DesignIconName;
   label: string;
   onPress: () => void;
-  variant?: 'default' | 'overview';
 }) {
   const direction = usePreferenceStore((state) => state.direction);
-  const overview = variant === 'overview';
   return (
     <Pressable
       accessibilityRole="button"
@@ -403,7 +401,6 @@ export function HeaderIconButton({
       onPress={onPress}
       style={[
         styles.headerButton,
-        overview && styles.headerButtonOverview,
         { backgroundColor: referenceGlass, borderColor: referenceGlassBorder }
       ]}
     >
@@ -461,7 +458,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     width: minTouchTarget
   },
-  headerButtonOverview: { height: 42, width: 42 },
   heroRow: { alignItems: 'center', flexDirection: 'row' },
   heroRowOverview: { minHeight: 84 },
   heroCopy: { flex: 1, gap: spacing.xs / 2 },
@@ -503,6 +499,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xs
   },
   metricOverview: { gap: 2, paddingHorizontal: 6 },
+  stackedMetric: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md
+  },
+  stackedLabel: { marginStart: 'auto', flexShrink: 1 },
+  stackedValue: { flexShrink: 1, fontVariant: ['tabular-nums'] },
   metricDivider: { width: 1 },
   metricDividerOverview: { marginVertical: 10 },
   metricValue: { fontSize: 16, lineHeight: 22, textAlign: 'center' },

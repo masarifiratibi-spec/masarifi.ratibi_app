@@ -68,7 +68,6 @@ export function SavingsHeader({
         <StyledText
           variant="title"
           style={styles.headerTitle}
-          numberOfLines={1}
         >
           {title}
         </StyledText>

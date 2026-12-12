@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { layoutDirectionStyle } from '@/design-system/direction';
 import { DesignIcon } from '@/design-system/icons';
-import { colorTokens, radius, spacing, typography } from '@/design-system/tokens';
+import { radius, spacing, typography } from '@/design-system/tokens';
 import { useTheme } from '@/state/theme-context';
 import type { SelectionItem, SelectionItemRenderProps } from './selection-types';
 
@@ -29,7 +29,7 @@ export function DefaultGridItem<T = string>({
               ? theme.colors.surfaceMuted
               : theme.colors.surface,
           borderColor: isSelected
-            ? colorTokens.teal[300]
+            ? theme.colors.primary
             : theme.colors.borders.subtle
         },
         item.disabled && styles.disabled
@@ -39,7 +39,7 @@ export function DefaultGridItem<T = string>({
         style={[
           styles.gridTitle,
           {
-            color: isSelected ? colorTokens.teal[900] : theme.colors.textPrimary,
+            color: isSelected ? theme.colors.primary : theme.colors.textPrimary,
             textAlign: 'center'
           }
         ]}
@@ -52,7 +52,7 @@ export function DefaultGridItem<T = string>({
           style={[
             styles.gridSubtitle,
             {
-              color: isSelected ? colorTokens.teal[700] : theme.colors.textSecondary,
+              color: isSelected ? theme.colors.primary : theme.colors.textSecondary,
               textAlign: 'center'
             }
           ]}
@@ -66,7 +66,7 @@ export function DefaultGridItem<T = string>({
           <DesignIcon
             name="check"
             label="Selected"
-            color={colorTokens.teal[700]}
+            color={theme.colors.primary}
             size="xs"
             decorative
           />

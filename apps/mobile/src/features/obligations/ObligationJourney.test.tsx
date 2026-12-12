@@ -242,6 +242,19 @@ it('keeps the obligation detail card free of Masarifi branding', async () => {
   expect(detail.queryByText('م')).toBeNull();
 });
 
+it.each([[320, 1], [390, 2]])('keeps obligation amounts clear of titles at width %i and scale %i', async (width, fontScale) => {
+  const size = { ...Dimensions.get('window'), width, fontScale };
+  const dimensions = jest.spyOn(Dimensions, 'get').mockReturnValue(size);
+  const screen = renderWithProviders(<ObligationOverviewScreen />);
+  try {
+    expect(await screen.findByTestId('obligations-summary')).toHaveStyle({ flexDirection: 'column' });
+    expect(await screen.findByTestId('obligation-row-obligation-car')).toHaveStyle({ flexDirection: 'column' });
+  } finally {
+    screen.unmount();
+    dimensions.mockRestore();
+  }
+});
+
 it('keeps obligation rows in the native RTL order without reversing them twice', async () => {
   changeLocale('ar');
   usePreferenceStore.setState({ locale: 'ar', direction: 'rtl' });

@@ -2,7 +2,7 @@ import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 
 import { changeLocale } from '@/localization/i18n';
-import { elevation } from '@/design-system/tokens';
+import { darkThemeColors, elevation } from '@/design-system/tokens';
 import { renderWithProviders } from '@/test-utils/render';
 import { usePreferenceStore } from '@/state/preferences';
 import { CurrencySelectionScreen } from './CurrencySelectionScreen';
@@ -22,6 +22,18 @@ describe('CurrencySelectionScreen', () => {
       locale: 'en',
       direction: 'ltr'
     });
+  });
+
+  it('uses a readable selected value on dark surfaces', () => {
+    const { theme } = usePreferenceStore.getState();
+    usePreferenceStore.setState({ theme: 'dark' });
+    const view = renderWithProviders(<CurrencySelectionScreen />);
+    try {
+      expect(screen.getByText('Saudi Riyal')).toHaveStyle({ color: darkThemeColors.primary });
+    } finally {
+      view.unmount();
+      usePreferenceStore.setState({ theme });
+    }
   });
 
   it('renders all supported currencies with active currency selected', () => {

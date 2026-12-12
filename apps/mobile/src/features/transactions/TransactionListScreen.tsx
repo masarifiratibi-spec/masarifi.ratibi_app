@@ -540,7 +540,7 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
                   <DesignIcon
                     name="chevronDown"
                     size="sm"
-                    color={colorTokens.ink['900']}
+                    color={theme.colors.content.secondary}
                     direction={direction}
                     decorative
                   />
@@ -595,7 +595,7 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
                 <DesignIcon
                   name="chevronDown"
                   size="sm"
-                  color={colorTokens.ink['900']}
+                  color={theme.colors.content.secondary}
                   direction={direction}
                   decorative
                 />

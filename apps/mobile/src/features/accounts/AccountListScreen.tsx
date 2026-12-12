@@ -10,6 +10,7 @@ import {
   View
 } from 'react-native';
 
+import { layoutDirectionStyle } from '@/design-system/direction';
 import { AppBar } from '@/design-system/components/navigation/AppNavigation';
 import { StateView } from '@/design-system/components/feedback/StateView';
 import { DesignIcon } from '@/design-system/icons';
@@ -460,10 +461,10 @@ export function AccountListScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, direction: 'ltr' },
+  root: { flex: 1, ...layoutDirectionStyle('ltr') },
   content: { paddingHorizontal: 16, paddingBottom: 24 },
   summary: {
-    direction: 'ltr',
+    ...layoutDirectionStyle('ltr'),
     minHeight: 118,
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -483,7 +484,7 @@ const styles = StyleSheet.create({
     borderRadius: 19
   },
   searchShell: {
-    direction: 'ltr',
+    ...layoutDirectionStyle('ltr'),
     marginTop: 12,
     borderRadius: 16,
     borderWidth: 1,
@@ -493,6 +494,7 @@ const styles = StyleSheet.create({
   },
   search: {
     flex: 1,
+    minWidth: 0,
     minHeight: 48,
     paddingHorizontal: 0,
     paddingVertical: 5,
@@ -505,7 +507,7 @@ const styles = StyleSheet.create({
     minHeight: 48
   },
   tabs: {
-    direction: 'ltr',
+    ...layoutDirectionStyle('ltr'),
     borderBottomWidth: 1,
     columnGap: 16,
     flexWrap: 'wrap'
@@ -524,7 +526,7 @@ const styles = StyleSheet.create({
     fontSize: 14
   },
   actions: {
-    direction: 'ltr',
+    ...layoutDirectionStyle('ltr'),
     gap: 8,
     paddingHorizontal: 16,
     paddingTop: 9,

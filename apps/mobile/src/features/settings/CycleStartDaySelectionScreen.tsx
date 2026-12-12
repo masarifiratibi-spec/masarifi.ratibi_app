@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { PixelRatio, Pressable, StyleSheet, Text, View } from 'react-native';
+import { PixelRatio, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
 
 import { SelectionScreen } from '@/design-system/components/selection/SelectionScreen';
@@ -24,7 +24,11 @@ export function CycleStartDaySelectionScreen({
   onBack?: () => void;
 }) {
   const locale = currentLocale();
-  const largeText = PixelRatio.getFontScale() >= 1.5;
+  const { width } = useWindowDimensions();
+  const fontScale = PixelRatio.getFontScale();
+  const compact = width > 0 && width < 380 * fontScale;
+  const largeText = fontScale >= 1.5;
+  const columns = largeText ? 2 : compact ? 3 : 4;
   const globalMonthStartDay = usePreferenceStore((state) => state.monthStartDay);
   const setMonthStartDay = usePreferenceStore((state) => state.setMonthStartDay);
 
@@ -97,7 +101,7 @@ export function CycleStartDaySelectionScreen({
               styles.dayTitle,
               {
                 color: isSelected
-                  ? colorTokens.teal[900]
+                  ? theme.colors.primary
                   : theme.colors.content.primary
               }
             ]}
@@ -124,12 +128,12 @@ export function CycleStartDaySelectionScreen({
             {isSingleMonth ? (
               <Text
                 testID={`cycle-start-range-${item.id}`}
-                numberOfLines={largeText ? undefined : 1}
+                numberOfLines={largeText || compact ? undefined : 1}
                 style={[
                   styles.dayRangeSingle,
                   {
                     color: isSelected
-                      ? colorTokens.teal[800]
+                      ? theme.colors.primary
                       : theme.colors.content.secondary
                   }
                 ]}
@@ -140,12 +144,12 @@ export function CycleStartDaySelectionScreen({
               <>
                 <Text
                   testID={`cycle-start-range-${item.id}`}
-                  numberOfLines={largeText ? undefined : 1}
+                  numberOfLines={largeText || compact ? undefined : 1}
                   style={[
                     styles.dayRangeLine,
                     {
                       color: isSelected
-                        ? colorTokens.teal[800]
+                        ? theme.colors.primary
                         : theme.colors.content.secondary
                     }
                   ]}
@@ -153,12 +157,12 @@ export function CycleStartDaySelectionScreen({
                   {range.startLabel}
                 </Text>
                 <Text
-                  numberOfLines={largeText ? undefined : 1}
+                  numberOfLines={largeText || compact ? undefined : 1}
                   style={[
                     styles.dayRangeLine,
                     {
                       color: isSelected
-                        ? colorTokens.teal[700]
+                        ? theme.colors.primary
                         : theme.colors.content.muted
                     }
                   ]}
@@ -176,7 +180,7 @@ export function CycleStartDaySelectionScreen({
               styles.dayRangeSingle,
               {
                 color: isSelected
-                  ? colorTokens.teal[800]
+                  ? theme.colors.primary
                   : theme.colors.content.muted
               }
             ]}
@@ -197,7 +201,7 @@ export function CycleStartDaySelectionScreen({
       onSelect={handleSelect}
       onBack={onBack}
       layoutMode="grid"
-      numColumns={largeText ? 2 : 4}
+      numColumns={columns}
       renderItem={renderDayItem}
     />
   );
@@ -234,6 +238,7 @@ const styles = StyleSheet.create({
     width: 16
   },
   rangeContainer: {
+    maxWidth: '100%',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 1

@@ -1342,7 +1342,7 @@ const ar: MessageCatalog = {
   'coreFinance.accounts.keepEditing': 'متابعة التعديل',
   'coreFinance.accounts.discard': 'تجاهل',
   'coreFinance.accounts.restore': 'استعادة الحساب',
-  'coreFinance.accounts.typeSelect.title': `ما نوع ${glossary.account} الذي تريد إضافته؟`,
+  'coreFinance.accounts.typeSelect.title': 'ما نوع الحساب الذي تريد إضافته؟',
   'coreFinance.accounts.typeSelect.subtitle':
     'يحدّد هذا الخيار كيفية متابعة مصاريفي وراتبي للحساب.',
   'coreFinance.accounts.typeSelect.bank': glossary.bankAccount,

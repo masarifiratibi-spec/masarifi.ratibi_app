@@ -196,7 +196,7 @@ export function CurrencyPickerSheet({
                       styles.code,
                       {
                         color: isSelected
-                          ? colorTokens.teal[800]
+                          ? theme.colors.primary
                           : theme.colors.textPrimary,
                         textAlign: isRtl ? 'right' : 'left',
                         writingDirection: direction
@@ -221,7 +221,7 @@ export function CurrencyPickerSheet({
                 {isSelected ? (
                   <Text
                     style={{
-                      color: colorTokens.teal[700],
+                      color: theme.colors.primary,
                       fontSize: 16,
                       fontWeight: '700'
                     }}
@@ -252,7 +252,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     maxHeight: '80%',
-    minHeight: 400,
+    minHeight: 480,
     paddingBottom: 24
   },
   handleContainer: {
@@ -275,8 +275,8 @@ const styles = StyleSheet.create({
     fontWeight: '700'
   },
   closeBtn: {
-    width: 32,
-    height: 32,
+    width: 48,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 16
@@ -288,13 +288,14 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginHorizontal: spacing.lg,
     marginBottom: spacing.md,
-    minHeight: 44,
+    minHeight: 48,
     paddingHorizontal: spacing.md
   },
   searchInput: {
     flex: 1,
+    minWidth: 0,
     fontSize: 14,
-    minHeight: 40
+    minHeight: 48
   },
   listContent: {
     paddingHorizontal: spacing.lg,

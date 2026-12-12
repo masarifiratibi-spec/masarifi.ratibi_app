@@ -7,6 +7,14 @@ import { changeLocale } from '@/localization/i18n';
 import { FormField } from './FormField';
 
 describe('FormField', () => {
+  it('lets the amount field shrink without squeezing out its currency', () => {
+    const view = renderWithProviders(
+      <FormField label="Amount" variant="amount" suffix="SAR" value="123456789.00" onChangeText={jest.fn()} />
+    );
+    expect(view.getByLabelText('Amount')).toHaveStyle({ flex: 1, minWidth: 0 });
+    expect(view.getByText('SAR')).toHaveStyle({ flexShrink: 0 });
+  });
+
   it('renders visible label, helper, validation, keyboard type, and preserves value', () => {
     function Harness() {
       const [value, setValue] = useState('120');

@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { layoutDirectionStyle } from '@/design-system/direction';
 import { StyledText } from '@/components/StyledText';
 import { DesignIcon } from '@/design-system/icons';
-import { colorTokens, elevation, radius, spacing } from '@/design-system/tokens';
+import { elevation, radius, spacing } from '@/design-system/tokens';
 import type { AccountType } from '@/domain/core-finance';
 import { translateDynamic } from '@/localization/i18n';
 import { usePreferenceStore } from '@/state/preferences';
@@ -45,11 +45,12 @@ export function AccountTypeSelectionScreen({
         <View
           style={[
             styles.progressBarTrack,
+            { backgroundColor: theme.colors.borders.default },
             styles.physicalLtr,
             { flexDirection: isRtl ? 'row-reverse' : 'row' }
           ]}
         >
-          <View style={styles.progressBarActive} />
+          <View style={[styles.progressBarActive, { backgroundColor: theme.colors.primary }]} />
         </View>
 
         <View
@@ -79,7 +80,7 @@ export function AccountTypeSelectionScreen({
               />
             </Pressable>
           ) : (
-            <View style={{ width: 36 }} />
+            <View style={{ width: 48 }} />
           )}
 
           <Text
@@ -121,6 +122,7 @@ export function AccountTypeSelectionScreen({
         <StyledText
           style={[
             styles.subTitle,
+            { color: theme.colors.content.secondary },
             {
               textAlign: isRtl ? 'right' : 'left',
               writingDirection: direction,
@@ -203,6 +205,7 @@ export function AccountTypeSelectionScreen({
                   <StyledText
                     style={[
                       styles.cardDesc,
+                      { color: theme.colors.content.secondary },
                       {
                         textAlign: isRtl ? 'right' : 'left',
                         writingDirection: direction
@@ -218,7 +221,7 @@ export function AccountTypeSelectionScreen({
               <DesignIcon
                 name="chevronEnd"
                 label={title}
-                color={colorTokens.raw["A0A8A4"]}
+                color={theme.colors.content.secondary}
                 size="control"
                 direction={direction}
                 decorative
@@ -248,7 +251,6 @@ const styles = StyleSheet.create({
   },
   progressBarTrack: {
     height: 3,
-    backgroundColor: colorTokens.raw["E2EAE6"],
     borderRadius: 2,
     overflow: 'hidden',
     marginBottom: spacing.xs
@@ -256,7 +258,6 @@ const styles = StyleSheet.create({
   progressBarActive: {
     height: '100%',
     width: '45%',
-    backgroundColor: colorTokens.raw["103F37"],
     borderRadius: 2
   },
   navRow: {
@@ -265,12 +266,13 @@ const styles = StyleSheet.create({
     paddingVertical: 2
   },
   stepLabel: {
+    flexShrink: 1,
     fontSize: 12,
     fontWeight: '600'
   },
   closeButton: {
-    width: 36,
-    height: 36,
+    width: 48,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 18
@@ -281,12 +283,11 @@ const styles = StyleSheet.create({
   },
   mainTitle: {
     fontSize: 22,
-    fontWeight: '800',
-    color: colorTokens.raw["10231F"]
+    lineHeight: 32,
+    fontWeight: '700'
   },
   subTitle: {
     fontSize: 14,
-    color: colorTokens.raw["707870"],
     lineHeight: 20
   },
   cardsContainer: {
@@ -319,12 +320,10 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     fontSize: 15,
-    fontWeight: '700',
-    color: colorTokens.raw["10231F"]
+    fontWeight: '700'
   },
   cardDesc: {
-    fontSize: 12,
-    color: colorTokens.raw["707870"],
-    lineHeight: 16
+    fontSize: 14,
+    lineHeight: 20
   }
 });
