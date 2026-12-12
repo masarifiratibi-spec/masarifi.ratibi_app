@@ -1,5 +1,5 @@
 import React from 'react';
-import { Animated, StyleSheet, View } from 'react-native';
+import { Animated, Modal, StyleSheet, View } from 'react-native';
 import { act, fireEvent } from '@testing-library/react-native';
 
 import { renderWithProviders } from '@/test-utils/render';
@@ -12,6 +12,20 @@ import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { spacing } from '@/design-system/tokens';
 
 describe('overlays', () => {
+  it('respects reduced motion when opening sheets', () => {
+    const previous = usePreferenceStore.getState().reducedMotion;
+    try {
+      usePreferenceStore.setState({ reducedMotion: true });
+      const view = renderWithProviders(
+        <AppSheet visible title="Options" onDismiss={jest.fn()}><View /></AppSheet>
+      );
+      expect(view.UNSAFE_getByType(Modal).props.animationType).toBe('none');
+      view.unmount();
+    } finally {
+      usePreferenceStore.setState({ reducedMotion: previous });
+    }
+  });
+
   it('keeps sheet footer content above the Android navigation inset', () => {
     const view = renderWithProviders(<SafeAreaInsetsContext.Provider value={{top: 0, bottom: 47, left: 0, right: 0}}>
       <AppSheet appearance="menu" title="Footer inset" visible onDismiss={jest.fn()}><View /></AppSheet>

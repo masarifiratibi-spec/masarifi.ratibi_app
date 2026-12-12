@@ -70,7 +70,7 @@ export function AppSheet({
 
   return (
     <Modal
-      animationType={animationType}
+      animationType={reducedMotion ? 'none' : animationType}
       onRequestClose={onDismiss}
       transparent
       visible={visible}
