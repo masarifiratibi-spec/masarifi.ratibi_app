@@ -156,7 +156,9 @@ export function localDateTimeInstant(
       parts.minute,
       parts.second
     );
-    candidate = desired - (represented - candidate);
+    const next = desired - (represented - candidate);
+    if (next === candidate) break;
+    candidate = next;
   }
   return candidate;
 }
