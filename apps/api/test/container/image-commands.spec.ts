@@ -9,7 +9,7 @@ jest.setTimeout(180_000);
 
 describe('same-image process commands', () => {
   it('contains the patched glibc libraries and runs Node 24 as the protected user', () => {
-    // CVE-2026-5450/CVE-2026-5928: package metadata alone cannot prove patched library bytes.
+    // CVE-2026-5450/CVE-2026-5928/CVE-2026-136270: package metadata alone cannot prove patched library bytes.
     const script = `
       const assert = require('node:assert/strict');
       const fs = require('node:fs');
@@ -21,7 +21,7 @@ describe('same-image process commands', () => {
       assert.equal(report.header.glibcVersionRuntime, '2.41');
       assert.ok(report.sharedObjects.some(path => path.endsWith('/libc.so.6')));
       const prefix = '/var/lib/dpkg/status.d/libc6';
-      assert.match(fs.readFileSync(prefix, 'utf8'), /^Version: 2\\.41-12\\+deb13u5$/m);
+      assert.match(fs.readFileSync(prefix, 'utf8'), /^Version: 2\\.41-12\\+deb13u6$/m);
       const checksums = fs.readFileSync(prefix + '.md5sums', 'utf8').trim().split('\\n');
       const libraryPaths = [];
       for (const line of checksums) {
