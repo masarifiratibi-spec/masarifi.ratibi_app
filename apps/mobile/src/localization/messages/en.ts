@@ -1672,6 +1672,7 @@ const en = {
   'tracking.action.confirm': 'Confirm',
   'tracking.action.ignore': 'Ignore',
   'tracking.action.reportWrong': 'Report wrong detection',
+  'tracking.history.clearPrompt': 'Clear all tracking history? This cannot be undone.',
   'tracking.action.clearHistory': 'Clear tracking history',
   'tracking.action.save': 'Save',
   'tracking.action.disable': 'Disable',

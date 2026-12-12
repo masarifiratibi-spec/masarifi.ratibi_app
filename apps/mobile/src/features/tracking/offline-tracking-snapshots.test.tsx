@@ -1,4 +1,5 @@
 import React from 'react';
+import { Alert } from 'react-native';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import { renderWithProviders } from '@/test-utils/render';
 import { changeLocale, translate } from '@/localization/i18n';
@@ -101,7 +102,8 @@ it('keeps history visible and reports a failed clear without an unhandled action
     isError: false,
     error: null
   } as never);
-  jest
+  const prompt = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const clearHistory = jest
     .spyOn(automaticTrackingService, 'clearHistory')
     .mockRejectedValue(Error('connection lost'));
   const view = renderWithProviders(<TrackingHistoryList />);
@@ -112,6 +114,12 @@ it('keeps history visible and reports a failed clear without an unhandled action
       })
     )
   );
+  const actions = prompt.mock.calls[0][2]!;
+  expect(actions[0].style).toBe('cancel');
+  expect(clearHistory).not.toHaveBeenCalled();
+  await act(async () => { actions[1].onPress?.(); });
+  expect(clearHistory).toHaveBeenCalledTimes(1);
+  prompt.mockRestore();
   await waitFor(() =>
     expect(view.getByText(translate('tracking.state.error'))).toBeTruthy()
   );

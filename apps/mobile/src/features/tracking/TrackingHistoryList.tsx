@@ -1,5 +1,5 @@
 import React from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { Alert, FlatList, StyleSheet, View } from 'react-native';
 import { useAppShellStore } from '@/state/app-shell';
 import { TrackingError } from '@/services/contracts/automatic-tracking-service';
 
@@ -91,7 +91,19 @@ export function TrackingHistoryList() {
             clear.isPending
           )
             return;
-          clear.mutate({ ownerId });
+          Alert.alert(
+            translate('tracking.action.clearHistory'),
+            translate('tracking.history.clearPrompt'),
+            [
+              { text: translate('coreFinance.cancel'), style: 'cancel' },
+              {
+                text: translate('tracking.action.clearHistory'),
+                style: 'destructive',
+                onPress: () => clear.mutate({ ownerId })
+              }
+            ],
+            { cancelable: true }
+          );
         }}
         loading={clear.isPending}
         disabled={

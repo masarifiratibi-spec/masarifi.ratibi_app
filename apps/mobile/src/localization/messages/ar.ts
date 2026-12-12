@@ -1620,6 +1620,7 @@ const ar: MessageCatalog = {
   'tracking.action.confirm': 'تأكيد',
   'tracking.action.ignore': 'تجاهل',
   'tracking.action.reportWrong': 'الإبلاغ عن اكتشاف خاطئ',
+  'tracking.history.clearPrompt': 'هل تريد مسح سجل التتبّع بالكامل؟ لا يمكن التراجع عن المسح.',
   'tracking.action.clearHistory': 'مسح سجل التتبع',
   'tracking.action.save': 'حفظ',
   'tracking.action.disable': 'إيقاف',
