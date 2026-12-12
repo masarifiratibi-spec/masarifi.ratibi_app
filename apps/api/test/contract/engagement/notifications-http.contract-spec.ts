@@ -56,13 +56,12 @@ describe('notification HTTP contract', () => {
           query && typeof query === 'object' && 'unread' in query ? query.unread : undefined,
         ),
       ).toEqual([true, false, undefined]);
-      await client.get('/api/v1/notifications?category=transaction&type=transfer.created').expect(200);
-      expect(execute).toHaveBeenLastCalledWith(
-        expect.anything(),
-        expect.objectContaining({
-          query: expect.objectContaining({ category: 'transaction', type: 'transfer.created' }),
-        }),
-      );
+      await client
+        .get('/api/v1/notifications?category=transaction&type=transfer.created')
+        .expect(200);
+      expect(execute.mock.calls.at(-1)?.[1]).toMatchObject({
+        query: { category: 'transaction', type: 'transfer.created' },
+      });
       await client.get('/api/v1/notifications?category=unsupported').expect(400);
     } finally {
       await app.close();
@@ -93,14 +92,15 @@ describe('notification HTTP contract', () => {
       const paths = generateOpenApi(app).paths;
       expect(paths['/api/v1/notifications']?.get?.operationId).toBe('listNotifications');
       for (const path of ['/api/v1/notifications', '/api/v1/tracking/device/notifications']) {
-        expect(paths[path]?.get?.parameters).toContainEqual(
-          expect.objectContaining({
-            name: 'category',
-            in: 'query',
-            required: false,
-            schema: expect.objectContaining({ enum: ['transaction'] }),
-          }),
+        const category = paths[path]?.get?.parameters?.find(
+          (parameter) => 'name' in parameter && parameter.name === 'category',
         );
+        expect(category).toMatchObject({
+          name: 'category',
+          in: 'query',
+          required: false,
+          schema: { enum: ['transaction'] },
+        });
       }
       expect(paths['/api/v1/notifications/{notificationId}/actions']?.post?.operationId).toBe(
         'actOnNotification',

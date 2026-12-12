@@ -48,12 +48,23 @@ test('filters notification category and exact type before cursor pagination', as
     requestId: 'r1',
   })) as { nextCursor: string; items: unknown[]; unreadCount: number };
   expect(first).toMatchObject({ items: [{ id: firstId }], unreadCount: 2 });
-  await repository.execute(principal, validateEngagementCommand({
-    operation: 'listNotifications',
-    query: { ...filter, cursor: first.nextCursor },
-    requestId: 'r2',
-  }));
-  expect(secondValues).toEqual(['user-1', at, firstId, 'transaction.created', null, 'transaction', 2]);
+  await repository.execute(
+    principal,
+    validateEngagementCommand({
+      operation: 'listNotifications',
+      query: { ...filter, cursor: first.nextCursor },
+      requestId: 'r2',
+    }),
+  );
+  expect(secondValues).toEqual([
+    'user-1',
+    at,
+    firstId,
+    'transaction.created',
+    null,
+    'transaction',
+    2,
+  ]);
   expect(listSql).toContain('type=$4');
   expect(listSql).toMatch(
     /split_part\(type,'\.',1\) in \('transaction','transfer','balance'\).*order by created_at desc,id desc limit \$7/su,
@@ -61,13 +72,25 @@ test('filters notification category and exact type before cursor pagination', as
 });
 
 test('only accepts the supported notification category on the notification list', () => {
-  expect(() => validateEngagementCommand({
-    operation: 'listNotifications', query: { category: 'transaction' }, requestId: 'r1',
-  })).not.toThrow();
-  expect(() => validateEngagementCommand({
-    operation: 'listNotifications', query: { category: 'unknown' }, requestId: 'r1',
-  })).toThrow('ENGAGEMENT_INPUT_INVALID');
-  expect(() => validateEngagementCommand({
-    operation: 'listPublishedContent', query: { locale: 'en', category: 'transaction' }, requestId: 'r1',
-  })).toThrow('ENGAGEMENT_INPUT_INVALID');
+  expect(() =>
+    validateEngagementCommand({
+      operation: 'listNotifications',
+      query: { category: 'transaction' },
+      requestId: 'r1',
+    }),
+  ).not.toThrow();
+  expect(() =>
+    validateEngagementCommand({
+      operation: 'listNotifications',
+      query: { category: 'unknown' },
+      requestId: 'r1',
+    }),
+  ).toThrow('ENGAGEMENT_INPUT_INVALID');
+  expect(() =>
+    validateEngagementCommand({
+      operation: 'listPublishedContent',
+      query: { locale: 'en', category: 'transaction' },
+      requestId: 'r1',
+    }),
+  ).toThrow('ENGAGEMENT_INPUT_INVALID');
 });

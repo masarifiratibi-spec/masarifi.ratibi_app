@@ -120,7 +120,8 @@ function register(
       name: 'category',
       required: false,
       enum: ['transaction'],
-      description: 'Matches transaction, transfer and balance events before pagination. Intersects with an exact type.',
+      description:
+        'Matches transaction, transfer and balance events before pagination. Intersects with an exact type.',
     })(target.prototype, route.operation, descriptor);
   }
   ApiBearerAuth('ClerkBearer')(target.prototype, route.operation, descriptor);

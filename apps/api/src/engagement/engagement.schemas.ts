@@ -52,14 +52,23 @@ export function safeVersion(value: unknown): number {
   return Number(value);
 }
 
-export function safePageQuery(value: unknown, allowNotificationCategory = false): {
+export function safePageQuery(
+  value: unknown,
+  allowNotificationCategory = false,
+): {
   limit: number;
   cursor?: string;
   unread?: boolean;
 } {
   const query = value === undefined ? {} : engagementRecord(value);
   exactKeys(query, [
-    'limit', 'cursor', 'locale', 'type', 'query', 'status', 'unread',
+    'limit',
+    'cursor',
+    'locale',
+    'type',
+    'query',
+    'status',
+    'unread',
     ...(allowNotificationCategory ? ['category'] : []),
   ]);
   if (query.category !== undefined && query.category !== 'transaction')
