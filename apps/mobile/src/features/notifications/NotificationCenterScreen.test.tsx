@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 import type { NotificationEvent } from '@/domain/notifications';
 import { renderWithProviders } from '@/test-utils/render';
 import { usePreferenceStore } from '@/state/preferences';
+import * as messages from '@/localization/i18n';
 import { changeLocale } from '@/localization/i18n';
 import { EngagementApiError } from '@/services/live/engagement-service';
 
@@ -90,6 +91,29 @@ beforeEach(() => {
 });
 
 afterEach(() => jest.restoreAllMocks());
+
+it('does not rebuild notification copy for retained events across filter changes', () => {
+  const copy = jest.spyOn(messages, 'translateDynamicOr');
+  const view = renderWithProviders(<NotificationCenterScreen />);
+  expect(copy.mock.calls.filter(([key]) => key === 'Transaction created')).toHaveLength(1);
+  copy.mockClear();
+  mockUseUnreadNotificationCount.mockReturnValue({ data: 21 });
+  fireEvent.press(view.getByText('Unread'));
+  expect(screen.getByText('21')).toBeTruthy();
+  expect(copy.mock.calls.filter(([key]) => key === 'Transaction created')).toHaveLength(0);
+});
+
+it('rechecks time-limited actions even when the event object is unchanged', () => {
+  const item = notification({
+    availableActions: [{ kind: 'view', expiresAt: now + 1, sourceVersion: null }]
+  });
+  mockUseNotifications.mockReturnValue({ data: { items: [item], total: 1 } });
+  const view = renderWithProviders(<NotificationCenterScreen />);
+  expect(screen.getByRole('button', { name: /Open.*Transaction created/ })).toBeEnabled();
+  jest.mocked(Date.now).mockReturnValue(now + 2);
+  fireEvent.press(view.getByText('Unread'));
+  expect(screen.getByRole('button', { name: /Open.*Transaction created/ })).toBeDisabled();
+});
 
 it.each([
   [true, 1, 'Notifications loaded · 2'],

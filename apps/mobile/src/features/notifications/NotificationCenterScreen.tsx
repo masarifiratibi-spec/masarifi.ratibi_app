@@ -79,10 +79,10 @@ export function NotificationCenterScreen() {
   const query = views[viewIndex].query;
   const notifications = useNotifications(query);
   const unread = useUnreadNotificationCount();
-  const markRead = useMarkNotificationRead();
+  const { mutate: markRead, isError: markReadError } = useMarkNotificationRead();
   const markAllRead = useMarkAllNotificationsRead();
   const remove = useDeleteNotification();
-  const resolveOpen = useResolveNotificationOpen();
+  const { mutate: resolveOpen, isError: openError } = useResolveNotificationOpen();
   const hasSnapshot = hasReadableSnapshot(notifications);
   const offline =
     notifications.fetchStatus === 'paused' ||
@@ -108,6 +108,17 @@ export function NotificationCenterScreen() {
   const partial = notifications.hasNextPage && reported <= items.length;
   const count = hasSnapshot ? total.toLocaleString('en-US') : '—';
   const viewLabels = views.map((view) => t(view.labelKey));
+
+  const openNotification = React.useCallback((item: NotificationEvent) => {
+    resolveOpen(item.id, {
+      onSuccess: (target) => {
+        const destination = routeForTarget(target);
+        if (!destination) return;
+        if (item.readAt === null) markRead({ id: item.id, read: true });
+        router.push(destination);
+      }
+    });
+  }, [resolveOpen, markRead]);
 
   const listHeader = (
     <View style={styles.stack}>
@@ -157,8 +168,8 @@ export function NotificationCenterScreen() {
           : `${count} ${t('notifications.center.countSuffix')}`}
       </Text>
       <FinancialRefreshStatus query={notifications} />
-      {resolveOpen.isError ||
-      markRead.isError ||
+      {openError ||
+      markReadError ||
       markAllRead.isError ||
       remove.isError ? (
         <StyledText accessibilityRole="alert">
@@ -197,20 +208,13 @@ export function NotificationCenterScreen() {
             <NotificationRow
               item={item.item}
               revealed={revealedId === item.item.id}
-              onReveal={() => setRevealedId(item.item.id)}
-              onHide={() => setRevealedId(null)}
-              onOpen={() => {
-                resolveOpen.mutate(item.item.id, {
-                  onSuccess: (target) => {
-                    const destination = routeForTarget(target);
-                    if (!destination) return;
-                    if (item.item.readAt === null)
-                      markRead.mutate({ id: item.item.id, read: true });
-                    router.push(destination);
-                  }
-                });
-              }}
-              onDelete={() => setDeleteTarget(item.item)}
+              expired={item.item.availableActions.some(
+                (action) => action.expiresAt !== null && action.expiresAt <= Date.now()
+              )}
+              canOpen={Boolean(routeForNotification(item.item))}
+              setRevealedId={setRevealedId}
+              onOpen={openNotification}
+              onDelete={setDeleteTarget}
             />
           )
         }
@@ -241,30 +245,30 @@ export function NotificationCenterScreen() {
   );
 }
 
-function NotificationRow({
+const NotificationRow = React.memo(function NotificationRow({
   item,
   revealed,
-  onReveal,
-  onHide,
+  setRevealedId,
+  expired,
+  canOpen,
   onOpen,
   onDelete
 }: {
   item: NotificationEvent;
   revealed: boolean;
-  onReveal: () => void;
-  onHide: () => void;
-  onOpen: () => void;
-  onDelete: () => void;
+  setRevealedId: (id: string | null) => void;
+  expired: boolean;
+  canOpen: boolean;
+  onOpen: (item: NotificationEvent) => void;
+  onDelete: (item: NotificationEvent) => void;
 }) {
   const theme = useTheme();
   const hideFigures = usePreferenceStore(state => !state.hydrated || state.hideBalances);
   const amount = Object.values(item.messageValues).find(
     (value) => typeof value === 'string' && /\d/.test(value)
   );
-  const expired = item.availableActions.some(
-    (action) => action.expiresAt !== null && action.expiresAt <= Date.now()
-  );
-  const canOpen = Boolean(routeForNotification(item));
+  // The translation helpers read the current locale outside React.
+  usePreferenceStore((state) => state.locale);
   // Live and cached wire records can contain complete localized sentences, with no messageValues.
   const copy = (key: string, fallback: string) => {
     const content = translateDynamicOr(key, fallback, item.messageValues);
@@ -303,8 +307,8 @@ function NotificationRow({
         <SensitiveValue
           value={amount}
           revealed={revealed}
-          onReveal={onReveal}
-          onHide={onHide}
+          onReveal={() => setRevealedId(item.id)}
+          onHide={() => setRevealedId(null)}
         />
       ) : null}
       <View style={styles.actions}>
@@ -314,19 +318,19 @@ function NotificationRow({
           accessibilityLabel={`${t('notifications.center.openPrefix')} ${title}`}
           variant="secondary"
           disabled={!canOpen}
-          onPress={onOpen}
+          onPress={() => onOpen(item)}
         />
         <ActionButton
           label={t('notifications.center.delete')}
           accessibilityLabel={`${t('notifications.center.deletePrefix')} ${title}`}
           variant="quiet"
           labelStyle={{ color: theme.colors.status.danger }}
-          onPress={onDelete}
+          onPress={() => onDelete(item)}
         />
       </View>
     </View>
   );
-}
+});
 
 export function buildNotificationCenterRows(
   items: readonly NotificationEvent[],
