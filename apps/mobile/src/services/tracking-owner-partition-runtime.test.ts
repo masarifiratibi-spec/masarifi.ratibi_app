@@ -12,7 +12,7 @@ import {
 import { clearTrackingIsolation } from '@/test-utils/tracking-admission';
 import { restoreAppShellSession } from '@/features/auth/session-controller';
 import { createMockAuthService } from '@/services/mocks/auth-service';
-import { registerLiveClerkBridge } from '@/services/live/auth-service';
+import * as liveAuth from '@/services/live/auth-service';
 import {
   TrackingSourcePreferences,
   trackingSourcePreferences
@@ -307,7 +307,7 @@ function verifiedSession() {
   const interactive = async (): Promise<never> => {
     throw new Error('interactive_auth_not_expected');
   };
-  registerLiveClerkBridge({
+  liveAuth.registerLiveClerkBridge({
     getSession: async () =>
       sdkUser
         ? {
@@ -1032,7 +1032,7 @@ it.each(['other-owner', 'new-session'] as const)(
     const raw = mockSecureValues.get(contextKey);
     const calls = jest.mocked(MasarifiSmsInbox!.resumeTrackingOwnerPurgeV4!)
       .mock.calls.length;
-    registerLiveClerkBridge({
+    liveAuth.registerLiveClerkBridge({
       getSession: async () => ({
         userId: changed === 'other-owner' ? 'user_foreign' : owner,
         id: 'sess_replaced'
@@ -1050,6 +1050,9 @@ it.each(['other-owner', 'new-session'] as const)(
 );
 
 it('presents an owned accepted save using the exact native generation', async () => {
+  const readPrivacy = jest
+    .spyOn(liveAuth, 'readNotificationAmountPrivacy')
+    .mockResolvedValue({ hideBalances: false, hideAmountsOnLockScreen: true });
   await restoreAppShellSession(verifiedSession(), () => true, {
     getProfileSetup: async () => ({ complete: true })
   } as never);
@@ -1057,6 +1060,7 @@ it('presents an owned accepted save using the exact native generation', async ()
   expect(await reconcileTrackingSaves(owner, 'owned-import-session')).toBe(
     true
   );
+  expect(readPrivacy).toHaveBeenCalledWith(owner);
   expect(MasarifiSmsInbox!.presentCaptureConfirmationV4).toHaveBeenCalledWith(
     expect.stringContaining(`"generation":"${generation}"`)
   );
