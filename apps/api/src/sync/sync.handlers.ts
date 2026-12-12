@@ -129,7 +129,8 @@ export class SyncHandlers {
     };
     if (mutation.operation === 'create') {
       if (mutation.payload.kind === 'transfer') {
-        const { kind, ...body } = mutation.payload;
+        const body = { ...mutation.payload };
+        delete body.kind;
         return this.ledger.transfer({ ...common, body });
       }
       return this.ledger.createTransaction(common);
