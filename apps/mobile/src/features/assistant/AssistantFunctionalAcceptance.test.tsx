@@ -129,6 +129,32 @@ it('shows unknown recovery with a distinct status check and explicit same-operat
   expect(retry).toHaveBeenCalledTimes(1);
 });
 
+it('keeps both recovery actions disabled while the current request is in flight', () => {
+  const check = jest.fn(), retry = jest.fn();
+  renderWithProviders(
+    <AssistantQuestionRecovery
+      operation={{
+        operationId: 'recovering',
+        question: 'Sample question',
+        conversationId: null,
+        messageId: null,
+        phase: 'prepared'
+      }}
+      loading
+      onCheck={check}
+      onRetry={retry}
+    />
+  );
+  for (const name of [t('assistant.operation.check'), t('assistant.operation.retrySame')]) {
+    const button = screen.getByRole('button', { name });
+    expect(button).toBeDisabled();
+    expect(button).toHaveStyle({ minHeight: 48 });
+    fireEvent.press(button);
+  }
+  expect(check).not.toHaveBeenCalled();
+  expect(retry).not.toHaveBeenCalled();
+});
+
 it('separates available financial reads from disabled advice and unknown actions', () => {
   expect(
     assistantCapabilityState({

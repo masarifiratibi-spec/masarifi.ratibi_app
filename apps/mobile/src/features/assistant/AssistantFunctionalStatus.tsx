@@ -1,6 +1,8 @@
 import React from 'react';
 import { View } from 'react-native';
 import { StyledText } from '@/components/StyledText';
+import { ActionButton } from '@/design-system/components/ActionButton';
+import { spacing } from '@/design-system/tokens';
 import { translateDynamic as t } from '@/localization/i18n';
 import type { AssistantService } from '@/services/contracts/assistant-notifications-service';
 
@@ -49,7 +51,10 @@ export function AssistantQuestionRecovery({
         ? 'failed'
         : 'unknown';
   return (
-    <View testID="assistant-inline-recovery">
+    <View
+      testID="assistant-inline-recovery"
+      style={{ marginHorizontal: spacing.md, gap: spacing.sm }}
+    >
       <StyledText variant="caption" accessibilityLiveRegion="polite">
         {t(
           error
@@ -57,25 +62,21 @@ export function AssistantQuestionRecovery({
             : `assistant.operation.state.${state}`
         )}
       </StyledText>
-      <StyledText
-        variant="caption"
-        accessibilityRole="button"
+      <ActionButton
+        label="assistant.operation.check"
+        variant="secondary"
         disabled={loading}
-        onPress={loading ? undefined : onCheck}
-      >
-        {t('assistant.operation.check')}
-      </StyledText>
+        onPress={onCheck}
+      />
       {operation &&
       ['prepared', 'created'].includes(operation.phase) &&
       onRetry ? (
-        <StyledText
-          variant="caption"
-          accessibilityRole="button"
+        <ActionButton
+          label="assistant.operation.retrySame"
+          variant="quiet"
           disabled={loading}
-          onPress={loading ? undefined : onRetry}
-        >
-          {t('assistant.operation.retrySame')}
-        </StyledText>
+          onPress={onRetry}
+        />
       ) : null}
     </View>
   );
