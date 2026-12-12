@@ -206,7 +206,7 @@ export function AssistantConversationView({
       keyboardVerticalOffset={insets?.top ?? 0}
     >
       {/* 1. Top Sub-Header Identity Banner */}
-      <AssistantHeaderBanner availability={availability} />
+      <AssistantHeaderBanner availability={availability} onBack={onBack ? handleBack : undefined} />
 
       {/* 2. Chat Conversation List */}
       <FlatList

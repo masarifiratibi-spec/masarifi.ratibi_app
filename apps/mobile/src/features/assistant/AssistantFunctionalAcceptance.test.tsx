@@ -100,8 +100,11 @@ it('uses Back first to dismiss the keyboard and then leave the conversation', ()
   expect(dismiss).toHaveBeenCalledTimes(1);
   expect(back).not.toHaveBeenCalled();
   visible.mockReturnValue(false);
-  pressBack();
+  const arrow = screen.getByRole('button', { name: t('appShell.navigation.back') });
+  fireEvent.press(arrow);
   expect(back).toHaveBeenCalledTimes(1);
+  pressBack();
+  expect(back).toHaveBeenCalledTimes(2);
 });
 
 it('shows unknown recovery with a distinct status check and explicit same-operation retry', () => {
