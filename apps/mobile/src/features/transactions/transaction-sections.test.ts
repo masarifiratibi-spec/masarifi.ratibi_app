@@ -64,6 +64,22 @@ it('uses the approved relative-time section keys', () => {
   ]);
 });
 
+it.each([
+  ['oldest', ['early', 'middle', 'late']],
+  ['amount_high', ['middle', 'late', 'early']],
+  ['amount_low', ['early', 'late', 'middle']]
+] as const)('orders merged pages across date groups by %s without mutating cache', (sort, ids) => {
+  const entries = [
+    makeTransaction(1, { id: 'late', amountMinor: 20, occurredAt: now }),
+    makeTransaction(2, { id: 'middle', amountMinor: 30, occurredAt: at(15) }),
+    makeTransaction(3, { id: 'early', amountMinor: 10, occurredAt: at(13) })
+  ];
+  const sections = buildTransactionSections(entries, now, 'sunday', 'UTC', sort);
+  expect(sections.flatMap((group) => group.items.map(({ item }) => item.id))).toEqual(ids);
+  expect(entries.map((entry) => entry.id)).toEqual(['late', 'middle', 'early']);
+  if (sort !== 'oldest') expect(sections).toHaveLength(1);
+});
+
 it('builds ordered sections and grouped row positions', () => {
   const sections = buildTransactionSections(
     [

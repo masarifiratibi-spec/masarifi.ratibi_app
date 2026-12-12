@@ -196,13 +196,15 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
     return [...byId.values()];
   }, [query.data?.pages]);
   const rows = useMemo<LedgerRow[]>(() => {
-    return buildTransactionSections(transactions, now, firstDayOfWeek, timeZone).flatMap(
+    return buildTransactionSections(transactions, now, firstDayOfWeek, timeZone, filters.sort).flatMap(
       (group) => [
         {
           kind: 'header' as const,
           key: `header-${group.key}`,
           label: translate(
-            `coreFinance.ledger.period.${group.key}` as never,
+            group.key === 'amount_high' || group.key === 'amount_low'
+              ? `coreFinance.filters.sort.${group.key}`
+              : `coreFinance.ledger.period.${group.key}` as never,
             locale
           )
         },
@@ -214,7 +216,7 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
         }))
       ]
     );
-  }, [firstDayOfWeek, locale, now, timeZone, transactions]);
+  }, [filters.sort, firstDayOfWeek, locale, now, timeZone, transactions]);
   const activeFilters = useMemo(() => {
     const values: { key: keyof TransactionFilterSet; label: string }[] = [];
     const addCount = (

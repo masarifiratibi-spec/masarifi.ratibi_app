@@ -1,4 +1,4 @@
-import type { Transaction } from '@/domain/core-finance';
+import { transactionSorter, type Transaction, type TransactionFilterSet } from '@/domain/core-finance';
 import {
   addLocalDays,
   localDateInTimeZone,
@@ -53,8 +53,14 @@ export function buildTransactionSections(
   transactions: Transaction[],
   now: number,
   _firstDayOfWeek: FirstDayOfWeek,
-  timeZone?: string
+  timeZone?: string,
+  sort: TransactionFilterSet['sort'] = 'newest'
 ) {
+  // The live API pages by date. Rank a copy of the merged list, never the query cache.
+  const ordered = sort === 'newest' ? transactions : [...transactions].sort(transactionSorter(sort));
+  if (sort === 'amount_high' || sort === 'amount_low') {
+    return ordered.length ? [{ key: sort, items: withGroupedPositions(ordered) }] : [];
+  }
   const boundaries = dayBoundaries(now, timeZone);
   const groups: Record<TransactionPeriodKey, Transaction[]> = {
     today: [],
@@ -62,12 +68,13 @@ export function buildTransactionSections(
     lastWeek: [],
     earlier: []
   };
-  for (const transaction of transactions) {
+  for (const transaction of ordered) {
     groups[relativePeriod(transaction.occurredAt, boundaries)].push(
       transaction
     );
   }
-  return periodOrder.flatMap((key) => {
+  const periods = sort === 'oldest' ? [...periodOrder].reverse() : periodOrder;
+  return periods.flatMap((key) => {
     const items = groups[key];
     if (!items.length) return [];
     return [{ key, items: withGroupedPositions(items) }];

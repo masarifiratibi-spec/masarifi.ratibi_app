@@ -14,6 +14,7 @@ import {
   type SyncConflict,
   type Transaction,
   type TransactionDraft,
+  transactionSorter,
   type TransactionFilterSet,
   type TransactionInput
 } from '@/domain/core-finance';
@@ -1772,26 +1773,6 @@ async function persistConflict(
     conflict.status,
     conflict.createdAt
   );
-}
-
-function transactionSorter(sort: TransactionFilterSet['sort']) {
-  return (a: Transaction, b: Transaction) => {
-    if (sort === 'oldest')
-      return a.occurredAt - b.occurredAt || a.id.localeCompare(b.id);
-    if (sort === 'amount_high')
-      return (
-        b.amountMinor - a.amountMinor ||
-        b.occurredAt - a.occurredAt ||
-        b.id.localeCompare(a.id)
-      );
-    if (sort === 'amount_low')
-      return (
-        a.amountMinor - b.amountMinor ||
-        b.occurredAt - a.occurredAt ||
-        b.id.localeCompare(a.id)
-      );
-    return b.occurredAt - a.occurredAt || b.id.localeCompare(a.id);
-  };
 }
 
 function copy<T>(value: T): T {
