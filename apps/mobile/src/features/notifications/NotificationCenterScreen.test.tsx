@@ -116,6 +116,22 @@ it('rechecks time-limited actions even when the event object is unchanged', () =
 });
 
 it.each([
+  ['en', 0, '0 notifications'],
+  ['en', 1, '1 notification'],
+  ['ar', 1, 'إشعار واحد'],
+  ['ar', 2, 'عدد الإشعارات · 2'],
+  ['ar', 13, 'عدد الإشعارات · 13']
+] as const)('labels the confirmed total in %s for %d events', (locale, total, label) => {
+  changeLocale(locale);
+  mockUseNotifications.mockReturnValue({
+    data: { items: total ? [notification()] : [], total },
+    hasNextPage: total > 1
+  });
+  renderWithProviders(<NotificationCenterScreen />);
+  expect(screen.getByText(label)).toBeTruthy();
+});
+
+it.each([
   [true, 1, 'Notifications loaded · 2'],
   [false, 1, '2 notifications'],
   [true, 159, '159 notifications']

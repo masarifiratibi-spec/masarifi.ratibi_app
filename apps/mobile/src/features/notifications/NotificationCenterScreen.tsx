@@ -208,9 +208,11 @@ export function NotificationCenterScreen() {
         />
       </View>
       {hasSnapshot ? <Text style={[styles.count, { color: theme.colors.textSecondary }]}>
-        {hasSnapshot && partial
+        {partial
           ? `${t('notifications.center.loaded')} · ${count}`
-          : `${count} ${t('notifications.center.countSuffix')}`}
+          : total === 1
+            ? t('notifications.center.countOne')
+            : translateDynamic('notifications.center.countTotal', { count })}
       </Text> : null}
       <FinancialRefreshStatus query={notifications} />
       {openError ||
