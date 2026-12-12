@@ -972,6 +972,7 @@ export function createLiveNotificationService(
       return {
         items,
         nextCursor: raw.nextCursor,
+        unreadCount: raw.unreadCount,
         total: input.unreadOnly ? raw.unreadCount : items.length
       };
     },

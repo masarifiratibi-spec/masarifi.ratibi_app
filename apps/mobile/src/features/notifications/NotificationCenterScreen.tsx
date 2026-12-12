@@ -78,7 +78,7 @@ export function NotificationCenterScreen() {
   );
   const query = views[viewIndex].query;
   const notifications = useNotifications(query);
-  const unread = useUnreadNotificationCount();
+  const unread = useUnreadNotificationCount(notifications);
   const { mutate: markRead, isError: markReadError } = useMarkNotificationRead();
   const markAllRead = useMarkAllNotificationsRead();
   const remove = useDeleteNotification();

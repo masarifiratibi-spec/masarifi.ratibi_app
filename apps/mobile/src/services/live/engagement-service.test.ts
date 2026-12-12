@@ -246,7 +246,7 @@ it('requests the transaction category before pagination and maps a transfer resu
       ],
       nextCursor: null,
       hasMore: false,
-      unreadCount: 1
+      unreadCount: 159
     })
   ) as unknown as jest.MockedFunction<typeof fetch>;
   const service = createLiveNotificationService({
@@ -256,6 +256,8 @@ it('requests the transaction category before pagination and maps a transfer resu
   });
 
   await expect(service.list({ category: 'transaction', pageSize: 10, cursor: 'page+a/2' })).resolves.toMatchObject({
+    unreadCount: 159,
+    total: 1,
     items: [
       {
         category: 'transaction',
