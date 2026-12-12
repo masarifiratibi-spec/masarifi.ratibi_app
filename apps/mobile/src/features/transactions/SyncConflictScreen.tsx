@@ -23,10 +23,20 @@ export function SyncConflictScreen({ id }: { id: string }) {
   >(null);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string>();
+  const hasId = typeof id === 'string' && id.trim().length > 0;
   const query = useQuery({
+    enabled: hasId,
     queryKey: coreFinanceKeys.conflict(id),
     queryFn: () => coreFinanceService.getConflict(id)
   });
+  if (!hasId) {
+    return (
+      <StateView
+        state="error"
+        title={translate('coreFinance.conflict.missing')}
+      />
+    );
+  }
   if (!query.data)
     return (
       <StateView

@@ -12,6 +12,18 @@ import { renderWithQueryData } from '@/test-utils/render';
 import { SyncConflictScreen } from './SyncConflictScreen';
 import { coreFinanceService } from '@/services/mocks/core-finance-service';
 
+it.each(['', '  '])('skips the conflict fetch for a missing ID [%s]', (id) => {
+  const read = jest.spyOn(coreFinanceService, 'getConflict');
+  try {
+    renderWithQueryData(<SyncConflictScreen id={id} />, []);
+    expect(screen.getByText(translate('coreFinance.conflict.missing'))).toBeTruthy();
+    expect(screen.queryByText(translate('coreFinance.action.retry'))).toBeNull();
+    expect(read).not.toHaveBeenCalled();
+  } finally {
+    read.mockRestore();
+  }
+});
+
 it('shows masked local and later snapshots with two supported explicit choices', () => {
   const conflict = makeConflict(fixtureTransactions[0]);
   renderWithQueryData(<SyncConflictScreen id={conflict.id} />, [
