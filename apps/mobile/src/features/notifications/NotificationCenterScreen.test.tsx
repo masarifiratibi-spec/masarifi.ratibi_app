@@ -248,6 +248,22 @@ it('shows all eight views, unread count, date groups, and dense notification con
   });
 });
 
+it('reads the clock once and respects local midnight even for out-of-order events', () => {
+  const today = new Date(now).setHours(0, 0, 0, 0);
+  const tomorrow = new Date(today).setHours(24, 0, 0, 0);
+  const events = [tomorrow, tomorrow - 1, today, today - 1].map((occurredAt, i) =>
+    notification({ id: String(i), occurredAt })
+  );
+  const clock = jest.mocked(Date.now);
+  clock.mockClear();
+  const rows = buildNotificationCenterRows(events);
+  expect(clock).toHaveBeenCalledTimes(1);
+  expect(rows.flatMap(row => row.kind === 'group' ? [row.label] : [row.id])).toEqual([
+    'Earlier', '0', 'Today', '1', '2', 'Earlier', '3'
+  ]);
+  expect(new Set(rows.map(row => row.id)).size).toBe(rows.length);
+});
+
 it('keeps dense notification rows grouped with stable unique keys', () => {
   const dense = Array.from({ length: 30 }, (_, index) =>
     notification({

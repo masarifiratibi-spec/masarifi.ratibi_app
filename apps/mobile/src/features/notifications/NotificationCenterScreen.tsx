@@ -16,7 +16,8 @@ import { StateView } from '@/design-system/components/feedback/StateView';
 import { ConfirmationDialog } from '@/design-system/components/overlays/ConfirmationDialog';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
-import { translateDynamic, translateDynamicOr } from '@/localization/i18n';
+import { translate, translateDynamic, translateDynamicOr } from '@/localization/i18n';
+import type { Locale } from '@/domain/foundation';
 import { StyledText } from '@/components/StyledText';
 import { EngagementApiError } from '@/services/live/engagement-service';
 import { hasReadableSnapshot } from '@/services/read-snapshot';
@@ -90,11 +91,17 @@ export function NotificationCenterScreen() {
 
   const legacyData = notifications.data as unknown as
     { items?: NotificationEvent[]; total?: number } | undefined;
-  const items: NotificationEvent[] =
-    notifications.data?.pages?.flatMap((page) => page.items) ??
-    legacyData?.items ??
-    [];
-  const rows = buildNotificationCenterRows(items);
+  const pages = notifications.data?.pages;
+  const items = React.useMemo(
+    () => pages?.flatMap((page) => page.items) ?? legacyData?.items ?? [],
+    [pages, legacyData?.items]
+  );
+  const day = localDayStart();
+  const locale = usePreferenceStore((state) => state.locale);
+  const rows = React.useMemo(
+    () => buildNotificationCenterRows(items, day, locale),
+    [items, day, locale]
+  );
   const total =
     notifications.data?.pages?.[0]?.total ?? legacyData?.total ?? items.length;
   const viewLabels = views.map((view) => t(view.labelKey));
@@ -317,16 +324,19 @@ function NotificationRow({
 }
 
 export function buildNotificationCenterRows(
-  items: readonly NotificationEvent[]
+  items: readonly NotificationEvent[],
+  day = localDayStart(),
+  locale?: Locale
 ): NotificationListRow[] {
   const rows: NotificationListRow[] = [];
-  let currentGroup: string | null = null;
+  // Local days can be shorter or longer than 24 hours.
+  const tomorrow = new Date(day).setHours(24, 0, 0, 0);
+  let currentGroup: boolean | undefined;
   for (const item of items) {
-    const group = isToday(item.occurredAt)
-      ? t('notifications.center.today')
-      : t('notifications.center.earlier');
+    const group = item.occurredAt >= day && item.occurredAt < tomorrow;
     if (group !== currentGroup) {
-      rows.push({ kind: 'group', id: `group-${group}`, label: group });
+      const key = group ? 'notifications.center.today' : 'notifications.center.earlier';
+      rows.push({ kind: 'group', id: `group-${key}-${item.id}`, label: translate(key, locale) });
       currentGroup = group;
     }
     rows.push({ kind: 'notification', id: item.id, item });
@@ -380,8 +390,8 @@ function t(key: string) {
   return translateDynamic(key);
 }
 
-function isToday(value: number): boolean {
-  return new Date(value).toDateString() === new Date(Date.now()).toDateString();
+function localDayStart(): number {
+  return new Date(Date.now()).setHours(0, 0, 0, 0);
 }
 
 const styles = StyleSheet.create({
