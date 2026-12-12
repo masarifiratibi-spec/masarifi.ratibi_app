@@ -69,7 +69,7 @@ import {
   useReport,
   useReportInput
 } from './report-queries';
-import { ReportPdfExport, pdfClearance } from './ReportPdfExport';
+import { ReportPdfExport } from './ReportPdfExport';
 import { ReportLocalStatus } from './ReportLocalStatus';
 
 const timeframeOptions: readonly ReportTimeframe[] = [
@@ -176,7 +176,13 @@ export function ReportsScreen({ onBack }: { onBack?: () => void } = {}) {
         }
       >
         <View style={styles.ltrCanvas}>
-          <AnalyticsHeader direction={direction} onBack={onBack} />
+          <AnalyticsHeader direction={direction} onBack={onBack}>
+            <ReportPdfExport
+              inHeader
+              input={reportInput}
+              offline={reportQuery.data?.dataState === 'offline'}
+            />
+          </AnalyticsHeader>
           <FinancialRefreshStatus query={reportQuery} />
           <ReportLocalStatus report={reportQuery.data} />
           <View
@@ -324,18 +330,17 @@ export function ReportsScreen({ onBack }: { onBack?: () => void } = {}) {
           onDismiss={() => setDateSheetOpen(false)}
         />
       </ScrollView>
-      <ReportPdfExport
-        input={reportInput}
-        offline={reportQuery.data?.dataState === 'offline'}
-      />
+
     </View>
   );
 }
 
 function AnalyticsHeader({
+  children,
   direction,
   onBack
 }: {
+  children: React.ReactNode;
   direction: 'ltr' | 'rtl';
   onBack?: () => void;
 }) {
@@ -381,6 +386,7 @@ function AnalyticsHeader({
       >
         {translate('reports.analytics.title')}
       </Text>
+      {children}
     </View>
   );
 }
@@ -1224,6 +1230,7 @@ function AssistantActions({
         </View>
       </Pressable>
       <ActionButton
+        size="large"
         label={translate(primaryAction[1])}
         disabled={accountName === undefined}
         onPress={() => openAssistant(primaryAction[0])}
@@ -1397,7 +1404,7 @@ function moneyInline(value: number, currency: string) {
 const styles = StyleSheet.create({
   page: {
     flexGrow: 1,
-    paddingBottom: pdfClearance,
+    paddingBottom: spacing.xl,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg
   },
@@ -1419,10 +1426,10 @@ const styles = StyleSheet.create({
     width: minTouchTarget
   },
   screenTitle: {
-    flexShrink: 1,
-    fontSize: 30,
-    fontWeight: '800',
-    lineHeight: 40
+    flex: 1,
+    fontSize: 22,
+    fontWeight: '700',
+    lineHeight: 30
   },
   selectorRow: {
     alignItems: 'center',

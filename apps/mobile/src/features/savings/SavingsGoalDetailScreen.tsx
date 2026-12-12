@@ -240,6 +240,7 @@ export function SavingsGoalDetailScreen({ goalId = '' }: { goalId?: string }) {
           </SurfaceCard>
           <View style={styles.footer}>
             <ActionButton
+              size="large"
               label={translate('planning.savings.addMovement')}
               onPress={() => router.push(`/savings/${goalId}/movement`)}
               style={styles.button}

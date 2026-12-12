@@ -39,6 +39,7 @@ function TrackingDemoScreenContent() {
               )}
             </StyledText>
             <ActionButton
+              size="large"
               label={translate('tracking.action.process')}
               loading={mutation.isPending}
               onPress={async () => {

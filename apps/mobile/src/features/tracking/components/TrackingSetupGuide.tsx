@@ -431,6 +431,7 @@ export function TrackingSetupGuide({
                 {selectedEnabled && !reviewedAutostart ? (
                   <View accessibilityLiveRegion="polite">
                     <ActionButton
+                      size="large"
                       label={
                         selected === 'autostart'
                           ? 'tracking.setup.autostart.confirmedLabel'
@@ -584,6 +585,7 @@ export function TrackingSetupGuide({
                 {reviewedAutostart ? (
                   <>
                     <ActionButton
+                      size="large"
                       label="tracking.setup.autostart.confirm"
                       disabled={actionsDisabled || opening}
                       onPress={() => void acknowledgeAutostart(true)}

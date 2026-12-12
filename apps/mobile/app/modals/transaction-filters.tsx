@@ -10,6 +10,7 @@ export default function TransactionFiltersRoute() {
   const cancel = useCoreFinanceViewState((state) => state.cancelFilterSession);
   return (
     <RouteModalContainer
+      fullScreen
       title={translate('coreFinance.ledger.filters')}
       closeLabel={translate('appShell.navigation.close')}
       onDismiss={() => {

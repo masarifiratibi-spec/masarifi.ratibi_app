@@ -9,11 +9,15 @@ import { translate } from '@/localization/i18n';
 import { useAppShellStore } from '@/state/app-shell';
 
 export default function IosCaptureOptionsRoute() {
-  const advanceOnboarding = useAppShellStore((state) => state.advanceOnboarding);
+  const advanceOnboarding = useAppShellStore(
+    (state) => state.advanceOnboarding
+  );
 
   async function next(result: 'completed' | 'skipped') {
     const progress = await advanceOnboarding(
-      ['platform_explanation', 'capture_options'],
+      result === 'skipped'
+        ? ['platform_explanation', 'capture_options', 'optional_automation']
+        : ['platform_explanation', 'capture_options'],
       result
     );
     if (progress) router.replace(routeForOnboardingProgress(progress));
@@ -21,17 +25,20 @@ export default function IosCaptureOptionsRoute() {
 
   return (
     <OnboardingScaffold
+      primaryLabel={translate('tracking.ios.explore')}
       onPrimary={() => next('completed')}
       onSkip={() => next('skipped')}
       title={translate('tracking.ios.title')}
     >
       <StyledText>{translate('tracking.ios.limitation')}</StyledText>
-      <StyledText>{translate('tracking.ios.alternatives')}</StyledText>
-      <ActionButton label={translate('capture.manual')} onPress={() => router.push('/(tabs)/add')} variant="secondary" />
-      <ActionButton label={translate('capture.voice')} onPress={() => router.push('/assistant')} variant="secondary" />
       <ActionButton
-        label={translate('capture.ios.alternatives')}
-        onPress={() => router.push('/(onboarding)/ios-automation')}
+        label={translate('capture.manual')}
+        onPress={() => router.push('/(tabs)/add')}
+        variant="secondary"
+      />
+      <ActionButton
+        label={translate('capture.voice')}
+        onPress={() => router.push('/assistant')}
         variant="secondary"
       />
     </OnboardingScaffold>

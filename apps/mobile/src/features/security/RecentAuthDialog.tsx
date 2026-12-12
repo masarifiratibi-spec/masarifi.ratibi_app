@@ -255,6 +255,7 @@ export function RecentAuthDialog({
           ) : null}
           {canUseFreshSignIn ? (
             <ActionButton
+              size="large"
               label="recentAuth.useSignIn"
               loading={busy}
               onPress={() => void acceptRecentSignIn()}
@@ -273,6 +274,7 @@ export function RecentAuthDialog({
           ) : null}
           {strategy ? (
             <ActionButton
+              size="large"
               testID="recent-auth-confirm"
               label={translate('recentAuth.confirm')}
               loading={busy}

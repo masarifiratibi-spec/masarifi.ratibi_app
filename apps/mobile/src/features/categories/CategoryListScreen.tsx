@@ -9,9 +9,9 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
   View
 } from 'react-native';
+import { PickerSearch } from '@/design-system/components/forms/PickerSearch';
 import { router } from 'expo-router';
 import { CategoryAppBar } from './CategoryAppBar';
 import { useQueryClient } from '@tanstack/react-query';
@@ -31,7 +31,7 @@ import {
   translateDynamic
 } from '@/localization/i18n';
 import { coreFinanceService } from '@/services/mocks/core-finance-service';
-import { spacing, colorTokens } from '@/design-system/tokens';
+import { spacing } from '@/design-system/tokens';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 import { CategoryRow } from './CategoryRow';
@@ -213,6 +213,7 @@ export function CategoryListScreen() {
     <>
       <CategoryAppBar />
       <FlatList
+        keyboardShouldPersistTaps="handled"
         data={items}
         keyExtractor={(item, index) =>
           item.category.id
@@ -231,41 +232,11 @@ export function CategoryListScreen() {
                 onAction={() => void query.refetch()}
               />
             ) : null}
-            {/* Search input */}
-            <View
-              style={[
-                styles.searchContainer,
-                {
-                  backgroundColor: theme.colors.surface,
-                  borderColor:
-                    theme.colors.borders?.subtle ?? colorTokens.raw['E8EFEC'],
-                  flexDirection: isRtl ? 'row-reverse' : 'row'
-                }
-              ]}
-            >
-              <DesignIcon
-                name="search"
-                label=""
-                color={theme.colors.textSecondary}
-                size="sm"
-                decorative
-              />
-              <TextInput
-                accessibilityLabel={translate('coreFinance.categories.search')}
-                placeholder={translate('coreFinance.categories.search')}
-                placeholderTextColor={theme.colors.textSecondary}
-                value={search}
-                onChangeText={setSearch}
-                style={[
-                  styles.searchInput,
-                  {
-                    color: theme.colors.textPrimary,
-                    textAlign: isRtl ? 'right' : 'left',
-                    writingDirection: direction
-                  }
-                ]}
-              />
-            </View>
+            <PickerSearch
+              label={translate('coreFinance.categories.search')}
+              value={search}
+              onChangeText={setSearch}
+            />
 
             {/* Quick action buttons row */}
             <View
@@ -283,21 +254,21 @@ export function CategoryListScreen() {
                   styles.quickAction,
                   {
                     backgroundColor: pressed
-                      ? colorTokens.teal[100]
-                      : colorTokens.raw['EEF2FF'],
+                      ? theme.colors.primaryPressed
+                      : theme.colors.primary,
                     flexDirection: isRtl ? 'row-reverse' : 'row',
                     justifyContent: 'center'
                   }
                 ]}
               >
                 <View style={styles.quickActionIcon}>
-                  <Text style={styles.quickActionIconText}>＋</Text>
+                  <DesignIcon name="add" label="" decorative size="sm" color={theme.colors.textInverse} />
                 </View>
                 <Text
                   style={[
                     styles.quickActionLabel,
                     {
-                      color: colorTokens.teal[800],
+                      color: theme.colors.textInverse,
                       textAlign: 'center',
                       writingDirection: direction
                     }
@@ -318,21 +289,21 @@ export function CategoryListScreen() {
                   styles.quickAction,
                   {
                     backgroundColor: pressed
-                      ? colorTokens.teal[100]
-                      : colorTokens.raw['EEF2FF'],
+                      ? theme.colors.surfaces.brandSubtle
+                      : theme.colors.surfaceMuted,
                     flexDirection: isRtl ? 'row-reverse' : 'row',
                     justifyContent: 'center'
                   }
                 ]}
               >
                 <View style={styles.quickActionIcon}>
-                  <Text style={styles.quickActionIconText}>📁</Text>
+                  <DesignIcon name="folder" label="" decorative size="sm" color={theme.colors.primary} />
                 </View>
                 <Text
                   style={[
                     styles.quickActionLabel,
                     {
-                      color: colorTokens.teal[800],
+                      color: theme.colors.primary,
                       textAlign: 'center',
                       writingDirection: direction
                     }
@@ -432,22 +403,6 @@ const styles = StyleSheet.create({
     marginBottom: spacing.lg
   },
 
-  // Search
-  searchContainer: {
-    alignItems: 'center',
-    borderRadius: 12,
-    borderWidth: 1,
-    ...layoutDirectionStyle('ltr'),
-    gap: spacing.sm,
-    minHeight: 46,
-    paddingHorizontal: spacing.md
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 15,
-    minHeight: 44
-  },
-
   // Quick actions
   quickActionsRow: {
     ...layoutDirectionStyle('ltr'),
@@ -456,7 +411,7 @@ const styles = StyleSheet.create({
   },
   quickAction: {
     alignItems: 'center',
-    borderRadius: 14,
+    borderRadius: 18,
     flex: 1,
     gap: spacing.xs,
     justifyContent: 'center',
@@ -469,10 +424,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     width: 24
   },
-  quickActionIconText: {
-    fontSize: 16
-  },
   quickActionLabel: {
+    flexShrink: 1,
     fontSize: 14,
     fontWeight: '700',
     letterSpacing: -0.1

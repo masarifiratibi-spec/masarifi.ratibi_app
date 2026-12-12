@@ -27,6 +27,7 @@ export function AppSheet({
   onDismiss,
   animationType = 'slide',
   appearance = 'default',
+  testIDPrefix,
   children
 }: {
   title: string;
@@ -34,7 +35,8 @@ export function AppSheet({
   visible: boolean;
   onDismiss: () => void;
   animationType?: 'none' | 'slide' | 'fade';
-  appearance?: 'default' | 'menu';
+  appearance?: 'default' | 'menu' | 'picker';
+  testIDPrefix?: string;
   children: ReactNode;
 }) {
   const theme = useTheme();
@@ -43,6 +45,7 @@ export function AppSheet({
   const reducedMotion = usePreferenceStore((state) => state.reducedMotion);
   const translateY = useRef(new Animated.Value(0)).current;
   const menu = appearance === 'menu';
+  const picker = appearance === 'picker';
   const panResponder = useMemo(
     () =>
       PanResponder.create({
@@ -83,22 +86,24 @@ export function AppSheet({
         style={styles.wrap}
       >
         <Pressable
-          testID="app-sheet-backdrop"
+          testID={testIDPrefix ? `${testIDPrefix}-backdrop` : 'app-sheet-backdrop'}
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
           onPress={onDismiss}
           style={[
             StyleSheet.absoluteFillObject,
-            menu
+            menu || picker
               ? { backgroundColor: theme.colors.horizon.scrim }
               : { backgroundColor: theme.colors.content.primary, opacity: 0.32 }
           ]}
         />
         <Animated.View
-          testID={menu ? 'app-sheet-menu' : undefined}
+          testID={testIDPrefix ? `${testIDPrefix}-sheet` : menu ? 'app-sheet-menu' : undefined}
+          accessibilityViewIsModal={picker || undefined}
           style={[
             styles.sheet,
             menu && styles.menuSheet,
+            picker && styles.pickerSheet,
             {
               backgroundColor: menu ? theme.colors.horizon.sheet : theme.colors.surface,
               borderColor: menu ? theme.colors.horizon.sheetBorder : theme.colors.border,
@@ -176,6 +181,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.xs,
     paddingBottom: spacing.xl
+  },
+  pickerSheet: {
+    height: '85%'
   },
   menuSheet: {
     borderTopLeftRadius: radius.bottomSheet,

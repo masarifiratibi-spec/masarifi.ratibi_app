@@ -1,10 +1,8 @@
 import { parseUserAmountToMinor as parseAmountToMinor } from '@/domain/user-amount';
 import React, { useEffect, useState } from 'react';
 import {
-  KeyboardAvoidingView,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View
@@ -29,6 +27,8 @@ import { minorToMajorAmountText } from '@/domain/currencies';
 import { normalizeLocalizedNumber } from '@/domain/localized-number';
 import { translate, translateDynamic } from '@/localization/i18n';
 import { usePreferenceStore } from '@/state/preferences';
+import { KeyboardAwareScrollView } from '@/design-system/components/KeyboardAwareScrollView';
+import { useFooterKeyboardLift } from '@/design-system/useFooterKeyboardLift';
 import { useTheme } from '@/state/theme-context';
 import { coreFinanceService } from '@/services/mocks/core-finance-service';
 import { invalidateCoreFinanceScopes } from '@/features/core-finance/core-finance-queries';
@@ -54,6 +54,7 @@ export function AccountForm({
 }) {
   const client = useQueryClient();
   const theme = useTheme();
+  const keyboardLift = useFooterKeyboardLift(true);
   const direction = usePreferenceStore((state) => state.direction);
   const locale = usePreferenceStore((state) => state.locale);
   const baseCurrencyCode = usePreferenceStore(
@@ -349,26 +350,27 @@ export function AccountForm({
     );
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={[styles.screen, { backgroundColor: theme.colors.surfaces.page }]}
+    <View
+      style={[styles.screen, { backgroundColor: theme.colors.surfaces.page, paddingBottom: keyboardLift }]}
     >
-      <ScrollView
+      <KeyboardAwareScrollView
+        pinnedFooter
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
         {/* Top Header with Progress Accent Bar and Back Button */}
         <View style={styles.topBar}>
-          {!editingCard ? (
+          {!isEditing && !directCardCreation ? (
             <View
               style={[
                 styles.progressBarTrack,
+                { backgroundColor: theme.colors.borders.default },
                 styles.physicalLtr,
                 { flexDirection: isRtl ? 'row-reverse' : 'row' }
               ]}
             >
-              <View style={styles.progressBarActive} />
+              <View style={[styles.progressBarActive, { backgroundColor: theme.colors.primary }]} />
             </View>
           ) : null}
 
@@ -402,15 +404,11 @@ export function AccountForm({
             <Text
               style={[styles.stepLabel, { color: theme.colors.textSecondary }]}
             >
-              {editingCard
+              {isEditing
                 ? account?.name
-                : isEditing
-                  ? t('coreFinance.accounts.edit')
-                  : t(
-                      directCardCreation
-                        ? 'coreFinance.accountType.credit_card'
-                        : 'coreFinance.accounts.step2Of2'
-                    )}
+                : t(directCardCreation
+                    ? 'coreFinance.accountType.credit_card'
+                    : 'coreFinance.accounts.step2Of2')}
             </Text>
           </View>
         </View>
@@ -430,7 +428,6 @@ export function AccountForm({
           <StyledText
             style={[
               styles.mainTitle,
-              editingCard && { color: theme.colors.content.primary },
               {
                 textAlign: isRtl ? 'right' : 'left',
                 writingDirection: direction,
@@ -455,6 +452,7 @@ export function AccountForm({
             <StyledText
               style={[
                 styles.subTitle,
+                { color: theme.colors.content.secondary },
                 {
                   textAlign: isRtl ? 'right' : 'left',
                   writingDirection: direction,
@@ -670,10 +668,12 @@ export function AccountForm({
             </>
           ) : null}
           {errorField === 'form' && error ? (
-            <Text style={styles.formErrorText}>{error}</Text>
+            <Text accessibilityRole="alert" style={[styles.formErrorText, { color: theme.colors.status.danger }]}>
+              {error}
+            </Text>
           ) : null}
         </View>
-      </ScrollView>
+      </KeyboardAwareScrollView>
 
       {/* Pinned Safe-Area Bottom Action Container */}
       <View
@@ -687,6 +687,7 @@ export function AccountForm({
         ]}
       >
         <ActionButton
+          size="large"
           label={
             isEditing
               ? t('coreFinance.accounts.save')
@@ -706,7 +707,7 @@ export function AccountForm({
         onSelect={(code) => setCurrency(code)}
         onClose={() => setCurrencySheetVisible(false)}
       />
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -725,7 +726,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: spacing.lg,
     paddingTop: spacing.sm,
-    paddingBottom: 120,
+    paddingBottom: spacing.xl,
     gap: spacing.lg
   },
   topBar: {
@@ -733,7 +734,6 @@ const styles = StyleSheet.create({
   },
   progressBarTrack: {
     height: 3,
-    backgroundColor: colorTokens.raw['E2EAE6'],
     borderRadius: 2,
     overflow: 'hidden',
     marginBottom: spacing.xs
@@ -741,7 +741,6 @@ const styles = StyleSheet.create({
   progressBarActive: {
     height: '100%',
     width: '100%',
-    backgroundColor: colorTokens.raw['103F37'],
     borderRadius: 2
   },
   navRow: {
@@ -750,13 +749,14 @@ const styles = StyleSheet.create({
     paddingVertical: 2
   },
   backButton: {
-    width: 36,
-    height: 36,
+    width: 48,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 18
   },
   stepLabel: {
+    flexShrink: 1,
     fontSize: 12,
     fontWeight: '600'
   },
@@ -766,12 +766,11 @@ const styles = StyleSheet.create({
   },
   mainTitle: {
     fontSize: 22,
-    fontWeight: '800',
-    color: colorTokens.raw['10231F']
+    lineHeight: 32,
+    fontWeight: '700'
   },
   subTitle: {
     fontSize: 14,
-    color: colorTokens.raw['707870'],
     lineHeight: 20
   },
   formContainer: {
@@ -781,7 +780,6 @@ const styles = StyleSheet.create({
     gap: spacing.sm
   },
   formErrorText: {
-    color: colorTokens.raw['C04B45'],
     fontSize: 13,
     textAlign: 'center'
   },

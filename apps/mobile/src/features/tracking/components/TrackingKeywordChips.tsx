@@ -8,6 +8,7 @@ import {
   useWindowDimensions
 } from 'react-native';
 
+import { ActionButton } from '@/design-system/components/ActionButton';
 import { leadingTextStyle } from '@/design-system/direction';
 import { StyledText } from '@/components/StyledText';
 import { DesignIcon } from '@/design-system/icons';
@@ -34,12 +35,14 @@ export interface TrackingKeywordChipsProps {
   onChange: (rules: KeywordRule[]) => void;
   onRestore: () => void;
   disabled?: boolean;
+  collapsible?: boolean;
 }
 
 export const TrackingKeywordChips = React.memo(function TrackingKeywordChips({
   rules,
   onChange,
   onRestore,
+  collapsible = false,
   disabled = false
 }: TrackingKeywordChipsProps) {
   const { colors, mode: themeMode } = useTheme();
@@ -53,6 +56,7 @@ export const TrackingKeywordChips = React.memo(function TrackingKeywordChips({
   const [languageFilter, setLanguageFilter] = useState<'all' | 'ar' | 'en'>(
     'all'
   );
+  const [expanded, setExpanded] = useState(false);
   const [search, setSearch] = useState('');
   const [isAdding, setIsAdding] = useState(false);
   const [draftKeyword, setDraftKeyword] = useState('');
@@ -69,6 +73,8 @@ export const TrackingKeywordChips = React.memo(function TrackingKeywordChips({
     (!term || rule.value.toLowerCase().includes(term))
   );
 
+  const canFold = collapsible && rules.length > 6 && !term && languageFilter === 'all';
+  const showRules = !canFold || expanded || Boolean(editingId);
   const addDisabled = disabled || !draftKeyword.trim();
   const handleAddSubmit = () => {
     if (addDisabled) return;
@@ -92,6 +98,7 @@ export const TrackingKeywordChips = React.memo(function TrackingKeywordChips({
     setSearch('');
     setLanguageFilter('all');
     setIsAdding(false);
+    setExpanded(true);
     onChange(result.rules);
   };
 
@@ -363,9 +370,22 @@ export const TrackingKeywordChips = React.memo(function TrackingKeywordChips({
         </View>
       )}
 
-      {/* Keyword Chips Grid: wraps naturally in reading direction */}
+      {canFold ? (
+        <ActionButton
+          testID="tracking-keywords-expand"
+          label={translate('tracking.keywords.manage')}
+          icon={<View style={showRules ? styles.up : undefined}>
+            <DesignIcon name="chevronDown" size="sm" decorative color={colors.primary} />
+          </View>}
+          accessibilityState={{ expanded: showRules }}
+          variant="secondary"
+          disabled={Boolean(editingId)}
+          onPress={() => setExpanded((value) => !value)}
+        />
+      ) : null}
+      {/* Searching and adding always reveal matching rules. */}
       <View style={styles.chipsContainer}>
-        {visibleRules.map((rule) => {
+        {showRules && visibleRules.map((rule) => {
           const isArabicKeyword =
             rule.language === 'ar' || /[\u0600-\u06FF]/.test(rule.value);
           return (
@@ -518,6 +538,7 @@ export const TrackingKeywordChips = React.memo(function TrackingKeywordChips({
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
+    up: { transform: [{ rotate: '180deg' }] },
     container: {
       gap: spacing.sm,
       width: '100%'
@@ -543,9 +564,9 @@ const createStyles = (colors: ThemeColors) =>
       borderColor: colors.borders.default,
       borderRadius: radius.pill,
       borderWidth: 1,
-      height: 34,
+      minHeight: 48,
       justifyContent: 'center',
-      width: 34
+      width: 48
     },
     addKeywordButton: {
       alignItems: 'center',
@@ -555,7 +576,7 @@ const createStyles = (colors: ThemeColors) =>
       borderWidth: 1,
       flexDirection: 'row',
       gap: 4,
-      height: 34,
+      minHeight: 48,
       justifyContent: 'center',
       paddingHorizontal: 10
     },
@@ -583,7 +604,7 @@ const createStyles = (colors: ThemeColors) =>
       marginVertical: 2
     },
     filterPill: {
-      minHeight: 42,
+      minHeight: 48,
       justifyContent: 'center',
       backgroundColor: colors.surfaces.page,
       borderColor: colors.borders.default,
@@ -671,7 +692,7 @@ const createStyles = (colors: ThemeColors) =>
       borderWidth: 1,
       flexDirection: 'row',
       gap: 6,
-      minHeight: 40,
+      minHeight: 48,
       paddingHorizontal: 12,
       paddingVertical: 7
     },

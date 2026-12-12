@@ -91,16 +91,19 @@ export function SyncConflictScreen({ id }: { id: string }) {
         hidden
       />
       <RadioCard
+        indicator
         label={translate('coreFinance.conflict.keepLocal')}
         selected={selected === 'keep_local'}
         onPress={() => setSelected('keep_local')}
       />
       <RadioCard
+        indicator
         label={translate('coreFinance.conflict.keepLater')}
         selected={selected === 'keep_later'}
         onPress={() => setSelected('keep_later')}
       />
       <ActionButton
+        size="large"
         disabled={!selected || working}
         loading={working}
         label={translate('coreFinance.conflict.resolve')}

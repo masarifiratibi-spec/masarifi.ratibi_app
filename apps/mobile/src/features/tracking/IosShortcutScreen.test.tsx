@@ -3,7 +3,7 @@ import { Linking, Platform } from 'react-native';
 import { router } from 'expo-router';
 import IosShortcutScreen from './IosShortcutScreen.ios';
 import { resolveTheme } from '@/design-system/theme';
-import { changeLocale } from '@/localization/i18n';
+import { changeLocale, translate } from '@/localization/i18n';
 import {
   completeBankSmsSetup,
   disableBankSms,
@@ -79,7 +79,23 @@ it('requests notifications independently of recording and keeps the complete Sho
     })
   );
   expect(screen.getByText('Choose Message.')).toBeOnTheScreen();
-  expect(screen.getByText(/SMS Text.+Content/)).toBeOnTheScreen();
+  const example = screen.getByRole('button', {
+    name: 'Can’t find your bank?'
+  });
+  expect(example).toHaveAccessibilityState({ expanded: false });
+  fireEvent.press(example);
+  expect(screen.getByText(/match both/)).toBeOnTheScreen();
+  fireEvent.press(example);
+  expect(screen.queryByText(/match both/)).toBeNull();
+  expect(screen.queryByText('Shortcut Input')).toBeNull();
+  fireEvent.press(screen.getByRole('button', { name: /Connect to Masarifi/ }));
+  expect(screen.queryByText('Choose Message.')).toBeNull();
+  expect(screen.getByText(/Tap SMS Text/)).toBeOnTheScreen();
+  expect(screen.getByText('Shortcut Input')).toBeOnTheScreen();
+  expect(screen.getByText('Content')).toBeOnTheScreen();
+  fireEvent.press(
+    screen.getByRole('button', { name: /Save and return to Masarifi/ })
+  );
   expect(screen.getByText(/Confirm Before Run/)).toBeOnTheScreen();
   expect(
     screen.getByText(/Waiting for the first transaction/)
@@ -106,6 +122,11 @@ it('requests notifications independently of recording and keeps the complete Sho
   });
   fireEvent.press(screen.getByRole('button', { name: 'Check status' }));
   await screen.findByText('A transaction from Shortcuts was saved.');
+  expect(screen.queryByText('Choose Message.')).toBeNull();
+  fireEvent.press(
+    screen.getByRole('button', { name: 'Review setup instructions' })
+  );
+  expect(screen.getByText(/Confirm Before Run/)).toBeOnTheScreen();
   fireEvent.press(screen.getByRole('button', { name: 'Done' }));
   await waitFor(() => expect(done).toHaveBeenCalledWith('/(tabs)/home'));
   expect(completeBankSmsSetup).toHaveBeenCalledTimes(1);
@@ -131,7 +152,7 @@ it('identifies a partial account suffix before submitting settings', async () =>
   fireEvent.press(
     await screen.findByRole('button', { name: /Account or card/ })
   );
-  fireEvent.press(screen.getByRole('button', { name: 'QA Bank' }));
+  expect(screen.queryByTestId('app-sheet-modal')).toBeNull();
   const field = screen.getByLabelText(
     'Last four bank account digits (optional)'
   );
@@ -143,6 +164,9 @@ it('identifies a partial account suffix before submitting settings', async () =>
   ).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
   expect(enable).not.toHaveBeenCalled();
+  expect(
+    screen.queryByText(translate('tracking.bankSms.readyHint'))
+  ).toBeNull();
   fireEvent.changeText(field, '١٢٣٤');
   expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
 });
@@ -366,5 +390,117 @@ it('explains how to add an eligible destination when none can be selected', asyn
     'Turn on automatic tracking for a bank or card account in Accounts.'
   );
   expect(screen.queryByRole('button', { name: /^Account or card/ })).toBeNull();
+  const open = jest.spyOn(router, 'push').mockImplementation(() => undefined);
+  fireEvent.press(screen.getByRole('button', { name: 'Open Accounts' }));
+  expect(open).toHaveBeenCalledWith('/accounts');
+  expect(enable).not.toHaveBeenCalled();
   expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
+});
+
+it.each([
+  [{ pending: 1 }, 'tracking.bankSms.pending'],
+  [{ verificationEpoch: 'verify' }, 'tracking.bankSms.verifyPending'],
+  [{ outcome: 'duplicate' }, 'tracking.bankSms.duplicateStatus'],
+  [{ outcome: 'skipped' }, 'tracking.bankSms.notSavedStatus']
+] as const)(
+  'keeps the guide available when a previous save is followed by %j',
+  async (latest, key) => {
+    readStatus.mockResolvedValue({
+      enabled: true,
+      pending: 0,
+      setupCompleted: true,
+      lastSaved: Date.UTC(2026, 10, 17),
+      ...latest
+    });
+    renderWithProviders(<IosShortcutScreen />);
+    await screen.findByText(translate(key));
+    fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+    await screen.findByRole('button', { name: 'Open Shortcuts' });
+    expect(
+      screen.queryByText(translate('tracking.bankSms.confirmed'))
+    ).toBeNull();
+    expect(screen.getByText(translate(key))).toBeOnTheScreen();
+    expect(screen.queryByText(/Last saved/)).toBeNull();
+    expect(
+      screen.queryByText(translate('tracking.bankSms.checkedWaiting'))
+    ).toBeNull();
+    expect(completeBankSmsSetup).not.toHaveBeenCalled();
+  }
+);
+
+it('keeps the selected instruction when opening Shortcuts and offers English labels without changing the app language', async () => {
+  changeLocale('ar');
+  readStatus.mockResolvedValue({
+    enabled: true,
+    pending: 0,
+    setupCompleted: false
+  });
+  const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+  renderWithProviders(<IosShortcutScreen />);
+  const next = () =>
+    screen.getByRole('button', { name: translate('tracking.bankSms.next') });
+  await waitFor(() => expect(next()).toBeEnabled());
+  fireEvent.press(next());
+  const connect = await screen.findByRole('button', {
+    name: /اربط الرسالة بمصاريفي/
+  });
+  fireEvent.press(connect);
+  expect(connect).toHaveAccessibilityState({ expanded: true });
+  expect(screen.queryByText(/Process Bank SMS/)).toBeNull();
+  const english = screen.getByRole('switch', {
+    name: translate('tracking.bankSms.englishLabels')
+  });
+  fireEvent.press(english);
+  expect(screen.getByText(/Process Bank SMS/)).toBeOnTheScreen();
+  expect(screen.getByText('Shortcut Input')).toBeOnTheScreen();
+  expect(screen.getByText('المحتوى')).toBeOnTheScreen();
+  fireEvent.press(
+    screen.getByRole('button', { name: translate('tracking.shortcut.open') })
+  );
+  expect(open).toHaveBeenCalledWith('shortcuts://');
+  expect(connect).toHaveAccessibilityState({ expanded: true });
+  expect(
+    screen.getByText(translate('tracking.bankSms.actionInput'))
+  ).toBeOnTheScreen();
+  fireEvent.press(english);
+  expect(screen.queryByText(/Process Bank SMS/)).toBeNull();
+  expect(completeBankSmsSetup).not.toHaveBeenCalled();
+});
+
+it('shows a recovery route after an empty check without finishing setup or changing permissions', async () => {
+  readStatus.mockResolvedValue({
+    enabled: true,
+    pending: 0,
+    setupCompleted: false
+  });
+  renderWithProviders(<IosShortcutScreen />);
+  const next = () => screen.getByRole('button', { name: 'Next' });
+  await waitFor(() => expect(next()).toBeEnabled());
+  fireEvent.press(next());
+  const check = await screen.findByRole('button', { name: 'Check status' });
+  expect(screen.queryByText('Review message setup')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Return home' })).toBeOnTheScreen();
+  fireEvent.press(check);
+  await screen.findByText(translate('tracking.bankSms.checkedWaiting'));
+  fireEvent.press(screen.getByRole('button', { name: 'Review message setup' }));
+  expect(screen.getByText('Shortcut Input')).toBeOnTheScreen();
+  expect(screen.getByText('Content')).toBeOnTheScreen();
+  expect(completeBankSmsSetup).not.toHaveBeenCalled();
+  expect(enable).toHaveBeenCalledTimes(1);
+  expect(disable).not.toHaveBeenCalled();
+  const lastSaved = Date.UTC(2026, 11, 12, 12, 45);
+  readStatus.mockResolvedValueOnce({
+    enabled: true,
+    pending: 0,
+    setupCompleted: false,
+    outcome: 'saved',
+    lastSaved
+  });
+  fireEvent.press(screen.getByRole('button', { name: 'Check status' }));
+  await screen.findByText(/Last saved .*2026/);
+  expect(screen.queryByText('Review message setup')).toBeNull();
+  expect(
+    screen.queryByText(translate('tracking.bankSms.checkedWaiting'))
+  ).toBeNull();
+  expect(screen.getByRole('button', { name: 'Done' })).toBeOnTheScreen();
 });

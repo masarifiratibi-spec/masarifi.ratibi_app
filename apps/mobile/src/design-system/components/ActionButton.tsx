@@ -23,6 +23,7 @@ export interface ActionButtonProps extends Omit<
 > {
   label: string;
   variant?: ActionButtonVariant;
+  size?: 'regular' | 'large';
   loading?: boolean;
   style?: StyleProp<ViewStyle>;
   labelStyle?: StyleProp<TextStyle>;
@@ -32,6 +33,7 @@ export interface ActionButtonProps extends Omit<
 export function ActionButton({
   label,
   variant = 'primary',
+  size = 'regular',
   loading = false,
   disabled,
   style,
@@ -53,7 +55,7 @@ export function ActionButton({
       style={({ pressed }) => [
         styles.button,
         {
-          minHeight: Math.max(48, minTouchTarget),
+          minHeight: size === 'large' ? 56 : minTouchTarget,
           minWidth: minTouchTarget,
           backgroundColor: colors.background,
           borderColor: colors.border
@@ -72,7 +74,7 @@ export function ActionButton({
       <StyledText
         accessible={false}
         variant="subtitle"
-        style={[styles.label, { color: colors.text }, labelStyle]}
+        style={[styles.label, size === 'large' && styles.largeLabel, { color: colors.text }, labelStyle]}
       >
         {localizedLabel}
       </StyledText>
@@ -139,6 +141,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600'
   },
+  largeLabel: { flexShrink: 1, textAlign: 'center', lineHeight: 22 },
   disabled: {
     opacity: 0.56
   }

@@ -68,7 +68,6 @@ export function SavingsHeader({
         <StyledText
           variant="title"
           style={styles.headerTitle}
-          numberOfLines={1}
         >
           {title}
         </StyledText>
@@ -268,7 +267,7 @@ export function savingsDate(value: string) {
 
 export const savingsStyles = StyleSheet.create({
   headerCopy: { color: colorTokens.surface.white, textAlign: 'auto' },
-  card: { borderRadius: 22, gap: spacing.lg },
+  card: { borderRadius: 18, gap: spacing.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   grow: { flex: 1, flexShrink: 1 },
   detailsRow: {
@@ -323,8 +322,9 @@ const styles = StyleSheet.create({
   },
   heroAmount: {
     color: colorTokens.surface.white,
-    fontSize: 36,
-    lineHeight: 48,
+    fontSize: 30,
+    lineHeight: 42,
+    fontVariant: ['tabular-nums'],
     writingDirection: 'ltr',
     flexShrink: 1
   },

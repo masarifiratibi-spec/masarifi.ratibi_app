@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { minTouchTarget } from '@/design-system/tokens';
+import { minTouchTarget, radius } from '@/design-system/tokens';
 import { StyledText } from '@/components/StyledText';
 import { fontFamilyForLocale } from '@/design-system/typography';
 import { translate } from '@/localization/i18n';
@@ -147,10 +147,14 @@ function Chip({
       onPress={onPress}
       style={[
         styles.chip,
-        { borderColor: selected ? theme.colors.primary : theme.colors.border }
+        {
+          borderColor: selected ? theme.colors.primary : theme.colors.border,
+          backgroundColor: selected ? theme.colors.primary : theme.colors.surfaces.card,
+          opacity: disabled ? 0.6 : 1
+        }
       ]}
     >
-      <StyledText accessible={false} variant="subtitle" style={{ color: theme.colors.textPrimary }}>
+      <StyledText accessible={false} variant="subtitle" style={{ color: selected ? theme.colors.textInverse : theme.colors.textPrimary }}>
         {label}
       </StyledText>
     </Pressable>
@@ -168,21 +172,24 @@ const styles = StyleSheet.create({
     gap: 8
   },
   chip: {
-    borderRadius: 8,
+    borderRadius: radius.control,
     borderWidth: 1,
     justifyContent: 'center',
     minHeight: minTouchTarget,
+    minWidth: minTouchTarget,
+    maxWidth: '100%',
+    alignItems: 'center',
     paddingHorizontal: 12
   },
   input: {
-    borderRadius: 8,
+    borderRadius: radius.control,
     borderWidth: 1,
     minHeight: 48,
     paddingHorizontal: 12
   },
   addButton: {
     alignItems: 'center',
-    borderRadius: 8,
+    borderRadius: radius.control,
     justifyContent: 'center',
     minHeight: 48,
     paddingHorizontal: 12

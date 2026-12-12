@@ -223,13 +223,13 @@ it('keeps the total and search controls above the active account cards', () => {
 
   expect(screen.getByTestId('accounts-total-card')).toHaveStyle({
     backgroundColor: lightThemeColors.surfaces.financialHero,
-    borderRadius: 15,
+    borderRadius: 18,
     minHeight: 118
   });
   expect(screen.getByText('Total balances')).toBeTruthy();
   expect(screen.getByText('Other currencies are not included')).toBeTruthy();
   expect(screen.getByTestId('accounts-list-search')).toHaveStyle({
-    minHeight: 44
+    minHeight: 48
   });
 });
 

@@ -91,7 +91,6 @@ export function ObligationHeroHeader({
               icon="add"
               label={translate('planning.obligations.new')}
               onPress={onAction}
-              variant={overview ? 'overview' : 'default'}
             />
           </View>
         ) : null}
@@ -270,7 +269,7 @@ export function ObligationMetricStrip({
 }) {
   const overview = variant === 'overview';
   const { width, fontScale } = useWindowDimensions();
-  const stackMetrics = (width > 0 && width < 350 && fontScale >= 1.2) || fontScale >= 1.5;
+  const stackMetrics = fontScale >= 1.5 || (width > 0 && width < 350 * fontScale);
   return (
     <View
       accessible={Boolean(accessibilityLabel)}
@@ -297,7 +296,7 @@ export function ObligationMetricStrip({
               ]}
             />
           ) : null}
-          <View style={[styles.metric, overview && styles.metricOverview, stackMetrics && { flex: 0, paddingVertical: spacing.xs }]}>
+          <View style={stackMetrics ? styles.stackedMetric : [styles.metric, overview && styles.metricOverview]}>
             {metric.icon ? (
               <DesignIcon
                 name={metric.icon}
@@ -311,6 +310,7 @@ export function ObligationMetricStrip({
               style={[
                 styles.metricValue,
                 overview && styles.metricValueOverview,
+                stackMetrics && styles.stackedValue,
                 { color: colorTokens.surface.white }
               ]}
             >
@@ -320,6 +320,7 @@ export function ObligationMetricStrip({
               style={[
                 styles.metricLabel,
                 overview && styles.metricLabelOverview,
+                stackMetrics && styles.stackedLabel,
                 { color: colorTokens.surface.white }
               ]}
             >
@@ -386,16 +387,13 @@ export function ObligationSegmentedControl<T extends string>({
 export function HeaderIconButton({
   icon,
   label,
-  onPress,
-  variant = 'default'
+  onPress
 }: {
   icon: DesignIconName;
   label: string;
   onPress: () => void;
-  variant?: 'default' | 'overview';
 }) {
   const direction = usePreferenceStore((state) => state.direction);
-  const overview = variant === 'overview';
   return (
     <Pressable
       accessibilityRole="button"
@@ -403,7 +401,6 @@ export function HeaderIconButton({
       onPress={onPress}
       style={[
         styles.headerButton,
-        overview && styles.headerButtonOverview,
         { backgroundColor: referenceGlass, borderColor: referenceGlassBorder }
       ]}
     >
@@ -434,7 +431,7 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 28,
     borderBottomRightRadius: 28,
     gap: spacing.sm,
-    minHeight: 292,
+    minHeight: 252,
     paddingBottom: spacing.lg,
     paddingHorizontal: spacing.lg + spacing.xs,
     paddingTop: spacing.md
@@ -445,12 +442,12 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     minHeight: minTouchTarget
   },
-  headerTopOverview: { minHeight: 46 },
+  headerTopOverview: { minHeight: minTouchTarget },
   headerCompact: { gap: spacing.sm, minHeight: 0, paddingBottom: spacing.lg },
   headerTitleCompact: { fontSize: 20, lineHeight: 28 },
   heroRowCompact: { minHeight: 0 },
   headerTitle: { flex: 1, flexShrink: 1, fontSize: 24, lineHeight: 32 },
-  headerTitleOverview: { fontSize: 24, lineHeight: 30 },
+  headerTitleOverview: { fontSize: 22, lineHeight: 30 },
   headerButtonStart: { flexShrink: 0 },
   headerButtonEnd: { flexShrink: 0 },
   headerButton: {
@@ -461,9 +458,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     width: minTouchTarget
   },
-  headerButtonOverview: { height: 42, width: 42 },
   heroRow: { alignItems: 'center', flexDirection: 'row' },
-  heroRowOverview: { minHeight: 106 },
+  heroRowOverview: { minHeight: 84 },
   heroCopy: { flex: 1, gap: spacing.xs / 2 },
   heroCopyOverview: { gap: 1, maxWidth: '100%' },
   heroCopyLtr: { alignItems: 'flex-start' },
@@ -471,7 +467,7 @@ const styles = StyleSheet.create({
   eyebrow: { fontSize: 14, lineHeight: 20, opacity: 0.74 },
   eyebrowOverview: { fontSize: 15, lineHeight: 21, opacity: 0.72 },
   heroAmount: { fontSize: 32, lineHeight: 40 },
-  heroAmountOverview: { fontSize: 34, lineHeight: 42 },
+  heroAmountOverview: { fontSize: 30, lineHeight: 40, fontVariant: ['tabular-nums'] },
   description: { fontSize: 15, lineHeight: 20, opacity: 0.9 },
   descriptionOverview: {
     fontSize: 17,
@@ -492,8 +488,8 @@ const styles = StyleSheet.create({
   },
   metricStripOverview: {
     borderRadius: 16,
-    marginHorizontal: spacing.sm,
-    minHeight: 82
+    marginHorizontal: 0,
+    minHeight: 72
   },
   metric: {
     alignItems: 'center',
@@ -503,6 +499,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xs
   },
   metricOverview: { gap: 2, paddingHorizontal: 6 },
+  stackedMetric: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md
+  },
+  stackedLabel: { marginStart: 'auto', flexShrink: 1 },
+  stackedValue: { flexShrink: 1, fontVariant: ['tabular-nums'] },
   metricDivider: { width: 1 },
   metricDividerOverview: { marginVertical: 10 },
   metricValue: { fontSize: 16, lineHeight: 22, textAlign: 'center' },

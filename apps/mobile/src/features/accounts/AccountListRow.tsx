@@ -7,6 +7,7 @@ import {
   type AppIconName,
   type IconBadgeTone
 } from '@/design-system/icons';
+import { layoutDirectionStyle } from '@/design-system/direction';
 import { accountScreenColors } from '@/design-system/tokens';
 import { editorialFontFamilyForLocale } from '@/design-system/typography';
 import { translate } from '@/localization/i18n';
@@ -168,7 +169,7 @@ export function AccountListRow({
 
 const styles = StyleSheet.create({
   row: {
-    direction: 'ltr',
+    ...layoutDirectionStyle('ltr'),
     alignItems: 'center',
     minHeight: 74,
     paddingHorizontal: 12,

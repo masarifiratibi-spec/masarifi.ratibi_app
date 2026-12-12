@@ -1,10 +1,14 @@
 import { parseUserAmountToMinor as parseAmountToMinor } from '@/domain/user-amount';
 import React, { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, type TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 
 import { ActionButton } from '@/design-system/components/ActionButton';
-import { translate } from '@/localization/i18n';
+import {
+  currentLocale,
+  translate,
+  translateDynamic
+} from '@/localization/i18n';
 import { useCoreFinanceViewState } from '@/state/core-finance-view-state';
 import { StyledText } from '@/components/StyledText';
 import { ChipSelector } from '@/design-system/components/forms/ChipControls';
@@ -28,7 +32,6 @@ import {
   formatPeriodLabel,
   periodFromRange
 } from '@/features/filters/date-period';
-import { currentLocale } from '@/localization/i18n';
 import { AccountPicker } from './AccountPicker';
 import { CategoryFilterPicker } from './CategoryFilterPicker';
 import { useTheme } from '@/state/theme-context';
@@ -69,12 +72,32 @@ export function TransactionFilters({
   const begin = useCoreFinanceViewState((state) => state.beginFilterSession);
   const cancel = useCoreFinanceViewState((state) => state.cancelFilterSession);
   const clear = useCoreFinanceViewState((state) => state.resetDraftFilters);
-  const [error, setError] = useState<string>();
+  const applied = useCoreFinanceViewState((state) => state.filters);
+  const [minimum, setMinimum] = useState(() =>
+    applied.minMinor === null
+      ? ''
+      : minorToMajorAmountText(
+          applied.minMinor,
+          applied.amountCurrencyCode ?? baseCurrencyCode
+        )
+  );
+  const [maximum, setMaximum] = useState(() =>
+    applied.maxMinor === null
+      ? ''
+      : minorToMajorAmountText(
+          applied.maxMinor,
+          applied.amountCurrencyCode ?? baseCurrencyCode
+        )
+  );
+  const [validate, setValidate] = useState(false);
   const [periodOpen, setPeriodOpen] = useState(false);
   const [picker, setPicker] = useState<'accounts' | 'categories' | null>(null);
   const accounts = useAccounts(true, draft.accountIds.length > 0);
   const categories = useCategories(true, draft.categoryIds.length > 0);
   const locale = currentLocale();
+  const minimumRef = React.useRef<TextInput>(null);
+  const maximumRef = React.useRef<TextInput>(null);
+  const hasPeriod = draft.periodStart !== null || draft.periodEnd !== null;
   const period = periodFromRange(
     draft.periodStart,
     draft.periodEnd,
@@ -82,13 +105,27 @@ export function TransactionFilters({
     { timeZone, monthStartDay }
   );
   const amountCurrencyCode = draft.amountCurrencyCode ?? baseCurrencyCode;
+  // Keep the exact keyboard input, including a trailing decimal, until Apply.
+  const minMinor = parseAmountToMinor(minimum, amountCurrencyCode);
+  const maxMinor = parseAmountToMinor(maximum, amountCurrencyCode);
+  const invalidMinimum = minimum.trim() !== '' && minMinor === null;
+  const invalidMaximum = maximum.trim() !== '' && maxMinor === null;
+  const inverted =
+    minMinor !== null && maxMinor !== null && minMinor > maxMinor;
+  const invalidAmount = translateDynamic('coreFinance.filters.invalidAmount', {
+    currency: amountCurrencyCode
+  });
   useEffect(begin, [begin]);
+  const separator = locale === 'ar' ? '، ' : ', ';
+  const unavailable = translate('coreFinance.filters.unavailable');
+  const loading = translate('coreFinance.state.loading');
   const accountValue = draft.accountIds
     .map(
       (id) =>
-        accounts.data?.find((account: Account) => account.id === id)?.name ?? id
+        accounts.data?.find((account: Account) => account.id === id)?.name ??
+        (accounts.isLoading ? loading : unavailable)
     )
-    .join(', ');
+    .join(separator);
   const categoryValue = draft.categoryIds
     .map((id) => {
       const category = categories.data?.find(
@@ -98,9 +135,11 @@ export function TransactionFilters({
         ? locale === 'ar'
           ? category.labelAr
           : category.labelEn
-        : id;
+        : categories.isLoading
+          ? loading
+          : unavailable;
     })
-    .join(', ');
+    .join(separator);
   return (
     <View
       style={[
@@ -112,12 +151,33 @@ export function TransactionFilters({
         contentContainerStyle={styles.stack}
         keyboardShouldPersistTaps="handled"
       >
-        <FilterSection title={translate('coreFinance.filters.period')}>
+        <ActionButton
+          label={translate('coreFinance.filters.clear')}
+          variant="quiet"
+          onPress={() => {
+            clear();
+            setMinimum('');
+            setMaximum('');
+            setValidate(false);
+          }}
+        />
+        <FilterSection>
           <PickerField
             label={translate('coreFinance.filters.period')}
-            value={formatPeriodLabel(period, locale, timeZone)}
+            value={
+              hasPeriod
+                ? formatPeriodLabel(period, locale, timeZone)
+                : translate('coreFinance.filters.allDates')
+            }
             onPress={() => setPeriodOpen(true)}
           />
+          {hasPeriod ? (
+            <ActionButton
+              label={translate('coreFinance.filters.allDates')}
+              variant="quiet"
+              onPress={() => edit({ periodStart: null, periodEnd: null })}
+            />
+          ) : null}
           <DateRangeSheet
             visible={periodOpen}
             period={period}
@@ -148,6 +208,7 @@ export function TransactionFilters({
         </FilterSection>
         {picker === 'accounts' ? (
           <AppSheet
+            appearance="picker"
             title={translate('coreFinance.filters.accounts')}
             visible
             onDismiss={() => setPicker(null)}
@@ -162,6 +223,7 @@ export function TransactionFilters({
         ) : null}
         {picker === 'categories' ? (
           <AppSheet
+            appearance="picker"
             title={translate('coreFinance.filters.categories')}
             visible
             onDismiss={() => setPicker(null)}
@@ -240,47 +302,31 @@ export function TransactionFilters({
           <FormField
             label={translate('coreFinance.filters.minimum')}
             variant="amount"
-            value={
-              draft.minMinor === null
-                ? ''
-                : minorToMajorAmountText(draft.minMinor, amountCurrencyCode)
-            }
-            onChangeText={(value) => {
-              const minMinor = value
-                ? parseAmountToMinor(value, amountCurrencyCode)
-                : null;
-              edit({
-                minMinor,
-                amountCurrencyCode:
-                  minMinor !== null || draft.maxMinor !== null
-                    ? amountCurrencyCode
-                    : null
-              });
-            }}
+            inputRef={minimumRef}
+            value={minimum}
+            suffix={amountCurrencyCode}
+            onChangeText={setMinimum}
+            errorText={validate && invalidMinimum ? invalidAmount : undefined}
           />
           <FormField
             label={translate('coreFinance.filters.maximum')}
             variant="amount"
-            value={
-              draft.maxMinor === null
-                ? ''
-                : minorToMajorAmountText(draft.maxMinor, amountCurrencyCode)
-            }
-            onChangeText={(value) => {
-              const maxMinor = value
-                ? parseAmountToMinor(value, amountCurrencyCode)
-                : null;
-              edit({
-                maxMinor,
-                amountCurrencyCode:
-                  maxMinor !== null || draft.minMinor !== null
-                    ? amountCurrencyCode
-                    : null
-              });
-            }}
+            inputRef={maximumRef}
+            value={maximum}
+            suffix={amountCurrencyCode}
+            onChangeText={setMaximum}
+            errorText={validate && invalidMaximum ? invalidAmount : undefined}
           />
         </FilterSection>
-        {error ? <StyledText variant="caption">{error}</StyledText> : null}
+        <ActionButton
+          label={translate('coreFinance.cancel')}
+          variant="quiet"
+          onPress={() => {
+            cancel();
+            if (onCancelled) onCancelled();
+            else router.back();
+          }}
+        />
       </ScrollView>
       <View
         style={[
@@ -291,36 +337,36 @@ export function TransactionFilters({
           }
         ]}
       >
+        {validate && inverted ? (
+          <StyledText
+            accessibilityRole="alert"
+            style={{ color: theme.colors.status.danger }}
+          >
+            {translate('coreFinance.filters.rangeInvalid')}
+          </StyledText>
+        ) : null}
         <ActionButton
+          size="large"
           label={translate('coreFinance.filters.apply')}
           onPress={() => {
-            if (
-              draft.minMinor !== null &&
-              draft.maxMinor !== null &&
-              draft.minMinor > draft.maxMinor
-            ) {
-              setError(translate('coreFinance.filters.rangeInvalid'));
+            setValidate(true);
+            if (invalidMinimum || invalidMaximum || inverted) {
+              if (!inverted) {
+                const field = invalidMinimum ? minimumRef : maximumRef;
+                field.current?.focus();
+              }
               return;
             }
+            edit({
+              minMinor,
+              maxMinor,
+              amountCurrencyCode:
+                minMinor !== null || maxMinor !== null
+                  ? amountCurrencyCode
+                  : null
+            });
             apply();
             if (onApplied) onApplied();
-            else router.back();
-          }}
-        />
-        <ActionButton
-          label={translate('coreFinance.filters.clear')}
-          variant="quiet"
-          onPress={() => {
-            clear();
-            setError(undefined);
-          }}
-        />
-        <ActionButton
-          label={translate('coreFinance.cancel')}
-          variant="quiet"
-          onPress={() => {
-            cancel();
-            if (onCancelled) onCancelled();
             else router.back();
           }}
         />
@@ -333,7 +379,7 @@ function FilterSection({
   title,
   children
 }: {
-  title: string;
+  title?: string;
   children: React.ReactNode;
 }) {
   const theme = useTheme();
@@ -348,7 +394,7 @@ function FilterSection({
         }
       ]}
     >
-      <StyledText variant="subtitle">{title}</StyledText>
+      {title ? <StyledText variant="subtitle">{title}</StyledText> : null}
       {children}
     </View>
   );
@@ -386,7 +432,7 @@ function FilterChips<T extends string | boolean | null>({
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   sheetScreen: { flexShrink: 1, height: 560 },
-  stack: { gap: 12, padding: 16, paddingBottom: 24 },
+  stack: { gap: 12, paddingBottom: 24 },
   section: { borderRadius: 12, borderWidth: 1, gap: 12, padding: 16 },
-  footer: { borderTopWidth: 1, gap: 8, padding: 16 }
+  footer: { borderTopWidth: 1, gap: 8, paddingVertical: 8 }
 });

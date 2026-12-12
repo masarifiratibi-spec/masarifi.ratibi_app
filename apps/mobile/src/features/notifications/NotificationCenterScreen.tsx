@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { routeForTarget as notificationDestination } from './notification-response-controller';
-import { FlatList, PixelRatio, StyleSheet, Text, View } from 'react-native';
+import { FlatList, PixelRatio, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 
 import type {
@@ -10,6 +10,10 @@ import type {
 } from '@/domain/notifications';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { ChipSelector } from '@/design-system/components/forms/ChipControls';
+import { IconButton } from '@/design-system/components/IconButton';
+import { AppSheet } from '@/design-system/components/overlays/AppSheet';
+import { DesignIcon } from '@/design-system/icons';
+import { radius, spacing } from '@/design-system/tokens';
 import { SensitiveValue } from '@/design-system/components/SensitiveValue';
 import { StatusBadge } from '@/design-system/components/StatusBadge';
 import { StateView } from '@/design-system/components/feedback/StateView';
@@ -71,11 +75,20 @@ const views: readonly { labelKey: string; query: NotificationListQuery }[] = [
 export function NotificationCenterScreen() {
   const theme = useTheme();
   const largeText = PixelRatio.getFontScale() >= 1.5;
+  const [choosingType, setChoosingType] = useState(false);
   const [viewIndex, setViewIndex] = useState(0);
+  const [unavailableId, setUnavailableId] = useState<string | null>(null);
   const [revealedId, setRevealedId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<NotificationEvent | null>(
     null
   );
+  const hideFigures = usePreferenceStore(state => !state.hydrated || state.hideBalances);
+
+  function selectView(index: number) {
+    setRevealedId(null);
+    setUnavailableId(null);
+    setViewIndex(index);
+  }
   const query = views[viewIndex].query;
   const notifications = useNotifications(query);
   const unread = useUnreadNotificationCount(notifications);
@@ -84,6 +97,9 @@ export function NotificationCenterScreen() {
   const remove = useDeleteNotification();
   const { mutate: resolveOpen, isError: openError } = useResolveNotificationOpen();
   const hasSnapshot = hasReadableSnapshot(notifications);
+  React.useEffect(() => {
+    if (hideFigures || !hasSnapshot) setRevealedId(null);
+  }, [hideFigures, hasSnapshot]);
   const offline =
     notifications.fetchStatus === 'paused' ||
     (notifications.error instanceof EngagementApiError &&
@@ -93,7 +109,15 @@ export function NotificationCenterScreen() {
     { items?: NotificationEvent[]; total?: number } | undefined;
   const pages = notifications.data?.pages;
   const items = React.useMemo(
-    () => pages?.flatMap((page) => page.items) ?? legacyData?.items ?? [],
+    () => {
+      if (!pages) return legacyData?.items ?? [];
+      const seen = new Set<string>();
+      return pages.flatMap((page) => page.items).filter((item) => {
+        if (seen.has(item.id)) return false;
+        seen.add(item.id);
+        return true;
+      });
+    },
     [pages, legacyData?.items]
   );
   const day = localDayStart();
@@ -106,14 +130,21 @@ export function NotificationCenterScreen() {
   const reported = pages?.[0]?.total ?? legacyData?.total ?? 0;
   const total = Math.max(items.length, reported);
   const partial = notifications.hasNextPage && reported <= items.length;
+  const canMarkRead = hasSnapshot && !markAllRead.isPending &&
+    !(hasReadableSnapshot(unread) && unread.data === 0) &&
+    (items.some(item => item.readAt === null) || Boolean(notifications.hasNextPage));
   const count = hasSnapshot ? total.toLocaleString('en-US') : '—';
   const viewLabels = views.map((view) => t(view.labelKey));
 
   const openNotification = React.useCallback((item: NotificationEvent) => {
+    setUnavailableId(null);
     resolveOpen(item.id, {
       onSuccess: (target) => {
         const destination = routeForTarget(target);
-        if (!destination) return;
+        if (!destination) {
+          setUnavailableId(item.id);
+          return;
+        }
         if (item.readAt === null) markRead({ id: item.id, read: true });
         router.push(destination);
       }
@@ -130,9 +161,10 @@ export function NotificationCenterScreen() {
         ]}
       >
         <StyledText variant="title">appShell.shell.notifications</StyledText>
-        <ActionButton
+        <IconButton
+          icon="settings"
+          style={styles.iconButton}
           label={t('notifications.preferences.title')}
-          variant="secondary"
           onPress={() => router.push('/notifications/preferences')}
         />
       </View>
@@ -143,10 +175,14 @@ export function NotificationCenterScreen() {
         <Text style={[styles.unread, { color: theme.colors.textPrimary }]}>
           {hasReadableSnapshot(unread) ? unread.data : '—'}
         </Text>
+        <StyledText style={{ color: theme.colors.textSecondary }}>
+          notifications.center.shortCount
+        </StyledText>
         <ActionButton
-          label={t('notifications.center.markAllRead')}
-          variant="secondary"
-          disabled={!hasSnapshot || markAllRead.isPending}
+          label={t(query.category ? 'notifications.center.markCategoryRead' : 'notifications.center.markAllRead')}
+          variant="quiet"
+          style={styles.markAction}
+          disabled={!canMarkRead}
           onPress={() =>
             markAllRead.mutate({
               filter: query,
@@ -155,18 +191,29 @@ export function NotificationCenterScreen() {
           }
         />
       </View>
-      <ChipSelector
-        options={viewLabels}
-        selected={[viewLabels[viewIndex]]}
-        onToggle={(label) =>
-          setViewIndex(Math.max(0, viewLabels.indexOf(label)))
-        }
-      />
-      <Text style={[styles.count, { color: theme.colors.textSecondary }]}>
-        {hasSnapshot && partial
+      <View style={styles.filters}>
+        <ChipSelector
+          options={viewLabels.slice(0, 2)}
+          selected={viewIndex < 2 ? [viewLabels[viewIndex]] : []}
+          onToggle={(label) => selectView(viewLabels.indexOf(label))}
+        />
+        <ActionButton
+          testID="notification-type-picker"
+          accessibilityState={{ expanded: choosingType, selected: viewIndex >= 2 }}
+          variant={viewIndex >= 2 ? 'primary' : 'secondary'}
+          label={viewIndex >= 2 ? viewLabels[viewIndex] : t('notifications.center.categories')}
+          icon={<DesignIcon name="chevronDown" size="sm" decorative color={viewIndex >= 2 ? theme.colors.textInverse : theme.colors.primary} />}
+          style={styles.filterButton}
+          onPress={() => setChoosingType(true)}
+        />
+      </View>
+      {hasSnapshot ? <Text style={[styles.count, { color: theme.colors.textSecondary }]}>
+        {partial
           ? `${t('notifications.center.loaded')} · ${count}`
-          : `${count} ${t('notifications.center.countSuffix')}`}
-      </Text>
+          : total === 1
+            ? t('notifications.center.countOne')
+            : translateDynamic('notifications.center.countTotal', { count })}
+      </Text> : null}
       <FinancialRefreshStatus query={notifications} />
       {openError ||
       markReadError ||
@@ -181,13 +228,37 @@ export function NotificationCenterScreen() {
 
   return (
     <View style={styles.container}>
+      {choosingType ? (
+        <AppSheet visible title={t('notifications.center.categories')} onDismiss={() => setChoosingType(false)}>
+          <ScrollView>
+            {viewLabels.slice(2).map((label, index) => (
+              <ActionButton
+                key={label}
+                label={label}
+                accessibilityState={{ selected: viewIndex === index + 2 }}
+                variant={viewIndex === index + 2 ? 'secondary' : 'quiet'}
+                onPress={() => {
+                  selectView(index + 2);
+                  setChoosingType(false);
+                }}
+              />
+            ))}
+          </ScrollView>
+        </AppSheet>
+      ) : null}
       <FlatList
         data={hasSnapshot ? rows : []}
         keyExtractor={(item) => item.id}
         ListHeaderComponent={listHeader}
+        ListHeaderComponentStyle={{ marginBottom: spacing.md }}
         ListEmptyComponent={
           hasSnapshot ? (
-            <StateView state="empty" title={t('notifications.center.empty')} />
+            <StateView
+              state="empty"
+              title={t(query.unreadOnly ? 'notifications.center.noUnread' : 'notifications.center.empty')}
+              actionLabel={viewIndex ? t('notifications.center.showAll') : undefined}
+              onAction={() => selectView(0)}
+            />
           ) : notifications.isError || offline ? (
             <StateView
               state={offline ? 'offline' : 'error'}
@@ -196,7 +267,7 @@ export function NotificationCenterScreen() {
               onAction={() => notifications.refetch()}
             />
           ) : (
-            <View accessibilityState={{ busy: true }} />
+            <StateView state="loading" title={t('notifications.center.loading')} />
           )
         }
         renderItem={({ item }) =>
@@ -208,6 +279,7 @@ export function NotificationCenterScreen() {
             <NotificationRow
               item={item.item}
               revealed={revealedId === item.item.id}
+              unavailable={unavailableId === item.item.id}
               expired={item.item.availableActions.some(
                 (action) => action.expiresAt !== null && action.expiresAt <= Date.now()
               )}
@@ -218,7 +290,23 @@ export function NotificationCenterScreen() {
             />
           )
         }
+        ListFooterComponent={
+          hasSnapshot && notifications.isFetchingNextPage ? (
+            <StateView state="loading" title={t('notifications.center.loading')} />
+          ) : hasSnapshot && notifications.isFetchNextPageError ? (
+            <StateView
+              state="error"
+              title={t('notifications.center.loadMoreError')}
+              actionLabel={t('notifications.center.retry')}
+              onAction={() => {
+                if (!notifications.isFetching) void notifications.fetchNextPage({ cancelRefetch: false });
+              }}
+            />
+          ) : null
+        }
         onEndReached={() =>
+          hasSnapshot &&
+          !notifications.isFetchNextPageError &&
           notifications.hasNextPage &&
           !notifications.isFetching &&
           notifications.fetchNextPage({ cancelRefetch: false })
@@ -248,6 +336,7 @@ export function NotificationCenterScreen() {
 const NotificationRow = React.memo(function NotificationRow({
   item,
   revealed,
+  unavailable,
   setRevealedId,
   expired,
   canOpen,
@@ -256,6 +345,7 @@ const NotificationRow = React.memo(function NotificationRow({
 }: {
   item: NotificationEvent;
   revealed: boolean;
+  unavailable: boolean;
   setRevealedId: (id: string | null) => void;
   expired: boolean;
   canOpen: boolean;
@@ -278,11 +368,20 @@ const NotificationRow = React.memo(function NotificationRow({
   const body = copy(item.bodyKey, 'notifications.fallback.body');
 
   return (
-    <View style={[styles.card, { borderColor: theme.colors.border }]}>
-      <StyledText variant="subtitle">{title}</StyledText>
+    <View style={[styles.card, { borderColor: theme.colors.border, backgroundColor: theme.colors.surfaces.card }]}>
+      <View style={styles.badgeRow}>
+        <StyledText variant="subtitle" style={styles.cardTitle}>{title}</StyledText>
+        {item.readAt === null ? (
+          <View style={[styles.newBadge, { backgroundColor: theme.colors.surfaces.brandSubtle }]}>
+            <View style={[styles.dot, { backgroundColor: theme.colors.primary }]} />
+            <StyledText variant="caption" style={{ color: theme.colors.primary }}>notifications.center.new</StyledText>
+          </View>
+        ) : null}
+      </View>
       <StyledText style={{ color: theme.colors.textSecondary }}>
         {body}
       </StyledText>
+      {item.syncStatus === 'pending' || !item.target || item.safeFailure === 'unavailable' || expired ? (
       <View style={styles.badgeRow}>
         {item.syncStatus === 'pending' ? (
           <StatusBadge
@@ -303,6 +402,7 @@ const NotificationRow = React.memo(function NotificationRow({
           />
         ) : null}
       </View>
+      ) : null}
       {!hideFigures && typeof amount === 'string' ? (
         <SensitiveValue
           value={amount}
@@ -310,6 +410,11 @@ const NotificationRow = React.memo(function NotificationRow({
           onReveal={() => setRevealedId(item.id)}
           onHide={() => setRevealedId(null)}
         />
+      ) : null}
+      {unavailable ? (
+        <StyledText accessibilityRole="alert">
+          {t('notifications.center.actionUnavailable')}
+        </StyledText>
       ) : null}
       <View style={styles.actions}>
         {/* Short visible words; the screen reader still hears which notification. */}
@@ -320,11 +425,10 @@ const NotificationRow = React.memo(function NotificationRow({
           disabled={!canOpen}
           onPress={() => onOpen(item)}
         />
-        <ActionButton
-          label={t('notifications.center.delete')}
-          accessibilityLabel={`${t('notifications.center.deletePrefix')} ${title}`}
-          variant="quiet"
-          labelStyle={{ color: theme.colors.status.danger }}
+        <IconButton
+          icon="trash"
+          label={`${t('notifications.center.deletePrefix')} ${title}`}
+          style={styles.iconButton}
           onPress={() => onDelete(item)}
         />
       </View>
@@ -423,29 +527,38 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 8
   },
+  filters: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
+  filterButton: { paddingHorizontal: spacing.sm, gap: spacing.xs },
+  markAction: { paddingHorizontal: spacing.xs, marginStart: 'auto', maxWidth: '100%' },
+  iconButton: { borderWidth: 0, borderRadius: radius.control },
+  cardTitle: { flexGrow: 1, flexShrink: 1 },
+  newBadge: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.pill },
+  dot: { width: 7, height: 7, borderRadius: radius.pill },
   unread: {
-    fontSize: 24,
+    fontSize: 18,
     fontWeight: '700'
   },
   count: {
     fontWeight: '600'
   },
   group: {
-    fontSize: 18,
+    marginTop: spacing.lg,
+    fontSize: 17,
     fontWeight: '700'
   },
   card: {
-    borderRadius: 8,
-    borderWidth: 1,
-    gap: 8,
-    marginTop: 12,
-    padding: 12
+    borderRadius: radius.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    gap: spacing.xs,
+    marginTop: spacing.sm,
+    padding: spacing.md
   },
   title: {
     fontSize: 16,
     fontWeight: '700'
   },
   actions: {
+    justifyContent: 'space-between',
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8

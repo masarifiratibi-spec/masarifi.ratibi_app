@@ -379,7 +379,7 @@ describe('navigation journey', () => {
 
     const add = renderWithProviders(<AddRoute />);
     expect(
-      await screen.findByText(translate('appShell.tabs.add'))
+      await screen.findByText(translate('coreFinance.form.addTitle'))
     ).toBeOnTheScreen();
     add.unmount();
 
@@ -436,8 +436,11 @@ describe('navigation journey', () => {
     const links = screen.getAllByRole('link').map(link => link.props.accessibilityLabel);
     const tracking = links.indexOf(translate('tracking.action.openTracking'));
     expect(tracking).toBeGreaterThanOrEqual(0);
-    expect(links[tracking + 1]).toContain(label);
-    fireEvent.press(screen.getByLabelText(links[tracking + 1]));
+    const support = links.indexOf(translate('appShell.shell.support'));
+    const reset = links.findIndex(link => link?.includes(label));
+    expect(support).toBeGreaterThan(tracking);
+    expect(reset).toBeGreaterThan(support);
+    fireEvent.press(screen.getByLabelText(links[reset]));
     expect(screen.getByTestId('app-sheet-menu')).toBeOnTheScreen();
     expect(screen.getByText(translate('financialReset.confirmMessage'))).toBeOnTheScreen();
     const submit = screen.getByRole('button', { name: translate('financialReset.submit') });

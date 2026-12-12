@@ -1,5 +1,5 @@
 import React from 'react';
-import { FlatList, PixelRatio } from 'react-native';
+import { Dimensions, FlatList, PixelRatio } from 'react-native';
 import {
   act,
   fireEvent,
@@ -24,6 +24,7 @@ import {
 } from '@/test-utils/core-finance-fixtures';
 import { renderWithQueryData } from '@/test-utils/render';
 import { lightThemeColors, spacing } from '@/design-system/tokens';
+import { TransactionRow } from '@/design-system/components/financial/TransactionRow';
 import { TransactionListScreen } from './TransactionListScreen';
 import * as presentation from './transaction-presentation';
 import * as periods from '@/features/filters/date-period';
@@ -659,12 +660,7 @@ it('keeps dense transaction list useful and mounted rows bounded', () => {
 
   expect(screen.getAllByText(dense[0].title).length).toBeGreaterThan(0);
   expect(screen.queryByText(dense[999].title)).toBeNull();
-  expect(
-    screen.UNSAFE_getAllByType(
-      require('@/design-system/components/financial/TransactionRow')
-        .TransactionRow
-    ).length
-  ).toBeLessThan(100);
+  expect(screen.UNSAFE_getAllByType(TransactionRow).length).toBeLessThan(100);
 });
 
 it('deduplicates records accumulated across cursor pages', () => {
@@ -951,8 +947,10 @@ it('uses semantic cards without text-glyph trend arrows', () => {
   expect(screen.queryByText('↘')).toBeNull();
 });
 
-it('stacks both monthly summary values at 200% text', () => {
-  jest.spyOn(PixelRatio, 'getFontScale').mockReturnValue(2);
+it.each([[390, 2], [320, 1]])('stacks monthly values at width %i and scale %i', (width, fontScale) => {
+  const size = { ...Dimensions.get('window'), width, fontScale };
+  jest.spyOn(Dimensions, 'get').mockReturnValue(size);
+  jest.spyOn(PixelRatio, 'getFontScale').mockReturnValue(fontScale);
   renderWithQueryData(<TransactionListScreen />, [
     [
       coreFinanceKeys.transactionPages(emptyTransactionFilters),
@@ -1529,4 +1527,45 @@ describe('selected account scope', () => {
       });
     }
   );
+});
+
+it('opens advanced filters without losing a pending search or applying it prematurely', () => {
+  renderWithQueryData(<TransactionListScreen />, [
+    [coreFinanceKeys.transactionPages(emptyTransactionFilters),
+      { pages: [{ items: [], nextCursor: null, total: 0 }], pageParams: [null] }],
+    [coreFinanceKeys.accounts(true), fixtureAccounts],
+    [coreFinanceKeys.categories(true), fixtureCategories],
+    summarySeed
+  ]);
+  fireEvent.press(screen.getByTestId('transaction-search-action'));
+  const search = screen.getByPlaceholderText(translate('coreFinance.ledger.search'));
+  fireEvent.changeText(search, ' coffee ');
+  fireEvent.press(screen.getByTestId('transaction-filter-action'));
+  fireEvent.press(screen.getByText(translate('coreFinance.filters.type.expenses')));
+  expect(useCoreFinanceViewState.getState().filters.search).toBe('');
+  fireEvent.press(screen.getByText(translate('coreFinance.filters.advanced')));
+  expect(router.push).toHaveBeenCalledWith('/modals/transaction-filters');
+  expect(search.props.value).toBe(' coffee ');
+  fireEvent(search, 'submitEditing');
+  expect(useCoreFinanceViewState.getState().filters).toMatchObject({
+    types: ['expense'], search: 'coffee'
+  });
+});
+
+it('clears empty results for a type filter while preserving the account scope', () => {
+  const selectedAccountId = fixtureAccounts[0].id;
+  const filters = { ...emptyTransactionFilters, types: ['expense' as const] };
+  useCoreFinanceViewState.setState({ selectedAccountId, filters, draftFilters: filters });
+  renderWithQueryData(<TransactionListScreen />, [
+    [coreFinanceKeys.transactionPages(applyAccountScope(filters, selectedAccountId)),
+      { pages: [{ items: [], nextCursor: null, total: 0 }], pageParams: [null] }],
+    [coreFinanceKeys.accounts(true), fixtureAccounts],
+    [coreFinanceKeys.categories(true), fixtureCategories],
+    summarySeed
+  ]);
+  expect(screen.getByText(translate('coreFinance.ledger.filteredEmpty'))).toBeTruthy();
+  fireEvent.press(screen.getByText(translate('coreFinance.filters.clear')));
+  expect(useCoreFinanceViewState.getState()).toMatchObject({
+    selectedAccountId, filters: emptyTransactionFilters, draftFilters: emptyTransactionFilters
+  });
 });

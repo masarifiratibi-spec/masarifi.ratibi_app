@@ -813,6 +813,7 @@ function TrackingStatusContent() {
         >
           {keywordLoadState === 'ready' ? (
             <TrackingKeywordChips
+              collapsible
               rules={keywordRules}
               onChange={handleKeywordsChange}
               onRestore={restoreKeywords}

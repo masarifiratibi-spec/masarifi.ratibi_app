@@ -461,6 +461,7 @@ function QuietHoursEditor() {
           {/* Save appears only once something changed. */}
           {dirty ? (
             <ActionButton
+              size="large"
               label={t('notifications.quiet.save')}
               loading={save.isPending}
               onPress={() => {

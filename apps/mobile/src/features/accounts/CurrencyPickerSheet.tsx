@@ -1,17 +1,13 @@
 import React, { useState } from 'react';
-import {
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View
-} from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { layoutDirectionStyle } from '@/design-system/direction';
 import { CurrencyFlagIcon } from '@/design-system/components/currency/CurrencyFlagIcon';
-import { DesignIcon } from '@/design-system/icons';
+import { AppSheet } from '@/design-system/components/overlays/AppSheet';
+import {
+  NoSearchMatches,
+  PickerSearch
+} from '@/design-system/components/forms/PickerSearch';
 import { colorTokens, spacing } from '@/design-system/tokens';
 import {
   matchesCurrencySearch,
@@ -44,197 +40,112 @@ export function CurrencyPickerSheet({
     matchesCurrencySearch(item, search)
   );
 
+  const dismiss = () => {
+    setSearch('');
+    onClose();
+  };
+
   return (
-    <Modal
+    <AppSheet
+      appearance="picker"
+      testIDPrefix="currency-picker"
       visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
+      onDismiss={dismiss}
+      title={t('coreFinance.accounts.setup.currencyPickerTitle')}
     >
-      <Pressable
-        testID="currency-picker-backdrop"
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        style={styles.backdrop}
-        onPress={onClose}
+      <PickerSearch
+        label={t('coreFinance.accounts.setup.currencySearchPlaceholder')}
+        value={search}
+        onChangeText={setSearch}
       />
-      <View
-        testID="currency-picker-sheet"
-        accessibilityViewIsModal
-        style={[
-          styles.sheet,
-          { backgroundColor: theme.colors.surface }
-        ]}
+      <ScrollView
+        contentContainerStyle={styles.listContent}
+        keyboardShouldPersistTaps="handled"
       >
-        {/* Handle */}
-        <View style={styles.handleContainer}>
-          <View
-            style={[
-              styles.handle,
-              { backgroundColor: theme.colors.borders?.subtle ?? colorTokens.raw["E0E0E0"] }
-            ]}
-          />
-        </View>
+        {filtered.length === 0 && <NoSearchMatches />}
+        {filtered.map((item) => {
+          const isSelected =
+            item.code.toUpperCase() === selectedCurrency.toUpperCase();
+          const name = locale === 'ar' ? item.nameAr : item.nameEn;
 
-        {/* Title */}
-        <View
-          style={[
-            styles.header,
-            styles.physicalLtr,
-            { flexDirection: isRtl ? 'row-reverse' : 'row' }
-          ]}
-        >
-          <Text
-            style={[
-              styles.title,
-              {
-                color: theme.colors.textPrimary,
-                textAlign: isRtl ? 'right' : 'left',
-                writingDirection: direction
-              }
-            ]}
-          >
-            {t('coreFinance.accounts.setup.currencyPickerTitle')}
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('common.close')}
-            onPress={onClose}
-            hitSlop={8}
-            style={styles.closeBtn}
-          >
-            <DesignIcon
-              name="close"
-              label={t('common.close')}
-              color={theme.colors.textSecondary}
-              size="control"
-              decorative
-            />
-          </Pressable>
-        </View>
-
-        {/* Search Bar */}
-        <View
-          style={[
-            styles.searchContainer,
-            styles.physicalLtr,
-            {
-              backgroundColor: theme.colors.surfaces?.grouped ?? colorTokens.raw["F8FAFB"],
-              borderColor: theme.colors.borders?.subtle ?? colorTokens.raw["E8EFEC"],
-              flexDirection: isRtl ? 'row-reverse' : 'row'
-            }
-          ]}
-        >
-          <DesignIcon
-            name="search"
-            label={t('common.search')}
-            color={theme.colors.textSecondary}
-            size="sm"
-            decorative
-          />
-          <TextInput
-            value={search}
-            onChangeText={setSearch}
-            placeholder={t('coreFinance.accounts.setup.currencySearchPlaceholder')}
-            placeholderTextColor={theme.colors.textSecondary}
-            style={[
-              styles.searchInput,
-              {
-                color: theme.colors.textPrimary,
-                textAlign: isRtl ? 'right' : 'left',
-                writingDirection: direction
-              }
-            ]}
-          />
-        </View>
-
-        {/* Currency List */}
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.listContent}
-          keyboardShouldPersistTaps="handled"
-        >
-          {filtered.map((item) => {
-            const isSelected =
-              item.code.toUpperCase() === selectedCurrency.toUpperCase();
-            const name = locale === 'ar' ? item.nameAr : item.nameEn;
-
-            return (
-              <Pressable
-                key={item.code}
-                accessibilityRole="button"
-                accessibilityLabel={`${item.code} - ${name}`}
-                onPress={() => {
-                  onSelect(item.code);
-                  onClose();
-                }}
-                style={({ pressed }) => [
-                  styles.currencyRow,
-                  styles.physicalLtr,
-                  {
-                    backgroundColor: isSelected
-                      ? theme.colors.surfaces?.brandSubtle ?? colorTokens.raw["EAF5F0"]
-                      : pressed
-                        ? theme.colors.surfaceMuted
-                        : theme.colors.surface,
-                    borderColor: isSelected
-                      ? colorTokens.teal[600]
-                      : theme.colors.borders?.subtle ?? colorTokens.raw["E8EFEC"],
-                    flexDirection: isRtl ? 'row-reverse' : 'row'
-                  }
+          return (
+            <Pressable
+              key={item.code}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isSelected }}
+              accessibilityLabel={`${item.code} - ${name}`}
+              onPress={() => {
+                onSelect(item.code);
+                dismiss();
+              }}
+              style={({ pressed }) => [
+                styles.currencyRow,
+                styles.physicalLtr,
+                {
+                  backgroundColor: isSelected
+                    ? (theme.colors.surfaces?.brandSubtle ??
+                      colorTokens.raw['EAF5F0'])
+                    : pressed
+                      ? theme.colors.surfaceMuted
+                      : theme.colors.surface,
+                  borderColor: isSelected
+                    ? theme.colors.borders.selected
+                    : (theme.colors.borders?.subtle ??
+                      colorTokens.raw['E8EFEC']),
+                  flexDirection: isRtl ? 'row-reverse' : 'row'
+                }
+              ]}
+            >
+              <CurrencyFlagIcon code={item.code} size={32} />
+              <View
+                style={[
+                  styles.nameContainer,
+                  { alignItems: isRtl ? 'flex-end' : 'flex-start' }
                 ]}
               >
-                <CurrencyFlagIcon code={item.code} size={32} />
-                <View
+                <Text
                   style={[
-                    styles.nameContainer,
-                    { alignItems: isRtl ? 'flex-end' : 'flex-start' }
+                    styles.code,
+                    {
+                      color: isSelected
+                        ? theme.colors.primary
+                        : theme.colors.textPrimary,
+                      textAlign: isRtl ? 'right' : 'left',
+                      writingDirection: direction
+                    }
                   ]}
                 >
-                  <Text
-                    style={[
-                      styles.code,
-                      {
-                        color: isSelected
-                          ? colorTokens.teal[800]
-                          : theme.colors.textPrimary,
-                        textAlign: isRtl ? 'right' : 'left',
-                        writingDirection: direction
-                      }
-                    ]}
-                  >
-                    {item.code}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.currencyName,
-                      {
-                        color: theme.colors.textSecondary,
-                        textAlign: isRtl ? 'right' : 'left',
-                        writingDirection: direction
-                      }
-                    ]}
-                  >
-                    {name}
-                  </Text>
-                </View>
-                {isSelected ? (
-                  <Text
-                    style={{
-                      color: colorTokens.teal[700],
-                      fontSize: 16,
-                      fontWeight: '700'
-                    }}
-                  >
-                    ✓
-                  </Text>
-                ) : null}
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      </View>
-    </Modal>
+                  {item.code}
+                </Text>
+                <Text
+                  style={[
+                    styles.currencyName,
+                    {
+                      color: theme.colors.textSecondary,
+                      textAlign: isRtl ? 'right' : 'left',
+                      writingDirection: direction
+                    }
+                  ]}
+                >
+                  {name}
+                </Text>
+              </View>
+              {isSelected ? (
+                <Text
+                  style={{
+                    color: theme.colors.primary,
+                    fontSize: 16,
+                    fontWeight: '700'
+                  }}
+                >
+                  ✓
+                </Text>
+              ) : null}
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </AppSheet>
   );
 }
 
@@ -244,60 +155,8 @@ const styles = StyleSheet.create({
     display: 'flex',
     writingDirection: 'ltr'
   },
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.45)'
-  },
-  sheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    maxHeight: '80%',
-    minHeight: 400,
-    paddingBottom: 24
-  },
-  handleContainer: {
-    alignItems: 'center',
-    paddingVertical: 12
-  },
-  handle: {
-    width: 40,
-    height: 4,
-    borderRadius: 2
-  },
-  header: {
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    marginBottom: spacing.md
-  },
-  title: {
-    fontSize: 18,
-    fontWeight: '700'
-  },
-  closeBtn: {
-    width: 32,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 16
-  },
-  searchContainer: {
-    alignItems: 'center',
-    borderRadius: 12,
-    borderWidth: 1,
-    gap: spacing.sm,
-    marginHorizontal: spacing.lg,
-    marginBottom: spacing.md,
-    minHeight: 44,
-    paddingHorizontal: spacing.md
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 14,
-    minHeight: 40
-  },
   listContent: {
-    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
     gap: spacing.xs,
     paddingBottom: 20
   },

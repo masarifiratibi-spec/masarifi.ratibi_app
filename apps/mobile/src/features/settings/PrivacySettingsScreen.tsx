@@ -106,6 +106,7 @@ export function PrivacySettingsScreen() {
       <AccountDeletionPanel />
       {review === 'data_export' ? (
         <ActionButton
+          size="large"
           label="settings.privacy.confirmRequest"
           loading={request.isPending}
           onPress={() =>

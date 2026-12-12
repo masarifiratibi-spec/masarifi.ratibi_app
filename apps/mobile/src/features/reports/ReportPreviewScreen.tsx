@@ -277,6 +277,7 @@ export function ReportPreviewScreen() {
         {fixtureMode ? (
           <View style={styles.actions}>
             <ActionButton
+              size="large"
               disabled={
                 !preview.data ||
                 !recipientEmail ||
@@ -287,6 +288,7 @@ export function ReportPreviewScreen() {
               onPress={() => submit('send_test')}
             />
             <ActionButton
+              size="large"
               disabled={
                 !preview.data ||
                 !recipientEmail ||

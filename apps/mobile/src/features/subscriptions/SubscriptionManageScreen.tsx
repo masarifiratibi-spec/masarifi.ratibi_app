@@ -73,7 +73,7 @@ export function SubscriptionManageScreen({
       <GroupedList label={translateDynamic('subscriptions.manage.title')}>
         <NavigationRow
           label={translateDynamic('subscriptions.manage.current', {
-            plan: state.data.plan
+            plan: translateDynamic(`subscriptions.plan.${state.data.plan}`)
           })}
         />
         <NavigationRow
@@ -103,6 +103,7 @@ export function SubscriptionManageScreen({
           {visibleOperation.status === 'review' ||
           visibleOperation.status === 'pending' ? (
             <ActionButton
+              size="large"
               label="subscriptions.operation.continue"
               loading={complete.isPending}
               disabled={busy && !complete.isPending}
@@ -123,6 +124,43 @@ export function SubscriptionManageScreen({
         </SurfaceCard>
       ) : null}
       <ActionButton
+        size="large"
+        label="subscriptions.manage.renew"
+        loading={start.isPending}
+        disabled={busy}
+        onPress={() =>
+          start.mutate(
+            {
+              input: {
+                kind: 'renew_mock',
+                offerId: currentOffer.offerId,
+                catalogVersion: currentOffer.catalogVersion
+              },
+              expectedVersion: state.data.version,
+              operationId: `subscription-renew_mock-${Date.now()}`
+            },
+            {
+              onSuccess: (result: { value: SubscriptionOperation }) =>
+                setActiveOperation(result.value)
+            }
+          )
+        }
+      />
+      {changeOffer ? (
+        <ActionButton
+          variant="secondary"
+          label={translateDynamic('subscriptions.manage.change', {
+            plan: translateDynamic(`subscriptions.plan.${changeOffer.plan}`)
+          })}
+          onPress={() =>
+            router.push(
+              `/subscriptions/checkout?offerId=${changeOffer.offerId}`
+            )
+          }
+        />
+      ) : null}
+      <ActionButton
+        variant="secondary"
         label="subscriptions.manage.restore"
         loading={start.isPending}
         disabled={busy}
@@ -145,6 +183,7 @@ export function SubscriptionManageScreen({
         }
       />
       <ActionButton
+        variant="quiet"
         label="subscriptions.manage.cancelAtPeriodEnd"
         loading={start.isPending}
         disabled={busy}
@@ -167,28 +206,7 @@ export function SubscriptionManageScreen({
         }
       />
       <ActionButton
-        label="subscriptions.manage.renew"
-        loading={start.isPending}
-        disabled={busy}
-        onPress={() =>
-          start.mutate(
-            {
-              input: {
-                kind: 'renew_mock',
-                offerId: currentOffer.offerId,
-                catalogVersion: currentOffer.catalogVersion
-              },
-              expectedVersion: state.data.version,
-              operationId: `subscription-renew_mock-${Date.now()}`
-            },
-            {
-              onSuccess: (result: { value: SubscriptionOperation }) =>
-                setActiveOperation(result.value)
-            }
-          )
-        }
-      />
-      <ActionButton
+        variant="quiet"
         label="subscriptions.manage.expire"
         loading={expire.isPending}
         disabled={busy}
@@ -196,18 +214,6 @@ export function SubscriptionManageScreen({
           expire.mutate({ operationId: `subscription-expire-${Date.now()}` })
         }
       />
-      {changeOffer ? (
-        <ActionButton
-          label={translateDynamic('subscriptions.manage.change', {
-            plan: changeOffer.plan
-          })}
-          onPress={() =>
-            router.push(
-              `/subscriptions/checkout?offerId=${changeOffer.offerId}`
-            )
-          }
-        />
-      ) : null}
     </ScrollView>
   );
 }

@@ -175,7 +175,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     direction: 'ltr',
     minHeight: 60,
-    paddingHorizontal: 12
+    paddingHorizontal: 16
   },
   title: { flex: 1, fontSize: 20, lineHeight: 30, textAlign: 'center' },
   iconButton: {
@@ -185,14 +185,14 @@ const styles = StyleSheet.create({
     height: 48
   },
   historyScroll: { maxHeight: 460 },
-  history: { gap: 12, paddingVertical: 12 },
+  history: { gap: 4, paddingVertical: 12 },
   historyRow: {
     alignItems: 'center',
     direction: 'ltr',
     gap: 12,
     minHeight: 56,
     paddingVertical: 12,
-    borderBottomWidth: 1
+    borderBottomWidth: StyleSheet.hairlineWidth
   },
-  historyTitle: { flex: 1 }
+  historyTitle: { flex: 1, lineHeight: 24 }
 });

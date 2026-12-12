@@ -5,10 +5,10 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View
 } from 'react-native';
 
+import { PickerSearch } from '@/design-system/components/forms/PickerSearch';
 import { iosTextLayoutStyle } from '@/design-system/direction';
 import { StateView } from '@/design-system/components/feedback/StateView';
 import { CategoryIcon } from '@/design-system/components/financial/FinancialPrimitives';
@@ -121,38 +121,11 @@ export function CategorySelectionScreen({
         <View style={styles.headerAction} />
       </View>
 
-      <View
-        style={[
-          styles.search,
-          {
-            backgroundColor: theme.colors.surfaces.card,
-            borderColor: theme.colors.borders.subtle,
-            direction: 'ltr',
-            flexDirection: direction === 'rtl' ? 'row-reverse' : 'row'
-          }
-        ]}
-      >
-        <DesignIcon
-          color={theme.colors.content.muted}
-          decorative
+      <View style={styles.search}>
+        <PickerSearch
           label={translate('coreFinance.categoryPicker.search')}
-          name="search"
-        />
-        <TextInput
-          accessibilityLabel={translate('coreFinance.categoryPicker.search')}
-          onChangeText={setSearch}
-          placeholder={translate('coreFinance.categoryPicker.search')}
-          placeholderTextColor={theme.colors.content.muted}
-          returnKeyType="search"
-          style={[
-            styles.searchInput,
-            {
-              color: theme.colors.content.primary,
-              textAlign: direction === 'rtl' ? 'right' : 'left',
-              writingDirection: direction
-            }
-          ]}
           value={search}
+          onChangeText={setSearch}
         />
       </View>
 
@@ -372,17 +345,7 @@ const styles = StyleSheet.create({
     width: minTouchTarget
   },
   title: { ...typography.title, flex: 1, textAlign: 'center' },
-  search: {
-    alignItems: 'center',
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    gap: spacing.sm,
-    marginHorizontal: spacing.lg,
-    minHeight: 56,
-    paddingHorizontal: spacing.md,
-    writingDirection: 'ltr'
-  },
-  searchInput: { flex: 1, fontSize: 17, lineHeight: 24, minHeight: 54 },
+  search: { marginHorizontal: spacing.lg },
   content: { gap: spacing.xl, padding: spacing.lg, paddingBottom: spacing.xxl },
   section: { gap: spacing.sm },
   sectionTitle: {

@@ -66,6 +66,7 @@ export function TransactionDateField({
           border: `1px solid ${theme.colors.borders.subtle}`,
           borderRadius: radius.lg,
           boxSizing: 'border-box',
+          colorScheme: theme.mode,
           color: theme.colors.content.primary,
           fontFamily: 'inherit',
           fontSize: 16,

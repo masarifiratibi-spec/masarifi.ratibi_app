@@ -232,6 +232,7 @@ function PaymentForm({
 
   const confirmButton = (
     <ActionButton
+      size="large"
       label={translate('planning.obligation.confirmPayment')}
       loading={confirm.isPending}
       disabled={saved}
@@ -322,6 +323,7 @@ function PaymentForm({
     </>
   ) : formReady ? (
     <ActionButton
+      size="large"
       label={translate('planning.obligation.previewPayment')}
       loading={previewing}
       onPress={() => void buildPreview()}

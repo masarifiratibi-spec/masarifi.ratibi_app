@@ -1,9 +1,9 @@
 import React from 'react';
-import { fireEvent, screen } from '@testing-library/react-native';
-import { PixelRatio } from 'react-native';
+import { fireEvent, screen, within } from '@testing-library/react-native';
+import { Dimensions, PixelRatio } from 'react-native';
 
 import { changeLocale } from '@/localization/i18n';
-import { elevation } from '@/design-system/tokens';
+import { darkThemeColors, elevation } from '@/design-system/tokens';
 import { renderWithProviders } from '@/test-utils/render';
 import { usePreferenceStore } from '@/state/preferences';
 import { CycleStartDaySelectionScreen } from './CycleStartDaySelectionScreen';
@@ -26,6 +26,26 @@ describe('CycleStartDaySelectionScreen', () => {
   });
 
   afterEach(() => jest.restoreAllMocks());
+
+  it('uses a readable selected value on dark surfaces', () => {
+    const { theme } = usePreferenceStore.getState();
+    usePreferenceStore.setState({ theme: 'dark' });
+    const view = renderWithProviders(<CycleStartDaySelectionScreen />);
+    try {
+      expect(screen.getByText('1st')).toHaveStyle({ color: darkThemeColors.primary });
+    } finally {
+      view.unmount();
+      usePreferenceStore.setState({ theme });
+    }
+  });
+
+  it('leaves space for month names on narrow screens', () => {
+    const size = { ...Dimensions.get('window'), width: 320, fontScale: 1 };
+    jest.spyOn(Dimensions, 'get').mockReturnValue(size);
+    renderWithProviders(<CycleStartDaySelectionScreen />);
+    expect(within(screen.getByTestId('selection-grid-row-0')).getAllByTestId(/^cycle-start-day-/)).toHaveLength(3);
+    expect(screen.getByTestId('cycle-start-range-1').props.numberOfLines).toBeUndefined();
+  });
 
   it('renders days 1st through 28th in a grid', () => {
     renderWithProviders(<CycleStartDaySelectionScreen />);
@@ -70,7 +90,7 @@ describe('CycleStartDaySelectionScreen', () => {
       changeLocale(locale);
       renderWithProviders(<CycleStartDaySelectionScreen />);
 
-      expect(screen.getByTestId('selection-grid-row-0').props.children).toHaveLength(2);
+      expect(within(screen.getByTestId('selection-grid-row-0')).getAllByTestId(/^cycle-start-day-/)).toHaveLength(2);
       expect(
         screen.getByTestId('cycle-start-range-1').props.numberOfLines
       ).toBeUndefined();

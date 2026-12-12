@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
 
+import { PickerSearch } from '@/design-system/components/forms/PickerSearch';
 import { StateView } from '@/design-system/components/feedback/StateView';
-import { DesignIcon } from '@/design-system/icons';
-import { colorTokens, radius, spacing } from '@/design-system/tokens';
+import { normalizeLocalizedNumber } from '@/domain/localized-number';
+import { spacing } from '@/design-system/tokens';
 import type { Account } from '@/domain/core-finance';
 import { AccountRow } from '@/features/accounts/AccountRow';
 import { projectAccount } from '@/features/accounts/account-presentation';
@@ -17,7 +18,6 @@ import { hasReadableSnapshot } from '@/services/read-snapshot';
 import type { AccountBalanceProjection } from '@/services/contracts/core-finance-service';
 import { usePreferenceStore } from '@/state/preferences';
 import { useSensitiveVisibility } from '@/state/SensitiveVisibilityProvider';
-import { useTheme } from '@/state/theme-context';
 
 type AccountPickerProps = {
   selectedId?: string;
@@ -33,9 +33,13 @@ export function AccountPicker(props: AccountPickerProps) {
   return <AccountPickerRows {...props} balances={balances} />;
 }
 
-export function AccountScopePicker(props: Pick<AccountPickerProps, 'selectedId' | 'onSelect'>) {
+export function AccountScopePicker(
+  props: Pick<AccountPickerProps, 'selectedId' | 'onSelect'>
+) {
   const balances = useHomeAccountBalances();
-  return <AccountPickerRows {...props} appearance="grouped" balances={balances} />;
+  return (
+    <AccountPickerRows {...props} appearance="grouped" balances={balances} />
+  );
 }
 
 function AccountPickerRows({
@@ -50,10 +54,8 @@ function AccountPickerRows({
   const accounts = useAccounts(true);
   const [search, setSearch] = useState('');
   const hideBalances = usePreferenceStore((state) => state.hideBalances);
-  const direction = usePreferenceStore((state) => state.direction);
-  const isRtl = direction === 'rtl';
   const { revealed } = useSensitiveVisibility();
-  const theme = useTheme();
+  const term = normalizeLocalizedNumber(search).toLowerCase();
   const grouped = appearance === 'grouped';
 
   const balanceByAccount = useMemo(
@@ -83,11 +85,13 @@ function AccountPickerRows({
   const filtered = useMemo<Account[]>(
     () =>
       eligible.filter((account: Account) =>
-        `${account.name} ${account.currencyCode} ${account.lastFour ?? ''}`
-          .toLocaleLowerCase('en')
-          .includes(search.trim().toLocaleLowerCase('en'))
+        normalizeLocalizedNumber(
+          `${account.name} ${account.currencyCode} ${account.lastFour ?? ''}`
+        )
+          .toLowerCase()
+          .includes(term)
       ),
-    [eligible, search]
+    [eligible, term]
   );
 
   const hasEligibleAccounts = eligible.length > 0;
@@ -118,6 +122,7 @@ function AccountPickerRows({
         styles.listContent,
         grouped && styles.groupedListContent
       ]}
+      keyboardShouldPersistTaps={grouped ? undefined : 'handled'}
       data={filtered}
       keyExtractor={(account) => account.id}
       ItemSeparatorComponent={
@@ -126,63 +131,13 @@ function AccountPickerRows({
       ListHeaderComponent={
         grouped ? null : (
           <View style={styles.searchBoxContainer}>
-            <View
-              testID="account-search-field"
-              style={[
-                styles.searchField,
-                {
-                  backgroundColor: theme.colors.surfaces.card,
-                  borderColor: theme.colors.borders.subtle,
-                  direction
-                }
-              ]}
-            >
-              {/* Search Icon */}
-              <DesignIcon
-                name="search"
-                size="sm"
-                color={colorTokens.ink['500']}
-                direction={direction}
-                decorative
-              />
-
-              {/* Input field */}
-              <TextInput
-                testID="account-search-input"
-                accessibilityLabel={translate('coreFinance.accounts.search')}
-                placeholder={translate('coreFinance.accounts.search')}
-                placeholderTextColor={colorTokens.ink['500']}
-                value={search}
-                onChangeText={setSearch}
-                style={[
-                  styles.searchInput,
-                  {
-                    textAlign: isRtl ? 'right' : 'left',
-                    writingDirection: direction
-                  }
-                ]}
-                returnKeyType="search"
-                clearButtonMode="while-editing"
-              />
-
-              {/* Clear search button */}
-              {search.length > 0 && (
-                <Pressable
-                  onPress={() => setSearch('')}
-                  hitSlop={8}
-                  accessibilityLabel={translate('appShell.navigation.close')}
-                  accessibilityRole="button"
-                >
-                  <DesignIcon
-                    name="close"
-                    size="xs"
-                    color={colorTokens.ink['500']}
-                    direction={direction}
-                    decorative
-                  />
-                </Pressable>
-              )}
-            </View>
+            <PickerSearch
+              fieldTestID="account-search-field"
+              testID="account-search-input"
+              label={translate('coreFinance.accounts.search')}
+              value={search}
+              onChangeText={setSearch}
+            />
           </View>
         )
       }
@@ -240,21 +195,6 @@ const styles = StyleSheet.create({
   },
   searchBoxContainer: {
     marginBottom: spacing.md
-  },
-  searchField: {
-    alignItems: 'center',
-    borderRadius: radius.control,
-    borderWidth: StyleSheet.hairlineWidth,
-    flexDirection: 'row',
-    gap: spacing.sm,
-    height: 48,
-    paddingHorizontal: spacing.md
-  },
-  searchInput: {
-    color: colorTokens.ink['900'],
-    flex: 1,
-    fontSize: 14.5,
-    height: '100%'
   },
   separator: {
     height: spacing.sm

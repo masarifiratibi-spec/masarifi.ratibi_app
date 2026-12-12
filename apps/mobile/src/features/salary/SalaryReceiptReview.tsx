@@ -124,6 +124,7 @@ function SalaryIncomePicker() {
                 })}
               </View>
               <ActionButton
+                size="large"
                 label={translate('planning.salary.reviewDeposit')}
                 onPress={() => router.replace(`/salary/receipt/${selected.id}`)}
               />
@@ -337,10 +338,11 @@ function SalaryReceiptDetails({ receiptId }: { receiptId: string }) {
               />
             </GroupedList>
             {receipt.data.status === 'undone' ? (
-              <ActionButton label={translate('planning.salary.chooseDeposit')} onPress={changeDeposit} />
+              <ActionButton size="large" label={translate('planning.salary.chooseDeposit')} onPress={changeDeposit} />
             ) : (
               <>
                 <ActionButton
+                  size="large"
                   label={translate('planning.salary.openCycle')}
                   onPress={() => router.replace('/salary')}
                 />
@@ -389,6 +391,7 @@ function SalaryReceiptDetails({ receiptId }: { receiptId: string }) {
             />
           )}
           <ActionButton
+            size="large"
             label={translate('planning.salary.confirmReceipt')}
             disabled={!eligible || !selectedDate || dates.isLoading || dates.isError || !dates.data?.includes(selectedDate)}
             loading={confirm.isPending}

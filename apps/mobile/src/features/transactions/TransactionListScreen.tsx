@@ -9,11 +9,13 @@ import {
   Modal,
   PixelRatio,
   Pressable,
+  ScrollView,
   StyleSheet,
   TextInput,
   useWindowDimensions,
   View
 } from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { router, usePathname } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -99,8 +101,7 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
 }: {
   onBack?: () => void;
 }) {
-  // Native layout changes must still reach PixelRatio-based child layouts.
-  useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
   const theme = useTheme();
   const client = useQueryClient();
   const filters = useCoreFinanceViewState((state) => state.filters);
@@ -113,6 +114,7 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
   const cancelFilterSession = useCoreFinanceViewState(
     (state) => state.cancelFilterSession
   );
+  const clearFilters = useCoreFinanceViewState((state) => state.clearFilters);
   const removeFilter = useCoreFinanceViewState((state) => state.removeFilter);
   const selectedAccountId = useCoreFinanceViewState(
     (state) => state.selectedAccountId
@@ -124,15 +126,19 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
   const baseCurrencyCode = usePreferenceStore(
     (state) => state.baseCurrencyCode
   );
-  const largeText = PixelRatio.getFontScale() >= 1.5;
+  const largeText = PixelRatio.getFontScale() >= 1.5 || (width > 0 && width < 360 * fontScale);
   const firstDayOfWeek = usePreferenceStore((state) => state.firstDayOfWeek);
   const timeZone = usePreferenceStore((state) => state.timeZone);
   const monthStartDay = usePreferenceStore((state) => state.monthStartDay);
   const today = useZonedToday(timeZone);
   const now = useMemo(() => localDateTimeInstant(today, timeZone), [today, timeZone]);
   const [searchOpen, setSearchOpen] = useState(Boolean(filters.search));
+  const [searchText, setSearchText] = useState(filters.search);
+  useEffect(() => setSearchText(filters.search), [filters.search]);
   const submitSearch = () => {
-    applyFilters();
+    const search = searchText.trim();
+    setSearchText(search);
+    applyQuickFilter({ search });
     Keyboard.dismiss();
   };
   const [quickFiltersOpen, setQuickFiltersOpen] = useState(false);
@@ -360,7 +366,6 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
           label={translate('coreFinance.ledger.search')}
           onPress={() => {
             if (searchOpen) return submitSearch();
-            beginFilterSession();
             setSearchOpen(true);
           }}
         />
@@ -452,8 +457,8 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
                       textAlign: direction === 'rtl' ? 'right' : 'left'
                     }
                   ]}
-                  value={draft.search}
-                  onChangeText={(search) => editFilters({ search })}
+                  value={searchText}
+                  onChangeText={setSearchText}
                   returnKeyType="search"
                   onSubmitEditing={submitSearch}
                 />
@@ -463,8 +468,8 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
                   )}
                   accessibilityRole="button"
                   onPress={() => {
-                    editFilters({ search: '' });
-                    applyFilters();
+                    setSearchText('');
+                    removeFilter('search');
                     setSearchOpen(false);
                   }}
                   style={styles.iconButton}
@@ -503,6 +508,7 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
                   onPress={() => setAccountScopeOpen(true)}
                   style={({ pressed }) => [
                     styles.filterBarCard,
+                  { backgroundColor: theme.colors.surfaces.card, borderColor: theme.colors.borders.default },
                     styles.physicalLtr,
                     {
                       flexDirection:
@@ -519,7 +525,7 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
                     <DesignIcon
                       name="accounts"
                       size="sm"
-                      color={colorTokens.teal['700']}
+                      color={theme.colors.primary}
                       direction={direction}
                       decorative
                     />
@@ -529,7 +535,7 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
                   <StyledText
                     variant="subtitle"
                     numberOfLines={undefined}
-                    style={styles.filterBarText}
+                    style={[styles.filterBarText, { color: theme.colors.content.primary }]}
                   >
                     {(selectedAccountId &&
                       accountById.get(selectedAccountId)?.name) ||
@@ -540,7 +546,7 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
                   <DesignIcon
                     name="chevronDown"
                     size="sm"
-                    color={colorTokens.ink['900']}
+                    color={theme.colors.content.secondary}
                     direction={direction}
                     decorative
                   />
@@ -558,6 +564,7 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
                 }}
                 style={({ pressed }) => [
                   styles.filterBarCard,
+                  { backgroundColor: theme.colors.surfaces.card, borderColor: theme.colors.borders.default },
                   styles.physicalLtr,
                   {
                     alignSelf: 'center',
@@ -575,7 +582,7 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
                   <DesignIcon
                     name="calendar"
                     size="sm"
-                    color={colorTokens.teal['700']}
+                    color={theme.colors.primary}
                     direction={direction}
                     decorative
                   />
@@ -585,7 +592,7 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
                 <StyledText
                   variant="subtitle"
                   numberOfLines={undefined}
-                  style={styles.filterBarText}
+                  style={[styles.filterBarText, { color: theme.colors.content.primary }]}
                 >
                   {periodLabel}
                 </StyledText>
@@ -594,7 +601,7 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
                 <DesignIcon
                   name="chevronDown"
                   size="sm"
-                  color={colorTokens.ink['900']}
+                  color={theme.colors.content.secondary}
                   direction={direction}
                   decorative
                 />
@@ -667,6 +674,10 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
             filters={filters}
             visible={quickFiltersOpen}
             onChange={applyQuickFilter}
+            onAdvancedPress={() => {
+              setQuickFiltersOpen(false);
+              router.push('/modals/transaction-filters');
+            }}
             onCategoryPress={() => {
               setQuickFiltersOpen(false);
               setQuickCategoryOpen(true);
@@ -712,16 +723,23 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
             actionLabel={translate('coreFinance.action.retry')}
             onAction={() => void query.refetch()}
           />
+        ) : activeFilters.some((filter) => filter.key !== 'sort') ? (
+          <StateView
+            state="no-result"
+            title={translate('coreFinance.ledger.filteredEmpty')}
+            actionLabel={translate('coreFinance.filters.clear')}
+            onAction={() => {
+              setSearchText('');
+              setSearchOpen(false);
+              clearFilters();
+            }}
+          />
         ) : (
           <StateView
             state="empty"
-            title={
-              filters.search
-                ? translate('coreFinance.ledger.filteredEmpty')
-                : selectedAccountId
-                  ? translate('coreFinance.ledger.accountEmpty')
-                  : translate('coreFinance.ledger.empty')
-            }
+            title={translate(selectedAccountId
+              ? 'coreFinance.ledger.accountEmpty'
+              : 'coreFinance.ledger.empty')}
           />
         )
       }
@@ -788,7 +806,8 @@ function MonthlySummary({
   currencyCode: string;
 }) {
   const theme = useTheme();
-  const largeText = PixelRatio.getFontScale() >= 1.5;
+  const { width, fontScale } = useWindowDimensions();
+  const largeText = PixelRatio.getFontScale() >= 1.5 || (width > 0 && width < 360 * fontScale);
   const direction = usePreferenceStore((state) => state.direction);
   const hideBalances = usePreferenceStore((state) => state.hideBalances);
   const { revealed } = useSensitiveVisibility();
@@ -1088,17 +1107,21 @@ function QuickTransactionFilterMenu({
   filters,
   visible,
   onChange,
+  onAdvancedPress,
   onCategoryPress,
   onDismiss
 }: {
   filters: TransactionFilterSet;
   visible: boolean;
   onChange: (patch: Partial<TransactionFilterSet>) => void;
+  onAdvancedPress: () => void;
   onCategoryPress: () => void;
   onDismiss: () => void;
 }) {
   const theme = useTheme();
   const direction = usePreferenceStore((state) => state.direction);
+  const insets = React.useContext(SafeAreaInsetsContext);
+  const { height } = useWindowDimensions();
   const selectedType =
     filters.types.length === 0
       ? null
@@ -1116,7 +1139,16 @@ function QuickTransactionFilterMenu({
       <View
         accessibilityLabel={translate('coreFinance.filters.quick')}
         accessibilityViewIsModal
-        style={styles.quickFilterOverlay}
+        style={[
+          styles.quickFilterOverlay,
+          {
+            paddingTop: (insets?.top ?? 0) + (height < 620 ? spacing.sm : 72),
+            paddingBottom: (insets?.bottom ?? 0) + spacing.sm,
+            paddingLeft: (insets?.left ?? 0) + spacing.lg,
+            paddingRight: (insets?.right ?? 0) + spacing.lg,
+            alignItems: direction === 'rtl' ? 'flex-start' : 'flex-end'
+          }
+        ]}
       >
         <Pressable
           accessibilityElementsHidden
@@ -1132,9 +1164,6 @@ function QuickTransactionFilterMenu({
           accessibilityRole="menu"
           style={[
             styles.quickFilterMenu,
-            direction === 'rtl'
-              ? styles.quickFilterMenuRtl
-              : styles.quickFilterMenuLtr,
             elevation.raised,
             {
               backgroundColor: theme.colors.surfaces.overlay,
@@ -1142,39 +1171,41 @@ function QuickTransactionFilterMenu({
             }
           ]}
         >
-          <QuickFilterHeading label={translate('coreFinance.filters.sort')} />
-          {quickSortValues.map((sort) => (
-            <QuickFilterOption
-              key={sort}
-              label={translate(`coreFinance.filters.sort.${sort}` as never)}
-              selected={filters.sort === sort}
-              onPress={() => onChange({ sort })}
+          <ScrollView style={styles.quickFilterScroll} persistentScrollbar>
+            <QuickFilterHeading label={translate('coreFinance.filters.sort')} />
+            {quickSortValues.map((sort) => (
+              <QuickFilterOption
+                key={sort}
+                label={translate(`coreFinance.filters.sort.${sort}` as never)}
+                selected={filters.sort === sort}
+                onPress={() => onChange({ sort })}
+              />
+            ))}
+            <View
+              style={[
+                styles.quickFilterDivider,
+                { backgroundColor: theme.colors.borders.subtle }
+              ]}
             />
-          ))}
-          <View
-            style={[
-              styles.quickFilterDivider,
-              { backgroundColor: theme.colors.borders.subtle }
-            ]}
-          />
-          <QuickFilterHeading label={translate('coreFinance.filters.type')} />
-          <QuickFilterOption
-            label={translate('coreFinance.filters.typeAll')}
-            selected={selectedType === null}
-            onPress={() => onChange({ types: [] })}
-          />
-          {quickTypeValues.map((type) => (
+            <QuickFilterHeading label={translate('coreFinance.filters.type')} />
             <QuickFilterOption
-              key={type}
-              label={translate(
-                type === 'expense'
-                  ? 'coreFinance.filters.type.expenses'
-                  : (`coreFinance.type.${type}` as never)
-              )}
-              selected={selectedType === type}
-              onPress={() => onChange({ types: [type] })}
+              label={translate('coreFinance.filters.typeAll')}
+              selected={selectedType === null}
+              onPress={() => onChange({ types: [] })}
             />
-          ))}
+            {quickTypeValues.map((type) => (
+              <QuickFilterOption
+                key={type}
+                label={translate(
+                  type === 'expense'
+                    ? 'coreFinance.filters.type.expenses'
+                    : (`coreFinance.type.${type}` as never)
+                )}
+                selected={selectedType === type}
+                onPress={() => onChange({ types: [type] })}
+              />
+            ))}
+          </ScrollView>
           <View
             style={[
               styles.quickFilterDivider,
@@ -1185,6 +1216,11 @@ function QuickTransactionFilterMenu({
             label={translate('coreFinance.filters.category')}
             icon="chevronEnd"
             onPress={onCategoryPress}
+          />
+          <QuickFilterOption
+            label={translate('coreFinance.filters.advanced')}
+            icon="chevronEnd"
+            onPress={onAdvancedPress}
           />
         </View>
       </View>
@@ -1295,9 +1331,9 @@ const styles = StyleSheet.create({
   },
   iconButton: {
     alignItems: 'center',
-    height: 44,
+    height: 48,
     justifyContent: 'center',
-    width: 44
+    width: 48
   },
   headerIconButton: {
     backgroundColor: colorTokens.surface.white,
@@ -1327,19 +1363,15 @@ const styles = StyleSheet.create({
   },
   filterIconBadge: {
     alignItems: 'center',
-    backgroundColor: colorTokens.teal['50'],
-    borderColor: colorTokens.teal['100'],
-    borderRadius: radius.md,
-    borderWidth: 1,
-    height: 36,
+    height: 24,
     justifyContent: 'center',
-    width: 36
+    width: 24
   },
   filterBarText: {
     color: colorTokens.ink['900'],
     flex: 1,
-    fontSize: 14.5,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '600',
     marginHorizontal: spacing.xs,
     textAlign: 'center'
   },
@@ -1354,7 +1386,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
     gap: spacing.sm,
-    minHeight: 44,
+    minHeight: 48,
     paddingHorizontal: spacing.lg
   },
   summaryValues: {
@@ -1367,7 +1399,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     flex: 1,
     gap: spacing.sm,
-    minHeight: 96,
+    minHeight: 84,
     minWidth: 0,
     padding: spacing.md
   },
@@ -1406,22 +1438,20 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
     justifyContent: 'center',
-    minHeight: 44,
+    minHeight: 48,
     paddingHorizontal: 10
   },
-  quickFilterOverlay: { flex: 1 },
+  quickFilterOverlay: { flex: 1, ...layoutDirectionStyle('ltr') },
+  quickFilterScroll: { flexShrink: 1, flexGrow: 0 },
   quickCategoryPicker: { flexShrink: 1, height: 560 },
   quickFilterMenu: {
     borderRadius: radius.overlay,
     borderWidth: StyleSheet.hairlineWidth,
     maxWidth: 320,
     padding: spacing.sm,
-    position: 'absolute',
-    top: 72,
-    width: '78%'
+    flexShrink: 1,
+    width: '86%'
   },
-  quickFilterMenuRtl: { left: spacing.lg },
-  quickFilterMenuLtr: { right: spacing.lg },
   quickFilterHeading: {
     paddingBottom: spacing.xs,
     paddingHorizontal: spacing.sm,
@@ -1444,10 +1474,10 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     borderWidth: 1,
     flexDirection: 'row',
-    minHeight: 44,
+    minHeight: 48,
     paddingHorizontal: spacing.md
   },
-  searchInput: { flex: 1, minHeight: 44, paddingHorizontal: 10 },
+  searchInput: { flex: 1, minHeight: 48, paddingHorizontal: 10 },
   sectionHeading: {
     marginBottom: spacing.md,
     marginTop: spacing.lg,

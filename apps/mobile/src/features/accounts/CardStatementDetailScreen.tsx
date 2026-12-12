@@ -191,6 +191,7 @@ export function CardStatementDetailScreen({
               {card.status === 'active' &&
               (hidden || statement.remainingDueMinor > 0) ? (
                 <ActionButton
+                  size="large"
                   label={translate(
                     'coreFinance.accounts.statement.recordPayment'
                   )}

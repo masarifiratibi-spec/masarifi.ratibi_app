@@ -240,6 +240,7 @@ export function BudgetAllocationEditor({
           </StyledText>
           {allocations.map((item: CategoryBudget) => (
             <RadioCard
+              indicator
               key={`from-${item.id}`}
               label={`${label(item.categoryId)} · \u2066${money(item.limitMinor)}\u2069`}
               selected={selectedFrom === item.categoryId}
@@ -253,6 +254,7 @@ export function BudgetAllocationEditor({
             .filter((item: CategoryBudget) => item.categoryId !== selectedFrom)
             .map((item: CategoryBudget) => (
               <RadioCard
+                indicator
                 key={`to-${item.id}`}
                 label={`${label(item.categoryId)} · \u2066${money(item.limitMinor)}\u2069`}
                 selected={selectedTo === item.categoryId}
@@ -289,6 +291,7 @@ export function BudgetAllocationEditor({
             )
           ) : null}
           <ActionButton
+            size="large"
             label={translate('planning.budget.previewMove')}
             loading={previewing}
             onPress={() => void buildPreview()}

@@ -132,7 +132,7 @@ export function CurrencySelectionScreen({
                 styles.nameText,
                 {
                   color: isSelected
-                    ? colorTokens.teal[900]
+                    ? theme.colors.primary
                     : theme.colors.content.primary,
                   textAlign: isRtl ? 'right' : 'left',
                   writingDirection: direction
@@ -147,7 +147,7 @@ export function CurrencySelectionScreen({
                 styles.codeText,
                 {
                   color: isSelected
-                    ? colorTokens.teal[700]
+                    ? theme.colors.primary
                     : theme.colors.content.muted,
                   textAlign: isRtl ? 'right' : 'left',
                   writingDirection: direction
@@ -176,7 +176,7 @@ export function CurrencySelectionScreen({
               styles.symbolText,
               {
                 color: isSelected
-                  ? colorTokens.teal[800]
+                  ? theme.colors.primary
                   : theme.colors.content.secondary,
                 textAlign: isRtl ? 'left' : 'right',
                 writingDirection: isRtl ? 'rtl' : 'ltr'

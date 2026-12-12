@@ -110,6 +110,7 @@ export function AccountTypeHeroCard({ type }: { type: AccountType }) {
         <StyledText
           style={[
             styles.desc,
+            { color: theme.colors.content.secondary },
             {
               textAlign: isRtl ? 'right' : 'left',
               writingDirection: direction
@@ -150,12 +151,10 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 16,
-    fontWeight: '700',
-    color: colorTokens.raw["10231F"]
+    fontWeight: '700'
   },
   desc: {
-    fontSize: 12,
-    color: colorTokens.raw["707870"],
-    lineHeight: 16
+    fontSize: 14,
+    lineHeight: 20
   }
 });

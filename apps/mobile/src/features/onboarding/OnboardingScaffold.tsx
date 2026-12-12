@@ -56,21 +56,24 @@ export function OnboardingScaffold({
           {children ? (
             <SurfaceCard style={styles.body}>{children}</SurfaceCard>
           ) : null}
-          {onPrimary ? (
-            <ActionButton
-              label={primaryLabel}
-              onPress={onPrimary}
-              disabled={primaryDisabled}
-              loading={primaryLoading}
-            />
-          ) : null}
-          {onSkip ? (
-            <ActionButton
-              label={translate('appShell.onboarding.skip')}
-              onPress={onSkip}
-              variant="secondary"
-            />
-          ) : null}
+          <View style={styles.actions}>
+            {onPrimary ? (
+              <ActionButton
+                size="large"
+                label={primaryLabel}
+                onPress={onPrimary}
+                disabled={primaryDisabled}
+                loading={primaryLoading}
+              />
+            ) : null}
+            {onSkip ? (
+              <ActionButton
+                label={translate('appShell.onboarding.skip')}
+                onPress={onSkip}
+                variant="secondary"
+              />
+            ) : null}
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </View>
@@ -82,10 +85,12 @@ const styles = StyleSheet.create({
     flex: 1
   },
   content: {
-    gap: 14,
+    gap: 24,
+    flexGrow: 1,
     padding: 16
   },
+  actions: { marginTop: 'auto', gap: 8 },
   body: {
-    gap: 10
+    gap: 12
   }
 });

@@ -106,6 +106,7 @@ export function AssistantComposer({
           testID="assistant-composer-send-button"
           onPress={handleSend}
           disabled={disabled}
+          accessibilityState={{ disabled }}
           style={({ pressed }) => [
             styles.sendButton,
             disabled && styles.sendButtonDisabled,
@@ -144,9 +145,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderColor: colors.borders.default,
     borderRadius: radius.pill,
     borderWidth: 1,
-    height: 40,
+    height: 48,
     justifyContent: 'center',
-    width: 40
+    width: 48
   },
   actionIcon: {
     fontSize: 16
@@ -158,25 +159,25 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderWidth: 1,
     flex: 1,
     justifyContent: 'center',
-    minHeight: 44,
+    minHeight: 48,
     paddingHorizontal: 12,
-    paddingVertical: 6
+    paddingVertical: 2
   },
   input: {
     color: colors.content.primary,
-    fontSize: 14.5,
+    fontSize: 15,
     maxHeight: 100,
     minHeight: 48,
     paddingVertical: 0,
-    textAlignVertical: 'top'
+    textAlignVertical: 'center'
   },
   sendButton: {
     alignItems: 'center',
     backgroundColor: colors.interactions.primary,
     borderRadius: radius.pill,
-    height: 40,
+    height: 48,
     justifyContent: 'center',
-    width: 40
+    width: 48
   },
   sendButtonDisabled: {
     backgroundColor: colors.borders.disabled,

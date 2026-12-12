@@ -4,6 +4,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  useWindowDimensions,
   View
 } from 'react-native';
 import DateTimePicker, {
@@ -43,6 +44,8 @@ export function ProfileScreen() {
   const theme = useTheme();
   const direction = usePreferenceStore((state) => state.direction);
   const isRtl = direction === 'rtl';
+  const { width, fontScale } = useWindowDimensions();
+  const stacked = fontScale >= 1.3 || (width > 0 && width < 360 * fontScale);
 
   const profile = useSettingsProfile();
   const save = useSaveSettingsProfile();
@@ -217,6 +220,7 @@ export function ProfileScreen() {
           errorText={error ? translateDynamic(error) : undefined}
         />
         <ActionButton
+          size="large"
           label={translateDynamic('settings.profile.save')}
           loading={save.isPending}
           disabled={saveBlocked}
@@ -238,7 +242,7 @@ export function ProfileScreen() {
 
       {/* Grouped Account Details Card */}
       <View style={styles.section}>
-        <StyledText style={styles.sectionHeading} variant="subtitle">
+        <StyledText style={[styles.sectionHeading, { color: theme.colors.content.secondary }]} variant="subtitle">
           {translateDynamic('settings.profile.details')}
         </StyledText>
         <View
@@ -285,12 +289,13 @@ export function ProfileScreen() {
           <View
             style={[
               styles.row,
-              { flexDirection: isRtl ? 'row-reverse' : 'row' }
+              stacked ? styles.stackedRow : { flexDirection: isRtl ? 'row-reverse' : 'row' }
             ]}
           >
             <View
               style={[
                 styles.rowLeft,
+                !stacked && styles.inlineLabel,
                 { flexDirection: isRtl ? 'row-reverse' : 'row' }
               ]}
             >
@@ -316,55 +321,40 @@ export function ProfileScreen() {
               </StyledText>
             </View>
 
-            {/* Segmented Male / Female Pills */}
             <View
               style={[
                 styles.genderPillsGroup,
-                { flexDirection: isRtl ? 'row-reverse' : 'row' }
+                {
+                  backgroundColor: theme.colors.surfaceMuted,
+                  flexDirection: isRtl ? 'row-reverse' : 'row'
+                }
               ]}
             >
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ selected: selectedGender === 'male' }}
-                accessibilityLabel={translateDynamic(
-                  'settings.profile.gender.male'
-                )}
-                onPress={() => handleGenderSelect('male')}
-                style={[
-                  styles.genderPill,
-                  selectedGender === 'male' && styles.genderPillActive
-                ]}
-              >
-                <StyledText
-                  style={[
-                    styles.genderPillText,
-                    selectedGender === 'male' && styles.genderPillTextActive
-                  ]}
-                >
-                  {translateDynamic('settings.profile.gender.male')}
-                </StyledText>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ selected: selectedGender === 'female' }}
-                accessibilityLabel={translateDynamic(
-                  'settings.profile.gender.female'
-                )}
-                onPress={() => handleGenderSelect('female')}
-                style={[
-                  styles.genderPill,
-                  selectedGender === 'female' && styles.genderPillActive
-                ]}
-              >
-                <StyledText
-                  style={[
-                    styles.genderPillText,
-                    selectedGender === 'female' && styles.genderPillTextActive
-                  ]}
-                >
-                  {translateDynamic('settings.profile.gender.female')}
-                </StyledText>
-              </Pressable>
+              {(['male', 'female'] as const).map((gender) => {
+                const selected = selectedGender === gender;
+                const label = translateDynamic(`settings.profile.gender.${gender}`);
+                return (
+                  <Pressable
+                    key={gender}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    accessibilityLabel={label}
+                    onPress={() => handleGenderSelect(gender)}
+                    style={[
+                      styles.genderPill,
+                      stacked && styles.inlineLabel,
+                      selected && { backgroundColor: theme.colors.primary }
+                    ]}
+                  >
+                    <StyledText style={[
+                      styles.genderPillText,
+                      { color: selected ? theme.colors.textInverse : theme.colors.content.primary }
+                    ]}>
+                      {label}
+                    </StyledText>
+                  </Pressable>
+                );
+              })}
             </View>
           </View>
         </View>
@@ -399,6 +389,7 @@ export function ProfileScreen() {
             />
           )}
           <ActionButton
+            size="large"
             label="settings.profile.save"
             disabled={saveBlocked}
             onPress={() => saveBirthday(birthdayPicker.date)}
@@ -429,6 +420,8 @@ function ProfileRow({
   const theme = useTheme();
   const direction = usePreferenceStore((state) => state.direction);
   const isRtl = direction === 'rtl';
+  const { width, fontScale } = useWindowDimensions();
+  const stacked = fontScale >= 1.3 || (width > 0 && width < 360 * fontScale);
 
   return (
     <Pressable
@@ -438,13 +431,14 @@ function ProfileRow({
       accessibilityLabel={value ? `${label}, ${value}` : label}
       style={({ pressed }) => [
         styles.row,
-        { flexDirection: isRtl ? 'row-reverse' : 'row' },
+        stacked ? styles.stackedRow : { flexDirection: isRtl ? 'row-reverse' : 'row' },
         pressed && onPress && { backgroundColor: theme.colors.surfaceMuted }
       ]}
     >
       <View
         style={[
           styles.rowLeft,
+          !stacked && styles.inlineLabel,
           { flexDirection: isRtl ? 'row-reverse' : 'row' }
         ]}
       >
@@ -543,7 +537,6 @@ const styles = StyleSheet.create({
     gap: spacing.xs
   },
   sectionHeading: {
-    color: colorTokens.raw['707870'],
     fontSize: 14,
     fontWeight: '600',
     paddingHorizontal: 4
@@ -556,10 +549,11 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     minHeight: 52
   },
+  stackedRow: { flexDirection: 'column', alignItems: 'stretch', gap: spacing.sm },
+  inlineLabel: { flex: 1 },
   rowLeft: {
     alignItems: 'center',
-    gap: spacing.sm,
-    flex: 1
+    gap: spacing.sm
   },
   rowRight: {
     alignItems: 'center',
@@ -574,42 +568,32 @@ const styles = StyleSheet.create({
   },
   rowLabel: {
     fontSize: 14,
-    fontWeight: '600',
-    color: colorTokens.raw['10231F']
+    flexShrink: 1,
+    fontWeight: '600'
   },
   rowValue: {
-    fontSize: 13,
-    color: colorTokens.raw['707870']
+    fontSize: 14,
+    flexShrink: 1
   },
   divider: {
     height: StyleSheet.hairlineWidth
   },
   genderPillsGroup: {
-    backgroundColor: colorTokens.raw['F1F5F3'],
     borderRadius: 20,
     padding: 3,
     gap: 4
   },
   genderPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 48,
+    minWidth: 48,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
     borderRadius: 16
   },
-  genderPillActive: {
-    backgroundColor: colorTokens.raw['FFFFFF'],
-    shadowColor: colorTokens.raw['000'],
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 1
-  },
   genderPillText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colorTokens.raw['707870']
-  },
-  genderPillTextActive: {
-    color: colorTokens.raw['103F37'],
-    fontWeight: '700'
+    fontSize: 14,
+    fontWeight: '600'
   }
 });

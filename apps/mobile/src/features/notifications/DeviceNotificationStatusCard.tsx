@@ -141,6 +141,7 @@ export function DeviceNotificationStatusCard() {
       {action ? (
         <View style={styles.action}>
           <ActionButton
+            size="large"
             label={translate(action.label)}
             variant="primary"
             loading={action.busy}

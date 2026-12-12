@@ -124,6 +124,7 @@ function OwnedExportPanel({ owner }: { owner: string }) {
         <StyledText accessibilityLiveRegion="polite">{`reports.export.opened.${opened}`}</StyledText>
       ) : null}
       <ActionButton
+        size="large"
         label={
           value
             ? 'settings.privacy.exportRefresh'
@@ -135,6 +136,7 @@ function OwnedExportPanel({ owner }: { owner: string }) {
       {value?.status === 'ready' ? (
         <>
           <ActionButton
+            size="large"
             label="settings.privacy.exportDownload"
             loading={busy}
             onPress={() => void perform('download')}
@@ -150,6 +152,7 @@ function OwnedExportPanel({ owner }: { owner: string }) {
       ) : null}
       {value && ['expired', 'failed'].includes(value.status) ? (
         <ActionButton
+          size="large"
           label="settings.privacy.exportNew"
           loading={busy}
           onPress={() => void perform(undefined, true)}

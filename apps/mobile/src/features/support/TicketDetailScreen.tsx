@@ -112,6 +112,7 @@ export function TicketDetailScreen({ ticketId }: { ticketId: string }) {
             }
           />
           <ActionButton
+            size="large"
             label="support.ticket.sendReply"
             loading={reply.isPending}
             disabled={!body.trim()}
@@ -148,6 +149,7 @@ export function TicketDetailScreen({ ticketId }: { ticketId: string }) {
       ) : null}
       {isFixtureModeEnabled() && canRateTicket(ticket.data.status) ? (
         <ActionButton
+          size="large"
           label="support.ticket.rate.5"
           loading={rate.isPending}
           onPress={() =>

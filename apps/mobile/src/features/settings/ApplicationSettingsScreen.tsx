@@ -121,6 +121,7 @@ export function ApplicationSettingsScreen() {
         <StyledText
           style={[
             styles.sectionHeading,
+            { color: theme.colors.content.secondary },
             { textAlign: isRtl ? 'right' : 'left', writingDirection: direction }
           ]}
           variant="caption"
@@ -366,6 +367,7 @@ export function ApplicationSettingsScreen() {
         <StyledText
           style={[
             styles.sectionHeading,
+            { color: theme.colors.content.secondary },
             { textAlign: isRtl ? 'right' : 'left', writingDirection: direction }
           ]}
           variant="caption"
@@ -624,7 +626,7 @@ export function ApplicationSettingsScreen() {
 
 const styles = StyleSheet.create({
   stack: {
-    gap: spacing.md,
+    gap: spacing.xl,
     padding: spacing.lg,
     paddingBottom: spacing.xxl
   },
@@ -632,8 +634,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs
   },
   sectionHeading: {
-    color: colorTokens.raw['707870'],
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '600',
     paddingHorizontal: 4
   },

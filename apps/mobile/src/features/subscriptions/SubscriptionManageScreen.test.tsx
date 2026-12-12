@@ -68,7 +68,7 @@ test('shows active plan lifecycle, renewal, retained access, and representative 
 
   expect(screen.getByText(t('subscriptions.manage.title'))).toBeTruthy();
   expect(
-    screen.getByText(t('subscriptions.manage.current', { plan: 'premium' }))
+    screen.getByText(t('subscriptions.manage.current', { plan: t('subscriptions.plan.premium') }))
   ).toBeTruthy();
   expect(
     screen.getByText(t('subscriptions.manage.status.active'))
@@ -105,7 +105,7 @@ test('starts restore, cancel, renewal, and routes plan change with stable operat
   fireEvent.press(screen.getByText(t('subscriptions.manage.renew')));
   fireEvent.press(screen.getByText(t('subscriptions.manage.expire')));
   fireEvent.press(
-    screen.getByText(t('subscriptions.manage.change', { plan: 'basic' }))
+    screen.getByText(t('subscriptions.manage.change', { plan: t('subscriptions.plan.basic') }))
   );
 
   expect(start).toHaveBeenCalledWith(

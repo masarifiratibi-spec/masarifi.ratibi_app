@@ -183,6 +183,7 @@ export function CanAffordScreen() {
               </View>
             ) : null}
             <ActionButton
+              size="large"
               label={translate('planning.canAfford.check')}
               disabled={amountMinor === null}
               onPress={check}
@@ -309,6 +310,11 @@ const styles = StyleSheet.create({
   card: { gap: spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   chip: {
+    minHeight: 48,
+    minWidth: 48,
+    maxWidth: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
     borderWidth: 1,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.md,

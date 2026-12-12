@@ -17,7 +17,7 @@ import { ConfirmationDialog } from '@/design-system/components/overlays/Confirma
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
 import { AppSheet } from '@/design-system/components/overlays/AppSheet';
 import { DesignIcon, type AppIconName } from '@/design-system/icons';
-import { minTouchTarget, spacing } from '@/design-system/tokens';
+import { colorTokens, controlHeight, minTouchTarget, radius, spacing } from '@/design-system/tokens';
 import { fontFamilyForLocale } from '@/design-system/typography';
 import type { BudgetDetail } from '@/services/contracts/financial-planning-service';
 import {
@@ -61,6 +61,8 @@ export function BudgetOverviewScreen({ periodKey, budgetId, alertId }: { periodK
   }, [budgetId, alertId, refetch]);
   const budgets = query.data ?? [];
   const active = budgets.filter((detail) => detail.budget.status === 'active');
+  // Never add overlapping budgets or amounts in different currencies.
+  const featured = active.find(({ budget }) => alertId && budget.id === budgetId) ?? active[0];
   const drafts = usePlanningDrafts('budget');
   const owner = useAppShellStore((state) => state.session?.userId);
   const [allAlerts, setAllAlerts] = React.useState(false);
@@ -75,17 +77,26 @@ export function BudgetOverviewScreen({ periodKey, budgetId, alertId }: { periodK
       : []
   });
   const shownBudgets = React.useRef(new Set<string>());
-  const { alerting, shown: shownAlerts, hiddenCount: hiddenAlertCount } = pickAlertingBudgets(
+  const { alerting } = pickAlertingBudgets(
     active.map((detail, index) => ({
       detail,
       count: alertReads[index]?.data?.alerts.length ?? 0,
       failed: Boolean(alertReads[index]?.isError)
     })),
-    { focusId: budgetId, showAll: allAlerts, seen: shownBudgets.current }
+    { focusId: budgetId, showAll: allAlerts, limit: 0, seen: shownBudgets.current }
   );
 
   return (
     <PlanningScreen
+      footer={budgets.length && hasReadableSnapshot(query) ? (
+        <ActionButton
+          size="large"
+          label={translate('planning.budgets.new')}
+          style={styles.newButton}
+          icon={<DesignIcon name="add" decorative size="sm" color={theme.colors.textInverse} />}
+          onPress={() => router.push('/budgets/new')}
+        />
+      ) : undefined}
       backgroundColor={theme.colors.surfaces.page}
       titleKey="planning.budgets.title"
       onBack={leaveBudgetScreen}
@@ -141,30 +152,17 @@ export function BudgetOverviewScreen({ periodKey, budgetId, alertId }: { periodK
             >
               {formatMonthPeriod(periodKey, currentLocale())}
             </StyledText>
-            <ActionButton
-              label={translate('planning.budgets.new')}
-              variant="secondary"
-              style={styles.newButton}
-              labelStyle={styles.newLabel}
-              icon={
-                <DesignIcon
-                  name="add"
-                  decorative
-                  size="sm"
-                  color={theme.colors.primary}
-                />
-              }
-              onPress={() => router.push('/budgets/new')}
-            />
           </View>
-          {allAlerts && alerting.length > 3 ? (
+          {featured ? <BudgetCard detail={featured} featured /> : null}
+          {alerting.length > 0 ? (
             <ActionButton
-              variant="quiet"
-              label={translate('planning.budgets.showFewerAlerts')}
-              onPress={() => setAllAlerts(false)}
+              label={allAlerts ? translate('planning.budgets.showFewerAlerts') : translateDynamic('planning.budgets.alertSummary', { count: String(alerting.length) })}
+              variant="secondary"
+              accessibilityState={{ expanded: allAlerts }}
+              onPress={() => setAllAlerts((open) => !open)}
             />
           ) : null}
-          {shownAlerts.map(({ detail }) => (
+          {alerting.filter(({ detail, failed }) => allAlerts || failed || (alertId && detail.budget.id === budgetId)).map(({ detail }) => (
             <BudgetCategoryAlerts
               key={detail.budget.id + (alertId ?? '')}
               budget={detail.budget}
@@ -176,17 +174,8 @@ export function BudgetOverviewScreen({ periodKey, budgetId, alertId }: { periodK
               }
             />
           ))}
-          {hiddenAlertCount > 0 ? (
-            <ActionButton
-              variant="quiet"
-              label={translateDynamic('planning.budgets.showAllAlerts', {
-                count: String(hiddenAlertCount)
-              })}
-              onPress={() => setAllAlerts(true)}
-            />
-          ) : null}
-          <SectionHeading title={translate('planning.budgets.yours')} />
-          {budgets.map((detail) => (
+          {budgets.length > (featured ? 1 : 0) ? <SectionHeading title={translate('planning.budgets.yours')} /> : null}
+          {budgets.filter((detail) => detail !== featured).map((detail) => (
             <BudgetCard key={detail.budget.id} detail={detail} />
           ))}
         </>
@@ -197,7 +186,7 @@ export function BudgetOverviewScreen({ periodKey, budgetId, alertId }: { periodK
 
 // The parent observes a separate alert query per budget. Keep settled rows
 // stable as alerts arrive. Each card still observes visibility and theme.
-const BudgetCard = React.memo(function BudgetCard({ detail }: { detail: BudgetDetail }) {
+const BudgetCard = React.memo(function BudgetCard({ detail, featured = false }: { detail: BudgetDetail; featured?: boolean }) {
   const [confirmDelete, setConfirmDelete] = React.useState(false);
   const [menuOpen, setMenuOpen] = React.useState(false);
   const hideBalances = usePreferenceStore((state) => state.hideBalances);
@@ -311,7 +300,27 @@ const BudgetCard = React.memo(function BudgetCard({ detail }: { detail: BudgetDe
         </Pressable>
       </View>
 
-      <BudgetProgressSummary view={view} muted={paused} />
+      {featured ? (
+        <View testID="budget-featured-summary" style={styles.hero}>
+          <StyledText style={[styles.heroAmount, text]}>{balanceLine}</StyledText>
+          <StyledText style={[styles.heroLabel, text]}>
+            {spentLine}{limitLine ? ` ${limitLine}` : ''}
+          </StyledText>
+          {view.percentage !== null ? (
+            <>
+              <View style={[styles.track, { direction: 'ltr', alignItems: isRtl ? 'flex-end' : 'flex-start' }]}>
+                <View style={[styles.fill, {
+                  width: `${Math.min(100, Math.max(0, view.percentage))}%`,
+                  backgroundColor: tone === 'danger'
+                    ? colorTokens.financial.expenseOnHero
+                    : tone === 'warning' ? colorTokens.bronze[300] : colorTokens.financial.incomeOnHero
+                }]} />
+              </View>
+              <StyledText style={[styles.heroLabel, text]}>{view.percentLabel}</StyledText>
+            </>
+          ) : null}
+        </View>
+      ) : <BudgetProgressSummary view={view} muted={paused} />}
 
       <View style={[styles.divider, { borderTopColor: theme.colors.borders.default }]}>
         <PreferenceLinkRow
@@ -387,17 +396,21 @@ const BudgetCard = React.memo(function BudgetCard({ detail }: { detail: BudgetDe
 const styles = StyleSheet.create({
   monthRow: { alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   month: { fontSize: 13, lineHeight: 20 },
-  newButton: { minHeight: 40, paddingHorizontal: 14, paddingVertical: 6 },
-  newLabel: { fontSize: 14, lineHeight: 20 },
+  newButton: { minHeight: controlHeight.lg },
+  hero: { backgroundColor: colorTokens.teal[900], padding: spacing.lg, gap: spacing.sm, borderRadius: radius.card },
+  heroAmount: { fontSize: 30, lineHeight: 42, fontWeight: '700', color: colorTokens.surface.white, fontVariant: ['tabular-nums'] },
+  heroLabel: { color: colorTokens.teal[50] },
+  track: { backgroundColor: colorTokens.teal[600], borderRadius: radius.pill, height: 8, overflow: 'hidden' },
+  fill: { borderRadius: radius.pill, height: '100%' },
   card: {
     borderRadius: 18,
     borderWidth: 1,
     gap: 8,
     paddingHorizontal: 16,
-    paddingTop: 6,
-    paddingBottom: 2
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xs
   },
-  cardHeader: { alignItems: 'center', gap: 8, marginBottom: -6 },
+  cardHeader: { alignItems: 'center', gap: 8, marginBottom: 0 },
   titleLine: { alignItems: 'center', flex: 1, flexWrap: 'wrap', gap: 8 },
   name: { flexShrink: 1, fontSize: 16, lineHeight: 24 },
   moreButton: {

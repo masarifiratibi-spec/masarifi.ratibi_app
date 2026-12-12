@@ -359,6 +359,7 @@ export function FirstLaunchOnboardingScreen({
           </StyledText>
         ) : null}
         <ActionButton
+          size="large"
           label={translate('firstLaunch.cta')}
           loading={submitting}
           onPress={() => void completeOnboarding()}
@@ -399,7 +400,7 @@ const styles = StyleSheet.create({
   languageOption: {
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 44,
+    minHeight: 48,
     minWidth: 88,
     paddingHorizontal: 12,
     paddingVertical: 6

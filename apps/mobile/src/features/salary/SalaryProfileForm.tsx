@@ -407,6 +407,7 @@ export function SalaryProfileForm() {
             </StyledText>
           ) : null}
           <ActionButton
+            size="large"
             label={translate('planning.action.save')}
             loading={save.isPending}
             onPress={submit}

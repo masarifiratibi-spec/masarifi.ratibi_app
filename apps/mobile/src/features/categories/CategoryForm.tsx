@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Pressable,
-  ActivityIndicator,
   Modal,
   StyleSheet,
   Text,
@@ -12,6 +11,8 @@ import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { iosTextLayoutStyle, layoutDirectionStyle } from '@/design-system/direction';
+import { ActionButton } from '@/design-system/components/ActionButton';
+import { useFooterKeyboardLift } from '@/design-system/useFooterKeyboardLift';
 import { ChipSelector } from '@/design-system/components/forms/ChipControls';
 import { DesignIcon } from '@/design-system/icons';
 import { colorTokens, spacing } from '@/design-system/tokens';
@@ -148,6 +149,7 @@ export function CategoryForm({
   };
 
   const emoji = resolveEmojiForKey(iconKey);
+  const keyboardLift = useFooterKeyboardLift(!pickerOpen);
   const isEditing = Boolean(category);
   const headerTitle = isEditing
     ? translate('coreFinance.categories.editCategoryTitle')
@@ -156,6 +158,7 @@ export function CategoryForm({
   const content = (
     <>
       <KeyboardAwareScrollView
+        pinnedFooter
         contentContainerStyle={styles.container}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -200,28 +203,7 @@ export function CategoryForm({
             {headerTitle}
           </Text>
 
-          {/* Save checkmark action (✓) */}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={translate('coreFinance.categories.save')}
-            disabled={saving}
-            accessibilityState={{ busy: saving, disabled: saving }}
-            onPress={() => void handleSave()}
-            style={[styles.navBtn, { opacity: saving ? 0.6 : 1 }]}
-            hitSlop={8}
-          >
-            {saving ? (
-              <ActivityIndicator color={colorTokens.teal[600]} />
-            ) : (
-              <DesignIcon
-                name="check"
-                label={translate('coreFinance.categories.save')}
-                color={colorTokens.teal[600]}
-                size="md"
-                decorative
-              />
-            )}
-          </Pressable>
+          <View style={styles.navBtn} />
         </View>
 
         {/* ──────────── Hero Emoji Section ──────────── */}
@@ -342,6 +324,18 @@ export function CategoryForm({
         </View>
       </KeyboardAwareScrollView>
 
+      <View style={[styles.footer, {
+        backgroundColor: theme.colors.surfaces.card,
+        borderTopColor: theme.colors.borders.subtle,
+        marginBottom: keyboardLift
+      }]}>
+        <ActionButton
+          size="large"
+          label={translate('coreFinance.categories.save')}
+          loading={saving}
+          onPress={() => void handleSave()}
+        />
+      </View>
       {/* Emoji Picker Sheet */}
       <CategoryIconPickerSheet
         visible={pickerOpen}
@@ -383,11 +377,16 @@ const styles = StyleSheet.create({
   },
   container: {
     gap: spacing.lg,
-    paddingBottom: 48,
+    paddingBottom: spacing.xl,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md
   },
 
+  footer: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md
+  },
   // Top Nav Bar
   navBar: {
     alignItems: 'center',
@@ -404,7 +403,7 @@ const styles = StyleSheet.create({
   },
   navTitle: {
     flex: 1,
-    fontSize: 18,
+    fontSize: 22,
     fontWeight: '700',
     letterSpacing: -0.2
   },

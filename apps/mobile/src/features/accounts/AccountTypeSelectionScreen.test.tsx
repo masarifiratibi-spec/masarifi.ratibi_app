@@ -4,7 +4,8 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { translate } from '@/localization/i18n';
 import { coreFinanceService } from '@/services/mocks/core-finance-service';
 import { fixtureAccounts } from '@/test-utils/core-finance-fixtures';
-import { elevation } from '@/design-system/tokens';
+import { usePreferenceStore } from '@/state/preferences';
+import { darkThemeColors, elevation } from '@/design-system/tokens';
 import { renderWithProviders } from '@/test-utils/render';
 import { AccountTypeSelectionScreen } from './AccountTypeSelectionScreen';
 import NewAccountRoute from '../../../app/accounts/new';
@@ -19,6 +20,23 @@ jest.mock('expo-router', () => ({
 }));
 
 describe('AccountTypeSelectionScreen', () => {
+  it('keeps the heading and account types readable in dark mode', () => {
+    const { theme } = usePreferenceStore.getState();
+    usePreferenceStore.setState({ theme: 'dark' });
+    const view = renderWithProviders(<AccountTypeSelectionScreen onSelectType={jest.fn()} />);
+    try {
+      expect(screen.getByText(translate('coreFinance.accounts.typeSelect.title')))
+        .toHaveStyle({ color: darkThemeColors.textPrimary });
+      expect(screen.getByText(translate('coreFinance.accounts.typeSelect.bank')))
+        .toHaveStyle({ color: darkThemeColors.textPrimary });
+      expect(screen.getByText(translate('coreFinance.accounts.typeSelect.bank.desc')))
+        .toHaveStyle({ color: darkThemeColors.content.secondary });
+    } finally {
+      view.unmount();
+      usePreferenceStore.setState({ theme });
+    }
+  });
+
   it('renders all account type cards and triggers onSelectType', () => {
     const onSelectType = jest.fn();
     const onClose = jest.fn();

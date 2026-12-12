@@ -8,7 +8,12 @@ import {
 } from 'libphonenumber-js/min';
 
 import { StyledText } from '@/components/StyledText';
-import { FormField } from '@/design-system/components/forms/FormField';
+import {
+  NoSearchMatches,
+  PickerHeading,
+  PickerSearch
+} from '@/design-system/components/forms/PickerSearch';
+import { DesignIcon } from '@/design-system/icons';
 import { translateDynamic as t } from '@/localization/i18n';
 import { normalizeLocalizedNumber } from '@/domain/localized-number';
 import { usePreferenceStore } from '@/state/preferences';
@@ -56,9 +61,15 @@ export function PhoneCountryPicker({
           setSearch('');
           setOpen(true);
         }}
-        style={[styles.row, { borderColor: theme.colors.border }]}
+        style={[styles.row, { direction, borderColor: theme.colors.border }]}
       >
-        <StyledText>{label(country)} ▾</StyledText>
+        <StyledText style={styles.label}>{label(country)}</StyledText>
+        <DesignIcon
+          name="chevronDown"
+          size="sm"
+          color={theme.colors.textSecondary}
+          decorative
+        />
       </Pressable>
       {open && (
         <Modal
@@ -73,20 +84,19 @@ export function PhoneCountryPicker({
             ]}
             accessibilityViewIsModal
           >
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setOpen(false)}
-              style={styles.close}
-            >
-              <StyledText>{t('common.close')}</StyledText>
-            </Pressable>
-            <FormField
+            <PickerHeading
+              title={t('appShell.auth.phone.countryCode')}
+              onClose={() => setOpen(false)}
+            />
+            <PickerSearch
               label={t('common.search')}
+              placeholder={t('appShell.auth.phone.searchCountry')}
               value={search}
               onChangeText={setSearch}
             />
             <FlatList
               data={countries}
+              ListEmptyComponent={<NoSearchMatches />}
               keyExtractor={(code) => code}
               keyboardShouldPersistTaps="handled"
               renderItem={({ item }) => (
@@ -97,9 +107,27 @@ export function PhoneCountryPicker({
                     onSelect(item);
                     setOpen(false);
                   }}
-                  style={[styles.row, { borderColor: theme.colors.border }]}
+                  style={({ pressed }) => [
+                    styles.row,
+                    {
+                      direction,
+                      borderColor: theme.colors.borders.subtle,
+                      backgroundColor:
+                        item === country || pressed
+                          ? theme.colors.surfaces.brandSubtle
+                          : theme.colors.surface
+                    }
+                  ]}
                 >
-                  <StyledText>{label(item)}</StyledText>
+                  <StyledText style={styles.label}>{label(item)}</StyledText>
+                  {item === country && (
+                    <DesignIcon
+                      name="check"
+                      size="sm"
+                      color={theme.colors.primary}
+                      decorative
+                    />
+                  )}
                 </Pressable>
               )}
             />
@@ -111,11 +139,14 @@ export function PhoneCountryPicker({
 }
 
 const styles = StyleSheet.create({
-  panel: { flex: 1, padding: 20, gap: 12 },
-  close: { alignSelf: 'flex-end', padding: 12 },
+  panel: { flex: 1, padding: 16, gap: 12 },
+  label: { flex: 1 },
   row: {
     minHeight: 48,
-    justifyContent: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 10,
     paddingHorizontal: 12,
     borderBottomWidth: StyleSheet.hairlineWidth
   }

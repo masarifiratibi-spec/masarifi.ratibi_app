@@ -86,7 +86,7 @@ export function UnlockScreen({ biometricService, onUnlock, sessionExpired = fals
           {status ?? translate('appShell.security.unlockHint')}
         </StyledText>
         {!pending ? (
-          <ActionButton label="appShell.security.biometricUnlock" onPress={() => void unlockWithDevice()} style={styles.retry} />
+          <ActionButton size="large" label="appShell.security.biometricUnlock" onPress={() => void unlockWithDevice()} style={styles.retry} />
         ) : null}
       </View>
     </ScrollView>

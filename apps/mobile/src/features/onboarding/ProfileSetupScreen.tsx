@@ -313,6 +313,7 @@ export function ProfileSetupScreen({
                 />
               ) : null}
               <ActionButton
+                size="large"
                 disabled={!snapshot || status === 'loading'}
                 label={translate('profileSetup.continue')}
                 loading={submitting || (status === 'loading' && !snapshot)}

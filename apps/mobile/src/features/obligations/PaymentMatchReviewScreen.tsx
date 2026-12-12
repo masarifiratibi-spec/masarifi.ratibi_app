@@ -46,7 +46,7 @@ export function PaymentMatchReviewScreen({ matchId = '' }: { matchId?: string })
       <View style={styles.actions}>
         {match?.candidate ? (
           <View style={styles.primary}>
-            <ActionButton disabled={!canConfirm || resolve.isPending} label={translate('planning.paymentMatch.confirm')} loading={resolve.isPending}
+            <ActionButton size="large" disabled={!canConfirm || resolve.isPending} label={translate('planning.paymentMatch.confirm')} loading={resolve.isPending}
               onPress={() => resolve.mutate({ matchId, obligationId: match.candidate!.id, action: 'confirm' })} />
           </View>
         ) : null}

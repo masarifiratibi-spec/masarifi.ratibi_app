@@ -147,6 +147,7 @@ export function AuthPendingScreen({
               variant="otp"
             />
             <ActionButton
+              size="large"
               label={translate('appShell.auth.otp.submit')}
               loading={pending}
               onPress={() => void verifyCode()}
@@ -190,6 +191,7 @@ export function AuthPendingScreen({
               variant="phone"
             />
             <ActionButton
+              size="large"
               label={translate('appShell.auth.phone.submit')}
               loading={pending}
               onPress={() => void sendCode()}

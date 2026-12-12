@@ -5,7 +5,7 @@ import {
   isAuthoritativeReadDenial
 } from '@/services/read-snapshot';
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, View, type DimensionValue } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View, type DimensionValue } from 'react-native';
 
 import { StyledText } from '@/components/StyledText';
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
@@ -52,6 +52,8 @@ export function ObligationOverviewScreen() {
   const hidden = hideBalances && !revealed;
   const pending = !query.data && (query.isPending || query.isLoading);
   const rtl = direction === 'rtl';
+  const { width, fontScale } = useWindowDimensions();
+  const stackRows = fontScale >= 1.2 || (width > 0 && width < 380 * fontScale);
   const amount = (minor: number | null, currency = currencyCode) =>
     minor === null
       ? translate('reports.state.unavailable')
@@ -196,6 +198,7 @@ export function ObligationOverviewScreen() {
               remaining={query.data!.remainingByObligationId[item.id] ?? null}
               hidden={hidden}
               rtl={rtl}
+              stacked={stackRows}
               onPress={() => router.push(`/obligations/${item.id}`)}
             />
           ))}
@@ -210,12 +213,14 @@ function ObligationRow({
   remaining,
   hidden,
   rtl,
+  stacked,
   onPress
 }: {
   item: Obligation;
   remaining: number | null;
   hidden: boolean;
   rtl: boolean;
+  stacked: boolean;
   onPress: () => void;
 }) {
   const theme = useTheme();
@@ -252,8 +257,11 @@ function ObligationRow({
           }
         ]}
       >
-        <View style={styles.itemTop} testID={`obligation-row-${item.id}`}>
-          <View style={styles.itemIdentity}>
+        <View
+          style={[styles.itemTop, stacked && styles.stackedTop]}
+          testID={`obligation-row-${item.id}`}
+        >
+          <View style={[styles.itemIdentity, !stacked && styles.inlineIdentity]}>
             <View
               style={[
                 styles.categoryIcon,
@@ -302,14 +310,14 @@ function ObligationRow({
           <View style={styles.itemAmountGroup}>
             <View
               style={[
-                styles.itemAmount,
+                stacked ? styles.stackedAmount : styles.itemAmount,
                 { alignItems: rtl ? 'flex-start' : 'flex-end' }
               ]}
             >
               <StyledText
-                adjustsFontSizeToFit
-                minimumFontScale={0.62}
-                numberOfLines={1}
+                adjustsFontSizeToFit={!stacked}
+                minimumFontScale={0.8}
+                numberOfLines={stacked ? undefined : 1}
                 variant="subtitle"
                 style={[
                   styles.remainingAmount,
@@ -418,11 +426,11 @@ const styles = StyleSheet.create({
   itemCard: {
     ...elevation.raised,
     borderRadius: 21,
-    gap: spacing.md + 1,
+    gap: spacing.md,
     overflow: 'hidden',
-    paddingBottom: 15,
-    paddingHorizontal: 15,
-    paddingTop: 17
+    paddingBottom: spacing.lg,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg
   },
   itemTop: {
     alignItems: 'center',
@@ -430,9 +438,11 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     justifyContent: 'space-between'
   },
+  stackedTop: { flexDirection: 'column', alignItems: 'stretch', gap: spacing.sm },
+  inlineIdentity: { flex: 1 },
+  stackedAmount: { flex: 1, gap: 2 },
   itemIdentity: {
     alignItems: 'center',
-    flex: 1,
     flexDirection: 'row',
     gap: spacing.md,
     minWidth: 0
