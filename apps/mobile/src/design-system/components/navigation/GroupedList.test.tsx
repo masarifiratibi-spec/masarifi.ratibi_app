@@ -58,6 +58,7 @@ describe('GroupedList and NavigationRow', () => {
     const screen = renderWithProviders(
       <NavigationRow label="Category" value="A long category name" />
     );
+    expect(screen.getByTestId('navigation-row-text')).not.toHaveStyle({ flex: 1 });
     expect(screen.getByLabelText('Category, A long category name')).toHaveStyle(
       {
         flexDirection: 'column'
