@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { PixelRatio } from 'react-native';
+import { FlatList, PixelRatio } from 'react-native';
 import { router } from 'expo-router';
 
 import type { NotificationEvent } from '@/domain/notifications';
@@ -90,6 +90,46 @@ beforeEach(() => {
 });
 
 afterEach(() => jest.restoreAllMocks());
+
+it.each([
+  [true, 1, 'Notifications loaded · 2'],
+  [false, 1, '2 notifications'],
+  [true, 159, '159 notifications']
+] as const)('counts loaded pages without losing a known total (%s, %d)', (hasNextPage, total, label) => {
+  const fetchNextPage = jest.fn();
+  mockUseNotifications.mockReturnValue({
+    data: {
+      pages: [
+        { items: [notification()], total, nextCursor: 'next' },
+        { items: [notification({ id: 'second' })], total: 1, nextCursor: null }
+      ],
+      pageParams: [undefined, 'next']
+    },
+    hasNextPage,
+    fetchNextPage
+  });
+  const view = renderWithProviders(<NotificationCenterScreen />);
+  expect(view.getByText(label)).toBeOnTheScreen();
+  fireEvent(view.UNSAFE_getByType(FlatList), 'endReached');
+  if (hasNextPage) {
+    expect(fetchNextPage).toHaveBeenCalledWith({ cancelRefetch: false });
+  } else {
+    expect(fetchNextPage).not.toHaveBeenCalled();
+  }
+});
+
+it('does not start another page while the list is refreshing', () => {
+  const fetchNextPage = jest.fn();
+  mockUseNotifications.mockReturnValue({
+    data: { pages: [{ items: [notification()], total: 1, nextCursor: 'next' }] },
+    hasNextPage: true,
+    isFetching: true,
+    fetchNextPage
+  });
+  const view = renderWithProviders(<NotificationCenterScreen />);
+  fireEvent(view.UNSAFE_getByType(FlatList), 'endReached');
+  expect(fetchNextPage).not.toHaveBeenCalled();
+});
 
 it('shows notification filters before the first read without false counts or bulk writes', () => {
   mockUseNotifications.mockReturnValue({

@@ -2663,6 +2663,7 @@ const ar: MessageCatalog = {
   'notifications.fallback.title': 'تحديث مالي',
   'notifications.fallback.body': 'افتح مصاريفي وراتبي لمراجعة آخر تحديث.',
   'notifications.center.markAllRead': 'تحديد الكل كمقروء',
+  'notifications.center.loaded': 'الإشعارات المحمّلة',
   'notifications.center.countSuffix': 'إشعار',
   'notifications.center.loading': 'جار تحميل الإشعارات',
   'notifications.center.offline': 'الإشعارات غير متاحة دون اتصال',

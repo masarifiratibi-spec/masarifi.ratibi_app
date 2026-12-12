@@ -2755,6 +2755,7 @@ const en = {
   'notifications.fallback.body':
     'Open Masarifi & Ratibi to review the latest update.',
   'notifications.center.markAllRead': 'Mark all read',
+  'notifications.center.loaded': 'Notifications loaded',
   'notifications.center.countSuffix': 'notifications',
   'notifications.center.loading': 'Loading notifications',
   'notifications.center.offline': 'Notifications are unavailable offline',

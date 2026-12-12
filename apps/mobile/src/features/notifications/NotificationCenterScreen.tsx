@@ -102,8 +102,11 @@ export function NotificationCenterScreen() {
     () => buildNotificationCenterRows(items, day, locale),
     [items, day, locale]
   );
-  const total =
-    notifications.data?.pages?.[0]?.total ?? legacyData?.total ?? items.length;
+  // The API supplies a global unread count, but ordinary pages only count their own items.
+  const reported = pages?.[0]?.total ?? legacyData?.total ?? 0;
+  const total = Math.max(items.length, reported);
+  const partial = notifications.hasNextPage && reported <= items.length;
+  const count = hasSnapshot ? total.toLocaleString('en-US') : '—';
   const viewLabels = views.map((view) => t(view.labelKey));
 
   const listHeader = (
@@ -149,7 +152,9 @@ export function NotificationCenterScreen() {
         }
       />
       <Text style={[styles.count, { color: theme.colors.textSecondary }]}>
-        {`${hasSnapshot ? total.toLocaleString('en-US') : '—'} ${t('notifications.center.countSuffix')}`}
+        {hasSnapshot && partial
+          ? `${t('notifications.center.loaded')} · ${count}`
+          : `${count} ${t('notifications.center.countSuffix')}`}
       </Text>
       <FinancialRefreshStatus query={notifications} />
       {resolveOpen.isError ||
@@ -211,8 +216,8 @@ export function NotificationCenterScreen() {
         }
         onEndReached={() =>
           notifications.hasNextPage &&
-          !notifications.isFetchingNextPage &&
-          notifications.fetchNextPage()
+          !notifications.isFetching &&
+          notifications.fetchNextPage({ cancelRefetch: false })
         }
       />
       <ConfirmationDialog
