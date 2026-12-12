@@ -130,7 +130,9 @@ it('masks savings progress as well as amounts when balances are hidden', async (
 it.each(['ar', 'en'] as const)('offers an optional linked account for a new goal in %s', async (locale) => {
   changeLocale(locale);
   const screen = renderWithProviders(<SavingsGoalForm />);
-  fireEvent.press(await screen.findByLabelText(translate('planning.savings.optionalDetails')));
+  fireEvent.press(await screen.findByRole('button', {
+    name: translate('planning.savings.optionalDetails')
+  }));
   const placeholder = translate('planning.savings.chooseAccount');
   fireEvent.press(screen.getByText(placeholder));
   expect(screen.queryByText(translate('planning.obligation.form.noAccount'))).toBeNull();
