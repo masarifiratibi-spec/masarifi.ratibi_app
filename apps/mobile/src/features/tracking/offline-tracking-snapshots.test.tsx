@@ -8,6 +8,8 @@ import * as trackingPermission from '@/services/platform/tracking-permission-ser
 import { permissionState } from '@/services/mocks/tracking-permission-service';
 import { trackingSourcePreferences } from '@/services/tracking-source-preferences';
 import { TrackingStatusScreen } from './TrackingStatusScreen';
+import { usePreferenceStore } from '@/state/preferences';
+import { formatDateTime } from '@/utils/format-financial-value';
 import { TrackingHistoryList } from './TrackingHistoryList';
 import { ReviewQueue } from './ReviewQueue';
 import { ReviewDetail } from './ReviewDetail';
@@ -147,6 +149,7 @@ it.each(['ar', 'en'] as const)(
     );
     const view = renderWithProviders(<TrackingHistoryList />);
     expect(view.getByText(translate('tracking.history.detected'))).toBeTruthy();
+    expect(view.getByText(formatDateTime(1, locale, usePreferenceStore.getState().timeZone))).toBeTruthy();
     expect(
       view.getByText(translate('coreFinance.state.refreshFailedSnapshot'))
     ).toBeTruthy();

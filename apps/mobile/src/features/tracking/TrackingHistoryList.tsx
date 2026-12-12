@@ -12,6 +12,8 @@ import {
   GroupedList,
   NavigationRow
 } from '@/design-system/components/navigation/GroupedList';
+import { usePreferenceStore } from '@/state/preferences';
+import { formatDateTime } from '@/utils/format-financial-value';
 import { translate } from '@/localization/i18n';
 import { automaticTrackingService } from '@/services/automatic-tracking-service';
 import { trackingReasonSummary } from './tracking-display';
@@ -22,6 +24,8 @@ import {
 } from './useAutomaticTracking';
 
 export function TrackingHistoryList() {
+  const locale = usePreferenceStore((state) => state.locale);
+  const timeZone = usePreferenceStore((state) => state.timeZone);
   const ownerId = useAppShellStore((state) => state.session?.userId ?? null);
   const clear = useTrackingMutation<{ ownerId: string | null }, number>(
     (intent) => {
@@ -71,12 +75,17 @@ export function TrackingHistoryList() {
             <GroupedList label={action}>
               <NavigationRow
                 label={action}
-                description={trackingReasonSummary(item.reasonCodes)}
+                description={[
+                  trackingReasonSummary(item.reasonCodes),
+                  Number.isFinite(item.occurredAt)
+                    ? formatDateTime(item.occurredAt, locale, timeZone)
+                    : null
+                ].filter(Boolean).join(' · ')}
               />
             </GroupedList>
           );
         }}
-        contentContainerStyle={styles.stack}
+        contentContainerStyle={styles.list}
       />
       {clear.isError ? (
         <StateView state="error" title={translate('tracking.state.error')} />
@@ -119,5 +128,6 @@ export function TrackingHistoryList() {
 }
 
 const styles = StyleSheet.create({
-  stack: { gap: 12, padding: 16 }
+  stack: { flex: 1, gap: 12, padding: 16 },
+  list: { gap: 10, paddingHorizontal: 2, paddingBottom: 12 }
 });
