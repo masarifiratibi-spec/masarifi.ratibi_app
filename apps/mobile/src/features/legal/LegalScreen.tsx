@@ -18,40 +18,43 @@ export function LegalScreen({ document }: { document: LegalDocumentKind }) {
   const theme = useTheme();
   const content = getLegalDocument(locale, document);
   return (
-    <ScrollView
-      key={`${locale}:${document}`}
-      style={{ flex: 1, backgroundColor: theme.colors.surfaces.page }}
-      contentContainerStyle={{
-        gap: theme.spacing.md,
-        padding: theme.spacing.md
-      }}
-    >
-      <LegalDocumentLinks />
-      <View
-        testID="legal-document-body"
-        style={{ gap: theme.spacing.md, direction }}
+    <View style={{ flex: 1, backgroundColor: theme.colors.surfaces.page }}>
+      <ScrollView
+        key={`${locale}:${document}`}
+        style={{ flex: 1 }}
+        contentContainerStyle={{
+          gap: theme.spacing.md,
+          padding: theme.spacing.md
+        }}
       >
-        <StyledText variant="title" accessibilityRole="header">
-          {content.title}
-        </StyledText>
-        {content.sections.map((section) => (
-          <View key={section.id} style={{ gap: theme.spacing.sm }}>
-            <StyledText variant="subtitle" accessibilityRole="header">
-              {section.title}
-            </StyledText>
-            {section.paragraphs.map((paragraph, index) => (
-              <StyledText key={index}>{paragraph}</StyledText>
-            ))}
-          </View>
-        ))}
-      </View>
+        <LegalDocumentLinks active={document} />
+        <View
+          testID="legal-document-body"
+          style={{ gap: theme.spacing.md, direction }}
+        >
+          <StyledText variant="title" accessibilityRole="header">
+            {content.title}
+          </StyledText>
+          {content.sections.map((section) => (
+            <View key={section.id} style={{ gap: theme.spacing.sm }}>
+              <StyledText variant="subtitle" accessibilityRole="header">
+                {section.title}
+              </StyledText>
+              {section.paragraphs.map((paragraph, index) => (
+                <StyledText key={index}>{paragraph}</StyledText>
+              ))}
+            </View>
+          ))}
+        </View>
+      </ScrollView>
       <ActionButton
+        style={{ margin: theme.spacing.md, marginTop: theme.spacing.sm }}
         label={legalCopy[locale].back}
         onPress={() =>
           router.canGoBack() ? router.back() : router.replace('/')
         }
         variant="secondary"
       />
-    </ScrollView>
+    </View>
   );
 }
