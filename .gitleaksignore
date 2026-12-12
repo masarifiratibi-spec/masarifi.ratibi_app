@@ -165,3 +165,5 @@ f28b8c76d4c7349bd69f10d9917daa44efb5fe37:scripts/integration/fixtures/approved-i
 
 # Same reviewed public testing Clerk key as the Android fixture at 86b7d342, in the package guard test.
 84a2477fad3c2b25f3413e6a6bcd7225d4b1e8a8:apps/mobile/src/services/tracking-background-runtime.test.ts:generic-api-key:185
+# PR 37 merge replay of the identical line from 84a2477f, verified against the same public fixture.
+ecbae49c09f5d9eef4dd0a3271f13daea008987c:apps/mobile/src/services/tracking-background-runtime.test.ts:generic-api-key:185
