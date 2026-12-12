@@ -4,6 +4,9 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
 import { hasReadableSnapshot } from '@/services/read-snapshot';
+import { router } from 'expo-router';
+import { AppBar } from '@/design-system/components/navigation/AppNavigation';
+import { usePreferenceStore } from '@/state/preferences';
 import { StyledText } from '@/components/StyledText';
 import { FormField } from '@/design-system/components/forms/FormField';
 import { StateView } from '@/design-system/components/feedback/StateView';
@@ -21,6 +24,21 @@ import {
 import { TrackingDemoNotice } from './components/TrackingDemoNotice';
 
 export function SenderRuleList() {
+  const direction = usePreferenceStore((state) => state.direction);
+  return (
+    <View style={styles.screen}>
+      <AppBar
+        title={translate('tracking.senders.title')}
+        direction={direction}
+        variant="page"
+        onBack={() => router.canGoBack() ? router.back() : router.replace('/home')}
+      />
+      <SenderRuleContent />
+    </View>
+  );
+}
+
+function SenderRuleContent() {
   const client = useQueryClient();
   const [search, setSearch] = useState('');
   const query = useSenderRules();
@@ -47,9 +65,6 @@ export function SenderRuleList() {
     );
   return (
     <View style={styles.stack}>
-      <StyledText variant="title">
-        {translate('tracking.senders.title')}
-      </StyledText>
       <TrackingDemoNotice />
       <FinancialRefreshStatus query={query} />
       {saveFailed ? (
@@ -116,12 +131,16 @@ export function SenderRuleList() {
             </GroupedList>
           );
         }}
-        contentContainerStyle={styles.stack}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        contentContainerStyle={styles.list}
       />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  stack: { gap: 12, padding: 16 }
+  screen: { flex: 1 },
+  stack: { flex: 1, gap: 12, paddingHorizontal: 16 },
+  list: { gap: 12, paddingBottom: 24, paddingHorizontal: 2 }
 });

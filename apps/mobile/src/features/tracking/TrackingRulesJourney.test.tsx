@@ -1,11 +1,16 @@
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 
+import { router } from 'expo-router';
 import { automaticTrackingKeys } from '@/state/automatic-tracking-view-state';
 import { makeSenderRule } from '@/test-utils/automatic-tracking-fixtures';
 import { renderWithQueryData } from '@/test-utils/render';
 import { translate } from '@/localization/i18n';
 import { SenderRuleList } from './SenderRuleList';
+
+jest.mock('expo-router', () => ({
+  router: { canGoBack: () => true, back: jest.fn() }
+}));
 
 describe('TrackingRulesJourney', () => {
   it('renders sender search, empty, and enabled states', () => {
@@ -36,5 +41,7 @@ describe('TrackingRulesJourney', () => {
         ].join(', ')
       )
     ).toBeOnTheScreen();
+    fireEvent.press(screen.getByLabelText(translate('appShell.navigation.back')));
+    expect(router.back).toHaveBeenCalledTimes(1);
   });
 });
