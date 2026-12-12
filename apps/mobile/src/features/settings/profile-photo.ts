@@ -47,14 +47,14 @@ export async function requestProfilePhoto(
   return result.photo;
 }
 
-export function useProfilePhoto() {
+export function useProfilePhoto(enabled = true) {
   const owner = useAppShellStore((state) =>
     state.session?.status === 'authenticated' ? state.session.userId : null
   );
   const ownerId = isDemoModeEnabled() ? null : owner;
   const query = useQuery({
     queryKey: photoKey(ownerId),
-    enabled: Boolean(ownerId),
+    enabled: enabled && Boolean(ownerId),
     queryFn: ({ signal }) =>
       requestProfilePhoto(ownerId!, { method: 'GET', signal }),
     staleTime: 60_000,
