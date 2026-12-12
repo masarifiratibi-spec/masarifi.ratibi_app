@@ -26,7 +26,7 @@ import {
   useReportSchedule
 } from './report-queries';
 import { outputStateTitle, reportStateTitle } from './report-state';
-import { ReportPdfExport, useReportPdfClearance } from './ReportPdfExport';
+import { ReportPdfExport, pdfClearance } from './ReportPdfExport';
 import { reportBreakdownItemLabel } from './report-labels';
 
 type OutputRequest = Parameters<typeof reportsService.requestOutput>[0];
@@ -34,7 +34,6 @@ let outputOperationSequence = 0;
 
 export function ReportPreviewScreen() {
   const fixtureMode = isFixtureModeEnabled();
-  const pdfClearance = useReportPdfClearance();
   const anchorDate = useReportAnchorDate();
   const baseCurrencyCode = usePreferenceStore(
     (state) => state.baseCurrencyCode
@@ -173,8 +172,9 @@ export function ReportPreviewScreen() {
   return (
     <View style={styles.screen}>
       <ScrollView
-        style={!fixtureMode ? { marginBottom: pdfClearance } : undefined}
-        contentContainerStyle={styles.stack}
+        testID="report-preview-scroll"
+        style={{ flex: 1 }}
+        contentContainerStyle={[styles.stack, !fixtureMode && { paddingBottom: pdfClearance }]}
       >
         <StyledText variant="title">
           {translate('reports.preview.title')}

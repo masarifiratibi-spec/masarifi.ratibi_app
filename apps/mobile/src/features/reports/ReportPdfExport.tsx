@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -8,7 +8,6 @@ import {
   StyleSheet,
   View
 } from 'react-native';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { randomUUID } from 'expo-crypto';
 
 import { StyledText } from '@/components/StyledText';
@@ -42,13 +41,10 @@ import { stagingReportFilesEnabled } from '@/config/staging-report-files';
 
 const pdfButtonSize = 56;
 
-export function useReportPdfClearance() {
-  return useReportPdfBottomOffset() + pdfButtonSize + spacing.sm;
-}
-
-function useReportPdfBottomOffset() {
-  return Math.max(useContext(SafeAreaInsetsContext)?.bottom ?? 0, spacing.sm);
-}
+// The foundation already applies safe-area insets. Only reserve space at
+// the end of the content so the floating control never clips the last row.
+const bottom = spacing.lg;
+export const pdfClearance = bottom + pdfButtonSize + spacing.sm;
 
 type Pending = { operationId: string; previewId?: string; attemptId?: string };
 type Feedback =
@@ -95,7 +91,6 @@ function OwnedReportPdfExport({
   offline: boolean;
 }) {
   const theme = useTheme();
-  const bottom = useReportPdfBottomOffset();
   const locale = usePreferenceStore((state) => state.locale);
   const reducedMotion = usePreferenceStore((state) => state.reducedMotion);
   const [busy, setBusy] = useState(false);

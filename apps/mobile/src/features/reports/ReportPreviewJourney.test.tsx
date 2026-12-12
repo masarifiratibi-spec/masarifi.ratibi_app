@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { fireEvent, waitFor } from '@testing-library/react-native';
 
 import { buildSchedule, verifyRecipient } from '@/domain/reports';
@@ -21,6 +22,9 @@ test('the live preview uses account-email PDF delivery without legacy download o
   const screen = renderWithQueryData(<ReportPreviewScreen />, []);
   try {
     await screen.findByText('Report preview');
+    const scroll = screen.getByTestId('report-preview-scroll');
+    expect(StyleSheet.flatten(scroll.props.style).marginBottom).toBeUndefined();
+    expect(StyleSheet.flatten(scroll.props.contentContainerStyle).paddingBottom).toBeGreaterThanOrEqual(72);
     expect(screen.queryByText('Simulate download')).toBeNull();
     expect(screen.queryByText('Simulate share')).toBeNull();
     expect(

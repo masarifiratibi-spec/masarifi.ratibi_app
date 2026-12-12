@@ -116,7 +116,8 @@ test.each(['ar', 'en'] as const)(
         direction: 'ltr',
         alignItems: Platform.OS === 'ios' && locale === 'ar' ? 'flex-start' : 'flex-end'
       });
-      const bottomClearance = StyleSheet.flatten(scroll.props.style).marginBottom;
+      expect(StyleSheet.flatten(scroll.props.style).marginBottom).toBeUndefined();
+      const bottomClearance = StyleSheet.flatten(scroll.props.contentContainerStyle).paddingBottom;
       expect(bottomClearance).toBeGreaterThanOrEqual(72);
       expect(bottomClearance).toBeLessThanOrEqual(88);
       expect(view.queryByTestId('reports-pdf-dock')).toBeNull();
@@ -142,7 +143,8 @@ test('keeps duration controls above the PDF action at 327dp and 140% font', asyn
   try {
     await view.findByTestId('reports-net-worth');
     const scroll = view.UNSAFE_getByType(ScrollView);
-    expect(StyleSheet.flatten(scroll.props.style).marginBottom).toBeGreaterThanOrEqual(72);
+    expect(StyleSheet.flatten(scroll.props.style).marginBottom).toBeUndefined();
+    expect(StyleSheet.flatten(scroll.props.contentContainerStyle).paddingBottom).toBeGreaterThanOrEqual(72);
     expect(view.getByTestId('reports-pdf-fab')).toBeOnTheScreen();
   } finally {
     view.unmount();

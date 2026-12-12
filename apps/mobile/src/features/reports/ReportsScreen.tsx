@@ -69,7 +69,7 @@ import {
   useReport,
   useReportInput
 } from './report-queries';
-import { ReportPdfExport, useReportPdfClearance } from './ReportPdfExport';
+import { ReportPdfExport, pdfClearance } from './ReportPdfExport';
 import { ReportLocalStatus } from './ReportLocalStatus';
 
 const timeframeOptions: readonly ReportTimeframe[] = [
@@ -92,7 +92,6 @@ export function ReportsScreen({ onBack }: { onBack?: () => void } = {}) {
   );
   const { scrollOffset, setPeriod, setScrollOffset } = useReportsViewState();
   const { fontScale, width } = useWindowDimensions();
-  const pdfClearance = useReportPdfClearance();
   const stackMetrics = width < 350 || fontScale >= 1.6;
   const [accountSheetOpen, setAccountSheetOpen] = useState(false);
   const [dateSheetOpen, setDateSheetOpen] = useState(false);
@@ -160,10 +159,7 @@ export function ReportsScreen({ onBack }: { onBack?: () => void } = {}) {
       style={{ flex: 1, backgroundColor: theme.colors.surfaces.page }}
     >
       <ScrollView
-        style={{
-          backgroundColor: theme.colors.surfaces.page,
-          marginBottom: pdfClearance
-        }}
+        style={{ flex: 1, backgroundColor: theme.colors.surfaces.page }}
         contentOffset={{ x: 0, y: scrollOffset }}
         contentContainerStyle={styles.page}
         onMomentumScrollEnd={(event) =>
@@ -1395,7 +1391,7 @@ function moneyInline(value: number, currency: string) {
 const styles = StyleSheet.create({
   page: {
     flexGrow: 1,
-    paddingBottom: spacing.sm,
+    paddingBottom: pdfClearance,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg
   },
