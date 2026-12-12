@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
   AppState,
+  KeyboardAvoidingView,
   Linking,
   Platform,
   Pressable,
@@ -9,6 +10,7 @@ import {
   View
 } from 'react-native';
 import { router } from 'expo-router';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { AppSheet } from '@/design-system/components/overlays/AppSheet';
@@ -61,8 +63,23 @@ function ShortcutSetup() {
   const direction = usePreferenceStore((state) => state.direction);
   const reducedMotion = usePreferenceStore((state) => state.reducedMotion);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [exampleOpen, setExampleOpen] = useState(false);
+  const [reviewGuide, setReviewGuide] = useState(false);
+  const insets = useContext(SafeAreaInsetsContext);
   const { colors } = useTheme();
   const scroll = useRef<ScrollView>(null);
+  const content = useRef<View>(null);
+  const accountSection = useRef<View>(null);
+  const exampleSection = useRef<View>(null);
+
+  function reveal(section: React.RefObject<View | null>) {
+    requestAnimationFrame(() => {
+      if (!content.current) return;
+      section.current?.measureLayout(content.current, (_, y) => {
+        scroll.current?.scrollTo({ y, animated: !reducedMotion });
+      });
+    });
+  }
   const requests = useRef({
     revision: 0,
     noticeRevision: 0,
@@ -92,7 +109,7 @@ function ShortcutSetup() {
           : 'tracking.bankSms.triggerBody',
         'tracking.bankSms.messageTrigger',
         'tracking.bankSms.bankFilter',
-        'tracking.bankSms.multiple'
+        ...(!modern ? (['tracking.bankSms.runImmediately'] as const) : [])
       ]
     },
     {
@@ -108,9 +125,7 @@ function ShortcutSetup() {
     {
       title: 'tracking.bankSms.finishTitle',
       lines: [
-        modern
-          ? 'tracking.bankSms.runImmediatelyModern'
-          : 'tracking.bankSms.runImmediately',
+        ...(modern ? (['tracking.bankSms.runImmediatelyModern'] as const) : []),
         'tracking.bankSms.actionFinish',
         'tracking.bankSms.testMessage'
       ]
@@ -134,6 +149,10 @@ function ShortcutSetup() {
           : receipt?.lastSaved || receipt?.outcome === 'saved'
             ? 'tracking.bankSms.confirmed'
             : 'tracking.bankSms.waiting';
+  const confirmed = Boolean(
+    receipt && receiptKey === 'tracking.bankSms.confirmed'
+  );
+  const showGuide = step === lastStep && (!confirmed || reviewGuide);
   const numbers = new Intl.NumberFormat(
     locale === 'ar' ? 'ar-u-nu-arab' : locale
   );
@@ -183,6 +202,8 @@ function ShortcutSetup() {
 
   function goTo(next: number) {
     setStep(next);
+    setReviewGuide(false);
+    setExampleOpen(false);
     setError(undefined);
     scroll.current?.scrollTo({ y: 0, animated: false });
   }
@@ -275,8 +296,37 @@ function ShortcutSetup() {
     }
   }
 
+  const statusCard = receipt ? (
+    <SurfaceCard style={styles.recordingCard}>
+      <View style={styles.instruction}>
+        <DesignIcon
+          name={confirmed ? 'check' : 'info'}
+          size="sm"
+          decorative
+          color={colors.content.link}
+        />
+        <StyledText
+          variant="subtitle"
+          accessibilityRole="header"
+          style={styles.instructionText}
+        >
+          {translate('tracking.bankSms.statusTitle')}
+        </StyledText>
+      </View>
+      <StyledText accessibilityLiveRegion="polite">
+        {translate(receiptKey)}
+      </StyledText>
+      <ActionButton
+        variant="quiet"
+        label={translate('tracking.bankSms.checkStatus')}
+        onPress={() => void retrySetup()}
+        disabled={busy}
+      />
+    </SurfaceCard>
+  ) : null;
   return (
-    <View
+    <KeyboardAvoidingView
+      behavior="padding"
       testID="shortcut-setup"
       style={[styles.screen, { backgroundColor: colors.surfaces.page }]}
     >
@@ -293,10 +343,15 @@ function ShortcutSetup() {
       </View>
       <ScrollView
         ref={scroll}
+        keyboardDismissMode="interactive"
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.content}
       >
-        <View style={[styles.layout, layoutDirectionStyle(direction)]}>
+        <View
+          ref={content}
+          collapsable={false}
+          style={[styles.layout, layoutDirectionStyle(direction)]}
+        >
           <View style={styles.heading}>
             <View
               accessible
@@ -322,40 +377,33 @@ function ShortcutSetup() {
                         backgroundColor:
                           index <= step
                             ? colors.interactions.primary
-                            : colors.borders.strong
+                            : colors.borders.subtle
                       }
                     ]}
                   />
                 ))}
               </View>
             </View>
-            <StyledText variant="title" accessibilityRole="header">
-              {translate(current.title)}
-            </StyledText>
-            <StyledText style={muted}>
-              {translate(current.description)}
-            </StyledText>
+            {step === 0 || showGuide ? (
+              <>
+                <StyledText variant="title" accessibilityRole="header">
+                  {translate(current.title)}
+                </StyledText>
+                <StyledText style={muted}>
+                  {translate(current.description)}
+                </StyledText>
+              </>
+            ) : null}
           </View>
-          {receipt ? (
-            <SurfaceCard style={styles.recordingCard}>
-              <StyledText variant="subtitle" accessibilityRole="header">
-                {translate('tracking.bankSms.statusTitle')}
-              </StyledText>
-              <StyledText accessibilityLiveRegion="polite">
-                {translate(receiptKey)}
-              </StyledText>
-              <ActionButton
-                variant="quiet"
-                label={translate('tracking.bankSms.checkStatus')}
-                onPress={() => void retrySetup()}
-                disabled={busy}
-              />
-            </SurfaceCard>
-          ) : null}
-
+          {step === 0 || confirmed ? statusCard : null}
           {step === 0 ? (
             <View style={styles.preparation}>
-              <SurfaceCard style={styles.recordingCard}>
+              <SurfaceCard
+                style={[
+                  styles.recordingCard,
+                  enabled && { borderColor: colors.borders.selected }
+                ]}
+              >
                 <SwitchRow
                   label="tracking.bankSms.recordingPermission"
                   value={enabled}
@@ -364,6 +412,22 @@ function ShortcutSetup() {
                 />
                 <StyledText style={muted}>
                   tracking.bankSms.recordingScope
+                </StyledText>
+              </SurfaceCard>
+              {typeof status === 'object' && status.enabled ? (
+                <View ref={accountSection} collapsable={false}>
+                  <BankSmsSetupFields
+                    onExpand={() => reveal(accountSection)}
+                    setup={status}
+                    value={configuration}
+                    disabled={busy}
+                    onChange={setConfiguration}
+                  />
+                </View>
+              ) : null}
+              <View style={styles.notices}>
+                <StyledText variant="caption" style={muted}>
+                  tracking.bankSms.noticeOptional
                 </StyledText>
                 <ActionButton
                   variant="secondary"
@@ -408,15 +472,7 @@ function ShortcutSetup() {
                     )}
                   </StyledText>
                 ) : null}
-              </SurfaceCard>
-              {typeof status === 'object' && status.enabled ? (
-                <BankSmsSetupFields
-                  setup={status}
-                  value={configuration}
-                  disabled={busy}
-                  onChange={setConfiguration}
-                />
-              ) : null}
+              </View>
               <Pressable
                 accessibilityRole="link"
                 accessibilityLabel={translate('tracking.bankSms.how')}
@@ -463,87 +519,181 @@ function ShortcutSetup() {
               ) : null}
             </View>
           ) : (
-            <View style={styles.instructions}>
-              <ActionButton
-                size="large"
-                label={translate('tracking.shortcut.open')}
-                onPress={() => void openShortcuts()}
-                disabled={!enabled || busy}
-              />
-              {guide.map(({ title, lines }, index) => (
-                <SurfaceCard key={title} style={styles.recordingCard}>
-                  <View style={styles.instruction}>
+            <>
+              {confirmed && (
+                <ActionButton
+                  variant="quiet"
+                  label="tracking.bankSms.guideAgain"
+                  accessibilityState={{ expanded: reviewGuide }}
+                  onPress={() => setReviewGuide(!reviewGuide)}
+                />
+              )}
+              {showGuide && (
+                <SurfaceCard style={styles.instructions}>
+                  {guide.map(({ title, lines }, index) => (
                     <View
+                      key={title}
                       style={[
-                        styles.number,
-                        { backgroundColor: colors.surfaces.inset }
+                        styles.guideSection,
+                        index > 0 && {
+                          borderTopWidth: StyleSheet.hairlineWidth,
+                          borderColor: colors.borders.default
+                        }
                       ]}
                     >
-                      <StyledText variant="caption">
-                        {numbers.format(index + 1)}
-                      </StyledText>
+                      <View style={styles.instruction}>
+                        <View
+                          style={[
+                            styles.number,
+                            { backgroundColor: colors.surfaces.brandSubtle }
+                          ]}
+                        >
+                          <StyledText variant="caption">
+                            {numbers.format(index + 1)}
+                          </StyledText>
+                        </View>
+                        <StyledText
+                          variant="subtitle"
+                          accessibilityRole="header"
+                          style={styles.instructionText}
+                        >
+                          {translate(title)}
+                        </StyledText>
+                      </View>
+                      {lines.map((line) => (
+                        <StyledText key={line} style={muted}>
+                          {translate(line)}
+                        </StyledText>
+                      ))}
+                      {index === 0 && (
+                        <View ref={exampleSection} collapsable={false}>
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={translate(
+                              'tracking.bankSms.filterExample'
+                            )}
+                            accessibilityState={{ expanded: exampleOpen }}
+                            onPress={() => {
+                              setExampleOpen(!exampleOpen);
+                              if (!exampleOpen) reveal(exampleSection);
+                            }}
+                            style={styles.example}
+                          >
+                            <StyledText
+                              variant="subtitle"
+                              style={[
+                                styles.instructionText,
+                                { color: colors.content.link }
+                              ]}
+                            >
+                              tracking.bankSms.filterExample
+                            </StyledText>
+                            <View style={exampleOpen && styles.rotated}>
+                              <DesignIcon
+                                name="chevronDown"
+                                size="sm"
+                                decorative
+                                color={colors.content.link}
+                              />
+                            </View>
+                          </Pressable>
+                          {exampleOpen && (
+                            <View
+                              style={[
+                                styles.exampleText,
+                                { backgroundColor: colors.surfaces.inset }
+                              ]}
+                            >
+                              <StyledText>
+                                tracking.bankSms.filterHint
+                              </StyledText>
+                              <StyledText style={muted}>
+                                tracking.bankSms.multiple
+                              </StyledText>
+                            </View>
+                          )}
+                        </View>
+                      )}
                     </View>
-                    <StyledText
-                      variant="subtitle"
-                      accessibilityRole="header"
-                      style={styles.instructionText}
-                    >
-                      {translate(title)}
-                    </StyledText>
-                  </View>
-                  {lines.map((line) => (
-                    <StyledText key={line} style={muted}>
-                      {translate(line)}
-                    </StyledText>
                   ))}
                 </SurfaceCard>
-              ))}
-            </View>
+              )}
+            </>
           )}
-
-          {status === 'unavailable' ? (
-            <StyledText accessibilityRole="alert" style={muted}>
-              {translate('tracking.bankSms.unavailable')}
-            </StyledText>
-          ) : null}
-          {step > 0 && typeof status === 'object' && !enabled ? (
-            <StyledText accessibilityRole="alert" style={muted}>
-              {translate('tracking.bankSms.disabled')}
-            </StyledText>
-          ) : null}
-          {error ? (
-            <StyledText
-              accessibilityRole="alert"
-              style={{ color: colors.status.danger }}
-            >
-              {translate(error)}
-            </StyledText>
-          ) : null}
-
-          <View style={styles.navigation}>
+          {step === lastStep && !confirmed ? statusCard : null}
+          {showGuide && enabled && (
             <ActionButton
-              variant={step === lastStep && enabled ? 'secondary' : 'primary'}
-              label={translate(
-                status === 'unavailable'
-                  ? 'tracking.bankSms.retry'
+              variant="secondary"
+              label="tracking.bankSms.done"
+              disabled={busy}
+              onPress={() => void next()}
+            />
+          )}
+        </View>
+      </ScrollView>
+      <View
+        style={[
+          styles.navigation,
+          {
+            borderColor: colors.borders.subtle,
+            backgroundColor: colors.surfaces.card,
+            paddingBottom: Math.max(spacing.md, insets?.bottom ?? 0)
+          }
+        ]}
+      >
+        {status === 'unavailable' ? (
+          <StyledText accessibilityRole="alert" style={muted}>
+            {translate('tracking.bankSms.unavailable')}
+          </StyledText>
+        ) : null}
+        {step > 0 && typeof status === 'object' && !enabled ? (
+          <StyledText accessibilityRole="alert" style={muted}>
+            {translate('tracking.bankSms.disabled')}
+          </StyledText>
+        ) : null}
+        {error ? (
+          <StyledText
+            accessibilityRole="alert"
+            style={{ color: colors.status.danger }}
+          >
+            {translate(error)}
+          </StyledText>
+        ) : null}
+
+        {showGuide && enabled ? (
+          <ActionButton
+            size="large"
+            label="tracking.shortcut.open"
+            onPress={() => void openShortcuts()}
+            disabled={busy}
+          />
+        ) : (
+          <ActionButton
+            size="large"
+            label={translate(
+              status === 'unavailable'
+                ? 'tracking.bankSms.retry'
+                : step > 0 && !enabled
+                  ? 'tracking.bankSms.back'
                   : step === lastStep
                     ? 'tracking.bankSms.done'
                     : 'tracking.bankSms.next'
-              )}
-              onPress={() => {
-                if (status === 'unavailable') void retrySetup();
-                else void next();
-              }}
-              loading={busy}
-              disabled={
-                status !== 'unavailable' &&
-                (!enabled || (step === 0 && incompleteEnding))
-              }
-            />
-          </View>
-        </View>
-      </ScrollView>
-    </View>
+            )}
+            onPress={() => {
+              if (status === 'unavailable') void retrySetup();
+              else if (step > 0 && !enabled) goTo(0);
+              else void next();
+            }}
+            loading={busy}
+            disabled={
+              status !== 'unavailable' &&
+              step === 0 &&
+              (!enabled || incompleteEnding)
+            }
+          />
+        )}
+      </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -551,19 +701,33 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   bar: { paddingHorizontal: spacing.lg },
   content: { flexGrow: 1, padding: spacing.lg, paddingBottom: spacing.xl },
-  layout: { flexGrow: 1, gap: spacing.xl },
-  heading: { gap: spacing.md },
+  layout: { flexGrow: 1, gap: spacing.lg },
+  heading: { gap: spacing.sm },
   progress: { flexDirection: 'row', gap: spacing.sm },
   segment: { flex: 1, height: 4, borderRadius: radius.pill },
   preparation: { gap: spacing.lg },
   recordingCard: { gap: spacing.md },
   helpScroll: { flexGrow: 0 },
   helpText: { gap: spacing.md, paddingVertical: spacing.lg },
-  link: { minHeight: 44, justifyContent: 'center' },
-  instructions: { gap: spacing.xl },
+  link: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  notices: { gap: spacing.sm },
+  instructions: { paddingVertical: spacing.xs },
+  guideSection: { paddingVertical: spacing.md, gap: spacing.sm },
+  example: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    minHeight: 48
+  },
+  rotated: { transform: [{ rotate: '180deg' }] },
+  exampleText: {
+    borderRadius: radius.control,
+    gap: spacing.sm,
+    padding: spacing.md
+  },
   instruction: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     gap: spacing.md
   },
   instructionText: { flex: 1 },
@@ -574,5 +738,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center'
   },
-  navigation: { gap: spacing.md, marginTop: 'auto', paddingTop: spacing.md }
+  navigation: {
+    gap: spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: spacing.md,
+    paddingHorizontal: spacing.lg
+  }
 });

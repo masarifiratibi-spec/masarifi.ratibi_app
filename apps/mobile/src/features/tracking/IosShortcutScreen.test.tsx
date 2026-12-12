@@ -3,7 +3,7 @@ import { Linking, Platform } from 'react-native';
 import { router } from 'expo-router';
 import IosShortcutScreen from './IosShortcutScreen.ios';
 import { resolveTheme } from '@/design-system/theme';
-import { changeLocale } from '@/localization/i18n';
+import { changeLocale, translate } from '@/localization/i18n';
 import {
   completeBankSmsSetup,
   disableBankSms,
@@ -79,6 +79,14 @@ it('requests notifications independently of recording and keeps the complete Sho
     })
   );
   expect(screen.getByText('Choose Message.')).toBeOnTheScreen();
+  const example = screen.getByRole('button', {
+    name: 'Message filter example'
+  });
+  expect(example).toHaveAccessibilityState({ expanded: false });
+  fireEvent.press(example);
+  expect(screen.getByText(/match both/)).toBeOnTheScreen();
+  fireEvent.press(example);
+  expect(screen.queryByText(/match both/)).toBeNull();
   expect(screen.getByText(/SMS Text.+Content/)).toBeOnTheScreen();
   expect(screen.getByText(/Confirm Before Run/)).toBeOnTheScreen();
   expect(
@@ -106,6 +114,11 @@ it('requests notifications independently of recording and keeps the complete Sho
   });
   fireEvent.press(screen.getByRole('button', { name: 'Check status' }));
   await screen.findByText('A transaction from Shortcuts was saved.');
+  expect(screen.queryByText('Choose Message.')).toBeNull();
+  fireEvent.press(
+    screen.getByRole('button', { name: 'Review setup instructions' })
+  );
+  expect(screen.getByText('Choose Message.')).toBeOnTheScreen();
   fireEvent.press(screen.getByRole('button', { name: 'Done' }));
   await waitFor(() => expect(done).toHaveBeenCalledWith('/(tabs)/home'));
   expect(completeBankSmsSetup).toHaveBeenCalledTimes(1);
@@ -131,7 +144,7 @@ it('identifies a partial account suffix before submitting settings', async () =>
   fireEvent.press(
     await screen.findByRole('button', { name: /Account or card/ })
   );
-  fireEvent.press(screen.getByRole('button', { name: 'QA Bank' }));
+  expect(screen.queryByTestId('app-sheet-modal')).toBeNull();
   const field = screen.getByLabelText(
     'Last four bank account digits (optional)'
   );
@@ -366,5 +379,36 @@ it('explains how to add an eligible destination when none can be selected', asyn
     'Turn on automatic tracking for a bank or card account in Accounts.'
   );
   expect(screen.queryByRole('button', { name: /^Account or card/ })).toBeNull();
+  const open = jest.spyOn(router, 'push').mockImplementation(() => undefined);
+  fireEvent.press(screen.getByRole('button', { name: 'Open Accounts' }));
+  expect(open).toHaveBeenCalledWith('/accounts');
+  expect(enable).not.toHaveBeenCalled();
   expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
 });
+
+it.each([
+  [{ pending: 1 }, 'tracking.bankSms.pending'],
+  [{ verificationEpoch: 'verify' }, 'tracking.bankSms.verifyPending'],
+  [{ outcome: 'duplicate' }, 'tracking.bankSms.duplicateStatus'],
+  [{ outcome: 'skipped' }, 'tracking.bankSms.notSavedStatus']
+] as const)(
+  'keeps the guide available when a previous save is followed by %j',
+  async (latest, key) => {
+    readStatus.mockResolvedValue({
+      enabled: true,
+      pending: 0,
+      setupCompleted: true,
+      lastSaved: Date.UTC(2026, 10, 17),
+      ...latest
+    });
+    renderWithProviders(<IosShortcutScreen />);
+    await screen.findByText(translate(key));
+    fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+    await screen.findByRole('button', { name: 'Open Shortcuts' });
+    expect(
+      screen.queryByText(translate('tracking.bankSms.confirmed'))
+    ).toBeNull();
+    expect(screen.getByText(translate(key))).toBeOnTheScreen();
+    expect(completeBankSmsSetup).not.toHaveBeenCalled();
+  }
+);

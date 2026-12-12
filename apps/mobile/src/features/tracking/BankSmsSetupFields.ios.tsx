@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { router } from 'expo-router';
 import {
   ActionSheetIOS,
   Pressable,
@@ -30,11 +31,13 @@ export function BankSmsSetupFields({
   setup,
   value,
   onChange,
+  onExpand,
   disabled
 }: {
   setup: Setup;
   value?: BankSmsConfiguration;
   onChange: (configuration: BankSmsConfiguration) => void;
+  onExpand: () => void;
   disabled: boolean;
 }) {
   const direction = usePreferenceStore((state) => state.direction);
@@ -45,6 +48,16 @@ export function BankSmsSetupFields({
   const accounts = setup.accounts ?? [];
   const linked = accounts.filter((account) => account.automaticRouting);
   const account = linked.find((choice) => choice.id === editing);
+  const single = linked.length === 1;
+  const displayed = account ?? (single ? linked[0] : undefined);
+  const toggleAccount = () => {
+    if (!single) {
+      setChoosing(true);
+      return;
+    }
+    setEditing(account ? undefined : linked[0].id);
+    if (!account) onExpand();
+  };
   const draft = value ?? {
     links: Object.fromEntries(
       accounts.map(({ id, accountEnding, issuer, cashAccountId }) => [
@@ -89,24 +102,32 @@ export function BankSmsSetupFields({
       {linked.length ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${translate('tracking.bankSms.linkAccount')}, ${account?.name ?? translate('tracking.bankSms.chooseAccount')}`}
-          accessibilityState={{ disabled, expanded: choosing }}
+          accessibilityLabel={`${translate('tracking.bankSms.linkAccount')}, ${displayed?.name ?? translate('tracking.bankSms.chooseAccount')}`}
+          accessibilityState={{
+            disabled,
+            expanded: single ? Boolean(account) : choosing
+          }}
           disabled={disabled}
-          onPress={() => setChoosing(true)}
+          onPress={toggleAccount}
           style={styles.accountRow}
         >
-          <StyledText variant="subtitle">
-            {translate('tracking.bankSms.linkAccount')}
-          </StyledText>
-          <View style={styles.value}>
+          <View style={styles.summary}>
+            <StyledText
+              variant="caption"
+              style={{ color: colors.textSecondary }}
+            >
+              {translate('tracking.bankSms.linkAccount')}
+            </StyledText>
             <StyledText
               variant="subtitle"
               style={{ color: colors.content.link }}
             >
-              {account?.name ?? translate('tracking.bankSms.chooseAccount')}
+              {displayed?.name ?? translate('tracking.bankSms.chooseAccount')}
             </StyledText>
+          </View>
+          <View style={single && account ? styles.expanded : undefined}>
             <DesignIcon
-              name="chevronEnd"
+              name={single ? 'chevronDown' : 'chevronEnd'}
               direction={direction}
               size="sm"
               decorative
@@ -120,7 +141,18 @@ export function BankSmsSetupFields({
             tracking.bankSms.linkAccount
           </StyledText>
           <StyledText>tracking.bankSms.noTrackingAccounts</StyledText>
+          <ActionButton
+            variant="secondary"
+            label="tracking.bankSms.manageAccounts"
+            disabled={disabled}
+            onPress={() => router.push('/accounts')}
+          />
         </>
+      )}
+      {linked.length > 0 && (
+        <StyledText variant="caption" style={{ color: colors.textSecondary }}>
+          tracking.bankSms.accountOptional
+        </StyledText>
       )}
       {choosing && (
         <AppSheet
@@ -147,14 +179,36 @@ export function BankSmsSetupFields({
                 onPress={() => {
                   setEditing(choice.id);
                   setChoosing(false);
+                  onExpand();
                 }}
               >
-                <StyledText
-                  variant="subtitle"
-                  style={{ color: colors.content.link }}
-                >
-                  {choice.name}
-                </StyledText>
+                <View style={styles.summary}>
+                  <StyledText
+                    variant="subtitle"
+                    style={{ color: colors.content.link }}
+                  >
+                    {choice.name}
+                  </StyledText>
+                  <StyledText
+                    variant="caption"
+                    style={{ color: colors.textSecondary }}
+                  >
+                    {[
+                      choice.currency,
+                      choice.lastFour && `•••• ${choice.lastFour}`
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </StyledText>
+                </View>
+                {choice.id === editing && (
+                  <DesignIcon
+                    name="check"
+                    size="sm"
+                    color={colors.content.link}
+                    decorative
+                  />
+                )}
               </Pressable>
             ))}
           </ScrollView>
@@ -228,9 +282,29 @@ export function BankSmsSetupFields({
       {incomplete
         .filter((choice) => choice.id !== account?.id)
         .map((choice) => (
-          <StyledText key={choice.id} accessibilityRole="alert">
-            {choice.name} · {translate('tracking.bankSms.fourDigitsRequired')}
-          </StyledText>
+          <Pressable
+            key={choice.id}
+            accessibilityRole="button"
+            disabled={disabled}
+            onPress={() => {
+              setEditing(choice.id);
+              onExpand();
+            }}
+            style={styles.accountRow}
+          >
+            <StyledText
+              style={[styles.summary, { color: colors.status.danger }]}
+            >
+              {choice.name} · {translate('tracking.bankSms.fourDigitsRequired')}
+            </StyledText>
+            <DesignIcon
+              name="chevronEnd"
+              direction={direction}
+              size="sm"
+              color={colors.status.danger}
+              decorative
+            />
+          </Pressable>
         ))}
     </SurfaceCard>
   );
@@ -245,12 +319,8 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     minHeight: minTouchTarget
   },
-  value: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexShrink: 1,
-    gap: spacing.xs
-  },
+  summary: { flex: 1, gap: spacing.xs },
+  expanded: { transform: [{ rotate: '180deg' }] },
   fields: {
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingTop: spacing.md,
@@ -258,7 +328,9 @@ const styles = StyleSheet.create({
   },
   sheetList: { flexGrow: 0, marginBottom: spacing.md },
   choice: {
-    justifyContent: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
     minHeight: minTouchTarget,
     padding: spacing.md,
     borderBottomWidth: StyleSheet.hairlineWidth

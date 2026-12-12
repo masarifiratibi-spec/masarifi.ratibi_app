@@ -13,6 +13,12 @@ export default function IosAutomationRoute() {
     (state) => state.advanceOnboarding
   );
 
+  const [opened, setOpened] = React.useState(false);
+  function openSetup() {
+    setOpened(true);
+    router.push('/capture/ios');
+  }
+
   async function next(result: 'completed' | 'skipped') {
     const progress = await advanceOnboarding(['optional_automation'], result);
     if (progress) router.replace(routeForOnboardingProgress(progress));
@@ -20,22 +26,31 @@ export default function IosAutomationRoute() {
 
   return (
     <OnboardingScaffold
-      onPrimary={() => next('completed')}
+      primaryLabel={
+        opened
+          ? translate('appShell.onboarding.continue')
+          : translate('tracking.shortcut.title')
+      }
+      onPrimary={opened ? () => next('completed') : openSetup}
       onSkip={() => next('skipped')}
-      title={translate('tracking.ios.title')}
+      title={translate('tracking.bankSms.title')}
     >
-      <StyledText>{translate('tracking.ios.recovery')}</StyledText>
-      <StyledText>{translate('tracking.ios.alternatives')}</StyledText>
+      <StyledText>{translate('tracking.ios.intro')}</StyledText>
+      {opened && (
+        <ActionButton
+          variant="secondary"
+          label={translate('tracking.shortcut.title')}
+          onPress={openSetup}
+        />
+      )}
       <ActionButton
-        label={translate('tracking.shortcut.title')}
-        onPress={() => router.push('/capture/ios')}
-        variant="secondary"
-      />
-      <ActionButton
-        label={translate('capture.ios.alternatives')}
+        label={translate('capture.manual')}
         onPress={() => router.push('/(tabs)/add')}
         variant="secondary"
       />
+      <StyledText variant="caption">
+        {translate('tracking.ios.later')}
+      </StyledText>
     </OnboardingScaffold>
   );
 }

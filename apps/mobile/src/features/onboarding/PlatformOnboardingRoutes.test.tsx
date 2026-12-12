@@ -13,7 +13,7 @@ import { ConservativeCaptureDemo } from './ConservativeCaptureDemo';
 import { translate } from '@/localization/i18n';
 import { useAppShellStore } from '@/state/app-shell';
 import { renderWithProviders } from '@/test-utils/render';
-import { androidOnboarding } from '@/test-utils/app-shell-fixtures';
+import { androidOnboarding, iosOnboarding } from '@/test-utils/app-shell-fixtures';
 
 const mockRedirect = jest.fn((_props: { href: string }) => null);
 
@@ -69,7 +69,7 @@ describe('platform onboarding routes', () => {
 
   it('keeps iOS and conservative routes free of SMS permission actions', () => {
     renderWithProviders(<IosOptionsRoute />);
-    expect(screen.getByText('الإدخال على iOS')).toBeOnTheScreen();
+    expect(screen.getByText(translate('tracking.ios.title'))).toBeOnTheScreen();
     expect(screen.queryByLabelText('تفعيل التتبع')).toBeNull();
 
     renderWithProviders(<IosAutomationRoute />);
@@ -89,6 +89,22 @@ describe('platform onboarding routes', () => {
     renderWithProviders(<IosAutomationRoute />);
     fireEvent.press(screen.getByLabelText(translate('tracking.shortcut.title')));
     expect(router.push).toHaveBeenCalledWith('/capture/ios');
+  });
+
+  it('skips the optional setup prompt when an iPhone user chooses Not now', async () => {
+    useAppShellStore.setState({ onboarding: iosOnboarding });
+    renderWithProviders(<IosOptionsRoute />);
+    fireEvent.press(screen.getByLabelText(translate('appShell.onboarding.skip')));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/(onboarding)/tracking-demo'));
+    expect(useAppShellStore.getState().onboarding?.skippedSteps).toContain('optional_automation');
+  });
+
+  it('keeps the iPhone guide reachable without enabling recording', async () => {
+    useAppShellStore.setState({ onboarding: iosOnboarding });
+    renderWithProviders(<IosOptionsRoute />);
+    fireEvent.press(screen.getByLabelText(translate('tracking.ios.explore')));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/(onboarding)/ios-automation'));
+    expect(useAppShellStore.getState().onboarding?.currentStep).toBe('optional_automation');
   });
 
   it('routes iOS manual and voice fallbacks safely', () => {
