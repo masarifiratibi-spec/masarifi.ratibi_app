@@ -2,6 +2,8 @@ import { isFixtureModeEnabled } from '@/config/demo-mode';
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { router } from 'expo-router';
+import { AppBar } from '@/design-system/components/navigation/AppNavigation';
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { ChipSelector } from '@/design-system/components/forms/ChipControls';
@@ -24,6 +26,21 @@ import { KeyboardAwareScrollView } from '@/design-system/components/KeyboardAwar
 const frequencies = ['monthly', 'three_months', 'half_year', 'annual'] as const;
 
 export function ReportScheduleScreen() {
+  const direction = usePreferenceStore((state) => state.direction);
+  return (
+    <View style={{ flex: 1 }}>
+      <AppBar
+        title={translate('reports.schedule.title')}
+        direction={direction}
+        variant="page"
+        onBack={() => router.canGoBack() ? router.back() : router.replace('/reports')}
+      />
+      <ScheduleForm />
+    </View>
+  );
+}
+
+function ScheduleForm() {
   const currencyCode = usePreferenceStore((state) => state.baseCurrencyCode);
   const locale = usePreferenceStore((state) => state.locale);
   const schedule = useReportSchedule();
@@ -100,9 +117,6 @@ export function ReportScheduleScreen() {
       contentContainerStyle={styles.stack}
       keyboardShouldPersistTaps="handled"
     >
-      <StyledText variant="title">
-        {translate('reports.schedule.title')}
-      </StyledText>
       <StyledText>
         {schedule.data
           ? scheduleStateTitle(schedule.data.status)

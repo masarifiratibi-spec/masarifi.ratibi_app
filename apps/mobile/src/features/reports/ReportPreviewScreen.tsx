@@ -3,6 +3,8 @@ import { useReportAnchorDate } from './useReportAnchorDate';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Share, ScrollView, StyleSheet, View } from 'react-native';
 
+import { router } from 'expo-router';
+import { AppBar } from '@/design-system/components/navigation/AppNavigation';
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import type { ReportBreakdown, ReportOutputAttempt } from '@/domain/reports';
@@ -48,6 +50,7 @@ export function ReportPreviewScreen() {
   const locale = usePreferenceStore((state) => state.locale);
   const selectedKind = useReportsViewState((state) => state.selectedKind);
   const schedule = useReportSchedule();
+  const direction = usePreferenceStore((state) => state.direction);
   const hideBalances = usePreferenceStore((state) => state.hideBalances);
   const downloadFlight = useRef(false);
   const [pendingOutput, setPendingOutput] = useState<{
@@ -171,14 +174,17 @@ export function ReportPreviewScreen() {
 
   return (
     <View style={styles.screen}>
+      <AppBar
+        title={translate('reports.preview.title')}
+        direction={direction}
+        variant="page"
+        onBack={() => router.canGoBack() ? router.back() : router.replace('/reports')}
+      />
       <ScrollView
         testID="report-preview-scroll"
         style={{ flex: 1 }}
         contentContainerStyle={[styles.stack, !fixtureMode && { paddingBottom: pdfClearance }]}
       >
-        <StyledText variant="title">
-          {translate('reports.preview.title')}
-        </StyledText>
         {snapshot ? (
           <View style={styles.stack}>
             <StyledText>{`${translate('reports.preview.period')}: ${formatDate(snapshot.period.startInstant, currentLocale(), snapshot.period.timeZone)} – ${formatDate(snapshot.period.endExclusiveInstant - 1, currentLocale(), snapshot.period.timeZone)}`}</StyledText>
