@@ -415,7 +415,7 @@ export function useInfiniteTransactions(
       coreFinanceService.listTransactions(
         filters,
         pageParam,
-        undefined,
+        filters.sort === 'newest' ? undefined : 100,
         signal
       ),
     initialPageParam: null as string | null,

@@ -929,6 +929,8 @@ const ar: MessageCatalog = {
   'coreFinance.ledger.period.yesterday': 'أمس',
   'coreFinance.ledger.period.thisWeek': 'هذا الأسبوع',
   'coreFinance.ledger.period.lastWeek': 'الأسبوع الماضي',
+  'coreFinance.ledger.sortLoading': 'جارٍ تحميل بقية المعاملات لترتيبها…',
+  'coreFinance.ledger.sortPartial': 'الترتيب للمعاملات المحمّلة فقط. مرّر لعرض المزيد.',
   'coreFinance.ledger.period.earlier': 'سابقًا',
   'coreFinance.ledger.filters': 'الفلاتر',
   'coreFinance.ledger.empty': 'لا توجد معاملات بعد',

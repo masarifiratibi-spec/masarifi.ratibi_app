@@ -977,6 +977,8 @@ const en = {
   'coreFinance.ledger.period.yesterday': 'Yesterday',
   'coreFinance.ledger.period.thisWeek': 'This week',
   'coreFinance.ledger.period.lastWeek': 'Last week',
+  'coreFinance.ledger.sortLoading': 'Loading more transactions to sort…',
+  'coreFinance.ledger.sortPartial': 'Only loaded transactions are sorted. Scroll for more.',
   'coreFinance.ledger.period.earlier': 'Earlier',
   'coreFinance.ledger.filters': 'Filters',
   'coreFinance.ledger.empty': 'No transactions yet',

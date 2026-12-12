@@ -14,7 +14,7 @@ import {
   useWindowDimensions,
   View
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { layoutDirectionStyle } from '@/design-system/direction';
@@ -144,6 +144,19 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
     [filters, selectedAccountId]
   );
   const query = useInfiniteTransactions(scopedFilters);
+  const pathname = usePathname();
+  const partialOrder = filters.sort !== 'newest' && query.hasNextPage;
+  const { data: ledger, fetchNextPage, fetchStatus, isError } = query;
+  useEffect(() => {
+    // Alternate orders need more than the newest page. Bound automatic reads
+    // on large histories and keep the remaining pages available on scroll.
+    if (!partialOrder || pathname !== '/transactions' || isError ||
+        fetchStatus !== 'idle' || !ledger || ledger.pages.length >= 5) return;
+    const cursor = ledger.pages.at(-1)?.nextCursor;
+    if (cursor && !ledger.pageParams.includes(cursor)) {
+      void fetchNextPage({ cancelRefetch: false });
+    }
+  }, [fetchNextPage, fetchStatus, isError, ledger, partialOrder, pathname]);
   const accounts = useAccounts(true);
   const categories = useCategories(true);
   const activeAccountIds = useMemo(
@@ -635,6 +648,13 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
               ))}
             </View>
           ) : null}
+          {partialOrder ? (
+            <StyledText variant="caption" accessibilityLiveRegion="polite">
+              {translate(query.isFetchingNextPage
+                ? 'coreFinance.ledger.sortLoading'
+                : 'coreFinance.ledger.sortPartial')}
+            </StyledText>
+          ) : null}
           <QuickTransactionFilterMenu
             filters={filters}
             visible={quickFiltersOpen}
@@ -698,8 +718,8 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
         )
       }
       onEndReached={() => {
-        if (query.hasNextPage && !query.isFetchingNextPage) {
-          void query.fetchNextPage();
+        if (query.hasNextPage && !query.isFetching && !query.isFetchNextPageError) {
+          void query.fetchNextPage({ cancelRefetch: false });
         }
       }}
       onEndReachedThreshold={0.4}

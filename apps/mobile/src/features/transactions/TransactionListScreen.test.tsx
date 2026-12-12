@@ -37,7 +37,8 @@ import { usePreferenceStore } from '@/state/preferences';
 import { coreFinanceService } from '@/services/mocks/core-finance-service';
 
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn() }
+  router: { push: jest.fn() },
+  usePathname: () => '/transactions'
 }));
 jest.mock('@/features/settings/settings-queries', () => ({
   useSettingsProfile: () => ({ data: { name: 'Dana', email: null } })
@@ -80,6 +81,36 @@ beforeEach(() => {
 });
 
 afterEach(() => jest.restoreAllMocks());
+
+it('loads the older page for oldest-first and ranks it before the newest transaction', async () => {
+  const filters = { ...emptyTransactionFilters, sort: 'oldest' as const };
+  useCoreFinanceViewState.setState({ filters, draftFilters: filters });
+  const recent = makeTransaction(1, { id: 'first-page', occurredAt: Date.now() });
+  const old = makeTransaction(2, { id: 'next-page', occurredAt: Date.UTC(2026, 7, 3) });
+  const next = jest.spyOn(coreFinanceService, 'listTransactions')
+    .mockResolvedValueOnce({ items: [old], nextCursor: null });
+  const view = renderWithQueryData(<TransactionListScreen />, [
+    [coreFinanceKeys.transactionPages(filters), {
+      pages: [{ items: [recent], nextCursor: 'second' }], pageParams: [null]
+    }],
+    [coreFinanceKeys.accounts(true), fixtureAccounts],
+    [coreFinanceKeys.categories(true), fixtureCategories],
+    summarySeed
+  ]);
+  try {
+    await waitFor(() => expect(next).toHaveBeenCalledWith(
+      filters, 'second', 100, expect.anything()
+    ));
+    await waitFor(() => {
+      const data = view.UNSAFE_getByType(FlatList).props.data;
+      expect(data.filter((row: { kind: string }) => row.kind === 'transaction')
+        .map((row: { key: string }) => row.key)).toEqual(['next-page', 'first-page']);
+    });
+    expect(next).toHaveBeenCalledTimes(1);
+  } finally {
+    view.unmount();
+  }
+});
 
 it('lets a full cross-year period grow at normal font scale instead of clipping its years', () => {
   const filters = {...emptyTransactionFilters, periodStart: Date.UTC(2025, 11, 1), periodEnd: Date.UTC(2026, 1, 1) - 1};
