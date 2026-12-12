@@ -137,12 +137,13 @@ export async function invalidateNotificationScopes(
   client: QueryClient,
   scopes: readonly string[]
 ): Promise<void> {
+  // A mutation can return both an operation scope and the resource it changed.
+  const keys = new Map<string, readonly unknown[]>();
+  for (const scope of scopes) {
+    const key = notificationScopeToKey(scope);
+    if (key) keys.set(JSON.stringify(key), key);
+  }
   await Promise.all(
-    scopes.map((scope) => {
-      const key = notificationScopeToKey(scope);
-      return key
-        ? client.invalidateQueries({ queryKey: key })
-        : Promise.resolve();
-    })
+    Array.from(keys.values(), (queryKey) => client.invalidateQueries({ queryKey }))
   );
 }

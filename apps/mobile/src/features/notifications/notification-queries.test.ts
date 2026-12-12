@@ -151,6 +151,7 @@ test('invalidates only the requested notification list detail and unread caches'
   client.setQueryData(['reports', 'live'], { untouched: true });
   client.setQueryData(['support', 'tickets'], { untouched: true });
 
+  const invalidate = jest.spyOn(client, 'invalidateQueries');
   await invalidateNotificationScopes(client, [
     'notifications.detail.notification-1',
     'notifications.list',
@@ -160,6 +161,7 @@ test('invalidates only the requested notification list detail and unread caches'
     'notifications.delete.notification-1'
   ]);
 
+  expect(invalidate).toHaveBeenCalledTimes(3);
   expect(client.getQueryState(list)?.isInvalidated).toBe(true);
   expect(client.getQueryState(detail)?.isInvalidated).toBe(true);
   expect(client.getQueryState(unread)?.isInvalidated).toBe(true);
