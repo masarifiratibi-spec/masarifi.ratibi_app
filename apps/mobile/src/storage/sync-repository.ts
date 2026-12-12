@@ -312,6 +312,33 @@ export class SyncRepository {
     return row?.local_id ?? serverId;
   }
 
+  async localTransactionIds(ids: readonly string[]): Promise<string[]> {
+    const unique = [...new Set(ids)];
+    if (!unique.length) return [];
+    const database = await this.db();
+    const local = new Set<string>();
+    const byServer = new Map<string, string>();
+    // Bound the parameter count and use both (domain, id) indexes.
+    for (let start = 0; start < unique.length; start += 100) {
+      const chunk = unique.slice(start, start + 100);
+      const placeholders = chunk.map(() => '?').join(',');
+      const rows = await database.getAllAsync<{ local_id: string; server_id: string }>(
+        `SELECT local_id, server_id FROM sync_id_mappings
+         WHERE domain='transactions' AND local_id IN (${placeholders})
+         UNION ALL
+         SELECT local_id, server_id FROM sync_id_mappings
+         WHERE domain='transactions' AND server_id IN (${placeholders})`,
+        ...chunk, ...chunk
+      );
+      for (const row of rows) {
+        local.add(row.local_id);
+        byServer.set(row.server_id, row.local_id);
+      }
+    }
+    // A local ID round-trips through its unique server mapping, even on a collision.
+    return ids.map((id) => local.has(id) ? id : (byServer.get(id) ?? id));
+  }
+
   async resourceState(
     transaction: SQLiteDatabase,
     domain: SyncDomain,
