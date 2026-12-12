@@ -2141,6 +2141,8 @@ const en = {
   'planning.savings.targetAmount': 'Target amount',
   'planning.savings.openingAmount': 'Already saved',
   'planning.savings.targetDate': 'Target date',
+  'planning.savings.chooseAccount': 'Choose an account (optional)',
+  'planning.savings.noLinkedAccount': 'No linked account',
   'planning.savings.linkedAccount': 'Linked account',
   'planning.savings.emergencyFund': 'Emergency fund',
   'planning.savings.trackingOnly':

@@ -333,7 +333,9 @@ export function SavingsGoalForm({ goalId = '' }: { goalId?: string }) {
                   (account: Account) => account.id === accountId
                 )?.name
               }
-              placeholder={translate('reports.state.unavailable')}
+              placeholder={translate(
+                accountId ? 'reports.state.unavailable' : 'planning.savings.chooseAccount'
+              )}
               onPress={() => !disabled && setAccountPickerOpen(true)}
             />
             <SwitchRow
@@ -359,7 +361,7 @@ export function SavingsGoalForm({ goalId = '' }: { goalId?: string }) {
           }}
         />
         <ActionButton
-          label={translate('planning.obligation.form.noAccount')}
+          label={translate('planning.savings.noLinkedAccount')}
           variant="quiet"
           onPress={() => {
             setAccountId('');

@@ -2074,6 +2074,8 @@ const ar: MessageCatalog = {
   'planning.savings.targetAmount': 'المبلغ المستهدف',
   'planning.savings.openingAmount': 'المبلغ المدخر حاليًا',
   'planning.savings.targetDate': 'التاريخ المستهدف',
+  'planning.savings.chooseAccount': 'اختر حسابًا (اختياري)',
+  'planning.savings.noLinkedAccount': 'بدون حساب مرتبط',
   'planning.savings.linkedAccount': 'الحساب المرتبط',
   'planning.savings.emergencyFund': 'صندوق طوارئ',
   'planning.savings.trackingOnly':

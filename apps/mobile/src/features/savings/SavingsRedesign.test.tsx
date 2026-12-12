@@ -127,6 +127,17 @@ it('masks savings progress as well as amounts when balances are hidden', async (
   expect(screen.getByRole('button', { name: 'Pause goal' })).toBeTruthy();
 });
 
+it.each(['ar', 'en'] as const)('offers an optional linked account for a new goal in %s', async (locale) => {
+  changeLocale(locale);
+  const screen = renderWithProviders(<SavingsGoalForm />);
+  fireEvent.press(await screen.findByLabelText(translate('planning.savings.optionalDetails')));
+  const placeholder = translate('planning.savings.chooseAccount');
+  fireEvent.press(screen.getByText(placeholder));
+  expect(screen.queryByText(translate('planning.obligation.form.noAccount'))).toBeNull();
+  fireEvent.press(await screen.findByText(translate('planning.savings.noLinkedAccount')));
+  expect(screen.getByText(placeholder)).toBeOnTheScreen();
+});
+
 it('saves a localized goal with optional fields and removes the draft', async () => {
   changeLocale('ar');
   const screen = renderWithProviders(<SavingsGoalForm />);
