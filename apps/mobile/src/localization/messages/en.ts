@@ -2509,6 +2509,7 @@ const en = {
   'planning.obligation.section.payment': 'Payment',
   'planning.obligation.section.reminder': 'Reminder',
   'planning.obligation.optionalHint': 'Payee, funding account, automatic matching',
+  'planning.obligation.totalPaid': 'Total paid',
   'planning.obligation.paidCount': '{{paid}} of {{total}} paid',
   'planning.obligation.emptyFilter': 'No obligations here',
   'planning.obligation.dueDayShort': 'Day {{day}}',

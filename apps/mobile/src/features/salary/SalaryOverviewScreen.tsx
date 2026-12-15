@@ -230,6 +230,7 @@ export function SalaryOverviewScreen({ details = false }: { details?: boolean } 
     <ActionButton
       variant="secondary"
       testID="salary-can-afford"
+      style={{ borderColor: theme.colors.primary, backgroundColor: theme.colors.surfaces.brandSubtle }}
       label={translate('planning.canAfford.open')}
       onPress={() => router.push('/salary/can-afford')}
     />
@@ -257,7 +258,7 @@ export function SalaryOverviewScreen({ details = false }: { details?: boolean } 
         <StyledText style={[salaryTextStyle(direction), { color: theme.colors.content.secondary }]}>{translate('planning.salary.finalWeekEmpty')}</StyledText>
       ) : (
         <View>
-          <StyledText variant="caption" style={[salaryTextStyle(direction), styles.sectionTitle, { color: theme.colors.content.secondary }]}>
+          <StyledText variant="subtitle" accessibilityRole="header" style={[salaryTextStyle(direction), styles.sectionTitle]}>
             {translate('planning.salary.finalWeekPayments')}
           </StyledText>
           {forecast.finalWeekPayments.map((payment, index) => {
@@ -401,7 +402,7 @@ export function SalaryOverviewScreen({ details = false }: { details?: boolean } 
           ) : useConfirmedCycle && data && details ? (
             <>
               {strip}
-              <StyledText variant="caption" style={[salaryTextStyle(direction), styles.sectionTitle, { color: theme.colors.content.secondary }]}>
+              <StyledText variant="subtitle" accessibilityRole="header" style={[salaryTextStyle(direction), styles.sectionTitle]}>
                 {translate('planning.salary.availableSource')}
               </StyledText>
               <SurfaceCard accessibilityLabel={translate('planning.salary.cycleDetails')} style={styles.groupCard}>
@@ -410,7 +411,7 @@ export function SalaryOverviewScreen({ details = false }: { details?: boolean } 
                 <DetailRow label={`− ${translate('planning.salary.reservedForObligations')}`} note={translate('planning.salary.reservedNote')} value={money(data.reservedObligations)} direction={direction} />
                 <DetailRow label={`= ${translate('planning.forecast.available')}`} value={money(data.remaining)} direction={direction} strong last />
               </SurfaceCard>
-              <StyledText variant="caption" style={[salaryTextStyle(direction), styles.sectionTitle, { color: theme.colors.content.secondary }]}>
+              <StyledText variant="subtitle" accessibilityRole="header" style={[salaryTextStyle(direction), styles.sectionTitle]}>
                 {translate('planning.salary.todayLabel')}
               </StyledText>
               <SurfaceCard style={styles.groupCard}>
@@ -897,7 +898,7 @@ const styles = StyleSheet.create({
   meterFill: { height: '100%', backgroundColor: colorTokens.bronze[300], borderRadius: 4 },
   androidLeading: { textAlign: 'left' },
   daily: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, marginTop: spacing.xs },
-  sectionTitle: { fontWeight: '600', marginBottom: -spacing.xs },
+  sectionTitle: { marginTop: spacing.sm },
   groupCard: { paddingVertical: 0, paddingHorizontal: 0, overflow: 'hidden' },
   links: { borderRadius: 20, borderWidth: 1, overflow: 'hidden' },
   row: { minHeight: 48, gap: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

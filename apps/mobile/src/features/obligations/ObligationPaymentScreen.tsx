@@ -325,8 +325,8 @@ function PaymentForm({
     <ActionButton
       size="large"
       disabled={!amount.trim()}
-      style={!amount.trim() ? { opacity: 1, backgroundColor: theme.colors.surfaces.inset, borderColor: theme.colors.border } : undefined}
-      labelStyle={!amount.trim() ? { color: theme.colors.textSecondary } : undefined}
+      style={!amount.trim() ? { backgroundColor: theme.colors.borders.disabled, borderWidth: 0 } : undefined}
+      labelStyle={!amount.trim() ? { color: theme.colors.content.primary } : undefined}
       label={translate('planning.obligation.previewPayment')}
       loading={previewing}
       onPress={() => void buildPreview()}

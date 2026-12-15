@@ -598,6 +598,7 @@ function ObligationFormContent({
           </View>
           <SurfaceCard style={styles.section}>
             <FormField
+              style={{ backgroundColor: theme.colors.surfaces.page }}
               label={translate('planning.obligation.form.name')}
               placeholder={translate('planning.obligation.form.namePlaceholder')}
               value={title}

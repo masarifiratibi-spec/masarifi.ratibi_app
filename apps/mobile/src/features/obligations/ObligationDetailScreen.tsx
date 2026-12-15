@@ -317,25 +317,18 @@ export function ObligationDetailScreen({
             testID="obligation-detail-totals"
             style={[styles.totals, { backgroundColor: theme.colors.surfaces.card, borderColor: theme.colors.border }]}
           >
-            <StyledText
-              style={[
-                styles.heroSmall,
-                { color: theme.colors.content.secondary }
-              ]}
-            >
-              <StyledText variant="caption" style={{fontWeight:'700'}}>{translate('planning.obligation.total')}</StyledText>{' '}
-              {`\u2066${money(total)}\u2069`}
-            </StyledText>
-            <StyledText
-              style={[
-                styles.heroSmall,
-                { color: theme.colors.content.secondary }
-              ]}
-            >
-              {translateDynamic('planning.obligation.detail.paid', {
-                amount: `\u2066${money(paid)}\u2069`
-              })}
-            </StyledText>
+            <View style={styles.totalCell}>
+              <StyledText style={{ color: theme.colors.content.secondary }}>
+                {translate('planning.obligation.total')}
+              </StyledText>
+              <StyledText variant="subtitle">{`\u2066${money(total)}\u2069`}</StyledText>
+            </View>
+            <View style={styles.totalCell}>
+              <StyledText style={{ color: theme.colors.content.secondary }}>
+                {translate('planning.obligation.totalPaid')}
+              </StyledText>
+              <StyledText variant="subtitle">{`\u2066${money(paid)}\u2069`}</StyledText>
+            </View>
             {item.installmentCount &&
             item.installmentAmountMinor !== null ? (
               <StyledText
@@ -1030,6 +1023,7 @@ const styles = StyleSheet.create({
     height: '100%',
     borderRadius: radius.pill
   },
+  totalCell: { flexBasis: 124, flexGrow: 1, gap: spacing.xs },
   totals: {
     flexDirection: 'row',
     flexWrap: 'wrap',

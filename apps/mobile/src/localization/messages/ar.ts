@@ -2435,6 +2435,7 @@ const ar: MessageCatalog = {
   'planning.obligation.section.payment': 'السداد',
   'planning.obligation.section.reminder': 'التذكير',
   'planning.obligation.optionalHint': 'الجهة، الحساب الممول، المطابقة التلقائية',
+  'planning.obligation.totalPaid': 'إجمالي المدفوع',
   'planning.obligation.paidCount': '{{paid}} من {{total}} مدفوع',
   'planning.obligation.emptyFilter': 'لا توجد التزامات هنا',
   'planning.obligation.dueDayShort': 'يوم {{day}}',

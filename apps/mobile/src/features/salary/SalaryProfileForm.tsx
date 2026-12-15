@@ -235,12 +235,6 @@ export function SalaryProfileForm() {
       ) : (
         <>
           <View style={[styles.intro, { direction }]}>
-            <StyledText
-              style={{ color: theme.colors.content.secondary }}
-              variant="caption"
-            >
-              {translate('planning.salary.detailsGroup')}
-            </StyledText>
             <StyledText accessibilityRole="header" variant="headline">
               {translate('planning.salary.setup')}
             </StyledText>
