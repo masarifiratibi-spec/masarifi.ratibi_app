@@ -89,6 +89,7 @@ export function PrivacySettingsScreen() {
         ) : null}
         <SwitchRow readable
           label="settings.privacy.analytics"
+          accessibilityLabel={translate('settings.privacy.analytics')}
           subtext={analytics
             ? 'settings.privacy.analytics.enabled'
             : 'settings.privacy.analytics.disabled'}

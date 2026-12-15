@@ -423,7 +423,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     justifyContent: 'center',
     minHeight: 52,
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm
   },
   quickActionIcon: {
@@ -432,7 +432,7 @@ const styles = StyleSheet.create({
     width: 20
   },
   quickActionLabel: {
-    flexShrink: 1,
+    flex: 1,
     fontSize: 14,
     fontWeight: '700',
     letterSpacing: -0.1

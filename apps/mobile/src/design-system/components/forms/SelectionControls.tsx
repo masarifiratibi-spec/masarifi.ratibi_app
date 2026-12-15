@@ -88,6 +88,7 @@ export function Toggle({
 
 export function SwitchRow({
   label,
+  accessibilityLabel,
   value,
   subtext,
   readable = false,
@@ -100,6 +101,7 @@ export function SwitchRow({
   label: string;
   value: boolean;
   subtext?: string;
+  accessibilityLabel?: string;
   readable?: boolean;
   icon?: AppIconName;
   iconBg?: string;
@@ -119,7 +121,7 @@ export function SwitchRow({
   return (
     <Pressable
       accessibilityLabel={
-        subtextResolved ? `${text}, ${subtextResolved}` : text
+        accessibilityLabel ?? (subtextResolved ? `${text}, ${subtextResolved}` : text)
       }
       accessibilityRole="switch"
       accessibilityState={{ checked: value, disabled }}
