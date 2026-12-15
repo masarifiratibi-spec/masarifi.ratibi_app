@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
 import { StyledText } from '@/components/StyledText';
 import { translate } from '@/localization/i18n';
@@ -7,7 +7,7 @@ import { ActionButton } from '@/design-system/components/ActionButton';
 import { AppBar } from '@/design-system/components/navigation/AppNavigation';
 import { AppSheet } from '@/design-system/components/overlays/AppSheet';
 import { leadingTextStyle } from '@/design-system/direction';
-import { minTouchTarget, spacing } from '@/design-system/tokens';
+import { minTouchTarget, radius, spacing } from '@/design-system/tokens';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 import { LegalDocumentLinks } from './LegalDocumentLinks';
@@ -27,6 +27,7 @@ export function LegalScreen({ document }: { document: LegalDocumentKind }) {
   const { colors } = useTheme();
   const back = () => router.canGoBack() ? router.back() : router.replace('/');
   const content = getLegalDocument(locale, document);
+  const { width, fontScale } = useWindowDimensions();
   const indexLabel = legalCopy[locale].index;
   const [indexOpen, setIndexOpen] = useState(false);
   const reader = useRef<ScrollView>(null);
@@ -57,10 +58,20 @@ export function LegalScreen({ document }: { document: LegalDocumentKind }) {
             accessibilityState={{ expanded: indexOpen }}
             onPress={() => setIndexOpen(true)}
             accessibilityLabel={indexLabel}
-            style={styles.indexButton}
+            style={[styles.indexButton, { direction, backgroundColor: colors.surfaces.brandSubtle }]}
           >
+            {width >= 360 * fontScale ? (
+              <View accessible={false} style={{ gap: spacing.xs }}>
+                {[0, 1, 2].map((line) => (
+                  <View key={line} style={styles.listLine}>
+                    <View style={{ width: 3, backgroundColor: colors.primary }} />
+                    <View style={{ width: 12, backgroundColor: colors.primary }} />
+                  </View>
+                ))}
+              </View>
+            ) : null}
             <StyledText
-              style={{ color: colors.primary, fontWeight: '600', fontSize: 14 }}
+              style={{ color: colors.primary, fontWeight: '700', fontSize: 14, flexShrink: 1 }}
             >
               {indexLabel}
             </StyledText>
@@ -142,8 +153,14 @@ const styles = StyleSheet.create({
   },
   section: { gap: spacing.md },
   divider: { borderTopWidth: 1, paddingTop: spacing.lg },
+  listLine: { flexDirection: 'row', gap: 3, height: 2 },
   indexButton: {
-    paddingHorizontal: spacing.md,
+    flexDirection: 'row',
+    maxWidth: '34%',
+    borderRadius: radius.sm,
+    gap: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    marginHorizontal: spacing.sm,
     minHeight: minTouchTarget,
     minWidth: minTouchTarget,
     justifyContent: 'center',

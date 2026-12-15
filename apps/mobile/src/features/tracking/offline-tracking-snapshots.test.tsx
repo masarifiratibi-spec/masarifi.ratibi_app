@@ -252,6 +252,22 @@ it('reads a saved duplicate comparison without applying a financial resolution o
   view.unmount();
 });
 
+it('presents Arabic empty queues with a heading and guidance', () => {
+  changeLocale('ar');
+  jest.mocked(queries.useReviewItems).mockReturnValue(snapshot({ items: [] }) as never);
+  jest.mocked(queries.useDuplicateCandidates).mockReturnValue(snapshot([]) as never);
+  jest.mocked(queries.useSenderRules).mockReturnValue(snapshot([]) as never);
+  for (const [page, title, guide] of [
+    [<ReviewQueue />, 'tracking.review.empty', 'tracking.guide.review'],
+    [<SenderRuleList />, 'tracking.senders.empty', 'tracking.guide.senders']
+  ] as const) {
+    const view = renderWithProviders(page);
+    expect(view.getByRole('header', { name: translate(title) })).toBeOnTheScreen();
+    expect(view.getByText(translate(guide))).toBeOnTheScreen();
+    view.unmount();
+  }
+});
+
 it('shows saved sender rules without treating them as a fresh configuration result', () => {
   jest.mocked(queries.useSenderRules).mockReturnValue(
     snapshot([

@@ -8,7 +8,7 @@ import { financialPlanningKeys } from '@/features/financial-planning/financial-p
 import { financialPlanningService } from '@/services/mocks/financial-planning-service';
 import { usePreferenceStore } from '@/state/preferences';
 import { renderWithProviders, renderWithQueryData } from '@/test-utils/render';
-import { fixturePayment } from '@/test-utils/financial-planning-fixtures';
+import { fixtureObligation, fixturePayment } from '@/test-utils/financial-planning-fixtures';
 import { ObligationDetailScreen } from './ObligationDetailScreen';
 import { ObligationForm } from './ObligationForm';
 import { ObligationOverviewScreen } from './ObligationOverviewScreen';
@@ -95,6 +95,45 @@ it.each(['ar', 'en'] as const)(
     }
   }
 );
+
+it('labels every overdue row at midnight in the account timezone, with a fallback for older summaries', () => {
+  changeLocale('ar');
+  const timeZone = usePreferenceStore.getState().timeZone;
+  usePreferenceStore.setState({ timeZone: 'Asia/Riyadh' });
+  const clock = jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-14T21:00:00Z'));
+  const late = translate('planning.obligation.scheduleStatus.overdue');
+  try {
+    const view = renderWithQueryData(<ObligationOverviewScreen />, [
+      [
+        [...financialPlanningKeys.obligations(), 'overview'],
+        {
+          items: ['first', 'driver', 'today', 'future', 'unknown'].map((id) => ({
+            ...fixtureObligation, title: id, id, dueDay: 1
+          })),
+          payablesByCurrency: {},
+          receivablesByCurrency: {},
+          remainingByObligationId: {},
+          nextDueDate: '2026-12-07',
+          nextDueAmountMinor: null,
+          nextDueObligationId: 'first',
+          nextDueDateByObligationId: {
+            driver: '2026-12-14',
+            today: '2026-12-15',
+            future: '2026-12-16'
+          }
+        }
+      ]
+    ]);
+    expect(view.getByLabelText(/^first,/).props.accessibilityLabel).toContain(late);
+    expect(view.getByLabelText(/^driver,/).props.accessibilityLabel).toContain(late);
+    for (const id of ['today', 'future', 'unknown']) {
+      expect(view.getByLabelText(new RegExp(`^${id},`)).props.accessibilityLabel).not.toContain(late);
+    }
+  } finally {
+    clock.mockRestore();
+    usePreferenceStore.setState({ timeZone });
+  }
+});
 
 it('shows the approved obligation overview hierarchy and filters completed records', async () => {
   changeLocale('en');

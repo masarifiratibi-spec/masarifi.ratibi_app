@@ -118,6 +118,7 @@ it.each(['archived', 'paused', 'completed', 'closed'] as const)(
     expect(overview.items).toHaveLength(2);
     expect(overview.payablesByCurrency).toEqual({ SAR: 10000 });
     expect(overview.nextDueObligationId).toBe(activeId);
+    expect(overview.nextDueDateByObligationId).toEqual({ [activeId]: overview.nextDueDate });
     expect(overview.nextDueAmountMinor).toBe(5000);
     expect(overview.remainingByObligationId[activeId]).toBe(10000);
     expect(overview.remainingByObligationId[inactiveId]).toBeNull();
@@ -125,6 +126,7 @@ it.each(['archived', 'paused', 'completed', 'closed'] as const)(
     const incomplete = await service.getObligationsOverview({});
     expect(incomplete.payablesByCurrency).toEqual({ SAR: null });
     expect(incomplete.remainingByObligationId[activeId]).toBeNull();
+    expect(incomplete.nextDueDateByObligationId).toEqual({});
   }
 );
 

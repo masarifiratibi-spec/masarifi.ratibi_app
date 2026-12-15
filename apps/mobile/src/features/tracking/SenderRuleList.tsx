@@ -20,6 +20,7 @@ import {
   useSenderRules
 } from './useAutomaticTracking';
 import { TrackingDemoNotice } from './components/TrackingDemoNotice';
+import { TrackingEmptyState } from './components/TrackingEmptyState';
 
 export function SenderRuleList() {
   return (
@@ -74,8 +75,8 @@ function SenderRuleContent() {
         data={items}
         keyExtractor={(item) => item.id}
         ListEmptyComponent={
-          <StateView
-            state="empty"
+          <TrackingEmptyState
+            icon={term ? 'search' : 'notifications'}
             message={term ? undefined : translate('tracking.guide.senders')}
             title={translate(term ? 'tracking.senders.noMatches' : 'tracking.senders.empty')}
           />
@@ -127,7 +128,7 @@ function SenderRuleContent() {
         }}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, !senders.length && styles.emptyList]}
       />
     </View>
   );
@@ -135,5 +136,6 @@ function SenderRuleContent() {
 
 const styles = StyleSheet.create({
   stack: { flex: 1, gap: 12, paddingHorizontal: 16 },
-  list: { gap: 12, paddingBottom: 24, paddingHorizontal: 2 }
+  list: { gap: 12, paddingBottom: 24, paddingHorizontal: 2 },
+  emptyList: { paddingTop: 28, paddingHorizontal: 0 }
 });

@@ -11,9 +11,9 @@ import { StyledText } from '@/components/StyledText';
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
 import { DesignIcon } from '@/design-system/icons';
 import { elevation, radius, spacing } from '@/design-system/tokens';
+import { localDateInTimeZone } from '@/domain/financial-period';
 import {
   daysBetween,
-  localDateFromTimestamp,
   type Obligation
 } from '@/domain/financial-planning';
 import {
@@ -38,6 +38,10 @@ import {
   obligationVisual,
   paymentScheduleLabel
 } from './ObligationVisuals';
+
+function formatDueDate(value: string) {
+  return formatDate(Date.parse(`${value}T00:00:00Z`), currentLocale(), 'UTC');
+}
 
 type Filter = 'all' | 'upcoming' | 'completed';
 
@@ -80,18 +84,16 @@ export function ObligationOverviewScreen() {
   const nextItem = items.find(
     (item) => item.id === query.data?.nextDueObligationId
   );
+  const timeZone = usePreferenceStore((state) => state.timeZone);
+  const today = localDateInTimeZone(Date.now(), timeZone);
   const nextDate = query.data?.nextDueDate
-    ? formatDate(
-        Date.parse(`${query.data.nextDueDate}T00:00:00Z`),
-        currentLocale()
-      )
+    ? formatDueDate(query.data.nextDueDate)
     : null;
   const daysUntilNext = query.data?.nextDueDate
-    ? daysBetween(localDateFromTimestamp(Date.now()), query.data.nextDueDate)
+    ? daysBetween(today, query.data.nextDueDate)
     : null;
 
   const overdue = daysUntilNext !== null && daysUntilNext < 0;
-  // Only the next due item has an authoritative schedule date in this summary.
   if (overdue && nextItem) {
     const index = visibleItems.indexOf(nextItem);
     if (index > 0) visibleItems.unshift(...visibleItems.splice(index, 1));
@@ -99,6 +101,16 @@ export function ObligationOverviewScreen() {
   const nextMeta = nextDate
     ? `${nextDate}${daysUntilNext === null ? '' : ` · ${dueRelative(daysUntilNext)}`}`
     : undefined;
+  const rowSchedule = (item: Obligation) => {
+    const isNext = item.id === nextItem?.id;
+    // Older cached summaries only include the earliest due date.
+    const date = query.data?.nextDueDateByObligationId?.[item.id] ??
+      (isNext ? query.data?.nextDueDate : null);
+    if (item.status === 'active' && date && date < today) {
+      return { overdue: true, due: formatDueDate(date) };
+    }
+    return { overdue: false, due: isNext ? nextMeta : undefined };
+  };
   const nextDueAmount = !query.data
     ? '—'
     : amount(query.data?.nextDueAmountMinor ?? null, nextItem?.currencyCode);
@@ -201,8 +213,7 @@ export function ObligationOverviewScreen() {
             <ObligationRow
               key={item.id}
               item={item}
-              due={item.id === nextItem?.id ? nextMeta : undefined}
-              overdue={item.id === nextItem?.id && overdue}
+              {...rowSchedule(item)}
               remaining={query.data!.remainingByObligationId[item.id] ?? null}
               hidden={hidden}
               rtl={rtl}
@@ -318,11 +329,18 @@ function ObligationRow({
               >
                 {rowMeta(item, !due)}
               </StyledText>
-              {due && (
-                <StyledText style={{ textAlign, color: overdue ? theme.colors.status.danger : theme.colors.primary }}>
-                  {overdue ? `${lateLabel} · ${due}` : due}
-                </StyledText>
-              )}
+              {overdue && due ? (
+                <View style={[styles.lateLine, { direction: rtl ? 'rtl' : 'ltr' }]}>
+                  <StyledText style={[styles.lateStatus, { color: theme.colors.status.danger }]}>
+                    {lateLabel}
+                  </StyledText>
+                  <StyledText style={[styles.lateDate, { textAlign, color: theme.colors.status.danger }]}>
+                    {due}
+                  </StyledText>
+                </View>
+              ) : due ? (
+                <StyledText style={{ textAlign, color: theme.colors.primary }}>{due}</StyledText>
+              ) : null}
             </View>
           </View>
           <View style={styles.itemAmountGroup}>
@@ -485,6 +503,9 @@ const styles = StyleSheet.create({
   },
   itemCopy: { flex: 1, gap: 4, minWidth: 0 },
   itemTitle: { fontSize: 16, lineHeight: 22, width: '100%' },
+  lateLine: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.sm, alignItems: 'center' },
+  lateStatus: { fontSize: 14, lineHeight: 22, fontWeight: '700' },
+  lateDate: { fontSize: 14, lineHeight: 22 },
   itemProvider: { fontSize: 12, lineHeight: 17 },
   itemAmountGroup: {
     alignItems: 'center',

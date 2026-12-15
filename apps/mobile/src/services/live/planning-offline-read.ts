@@ -149,6 +149,7 @@ export const offlineObligationsSchema = z.object({
   nextDueDate: localDate.nullable(),
   nextDueAmountMinor: minor.nullable(),
   nextDueObligationId: z.string().nullable(),
+  nextDueDateByObligationId: z.record(localDate).optional(),
   items: z.array(obligation)
 });
 

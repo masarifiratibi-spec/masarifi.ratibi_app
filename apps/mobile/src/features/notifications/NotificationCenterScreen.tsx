@@ -386,8 +386,10 @@ const NotificationRow = React.memo(function NotificationRow({
     const content = translateDynamicOr(key, fallback, item.messageValues);
     return hideFigures && /[0-9٠-٩۰-۹]/u.test(content) ? t(fallback) : content;
   };
-  const title = copy(item.titleKey, 'notifications.fallback.title');
+  const headline = copy(item.titleKey, 'notifications.fallback.title');
   const body = copy(item.bodyKey, 'notifications.fallback.body');
+  // Some remote messages carry only the app name as their heading.
+  const title = /^(?:مصاريفي|masarifi)$/iu.test(headline.trim()) && body.trim() ? body : headline;
   const section = unavailable || !canOpen ? notificationSection(item) : null;
   const openLabel = section
     ? translateDynamic('notifications.center.goToSection', { section: t(section.label) })
@@ -411,9 +413,11 @@ const NotificationRow = React.memo(function NotificationRow({
           {formatDateTime(item.occurredAt, locale, timeZone)}
         </StyledText>
       )}
-      <StyledText style={{ color: theme.colors.textSecondary }}>
-        {body}
-      </StyledText>
+      {body && title !== body ? (
+        <StyledText style={{ color: theme.colors.textSecondary }}>
+          {body}
+        </StyledText>
+      ) : null}
       {item.syncStatus === 'pending' || !item.target || item.safeFailure === 'unavailable' || expired ? (
       <View style={styles.badgeRow}>
         {item.syncStatus === 'pending' ? (

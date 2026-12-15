@@ -90,22 +90,28 @@ export function KeywordEditor({
 
   return (
     <View style={styles.stack}>
-      <ChipSelector
-        options={[translate('common.arabic'), translate('common.english')]}
-        selected={[
-          translate(language === 'ar' ? 'common.arabic' : 'common.english')
-        ]}
-        onToggle={(label) =>
-          setLanguage(label === translate('common.arabic') ? 'ar' : 'en')
-        }
-      />
-      <FormField
-        label={translate('appShell.tracking.keywords.search')}
-        onChangeText={setQuery}
-        variant="search"
-        placeholder={translate('tracking.guide.search')}
-        value={query}
-      />
+      <View style={width >= 380 * fontScale ? [styles.addRow, {direction}] : styles.stack}>
+        <View style={width >= 380 * fontScale ? styles.copy : undefined}>
+          <FormField
+            label={translate('appShell.tracking.keywords.search')}
+            onChangeText={setQuery}
+            variant="search"
+            placeholder={translate('tracking.guide.search')}
+            value={query}
+          />
+        </View>
+        <View>
+          <ChipSelector
+            options={[translate('common.arabic'), translate('common.english')]}
+            selected={[
+              translate(language === 'ar' ? 'common.arabic' : 'common.english')
+            ]}
+            onToggle={(label) =>
+              setLanguage(label === translate('common.arabic') ? 'ar' : 'en')
+            }
+          />
+        </View>
+      </View>
       <View style={stacked ? styles.stack : [styles.addRow, {direction}]}>
         <View style={stacked ? undefined : styles.copy}>
       <FormField
