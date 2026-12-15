@@ -1705,6 +1705,7 @@ const en = {
   'tracking.guide.review': 'Transactions that need confirmation before being added will appear here.',
   'tracking.guide.senders': 'Sender rules appear here when available.',
   'tracking.guide.events': 'Events {{count}}',
+  'tracking.guide.manualOption': 'You can add transactions manually at any time.',
   'tracking.guide.practice': 'Try these actions on the example. Your transactions stay unchanged.',
   'tracking.guide.outcome': '“Purchase” suggests an expense. Your tracking mode determines whether a transaction is added or held for review.',
   'tracking.guide.openSettings': 'Open tracking settings',

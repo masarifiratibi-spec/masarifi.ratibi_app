@@ -1653,6 +1653,7 @@ const ar: MessageCatalog = {
   'tracking.guide.review': 'هنا هتلاقي المعاملات اللي محتاجة تأكيدك قبل إضافتها.',
   'tracking.guide.senders': 'هنا هتظهر قواعد المرسلين لما تتوفر.',
   'tracking.guide.events': 'عدد الأحداث {{count}}',
+  'tracking.guide.manualOption': 'يمكنك إضافة المعاملات يدويًا في أي وقت.',
   'tracking.guide.practice': 'جرّب الإجراءات على المثال. مش هتتغيّر معاملاتك.',
   'tracking.guide.outcome': 'كلمة «شراء» بتشير إلى مصروف. طريقة التتبّع بتحدّد إذا كانت العملية هتضاف أو تستنى مراجعتك.',
   'tracking.guide.openSettings': 'افتح إعدادات التتبّع',

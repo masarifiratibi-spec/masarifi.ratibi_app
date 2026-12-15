@@ -24,7 +24,7 @@ export default function TrackingPreferencesRoute() {
   }
 
   return (
-    <OnboardingScaffold onPrimary={next} title={translate('appShell.tracking.mode.title')}>
+    <OnboardingScaffold plainBody onPrimary={next} title={translate('appShell.tracking.mode.title')}>
       <TrackingModeSelector onChange={setPreference} />
     </OnboardingScaffold>
   );

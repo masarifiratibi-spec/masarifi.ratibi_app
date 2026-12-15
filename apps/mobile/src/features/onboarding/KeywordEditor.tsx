@@ -171,11 +171,21 @@ const KeywordRow = memo(function KeywordRow({
         >
           <View style={styles.copy}>
             <StyledText variant="subtitle">{rule.value}</StyledText>
-            <StyledText variant="caption" style={{color: colors.textSecondary}}>
+            <StyledText variant="caption" style={{color: colors.textSecondary, fontSize: 13, lineHeight: 20}}>
               {`${status} · ${usage}`}
             </StyledText>
           </View>
-          <StyledText variant="caption" style={{color: locked ? colors.textSecondary : colors.primary, fontWeight: locked ? '400' : '700', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, backgroundColor: locked ? 'transparent' : colors.surfaces.page}}>
+          <StyledText variant="caption" style={{
+            color: locked ? colors.textSecondary : colors.primary,
+            fontWeight: locked ? '400' : '700',
+            fontSize: 14,
+            lineHeight: 21,
+            paddingHorizontal: 10,
+            paddingVertical: 8,
+            maxWidth: '45%',
+            borderRadius: 10,
+            backgroundColor: locked ? 'transparent' : colors.surfaces.page
+          }}>
             {locked ? lockedLabel : action}
           </StyledText>
         </Pressable>
@@ -183,7 +193,7 @@ const KeywordRow = memo(function KeywordRow({
           accessibilityRole="button"
           accessibilityLabel={translate('appShell.tracking.keywords.delete').replace('{{value}}', rule.value)}
           onPress={() => onDelete(rule.id)}
-          style={styles.remove}
+          style={[styles.remove, { borderStartColor: colors.border }]}
         >
           <DesignIcon decorative name="trash" color={colors.textSecondary} size="md" />
         </Pressable>
@@ -196,7 +206,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
   toggle: { flex: 1, minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 8, paddingStart: 12, paddingVertical: 8 },
   copy: { flex: 1, gap: 2 },
-  remove: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  remove: { marginStart: 8, borderStartWidth: 1, width: 52, height: 48, alignItems: 'center', justifyContent: 'center' },
   addRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
   stack: { gap: 10 }
 });

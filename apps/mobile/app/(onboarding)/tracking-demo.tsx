@@ -48,7 +48,7 @@ export default function TrackingDemoRoute() {
   }
 
   return (
-    <OnboardingScaffold
+    <OnboardingScaffold centerContent
       onPrimary={next}
       title={translate('appShell.tracking.demo.title')}
     >
@@ -67,7 +67,7 @@ export default function TrackingDemoRoute() {
       ) : null}
       <StyledText accessibilityRole="alert">
         {unsafeOutcomes.every((outcome) => outcome !== 'add')
-          ? translate('appShell.permission.manualFallback')
+          ? translate('tracking.guide.manualOption')
           : translate('appShell.error.unknown')}
       </StyledText>
     </OnboardingScaffold>

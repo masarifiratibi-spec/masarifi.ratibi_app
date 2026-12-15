@@ -15,6 +15,7 @@ import { translate } from '@/localization/i18n';
 interface OnboardingScaffoldProps {
   title: string;
   plainBody?: boolean;
+  centerContent?: boolean;
   children?: ReactNode;
   currentStep?: number;
   totalSteps?: number;
@@ -28,6 +29,7 @@ interface OnboardingScaffoldProps {
 export function OnboardingScaffold({
   title,
   plainBody = false,
+  centerContent = false,
   children,
   currentStep,
   totalSteps,
@@ -44,7 +46,7 @@ export function OnboardingScaffold({
         style={styles.root}
       >
         <ScrollView
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[styles.content, centerContent && { justifyContent: 'center' }]}
           keyboardShouldPersistTaps="handled"
         >
           {currentStep && totalSteps ? (
