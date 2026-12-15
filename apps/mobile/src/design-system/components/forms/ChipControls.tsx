@@ -11,13 +11,13 @@ import { useTheme } from '@/state/theme-context';
 export function ChipSelector({
   options,
   selected,
-  equalColumns = false,
+  columns,
   disabledOptions = [],
   onToggle
 }: {
   options: string[];
   selected: string[];
-  equalColumns?: boolean;
+  columns?: 1 | 2 | 3;
   disabledOptions?: string[];
   onToggle: (value: string) => void;
 }) {
@@ -38,7 +38,7 @@ export function ChipSelector({
         const disabled = disabledOptions.includes(option);
         return (
           <Chip
-            equalColumns={equalColumns}
+            columns={columns}
             key={option}
             label={option}
             accessibilityLabel={`${option} ${translate(
@@ -128,14 +128,14 @@ export function KeywordChipEditor({
 }
 
 function Chip({
-  equalColumns,
+  columns,
   label,
   accessibilityLabel,
   selected = false,
   disabled = false,
   onPress
 }: {
-  equalColumns?: boolean;
+  columns?: 1 | 2 | 3;
   label: string;
   accessibilityLabel: string;
   selected?: boolean;
@@ -152,15 +152,17 @@ function Chip({
       onPress={onPress}
       style={[
         styles.chip,
-        equalColumns && styles.column,
+        columns && [styles.column, { flexBasis: columns === 3 ? '30%' : columns === 2 ? '46%' : '100%' }],
         {
           borderColor: selected ? theme.colors.primary : theme.colors.border,
-          backgroundColor: selected ? theme.colors.primary : theme.colors.surfaces.card,
+          backgroundColor: selected ? theme.colors.primary : columns ? theme.colors.surfaces.inset : theme.colors.surfaces.card,
           opacity: disabled ? 0.6 : 1
         }
       ]}
     >
-      <StyledText accessible={false} variant="subtitle" style={{ color: selected ? theme.colors.textInverse : theme.colors.textPrimary }}>
+      <StyledText accessible={false} variant={columns ? 'body' : 'subtitle'}
+        style={[columns && styles.columnLabel, { color: selected ? theme.colors.textInverse : theme.colors.textPrimary }]}
+      >
         {label}
       </StyledText>
     </Pressable>
@@ -177,8 +179,10 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 8
   },
+  columnLabel: { width: '100%', textAlign: 'center' },
   column: {
-    flexBasis: '46%',
+    borderRadius: 24,
+    borderWidth: 0,
     flexGrow: 1,
     paddingVertical: 6,
     paddingHorizontal: 6

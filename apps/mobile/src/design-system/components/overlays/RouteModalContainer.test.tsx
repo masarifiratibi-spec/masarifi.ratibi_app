@@ -1,6 +1,6 @@
 import React from 'react';
 import { fireEvent } from '@testing-library/react-native';
-import { KeyboardAvoidingView, Text } from 'react-native';
+import { KeyboardAvoidingView, Platform, Text } from 'react-native';
 
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { renderWithProviders } from '@/test-utils/render';
@@ -17,6 +17,22 @@ describe('RouteModalContainer', () => {
       </SafeAreaInsetsContext.Provider>
     );
     expect(screen.UNSAFE_getByType(KeyboardAvoidingView).props.keyboardVerticalOffset).toBe(32);
+  });
+
+  it('uses the Android root safe area only once on full-screen routes', () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'android');
+    try {
+      const screen = renderWithProviders(
+        <RouteModalContainer fullScreen title="Filters" closeLabel="Close" onDismiss={jest.fn()}>
+          <Text>Filters content</Text>
+        </RouteModalContainer>
+      );
+
+      expect(screen.getByTestId('route-modal-container')).toHaveStyle({ paddingVertical: 8 });
+      expect(screen.getByLabelText('Filters').props.edges).toMatchObject({ top: 'off', bottom: 'off' });
+    } finally {
+      os.restore();
+    }
   });
 
   it('adds route modal chrome without owning feature content or commands', () => {
