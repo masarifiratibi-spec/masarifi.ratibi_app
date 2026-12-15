@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { View } from 'react-native';
 import { router } from 'expo-router';
 
 import { StyledText } from '@/components/StyledText';
@@ -56,8 +57,10 @@ export default function TrackingDemoRoute() {
       <StyledText>{translate('tracking.guide.practice')}</StyledText>
       {clearOutcome === 'add' || clearOutcome === 'review' ? (
         <>
-          <ActionButton label={translate('trust.undo')} onPress={() => setDemoResult('undo')} variant="secondary" />
-          <ActionButton label={translate('trust.edit')} onPress={() => setDemoResult('edit')} variant="secondary" />
+          <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap' }}>
+            <ActionButton style={{ flexGrow: 1, flexBasis: 120 }} label={translate('trust.undo')} onPress={() => setDemoResult('undo')} variant="secondary" />
+            <ActionButton style={{ flexGrow: 1, flexBasis: 120 }} label={translate('trust.edit')} onPress={() => setDemoResult('edit')} variant="secondary" />
+          </View>
           <ActionButton label={translate('trust.report')} onPress={() => setDemoResult('report')} variant="quiet" />
           {demoResult ? <StyledText accessibilityRole="alert">{translate(`appShell.tracking.demo.${demoResult}`)}</StyledText> : null}
         </>

@@ -9,6 +9,7 @@ import { AppBar } from '@/design-system/components/navigation/AppNavigation';
 import { SegmentedControl } from '@/design-system/components/navigation/NavigationControls';
 import { leadingTextStyle } from '@/design-system/direction';
 import { spacing } from '@/design-system/tokens';
+import { formatDateTime } from '@/utils/format-financial-value';
 import { currentLocale, translate, translateDynamic } from '@/localization/i18n';
 import { useAppShellStore } from '@/state/app-shell';
 import { usePreferenceStore } from '@/state/preferences';
@@ -127,7 +128,7 @@ function SmsHistoryImportForOwner({
 
   function runLabel(item: SmsHistoryImportState, index: number) {
     return translateDynamic('tracking.history.runLabel', {
-      number: runs.length - index, date: new Date(item.startedAt).toLocaleString(currentLocale()), months: item.months
+      number: runs.length - index, date: formatDateTime(item.startedAt, currentLocale()), months: item.months
     });
   }
   const selectedIndex = phase.kind === 'done' || phase.kind === 'undone'

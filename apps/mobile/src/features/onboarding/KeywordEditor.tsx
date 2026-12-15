@@ -175,7 +175,7 @@ const KeywordRow = memo(function KeywordRow({
               {`${status} · ${usage}`}
             </StyledText>
           </View>
-          <StyledText variant="caption" style={{color: locked ? colors.textSecondary : colors.primary, fontWeight: locked ? '400' : '700', textDecorationLine: locked ? 'none' : 'underline'}}>
+          <StyledText variant="caption" style={{color: locked ? colors.textSecondary : colors.primary, fontWeight: locked ? '400' : '700', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, backgroundColor: locked ? 'transparent' : colors.surfaces.page}}>
             {locked ? lockedLabel : action}
           </StyledText>
         </Pressable>
@@ -185,7 +185,7 @@ const KeywordRow = memo(function KeywordRow({
           onPress={() => onDelete(rule.id)}
           style={styles.remove}
         >
-          <DesignIcon decorative name="trash" color={colors.status.danger} size="md" />
+          <DesignIcon decorative name="trash" color={colors.textSecondary} size="md" />
         </Pressable>
       </View>
     </GroupedList>

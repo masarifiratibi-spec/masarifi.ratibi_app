@@ -2,6 +2,7 @@ import React from 'react';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
+import { formatDateTime } from '@/utils/format-financial-value';
 import { currentLocale, translate, translateDynamic } from '@/localization/i18n';
 import { useAppShellStore } from '@/state/app-shell';
 import { smsHistoryImportStore, type SmsHistoryImportState } from '@/storage/sms-history-import-store';
@@ -61,7 +62,7 @@ it('identifies an already undone run without requesting another undo', async () 
     renderWithProviders(<SmsHistoryImportScreen undo={undo} />);
     await screen.findByText(translate('tracking.history.runUndone'));
     const label = translateDynamic('tracking.history.runLabel', {
-      number: 1, date: new Date(done.startedAt).toLocaleString(currentLocale()), months: done.months
+      number: 1, date: formatDateTime(done.startedAt, currentLocale()), months: done.months
     });
     expect(screen.getAllByText(label)).toHaveLength(2);
     fireEvent.press(screen.getByRole('button', { name: label }));
@@ -97,7 +98,7 @@ it('lets the owner choose an older run after an empty scan and start another sca
     await screen.findByText(translate('tracking.history.importNothing'));
     expect(screen.queryByText(translate('tracking.history.importUndo'))).toBeNull();
     fireEvent.press(screen.getByRole('button', { name: translateDynamic('tracking.history.runLabel', {
-      number: 1, date: new Date(done.startedAt).toLocaleString(currentLocale()), months: done.months
+      number: 1, date: formatDateTime(done.startedAt, currentLocale()), months: done.months
     }) }));
     await screen.findByText(translateDynamic('tracking.history.importDone', { count: 4 }));
     fireEvent.press(screen.getByText(translate('tracking.history.importUndo')));

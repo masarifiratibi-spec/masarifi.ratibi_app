@@ -103,8 +103,6 @@ function TrackingHistoryListContent() {
             <GroupedList label={action}>
               <NavigationRow
                 label={action}
-                status={count > 1 ? translate(expanded === item.id ? 'tracking.guide.less' : 'tracking.guide.more') : undefined}
-                onPress={count > 1 ? () => setExpanded(expanded === item.id ? null : item.id) : undefined}
                 value={count > 1 ? translateDynamic('tracking.guide.events', { count }) : undefined}
                 description={[
                   trackingReasonSummary(item.reasonCodes),
@@ -113,6 +111,14 @@ function TrackingHistoryListContent() {
                     : null
                 ].filter(Boolean).join(' · ')}
               />
+              {count > 1 && (
+                <ActionButton
+                  variant="secondary"
+                  label={translate(expanded === item.id ? 'tracking.guide.less' : 'tracking.guide.more')}
+                  onPress={() => setExpanded(expanded === item.id ? null : item.id)}
+                  style={{ marginHorizontal: 12, marginBottom: 12 }}
+                />
+              )}
               {expanded === item.id && count > 1 && events.map((event, index) => (
                 <NavigationRow
                   key={event.id}
@@ -161,8 +167,8 @@ function TrackingHistoryListContent() {
           query.isFetching ||
           clear.isPending
         }
-        variant="secondary"
-        style={{ borderColor: colors.status.danger }}
+        variant="quiet"
+        style={{ alignSelf: 'center' }}
         labelStyle={{ color: colors.status.danger }}
       />
     </View>
