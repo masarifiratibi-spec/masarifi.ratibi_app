@@ -71,8 +71,22 @@ export function AssistantActionPreviewScreen({ previewId, inline = false, fallba
     );
   };
 
-  if (previewQuery.isError && !decisionResult) return <><StyledText>{queryError?.code === 'offline' ? 'assistant.actionPreview.state.offline' : 'assistant.actionPreview.state.error'}</StyledText><ActionButton label="assistant.actionPreview.action.checkStatus" variant="secondary" loading={checking} onPress={checkStatus} /></>;
-  if (!preview) return <StyledText>assistant.actionPreview.state.loading</StyledText>;
+  function statusPanel(children: React.ReactNode) {
+    if (inline) return <View style={{ gap: 8 }}>{children}</View>;
+    return (
+      <ScrollView contentContainerStyle={{ gap: 16, padding: 16 }}>
+        {children}
+        <ActionButton
+          label="assistant.actionPreview.action.back"
+          variant="secondary"
+          onPress={() => router.back()}
+        />
+      </ScrollView>
+    );
+  }
+
+  if (previewQuery.isError && !decisionResult) return statusPanel(<><StyledText>{queryError?.code === 'offline' ? 'assistant.actionPreview.state.offline' : 'assistant.actionPreview.state.error'}</StyledText><ActionButton label="assistant.actionPreview.action.checkStatus" variant="secondary" loading={checking} onPress={checkStatus} /></>);
+  if (!preview) return statusPanel(<StyledText>assistant.actionPreview.state.loading</StyledText>);
   if (inline && !compact) return <>{fallback}<ActionButton label="assistant.proposal.review" onPress={() => onReviewAction?.(previewId)} /></>;
   if (compact && moneyInput) {
     const kind = translateDynamic(`assistant.actionPreview.value.${amountMinor < 0 ? 'income' : 'expense'}`);
@@ -96,9 +110,9 @@ export function AssistantActionPreviewScreen({ previewId, inline = false, fallba
       {!terminal && preview.status !== 'cancelled' && (outcomeUnknown || confirm.isError || cancel.isError || checkFailed || !canConfirm) ? <ActionButton label="assistant.actionPreview.action.checkStatus" variant="secondary" loading={checking} onPress={checkStatus} /> : null}
     </View>;
   }
-  if (preview.status === 'stale') return <StyledText>assistant.actionPreview.state.stale</StyledText>;
-  if (preview.status === 'expired') return <StyledText>assistant.actionPreview.state.expired</StyledText>;
-  if (preview.status === 'failed') return <StyledText>{preview.safeFailure === 'review_required' ? 'assistant.actionPreview.failure.reviewRequired' : 'assistant.actionPreview.state.failed'}</StyledText>;
+  if (preview.status === 'stale') return statusPanel(<StyledText>assistant.actionPreview.state.stale</StyledText>);
+  if (preview.status === 'expired') return statusPanel(<StyledText>assistant.actionPreview.state.expired</StyledText>);
+  if (preview.status === 'failed') return statusPanel(<StyledText>{preview.safeFailure === 'review_required' ? 'assistant.actionPreview.failure.reviewRequired' : 'assistant.actionPreview.state.failed'}</StyledText>);
 
   return (
     <ScrollView contentContainerStyle={{ gap: 12, padding: 16 }}>
@@ -107,7 +121,6 @@ export function AssistantActionPreviewScreen({ previewId, inline = false, fallba
           accessibilityLabel={`${translateDynamic(`assistant.actionPreview.destination.${preview.affectedDestination.kind}`)}, ${formattedAmount}`}
           scope={translateDynamic(`assistant.actionPreview.destination.${preview.affectedDestination.kind}`)}
           statement={formattedAmount}
-          supportingValue={translateDynamic('assistant.actionPreview.confirm.message')}
         />
       ) : <StyledText>{`assistant.actionPreview.destination.${preview.affectedDestination.kind}`}</StyledText>}
       {moneyInput ? (

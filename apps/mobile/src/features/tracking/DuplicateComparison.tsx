@@ -73,7 +73,7 @@ function DuplicateComparisonContent({ id }: { id: string }) {
       <FinancialRefreshStatus query={query} />
       <FinancialRefreshStatus query={existing} />
       <SurfaceCard>
-        <View style={styles.stack}>
+        <View style={styles.comparison}>
           <StyledText>{translate('tracking.duplicate.existing')}</StyledText>
           {hasReadableSnapshot(existing) && existing.data ? (
             <>
@@ -138,5 +138,6 @@ function DuplicateComparisonContent({ id }: { id: string }) {
 }
 
 const styles = StyleSheet.create({
-  stack: { gap: 12, padding: 16 }
+  stack: { gap: 12, padding: 16 },
+  comparison: { gap: 10 }
 });

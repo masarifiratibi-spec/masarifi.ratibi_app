@@ -14,7 +14,7 @@ export function PlanningConflictScreen({ conflictId = '' }: { conflictId?: strin
   );
 
   return (
-    <PlanningScreen titleKey="planning.conflict.title">
+    <PlanningScreen hideHeader titleKey="planning.conflict.title">
       {!conflictId ? (
         <PlanningState state="empty" />
       ) : query.isLoading ? (
@@ -28,7 +28,7 @@ export function PlanningConflictScreen({ conflictId = '' }: { conflictId?: strin
           <PlanningMetric labelKey="planning.conflict.local" value={safeConflictValue(query.data.localSnapshot)} />
           <PlanningMetric labelKey="planning.conflict.later" value={safeConflictValue(query.data.laterSnapshot)} />
           {query.data.status !== 'resolved' ? (
-            <View>
+            <View style={{ gap: 12 }}>
               <ActionButton label={translate('planning.action.keepLocal')} loading={resolve.isPending} onPress={() => resolve.mutate('keep_local')} variant="secondary" />
               <ActionButton label={translate('planning.action.keepLater')} loading={resolve.isPending} onPress={() => resolve.mutate('keep_later')} variant="secondary" />
             </View>
