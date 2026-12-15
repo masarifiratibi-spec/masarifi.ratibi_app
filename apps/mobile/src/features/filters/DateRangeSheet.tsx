@@ -6,7 +6,6 @@ import { AppSheet } from '@/design-system/components/overlays/AppSheet';
 import { iosTextLayoutStyle, layoutDirectionStyle } from '@/design-system/direction';
 import { DesignIcon } from '@/design-system/icons';
 import {
-  colorTokens,
   elevation,
   minTouchTarget,
   radius,
@@ -449,7 +448,7 @@ function DateRangeOptionRow({
           flexDirection: isRtl ? 'row-reverse' : 'row'
         },
         pressed && {
-          backgroundColor: colorTokens.sand['200']
+          backgroundColor: theme.colors.surfaces.brandSubtle
         }
       ]}
     >
@@ -463,12 +462,15 @@ function DateRangeOptionRow({
       >
         {/* Calendar Icon Badge */}
         {featured ? (
-          <View testID="date-period-icon-custom" style={styles.iconBadge}>
+          <View testID="date-period-icon-custom" style={[
+            styles.iconBadge,
+            { backgroundColor: theme.colors.surfaces.card, borderColor: theme.colors.borders.default }
+          ]}>
             <DesignIcon
               name="calendar"
               size="sm"
               label={title}
-              color={colorTokens.teal['700']}
+              color={theme.colors.primary}
               direction={direction}
               decorative
             />
@@ -481,6 +483,7 @@ function DateRangeOptionRow({
             style={[
               styles.optionTitle,
               {
+                color: theme.colors.content.primary,
                 textAlign: isRtl ? 'right' : 'left',
                 writingDirection: direction
               }
@@ -492,6 +495,7 @@ function DateRangeOptionRow({
             style={[
               styles.optionSubtitle,
               {
+                color: theme.colors.content.secondary,
                 textAlign: isRtl ? 'right' : 'left',
                 writingDirection: direction
               }
@@ -508,13 +512,13 @@ function DateRangeOptionRow({
           styles.radioOuter,
           {
             borderColor: selected
-              ? colorTokens.teal['700']
-              : colorTokens.sand['400'],
+              ? theme.colors.primary
+              : theme.colors.content.secondary,
             borderWidth: selected ? 2 : 1.5
           }
         ]}
       >
-        {selected ? <View style={styles.radioInner} /> : null}
+        {selected ? <View style={[styles.radioInner, { backgroundColor: theme.colors.primary }]} /> : null}
       </View>
     </Pressable>
   );
@@ -616,8 +620,6 @@ const styles = StyleSheet.create({
   },
   iconBadge: {
     alignItems: 'center',
-    backgroundColor: colorTokens.teal['50'],
-    borderColor: colorTokens.teal['100'],
     borderRadius: radius.md,
     borderWidth: 1,
     height: 40,
@@ -630,13 +632,11 @@ const styles = StyleSheet.create({
     minWidth: 0
   },
   optionTitle: {
-    color: colorTokens.ink['900'],
     fontSize: 15,
     fontWeight: '700',
     lineHeight: 20
   },
   optionSubtitle: {
-    color: colorTokens.ink['500'],
     fontSize: 12,
     fontWeight: '500',
     lineHeight: 16
@@ -649,7 +649,6 @@ const styles = StyleSheet.create({
     width: 22
   },
   radioInner: {
-    backgroundColor: colorTokens.teal['700'],
     borderRadius: 5,
     height: 10,
     width: 10

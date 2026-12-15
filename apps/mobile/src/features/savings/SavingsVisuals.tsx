@@ -286,9 +286,7 @@ export const savingsStyles = StyleSheet.create({
   footer: { gap: spacing.sm, paddingTop: spacing.sm },
   button: {
     borderRadius: 20,
-    minHeight: 56,
-    backgroundColor: colorTokens.obligationDetail.hero,
-    borderColor: colorTokens.obligationDetail.hero
+    minHeight: 56
   },
   optional: {
     flexDirection: 'row',

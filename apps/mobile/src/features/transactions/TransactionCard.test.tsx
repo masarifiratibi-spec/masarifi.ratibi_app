@@ -1,5 +1,7 @@
 import React from 'react';
 
+import { ThemeContext } from '@/state/theme-context';
+import { resolveTheme } from '@/design-system/theme';
 import { colorTokens, elevation } from '@/design-system/tokens';
 import { renderWithProviders } from '@/test-utils/render';
 import { fixtureTransactions } from '@/test-utils/core-finance-fixtures';
@@ -52,6 +54,26 @@ describe('TransactionCard surface hierarchy', () => {
     expect(
       screen.getByTestId(`home-transaction-row-${transaction.id}`)
     ).toHaveStyle({ shadowOpacity: elevation.card.shadowOpacity });
+  });
+
+  it('uses the dark card surface and separator for grouped account activity', () => {
+    const theme = resolveTheme('dark');
+    const screen = renderWithProviders(
+      <ThemeContext.Provider value={{ theme }}>
+        <TransactionCard
+          accountName="Main account"
+          groupedPosition="middle"
+          hidden
+          largeText={false}
+          testIDPrefix="account"
+          transaction={transaction}
+        />
+      </ThemeContext.Provider>
+    );
+    expect(screen.getByTestId(`account-transaction-row-${transaction.id}`)).toHaveStyle({
+      backgroundColor: theme.colors.surfaces.card,
+      borderTopColor: theme.colors.borders.subtle
+    });
   });
 
   it('keeps a grouped transaction row flat', () => {
