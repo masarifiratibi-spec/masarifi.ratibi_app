@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Pressable,
@@ -10,7 +11,7 @@ import {
 import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 
-import { iosTextLayoutStyle, layoutDirectionStyle } from '@/design-system/direction';
+import { iosTextLayoutStyle, layoutDirectionStyle, leadingTextStyle } from '@/design-system/direction';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { useFooterKeyboardLift } from '@/design-system/useFooterKeyboardLift';
 import { ChipSelector } from '@/design-system/components/forms/ChipControls';
@@ -255,7 +256,7 @@ export function CategoryForm({
                 textAlign: isRtl ? 'right' : 'left',
                 writingDirection: direction
               },
-              iosTextLayoutStyle(direction, styles.fieldLabel)
+              Platform.OS === 'android' ? leadingTextStyle(direction) : iosTextLayoutStyle(direction, styles.fieldLabel)
             ]}
           >
             {translate('coreFinance.categories.groupName')}
@@ -302,7 +303,7 @@ export function CategoryForm({
                 textAlign: isRtl ? 'right' : 'left',
                 writingDirection: direction
               },
-              iosTextLayoutStyle(direction, styles.fieldLabel)
+              Platform.OS === 'android' ? leadingTextStyle(direction) : iosTextLayoutStyle(direction, styles.fieldLabel)
             ]}
           >
             {translate('coreFinance.filters.type')}

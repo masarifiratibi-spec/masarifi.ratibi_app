@@ -88,7 +88,7 @@ export function AccountSettingCard({
         value={value}
         onValueChange={onValueChange}
         trackColor={{
-          false: theme.colors.borders?.subtle ?? colorTokens.raw["E0E0E0"],
+          false: theme.colors.borders?.strong ?? colorTokens.raw["E0E0E0"],
           true: colorTokens.teal[700]
         }}
         thumbColor={colorTokens.raw["FFFFFF"]}

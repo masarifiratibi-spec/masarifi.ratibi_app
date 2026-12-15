@@ -1054,7 +1054,7 @@ const ar: MessageCatalog = {
   'coreFinance.form.note': 'ملاحظة',
   'coreFinance.form.notePlaceholder': 'أضف ملاحظة أو سياقًا…',
   'coreFinance.form.sourceAccount': 'من حساب',
-  'coreFinance.categories.systemHelp': 'ده تصنيف أساسي في التطبيق. تقدر تستخدمه في معاملاتك، لكن لا يمكن تعديله أو أرشفته.',
+  'coreFinance.categories.systemHelp': 'هذا تصنيف أساسي يمكنك استخدامه في معاملاتك. لا يمكن تعديله أو أرشفته.',
   'coreFinance.accounts.restoreHelp': 'الحساب هيرجع يظهر في الاختيارات الجديدة.',
   'coreFinance.form.destination': 'إلى حساب',
   'coreFinance.form.addTitle': 'إضافة معاملة',

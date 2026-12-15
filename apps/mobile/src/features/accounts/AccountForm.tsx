@@ -645,7 +645,7 @@ export function AccountForm({
           {!directCardCreation || moreCardTerms ? (
             <>
               <AccountSettingCard
-                icon="check"
+                icon="wallet"
                 iconBg={colorTokens.raw['EBF5EC']}
                 iconFg={colorTokens.raw['1F7A5A']}
                 title={t('coreFinance.accounts.makeDefault')}

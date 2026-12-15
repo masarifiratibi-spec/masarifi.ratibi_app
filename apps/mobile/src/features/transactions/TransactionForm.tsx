@@ -1513,6 +1513,11 @@ function TransactionFormContent({
             </View>
           )}
           <View style={styles.amountBlock}>
+            {!cardEntryId && (
+              <StyledText accessible={false} variant="caption" style={{color: theme.colors.textSecondary}}>
+                {translate('coreFinance.form.amount')}
+              </StyledText>
+            )}
             {cardEntryId ? (
               <StyledText accessible={false} variant="caption" style={styles.onTealMuted}>
                 {translate('coreFinance.form.amount')}
@@ -2002,7 +2007,7 @@ const styles = StyleSheet.create({
   },
   amountBlock: {
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.xs,
     minHeight: 72,
     justifyContent: 'center'
   },
@@ -2013,13 +2018,13 @@ const styles = StyleSheet.create({
   },
   cardAmountInput: {
     // Let native text measurement fit the glyphs at larger text sizes.
-    fontSize: 44,
+    fontSize: 40,
     fontWeight: typography.headline.fontWeight,
     fontVariant: ['tabular-nums'],
     minHeight: 64,
     outlineWidth: 0,
     paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
+    paddingVertical: 0,
     textAlign: 'center',
     textAlignVertical: 'center',
     width: '100%',
@@ -2053,6 +2058,7 @@ const styles = StyleSheet.create({
   },
   currency: {
     ...typography.title,
+    lineHeight: 44,
     fontVariant: ['tabular-nums'],
     writingDirection: 'ltr'
   },

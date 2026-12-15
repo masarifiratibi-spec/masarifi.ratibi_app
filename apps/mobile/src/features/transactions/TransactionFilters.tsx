@@ -605,7 +605,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   sheetScreen: { flexShrink: 1, height: 560 },
   scroll: { marginHorizontal: -8 },
-  stack: { gap: 22, paddingBottom: 16, paddingHorizontal: 8 },
+  stack: { gap: 22, paddingBottom: 24, paddingHorizontal: 8 },
   amountRow: { marginTop: 8 },
   section: { gap: 10 },
   sortGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

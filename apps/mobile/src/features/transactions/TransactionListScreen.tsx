@@ -1060,6 +1060,11 @@ const TransactionItem = React.memo(function TransactionItem({
         translate('coreFinance.ledger.uncategorized')
       }
       categoryVisualKey={categoryVisualKey}
+      categoryBackground={
+        categoryVisualKey === 'transfers' || categoryVisualKey === 'transfer'
+          ? colorTokens.teal[100]
+          : undefined
+      }
       date={formatTransactionTimestamp(item.occurredAt, now, locale, timeZone)}
       account={
         presentation.accountName ?? translate('coreFinance.accounts.missing')
