@@ -56,9 +56,14 @@ export function LegalScreen({ document }: { document: LegalDocumentKind }) {
             accessibilityRole="button"
             accessibilityState={{ expanded: indexOpen }}
             onPress={() => setIndexOpen(true)}
+            accessibilityLabel={indexLabel}
             style={styles.indexButton}
           >
-            <StyledText style={{ color: colors.primary }}>{indexLabel}</StyledText>
+            <StyledText
+              style={{ color: colors.primary, fontWeight: '600', fontSize: 14 }}
+            >
+              {indexLabel}
+            </StyledText>
           </Pressable>
         }
       />
@@ -138,6 +143,7 @@ const styles = StyleSheet.create({
   section: { gap: spacing.md },
   divider: { borderTopWidth: 1, paddingTop: spacing.lg },
   indexButton: {
+    paddingHorizontal: spacing.md,
     minHeight: minTouchTarget,
     minWidth: minTouchTarget,
     justifyContent: 'center',
