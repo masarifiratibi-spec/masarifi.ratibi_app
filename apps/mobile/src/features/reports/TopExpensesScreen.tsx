@@ -132,7 +132,7 @@ export function TopExpensesScreen({ now = Date.now() }: { now?: number }) {
           selected={cycle}
           onSelect={(key) => setCycle(key as Cycle)}
         />
-        <StyledText variant="body" style={[text, secondary]}>
+        <StyledText variant="body" style={[text, secondary, { paddingVertical: spacing.xs }]}>
           {translate('reports.topExpenses.hint')}
         </StyledText>
         {query.isFetching ? (
@@ -192,7 +192,7 @@ export function TopExpensesScreen({ now = Date.now() }: { now?: number }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { padding: spacing.lg, gap: spacing.xs },
+  content: { padding: spacing.lg, gap: 6 },
   row: {
     alignItems: 'center',
     borderRadius: 14,

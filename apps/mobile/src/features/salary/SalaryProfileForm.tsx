@@ -252,6 +252,7 @@ export function SalaryProfileForm() {
           <View style={[styles.fields, { direction }]}>
             <SalarySettingRow
               direction={direction}
+              editableText
               expanded={editingField === 'amount'}
               label={translate('planning.salary.amount')}
               onPress={() => toggleField('amount')}
@@ -327,6 +328,7 @@ export function SalaryProfileForm() {
             </SalarySettingRow>
             <SalarySettingRow
               direction={direction}
+              editableText
               expanded={editingField === 'sourceName'}
               label={translate('planning.salary.source')}
               onPress={() => toggleField('sourceName')}
@@ -433,6 +435,7 @@ export function SalaryProfileForm() {
 }
 
 function SalarySettingRow({
+  editableText = false,
   direction,
   expanded,
   label,
@@ -442,6 +445,7 @@ function SalarySettingRow({
   children
 }: {
   direction: 'ltr' | 'rtl';
+  editableText?: boolean;
   expanded: boolean;
   label: string;
   value: string;
@@ -489,7 +493,7 @@ function SalarySettingRow({
           {value || '—'}
         </StyledText>
         <DesignIcon
-          name="chevronDown"
+          name={editableText && !expanded ? 'edit' : 'chevronDown'}
           decorative
           color={theme.colors.content.secondary}
           style={expanded ? styles.expandedChevron : undefined}

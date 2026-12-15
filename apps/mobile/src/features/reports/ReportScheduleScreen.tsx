@@ -143,6 +143,7 @@ function ScheduleForm() {
         label={translate('reports.schedule.recipient')}
         autoCapitalize="none"
         autoComplete="email"
+        placeholder={translate('reports.schedule.exampleAddress')}
         keyboardType="email-address"
         onChangeText={(recipientEmail) =>
           updateInput('recipientEmail', recipientEmail)

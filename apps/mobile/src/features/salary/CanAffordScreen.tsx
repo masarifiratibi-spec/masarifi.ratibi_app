@@ -133,6 +133,7 @@ export function CanAffordScreen() {
           <>
             <FormField
               label="planning.canAfford.amount"
+              placeholder={translate('common.amountPlaceholder')}
               keyboardType="decimal-pad"
               value={amountText}
               suffix={currencyCode}

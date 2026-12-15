@@ -461,6 +461,7 @@ function PaymentForm({
           ) : null}
           <FormField
             label={translate('planning.obligation.paymentAmount')}
+            helperText={!amount.trim() ? 'planning.obligation.enterPayment' : undefined}
             onChangeText={setAmount}
             value={amount}
             variant="amount"

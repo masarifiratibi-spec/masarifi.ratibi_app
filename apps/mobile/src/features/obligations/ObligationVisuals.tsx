@@ -362,7 +362,7 @@ export function ObligationSegmentedControl<T extends string>({
             onPress={() => onChange(option.value)}
             style={[
               styles.segment,
-              selected && { backgroundColor: theme.colors.surface }
+              selected && { backgroundColor: theme.colors.primary }
             ]}
           >
             <StyledText
@@ -370,7 +370,7 @@ export function ObligationSegmentedControl<T extends string>({
                 styles.segmentText,
                 {
                   color: selected
-                    ? theme.colors.primary
+                    ? theme.colors.textInverse
                     : theme.colors.textSecondary
                 }
               ]}

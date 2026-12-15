@@ -268,6 +268,8 @@ function OwnedReportPdfExport({
               accessible={false}
               color={theme.colors.textInverse}
             />
+          ) : inHeader ? (
+            <StyledText variant="caption" style={{color: theme.colors.textInverse, fontWeight: '700'}}>{translate('reports.pdf.shortLabel')}</StyledText>
           ) : (
             <AppIcon
               name="pdf"

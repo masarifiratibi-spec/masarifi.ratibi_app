@@ -315,7 +315,7 @@ export function ObligationDetailScreen({
           </View>
           <View
             testID="obligation-detail-totals"
-            style={styles.totals}
+            style={[styles.totals, { backgroundColor: theme.colors.surfaces.card, borderColor: theme.colors.border }]}
           >
             <StyledText
               style={[
@@ -1035,7 +1035,9 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     justifyContent: 'space-between',
     gap: spacing.md,
-    paddingHorizontal: spacing.xs
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: spacing.md
   },
   actionPanel: { gap: 0, paddingBottom: spacing.sm },
   menuRow: {

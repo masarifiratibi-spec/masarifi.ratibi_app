@@ -836,12 +836,12 @@ function ObligationFormContent({
                               : theme.colors.borders.strong,
                           backgroundColor:
                             frequency === value
-                              ? theme.colors.surfaces.brandSubtle
+                              ? theme.colors.primary
                               : theme.colors.surfaces.card
                         }
                       ]}
                     >
-                      <StyledText>
+                      <StyledText style={{color: frequency === value ? theme.colors.textInverse : theme.colors.textPrimary}}>
                         {translate(
                           `planning.obligation.form.frequency.${value}` as MessageKey
                         )}
