@@ -58,7 +58,12 @@ it('edits the existing type, source, sync, review, and sort filters', () => {
   renderWithProviders(<TransactionFilters />);
   fireEvent.press(screen.getByText(translate('coreFinance.type.expense')));
   fireEvent.press(screen.getByText(translate('coreFinance.source.automatic')));
+  expect(screen.queryByText(translate('coreFinance.sync.failed'))).toBeNull();
+  fireEvent.press(screen.getByTestId('filter-details-toggle'));
   fireEvent.press(screen.getByText(translate('coreFinance.sync.failed')));
+  fireEvent.press(screen.getByTestId('filter-details-toggle'));
+  expect(screen.getByText(translate('coreFinance.filters.statusAndReview') + ' (1)')).toBeTruthy();
+  fireEvent.press(screen.getByTestId('filter-details-toggle'));
   fireEvent.press(
     screen.getByText(translate('coreFinance.filters.reviewRequired'))
   );
