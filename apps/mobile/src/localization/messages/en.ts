@@ -2917,6 +2917,7 @@ const en = {
   'notifications.email.section': 'By email',
   'notifications.email.descriptionTo': 'Sent to {{email}} when a budget goes over its limit and when a card payment is due.',
   'notifications.preferences.quietRow': 'Quiet hours',
+  'notifications.preferences.openCenter': 'Open notification center',
   'notifications.preferences.screenTitle': 'Notification settings',
   'notifications.preferences.timingSection': 'Timing and other types',
   'notifications.preferences.rowSaveError': 'Not saved. It is back to its previous setting.',

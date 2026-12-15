@@ -2811,6 +2811,7 @@ const ar: MessageCatalog = {
   'notifications.email.section': 'بالإيميل',
   'notifications.email.descriptionTo': 'على {{email}} عند تجاوز الميزانية وموعد سداد البطاقة.',
   'notifications.preferences.quietRow': 'ساعات الهدوء',
+  'notifications.preferences.openCenter': 'فتح مركز الإشعارات',
   'notifications.preferences.screenTitle': 'إعدادات الإشعارات',
   'notifications.preferences.timingSection': 'التوقيت وأنواع ثانية',
   'notifications.preferences.rowSaveError': 'ما انحفظ، ورجع مثل ما كان.',

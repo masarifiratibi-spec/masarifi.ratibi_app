@@ -25,6 +25,7 @@ let mockDevice: string | undefined = 'registered';
 jest.mock('expo-router', () => ({
   router: {
     push: jest.fn(),
+    navigate: jest.fn(),
     replace: jest.fn(),
     back: jest.fn(),
     canGoBack: jest.fn(() => true)
@@ -80,6 +81,17 @@ beforeEach(() => {
 
 afterEach(() => {
   jest.useRealTimers();
+});
+
+it.each(['ar', 'en'] as const)('opens the inbox without changing preferences in %s', locale => {
+  changeLocale(locale);
+  renderWithProviders(<NotificationPreferencesScreen />);
+  fireEvent.press(screen.getByRole('button', {
+    name: translate('notifications.preferences.openCenter')
+  }));
+  expect(router.navigate).toHaveBeenCalledWith('/notifications');
+  expect(mockSave.mutateAsync).not.toHaveBeenCalled();
+  expect(mockRequest.mutate).not.toHaveBeenCalled();
 });
 
 const switchState = (label: string) =>
