@@ -92,6 +92,22 @@ export function ReportDrillDownScreen() {
             }
           ]}
         >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={translate('appShell.navigation.back')}
+            hitSlop={8}
+            onPress={() => router.back()}
+            style={[styles.backButton, { borderColor: theme.colors.border }]}
+          >
+            <AppIcon
+              name="back"
+              label={translate('appShell.navigation.back')}
+              size="sm"
+              color={theme.colors.primary}
+              direction={direction}
+              decorative
+            />
+          </Pressable>
           <IconBadge
             icon="reports"
             label={translate('reports.drillDown.title')}
@@ -121,22 +137,6 @@ export function ReportDrillDownScreen() {
               </Text>
             ) : null}
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={translate('appShell.navigation.back')}
-            hitSlop={8}
-            onPress={() => router.back()}
-            style={[styles.backButton, { borderColor: theme.colors.border }]}
-          >
-            <AppIcon
-              name="back"
-              label={translate('appShell.navigation.back')}
-              size="sm"
-              color={theme.colors.primary}
-              direction={direction}
-              decorative
-            />
-          </Pressable>
         </View>
       </SurfaceCard>
 
@@ -147,6 +147,7 @@ export function ReportDrillDownScreen() {
             style={[
               styles.sectionTitle,
               {
+                direction: 'ltr',
                 color: theme.colors.textPrimary,
                 textAlign: direction === 'rtl' ? 'right' : 'left'
               },
@@ -273,7 +274,7 @@ function DrillDownRow({
           style={[
             styles.amountText,
             {
-              color: theme.colors.financial.expense,
+              color: hidden ? theme.colors.textSecondary : theme.colors.financial.expense,
               textAlign: direction === 'rtl' ? 'left' : 'right'
             }
           ]}

@@ -153,6 +153,8 @@ export function CanAffordScreen() {
               onChangeText={setDescription}
             />
             {expenseCategories.length > 0 ? (
+              <View style={{ gap: spacing.sm }}>
+              <StyledText variant="subtitle">{translate('planning.canAfford.category')}</StyledText>
               <View style={styles.chips}>
                 {expenseCategories.map((item) => {
                   const selected = item.id === categoryId;
@@ -176,15 +178,18 @@ export function CanAffordScreen() {
                         }
                       ]}
                     >
-                      <StyledText variant="caption">{label}</StyledText>
+                      <StyledText variant="body" style={{textAlign: 'center', width:'100%'}}>{label}</StyledText>
                     </Pressable>
                   );
                 })}
+              </View>
               </View>
             ) : null}
             <ActionButton
               size="large"
               label={translate('planning.canAfford.check')}
+              style={amountMinor === null ? { opacity: 1, backgroundColor: theme.colors.surfaces.inset, borderColor: theme.colors.border } : undefined}
+              labelStyle={amountMinor === null ? {color:theme.colors.textSecondary} : undefined}
               disabled={amountMinor === null}
               onPress={check}
             />
@@ -308,8 +313,9 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { padding: spacing.lg, gap: spacing.md },
   card: { gap: spacing.sm },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: {
+    flexBasis: '46%', flexGrow: 1,
     minHeight: 48,
     minWidth: 48,
     maxWidth: '100%',
@@ -317,7 +323,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 1,
     borderRadius: radius.pill,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.xs,
     paddingVertical: spacing.xs
   },
   row: {

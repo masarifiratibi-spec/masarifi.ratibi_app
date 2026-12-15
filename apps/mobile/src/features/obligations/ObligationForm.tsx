@@ -131,6 +131,7 @@ function ObligationFormContent({
   const [paymentKind, setPaymentKind] = useState<PaymentKind>('once');
   const [obligationDirection, setObligationDirection] =
     useState<Obligation['direction']>('payable');
+  const [typeOpen, setTypeOpen] = useState(false);
   const [type, setType] = useState<Obligation['type']>('custom');
   const [frequency, setFrequency] =
     useState<NonNullable<Obligation['frequency']>>('monthly');
@@ -610,15 +611,19 @@ function ObligationFormContent({
               errorText={fieldError('title')}
             />
             <View style={styles.fieldGroup}>
-              <StyledText style={styles.fieldLabel}>
-                {translate('planning.obligation.type')}
-              </StyledText>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.typeChips}
-                style={styles.typeScroller}
+              <PickerField
+                label={translate('planning.obligation.type')}
+                value={translate(`planning.obligation.type.${type}` as MessageKey)}
+                disabled={disabled}
+                onPress={() => setTypeOpen(true)}
+              />
+              <AppSheet
+                appearance="picker"
+                visible={typeOpen}
+                title={translate('planning.obligation.type')}
+                onDismiss={() => setTypeOpen(false)}
               >
+              <ScrollView contentContainerStyle={styles.typeChips} keyboardShouldPersistTaps="handled">
                 {obligationTypes.map((value) => {
                   const visual = obligationVisual(value);
                   const selected = type === value;
@@ -634,6 +639,7 @@ function ObligationFormContent({
                       )}
                       onPress={() => {
                         setType(value);
+                        setTypeOpen(false);
                         // T56: a worker's or driver's salary is a monthly payment.
                         if (
                           !obligationId &&
@@ -672,7 +678,7 @@ function ObligationFormContent({
                         color={colors.foreground}
                       />
                       <StyledText
-                        variant="caption"
+                        variant="body"
                         style={{
                           color: selected
                             ? theme.colors.primary
@@ -688,6 +694,7 @@ function ObligationFormContent({
                   );
                 })}
               </ScrollView>
+              </AppSheet>
             </View>
           </SurfaceCard>
           <SurfaceCard style={styles.section}>
@@ -1045,15 +1052,14 @@ const styles = StyleSheet.create({
   headerWrap: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg },
   section: { gap: spacing.md },
   fieldLabel: { fontWeight: '600' },
-  typeChips: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg },
-  typeScroller: { marginHorizontal: -spacing.lg },
+  typeChips: { gap: spacing.sm },
   typeChip: {
     alignItems: 'center',
-    borderRadius: radius.pill,
+    borderRadius: radius.control,
     borderWidth: 1,
     flexDirection: 'row',
-    gap: 6,
-    minHeight: 44,
+    gap: spacing.md,
+    minHeight: 48,
     paddingHorizontal: spacing.md
   },
   planNote: { borderRadius: radius.control, overflow: 'hidden', padding: spacing.sm },

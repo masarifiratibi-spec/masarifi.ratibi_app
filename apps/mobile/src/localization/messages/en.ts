@@ -2693,6 +2693,11 @@ const en = {
   'reports.schedule.summaryOnly': 'Delivery defaults to summary-only.',
   'reports.schedule.mockNotice':
     'Email delivery is simulated in this frontend build.',
+  'reports.schedule.steps': 'Verify the recipient first, then choose a frequency and save the schedule.',
+  'reports.preview.summaryHeading': 'Report summary',
+  'reports.preview.breakdownHeading': 'Breakdown',
+  'reports.preview.settingsHeading': 'Report settings',
+  'planning.canAfford.category': 'Category (optional)',
   'reports.preview.title': 'Report preview',
   'reports.preview.period': 'Period',
   'reports.preview.generated': 'Generated',

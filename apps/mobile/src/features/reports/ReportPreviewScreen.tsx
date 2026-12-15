@@ -3,6 +3,7 @@ import { useReportAnchorDate } from './useReportAnchorDate';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Share, ScrollView, StyleSheet, View } from 'react-native';
 
+import { useTheme } from '@/state/theme-context';
 import { router } from 'expo-router';
 import { AppBar } from '@/design-system/components/navigation/AppNavigation';
 import { StyledText } from '@/components/StyledText';
@@ -171,6 +172,8 @@ export function ReportPreviewScreen() {
       void download(attempt, pendingOutput.kind);
   }, [pendingAttempt.data, pendingOutput, download]);
   const snapshot = preview.data?.snapshot;
+  const { colors } = useTheme();
+  const panel = [styles.panel, { backgroundColor: colors.surfaces.card, borderColor: colors.border }];
 
   return (
     <View style={styles.screen}>
@@ -190,7 +193,53 @@ export function ReportPreviewScreen() {
       >
         {snapshot ? (
           <View style={styles.details}>
+            <View style={[styles.panel,{backgroundColor:colors.surfaces.brandSubtle,borderColor:colors.surfaces.brandSubtle}]}>
+            <StyledText variant="subtitle">{translate('reports.preview.summaryHeading')}</StyledText>
             <StyledText>{`${translate('reports.preview.period')}: ${formatDate(snapshot.period.startInstant, currentLocale(), snapshot.period.timeZone)} – ${formatDate(snapshot.period.endExclusiveInstant - 1, currentLocale(), snapshot.period.timeZone)}`}</StyledText>
+            <StyledText variant="subtitle" style={{color:colors.primary}}>{reportStateTitle(snapshot.dataState)}</StyledText>
+            </View>
+            <View style={panel}>
+            {(['income', 'expense', 'netCashFlow'] as const).map((metric) => (
+              <View key={metric} style={[styles.line, {direction, borderColor:colors.border}]}><StyledText>
+                {translate(`reports.metric.${metric}`)}</StyledText><StyledText variant="subtitle">
+                {hideBalances
+                  ? '••••'
+                  : snapshot.summary[metric].value
+                    ? formatMinorAmount(
+                        snapshot.summary[metric].value.minorUnits,
+                        snapshot.currencyCode,
+                        currentLocale()
+                      )
+                    : '—'}
+              </StyledText></View>
+            ))}
+            </View>
+            {snapshot.breakdowns.some(section => section.items.length > 0) && <View style={panel}>
+            <StyledText variant="subtitle">{translate('reports.preview.breakdownHeading')}</StyledText>
+            {snapshot.breakdowns
+              .flatMap(({ dimension, items }) =>
+                items.map((item) => ({ dimension, item }))
+              )
+              .map(({ dimension, item }) => (
+                <View key={`${dimension}:${item.id}`} style={[styles.line, {direction,borderColor: colors.border}]}><StyledText>
+                  {dimension === 'category'
+                    ? reportBreakdownItemLabel(item, snapshot.language)
+                    : item.label}
+                  </StyledText><StyledText variant="subtitle">
+                  {hideBalances
+                    ? '••••'
+                    : item.value.value
+                      ? formatMinorAmount(
+                          item.value.value.minorUnits,
+                          snapshot.currencyCode,
+                          currentLocale()
+                        )
+                      : '—'}
+                </StyledText></View>
+              ))}
+            </View>}
+            <View style={panel}>
+            <StyledText variant="subtitle">{translate('reports.preview.settingsHeading')}</StyledText>
             <StyledText>{`${translate('reports.preview.generated')}: ${formatDateTime(snapshot.generatedAt, currentLocale())}`}</StyledText>
             <StyledText>{`${translate('reports.preview.dataAsOf')}: ${formatDateTime(snapshot.dataAsOf, currentLocale())}`}</StyledText>
             <StyledText>{`${translate('reports.preview.language')}: ${translate(snapshot.language === 'ar' ? 'common.arabic' : 'common.english')}`}</StyledText>
@@ -202,42 +251,7 @@ export function ReportPreviewScreen() {
                 ? `${translate('reports.preview.recipient')}: ${recipientEmail ?? translate('reports.preview.notSet')}`
                 : translate('reports.pdf.reviewHint')}
             </StyledText>
-            <StyledText>{reportStateTitle(snapshot.dataState)}</StyledText>
-            {(['income', 'expense', 'netCashFlow'] as const).map((metric) => (
-              <StyledText key={metric}>
-                {translate(`reports.metric.${metric}`)}:{' '}
-                {hideBalances
-                  ? '••••'
-                  : snapshot.summary[metric].value
-                    ? formatMinorAmount(
-                        snapshot.summary[metric].value.minorUnits,
-                        snapshot.currencyCode,
-                        currentLocale()
-                      )
-                    : '—'}
-              </StyledText>
-            ))}
-            {snapshot.breakdowns
-              .flatMap(({ dimension, items }) =>
-                items.map((item) => ({ dimension, item }))
-              )
-              .map(({ dimension, item }) => (
-                <StyledText key={`${dimension}:${item.id}`}>
-                  {dimension === 'category'
-                    ? reportBreakdownItemLabel(item, snapshot.language)
-                    : item.label}
-                  {': '}
-                  {hideBalances
-                    ? '••••'
-                    : item.value.value
-                      ? formatMinorAmount(
-                          item.value.value.minorUnits,
-                          snapshot.currencyCode,
-                          currentLocale()
-                        )
-                      : '—'}
-                </StyledText>
-              ))}
+            </View>
           </View>
         ) : (
           <StyledText>
@@ -338,6 +352,8 @@ export function ReportPreviewScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   stack: { gap: 12, padding: 16 },
+  panel: { gap: 8, padding: 14, borderRadius: 16, borderWidth: 1 },
+  line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 40, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth },
   details: { gap: 12 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }
 });

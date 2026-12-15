@@ -118,9 +118,9 @@ export function ObligationOverviewScreen() {
             <PlanningState state="error" onRetry={() => void query.refetch()} />
           ) : null}
           <ObligationHeroHeader
-            accessibilityLabel={`${translate('planning.obligation.dueSoon')}, ${nextDueAmount}, ${translate('planning.obligation.currentTotal')}, ${totals(query.data?.payablesByCurrency)}`}
+            accessibilityLabel={`${translate(daysUntilNext !== null && daysUntilNext < 0 ? 'planning.obligation.scheduleStatus.overdue' : 'planning.obligation.dueSoon')}, ${nextDueAmount}, ${translate('planning.obligation.currentTotal')}, ${totals(query.data?.payablesByCurrency)}`}
             title={translate('planning.obligations.title')}
-            eyebrow={translate('planning.obligation.dueSoon')}
+            eyebrow={translate(daysUntilNext !== null && daysUntilNext < 0 ? 'planning.obligation.scheduleStatus.overdue' : 'planning.obligation.dueSoon')}
             amount={nextDueAmount}
             description={
               query.data

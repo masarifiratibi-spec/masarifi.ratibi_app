@@ -414,7 +414,9 @@ export function SalaryProfileForm() {
             style={styles.saveButton}
           />
           {profile.data?.status === 'active' ? (
-            <PlanningArchiveAction kind="salary" id={profile.data.id} version={profile.data.version} name={profile.data.sourceName} />
+            <View style={{marginTop: 16, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.border, paddingTop: 12}}>
+            <PlanningArchiveAction appearance="row" kind="salary"  id={profile.data.id} version={profile.data.version} name={profile.data.sourceName} />
+            </View>
           ) : null}
           {saved ? (
             <StyledText

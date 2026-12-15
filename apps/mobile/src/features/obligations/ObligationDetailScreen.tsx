@@ -811,7 +811,7 @@ function ScheduleCard({
                     }}
                   >
                     {installmentLabel}
-                    {next
+                    {next && entry.status !== 'overdue'
                       ? ` · ${translate('planning.obligation.nextInstallment')}`
                       : ''}
                   </StyledText>

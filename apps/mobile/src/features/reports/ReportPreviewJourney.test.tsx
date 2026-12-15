@@ -71,6 +71,8 @@ test('preview reviews provenance and recipient and shows only the current output
   expect(
     await screen.findByText('Recipient: reports@example.com')
   ).toBeTruthy();
+  expect(screen.getByText('Report summary')).toBeTruthy();
+  expect(screen.getByText('Report settings')).toBeTruthy();
   expect(screen.getByText(/Period:/)).toBeTruthy();
   expect(screen.getByText(/Generated:/)).toBeTruthy();
   expect(screen.getByText('Detail level: Summary only')).toBeTruthy();

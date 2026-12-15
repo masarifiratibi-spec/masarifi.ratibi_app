@@ -132,7 +132,7 @@ export function TopExpensesScreen({ now = Date.now() }: { now?: number }) {
           selected={cycle}
           onSelect={(key) => setCycle(key as Cycle)}
         />
-        <StyledText variant="caption" style={[text, secondary]}>
+        <StyledText variant="body" style={[text, secondary]}>
           {translate('reports.topExpenses.hint')}
         </StyledText>
         {query.isFetching ? (
@@ -163,7 +163,7 @@ export function TopExpensesScreen({ now = Date.now() }: { now?: number }) {
               {
                 backgroundColor: theme.colors.surface,
                 borderColor: theme.colors.border,
-                flexDirection: direction === 'rtl' ? 'row-reverse' : 'row'
+                direction, flexDirection: 'row'
               }
             ]}
           >
@@ -174,13 +174,13 @@ export function TopExpensesScreen({ now = Date.now() }: { now?: number }) {
               <StyledText variant="body" style={text} numberOfLines={1}>
                 {transaction.merchant || transaction.title}
               </StyledText>
-              <StyledText variant="caption" style={[text, secondary]}>
+              <StyledText variant="body" style={[text, secondary]}>
                 {dateFormatter.format(new Date(transaction.occurredAt))}
               </StyledText>
             </View>
-            <StyledText variant="subtitle">
+            <StyledText variant="body" style={secondary}>
               {hidden
-                ? '••••'
+                ? translate('designSystem.privacy.hidden')
                 : formatMinorAmount(netMinor, transaction.currencyCode, locale)}
             </StyledText>
           </Pressable>
