@@ -55,7 +55,7 @@ import {
   HttpError,
   requestJson
 } from './http-client';
-import { configureAutomaticTrackingTokenProvider } from './automatic-tracking-service';
+import { configureAutomaticTrackingTokenProvider } from './tracking-token-provider';
 import { configureAssistantApiTokenProvider } from './assistant-api-service';
 import {
   configureVoiceApiOwnerProvider,

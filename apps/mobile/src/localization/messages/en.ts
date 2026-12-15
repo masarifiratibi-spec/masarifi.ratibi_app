@@ -985,6 +985,8 @@ const en = {
   'coreFinance.ledger.period.earlier': 'Earlier',
   'coreFinance.ledger.filters': 'Filters',
   'coreFinance.ledger.empty': 'No transactions yet',
+  'coreFinance.ledger.partialEmpty': 'No matches in the transactions loaded so far.',
+  'coreFinance.ledger.checkMore': 'Check more transactions',
   'coreFinance.ledger.filteredEmpty': 'No transactions match these filters',
   'coreFinance.ledger.accountEmpty': 'No transactions in this account yet',
   'coreFinance.ledger.uncategorized': 'Uncategorized',
@@ -1690,6 +1692,9 @@ const en = {
   'tracking.action.save': 'Save',
   'tracking.action.disable': 'Disable',
   'tracking.action.enable': 'Enable',
+  'tracking.demo.unavailable': 'Sample analysis is only available in demo mode. Open tracking settings to manage your transactions.',
+  'tracking.demo.failed': 'Could not analyze this example. Try again.',
+  'tracking.history.statusFailed': 'Could not check SMS tracking status. Try again.',
   'tracking.demo.title': 'Tracking demo',
   'tracking.demo.confidence': 'Confidence {{value}}%',
   'tracking.feedback.added': 'Transaction added automatically',
@@ -2765,6 +2770,10 @@ const en = {
   'notifications.fallback.title': 'Financial update',
   'notifications.fallback.body':
     'Open Masarifi & Ratibi to review the latest update.',
+  'notifications.center.markRead': 'Mark as read',
+  'notifications.center.goToSection': 'Go to {{section}}',
+  'notifications.center.linkUnavailable':
+    'This link is unavailable. You can open the section instead.',
   'notifications.center.markAllRead': 'Mark all read',
   'notifications.center.loaded': 'Notifications loaded',
   'notifications.center.countOne': '1 notification',
@@ -2911,6 +2920,7 @@ const en = {
   'notifications.email.section': 'By email',
   'notifications.email.descriptionTo': 'Sent to {{email}} when a budget goes over its limit and when a card payment is due.',
   'notifications.preferences.quietRow': 'Quiet hours',
+  'notifications.preferences.openCenter': 'Open notification center',
   'notifications.preferences.screenTitle': 'Notification settings',
   'notifications.preferences.timingSection': 'Timing and other types',
   'notifications.preferences.rowSaveError': 'Not saved. It is back to its previous setting.',
@@ -3239,7 +3249,7 @@ const en = {
   'subscriptions.state.error':
     'Subscription details are unavailable. Try again.',
   'subscriptions.backendUnavailable':
-    'Billing is not configured for production.',
+    'Subscriptions are currently unavailable.',
   'subscriptions.state.expired': 'Subscription expired',
   'subscriptions.access.readOnly': 'Existing paid content remains read-only.',
   'subscriptions.access.editable': 'Content remains editable.',
@@ -3482,7 +3492,7 @@ const en = {
   'support.ticket.detailTitle': 'Ticket {{reference}}',
   'support.ticket.error': 'Tickets are unavailable. Try again.',
   'support.backendUnavailable':
-    'Online support tickets are not configured for production.',
+    'Support tickets are currently unavailable.',
   'support.ticket.empty': 'No support tickets yet.',
   'support.ticket.open': 'Open ticket',
   'support.ticket.reply': 'Reply',

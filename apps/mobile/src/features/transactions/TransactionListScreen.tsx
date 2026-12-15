@@ -716,6 +716,19 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
             state="loading"
             title={translate('coreFinance.state.loading')}
           />
+        ) : query.hasNextPage ? (
+          // A server page can be empty after local filtering. The footer owns
+          // next-page progress and retry, including after an empty page.
+          query.isFetchNextPageError || query.isFetchingNextPage ? null : (
+            <StateView
+              state="partial"
+              title={translate('coreFinance.ledger.partialEmpty')}
+              actionLabel={translate('coreFinance.ledger.checkMore')}
+              onAction={() => {
+                if (!query.isFetching) void query.fetchNextPage({ cancelRefetch: false });
+              }}
+            />
+          )
         ) : query.isError ? (
           <StateView
             state="error"

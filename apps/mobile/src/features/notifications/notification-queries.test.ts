@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-query';
 
 import type { NotificationEvent } from '@/domain/notifications';
+import { EngagementApiError } from '@/services/live/engagement-service';
 import { assistantNotificationsService } from '@/services/mocks/assistant-notifications-service';
 import { useAppShellStore } from '@/state/app-shell';
 
@@ -19,6 +20,7 @@ import {
   useMarkNotificationRead,
   useNotification,
   useNotifications,
+  useResolveNotificationOpen,
   useUnreadNotificationCount
 } from './notification-queries';
 
@@ -344,6 +346,25 @@ test('wires mark-read filtered mark-all and delete mutations and invalidates the
   expect(client.getQueryState(listKey)?.isInvalidated).toBe(true);
   expect(client.getQueryState(detailKey)?.isInvalidated).toBe(true);
   expect(client.getQueryState(unreadKey)?.isInvalidated).toBe(true);
+});
+
+test.each(['not_found', 'expired'] as const)('offers recovery on %s while opening an alert', async code => {
+  const { wrapper } = queryHarness();
+  jest.spyOn(assistantNotificationsService, 'resolveTarget').mockRejectedValue(new EngagementApiError(code));
+  const hook = renderHook(() => useResolveNotificationOpen(), { wrapper });
+  await act(async () => {
+    await expect(hook.result.current.mutateAsync(notification.id)).resolves.toBeNull();
+  });
+});
+
+test('retains transient errors when a notification link cannot be checked offline', async () => {
+  const { wrapper } = queryHarness();
+  const error = new EngagementApiError('offline');
+  jest.spyOn(assistantNotificationsService, 'resolveTarget').mockRejectedValue(error);
+  const hook = renderHook(() => useResolveNotificationOpen(), { wrapper });
+  await act(async () => {
+    await expect(hook.result.current.mutateAsync(notification.id)).rejects.toBe(error);
+  });
 });
 
 function queryHarness() {

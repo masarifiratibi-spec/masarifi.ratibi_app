@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { FlatList, PixelRatio } from 'react-native';
+import { AppPrivacyGate } from '@/features/security/AppPrivacyGate';
+import { AppState, type AppStateStatus, FlatList, PixelRatio } from 'react-native';
 import { router } from 'expo-router';
 
 import type { NotificationEvent } from '@/domain/notifications';
@@ -19,7 +20,7 @@ const mockUseNotifications = jest.fn();
 const mockUseUnreadNotificationCount = jest.fn();
 const mockMarkRead = { mutate: jest.fn() };
 const mockMarkAllRead = { mutate: jest.fn() };
-const mockRemove = { mutate: jest.fn() };
+const mockRemove = { mutate: jest.fn(), supported: true };
 const mockResolveOpen = { mutate: jest.fn(), isError: false };
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
@@ -57,6 +58,7 @@ const notification = (
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockRemove.supported = true;
   mockResolveOpen.isError = false;
   changeLocale('en');
   jest.spyOn(Date, 'now').mockReturnValue(now);
@@ -112,7 +114,10 @@ it('rechecks time-limited actions even when the event object is unchanged', () =
   expect(screen.getByRole('button', { name: /Open.*Transaction created/ })).toBeEnabled();
   jest.mocked(Date.now).mockReturnValue(now + 2);
   fireEvent.press(view.getByText('Unread'));
-  expect(screen.getByRole('button', { name: /Open.*Transaction created/ })).toBeDisabled();
+  expect(screen.queryByRole('button', { name: /Open.*Transaction created/ })).toBeNull();
+  fireEvent.press(screen.getByLabelText('Go to Transactions Transaction created'));
+  expect(router.push).toHaveBeenCalledWith('/(tabs)/transactions');
+  expect(mockResolveOpen.mutate).not.toHaveBeenCalled();
 });
 
 it.each([
@@ -455,12 +460,16 @@ it('shows offline, sync, deleted-target, and expired-action recovery states with
   expect(screen.getByLabelText('Sync pending')).toBeTruthy();
   expect(screen.getAllByLabelText('Unavailable').length).toBeGreaterThan(0);
   expect(screen.getByLabelText('Action expired')).toBeTruthy();
-  fireEvent.press(screen.getByLabelText('Open Deleted target'));
-  fireEvent.press(screen.getByLabelText('Open Unavailable retained'));
-  fireEvent.press(screen.getByLabelText('Open Expired action'));
-  fireEvent.press(screen.getByLabelText('Open No view action'));
-  fireEvent.press(screen.getByLabelText('Open Unsafe id'));
+  for (const title of ['Deleted target', 'Unavailable retained', 'Expired action', 'No view action', 'Unsafe id']) {
+    expect(screen.queryByLabelText(`Open ${title}`)).toBeNull();
+    expect(screen.getByLabelText(`Go to Transactions ${title}`)).toBeEnabled();
+  }
   expect(router.push).not.toHaveBeenCalled();
+  fireEvent.press(screen.getByLabelText('Go to Transactions Unsafe id'));
+  expect(router.push).toHaveBeenCalledTimes(1);
+  expect(router.push).toHaveBeenCalledWith('/(tabs)/transactions');
+  expect(mockResolveOpen.mutate).not.toHaveBeenCalled();
+  expect(mockMarkRead.mutate).not.toHaveBeenCalled();
 });
 
 it('navigates only through typed targets, marks unread items read, and deletes only the notification after confirmation', () => {
@@ -608,9 +617,12 @@ it('explains an unavailable destination without marking the notification read', 
   mockResolveOpen.mutate.mockImplementationOnce((_id, options) => options.onSuccess(null));
   renderWithProviders(<NotificationCenterScreen />);
   fireEvent.press(screen.getByLabelText('Open Transaction created'));
-  expect(screen.getByText(messages.translate('notifications.center.actionUnavailable'))).toBeTruthy();
-  expect(mockMarkRead.mutate).not.toHaveBeenCalled();
+  expect(screen.getByText(messages.translate('notifications.center.linkUnavailable'))).toBeTruthy();
+  expect(screen.queryByText(messages.translate('notifications.center.actionUnavailable'))).toBeNull();
   expect(router.push).not.toHaveBeenCalled();
+  fireEvent.press(screen.getByLabelText('Go to Transactions Transaction created'));
+  expect(router.push).toHaveBeenCalledWith('/(tabs)/transactions');
+  expect(mockMarkRead.mutate).not.toHaveBeenCalled();
 });
 
 it('resets revealed amounts on filter and privacy changes', () => {
@@ -644,4 +656,59 @@ it('offers a way out of an empty unread view without offering a bulk update', ()
   expect(screen.getByText('Mark all read')).toBeDisabled();
   fireEvent.press(screen.getByRole('button', { name: 'Show all notifications' }));
   expect(mockUseNotifications).toHaveBeenLastCalledWith({});
+});
+
+it('hides a revealed amount after a short background transition', () => {
+  const listeners: ((state: AppStateStatus) => void)[] = [];
+  jest.spyOn(AppState, 'addEventListener').mockImplementation((type, callback) => {
+    if (type === 'change') listeners.push(callback as (state: AppStateStatus) => void);
+    return { remove: jest.fn() };
+  });
+  renderWithProviders(
+    <AppPrivacyGate lockAfterMs={60000}>
+      <NotificationCenterScreen />
+    </AppPrivacyGate>
+  );
+  fireEvent.press(screen.getAllByLabelText('Reveal value')[0]);
+  expect(screen.getByText('200 SAR')).toBeTruthy();
+  act(() => listeners.forEach(cb => cb('background')));
+  expect(screen.queryByText('200 SAR')).toBeNull();
+  act(() => listeners.forEach(cb => cb('active')));
+  expect(screen.queryByText('200 SAR')).toBeNull();
+});
+
+it('marks just one expired notification read without navigating or clearing the category', () => {
+  mockUseNotifications.mockReturnValue({
+    data: { items: [
+      notification({ availableActions: [{ kind: 'view', expiresAt: now, sourceVersion: null }] }),
+      notification({ id: 'other', titleKey: 'Another transaction' }),
+      notification({ id: 'read', titleKey: 'Already read', readAt: now })
+    ], total: 3 }
+  });
+  renderWithProviders(<NotificationCenterScreen />);
+  expect(screen.queryByLabelText('Mark as read Already read')).toBeNull();
+  fireEvent.press(screen.getByLabelText('Mark as read Transaction created'));
+  expect(mockMarkRead.mutate).toHaveBeenCalledTimes(1);
+  expect(mockMarkRead.mutate).toHaveBeenCalledWith({ id: 'notification-1', read: true });
+  expect(mockMarkAllRead.mutate).not.toHaveBeenCalled();
+  expect(mockResolveOpen.mutate).not.toHaveBeenCalled();
+  expect(router.push).not.toHaveBeenCalled();
+});
+
+it('offers the Arabic budget list for a missing budget without using its old link', () => {
+  changeLocale('ar');
+  mockUseNotifications.mockReturnValue({
+    data: { items: [notification({ target: null, category: 'budget' })], total: 1 }
+  });
+  renderWithProviders(<NotificationCenterScreen />);
+  fireEvent.press(screen.getByText('الانتقال إلى الميزانيات'));
+  expect(router.push).toHaveBeenCalledWith('/budgets');
+  expect(mockMarkRead.mutate).not.toHaveBeenCalled();
+});
+
+it('keeps read actions available without offering an unsupported delete', () => {
+  mockRemove.supported = false;
+  renderWithProviders(<NotificationCenterScreen />);
+  expect(screen.queryByLabelText('Delete Transaction created')).toBeNull();
+  expect(screen.getByLabelText('Mark as read Transaction created')).toBeEnabled();
 });

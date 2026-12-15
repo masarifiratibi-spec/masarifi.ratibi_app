@@ -2,7 +2,7 @@ import React from 'react';
 import { ScrollView } from 'react-native';
 import { darkThemeColors } from '@/design-system/tokens';
 import { act, fireEvent, waitFor, render } from '@testing-library/react-native';
-import { notifyManager, QueryClient } from '@tanstack/react-query';
+import { notifyManager, QueryClient, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 
 import {
@@ -17,6 +17,7 @@ import { BudgetAllocationEditor } from './BudgetAllocationEditor';
 import { BudgetForm } from './BudgetForm';
 import { FoundationProviders } from '@/state/FoundationProviders';
 import * as progress from './BudgetProgressSummary';
+import { financialPlanningKeys } from '@/features/financial-planning/financial-planning-queries';
 import { BudgetOverviewScreen } from './BudgetOverviewScreen';
 import { HttpError } from '@/services/live/http-client';
 import { FinancialPlanningError } from '@/domain/financial-planning';
@@ -854,5 +855,59 @@ it('withdraws a visible local edit draft when its canonical budget denies access
     view.unmount();
     get.mockRestore();
     await financialPlanningService.discardDraft(id);
+  }
+});
+
+it('cancels a delete prompt when the featured budget changes', async () => {
+  changeLocale('en');
+  const detail = await financialPlanningService.getBudgetById('budget-jan');
+  const rows = ['A', 'B'].map(id => ({
+    ...detail, budget: { ...detail.budget, status: 'active' as const, id, name: 'Budget ' + id }
+  }));
+  const del = jest.spyOn(financialPlanningService, 'deleteBudget')
+    .mockRejectedValue(new Error('Test double: no write'));
+  const list = jest.spyOn(financialPlanningService, 'listBudgets').mockResolvedValue(rows);
+  let client!: QueryClient;
+  function Screen() {
+    client = useQueryClient();
+    return <BudgetOverviewScreen periodKey="2041-04" />;
+  }
+  const view = renderWithProviders(<Screen />);
+  try {
+    fireEvent.press(await view.findByLabelText('Budget A options'));
+    fireEvent.press(view.getByRole('button', { name: 'Delete budget' }));
+    const message = 'This budget and its category allocations will be deleted.';
+    expect(await view.findByText(message)).toBeTruthy();
+    act(() => client.setQueryData(financialPlanningKeys.budgetList('2041-04'), [rows[1]]));
+    await waitFor(() => expect(view.queryByText('Budget A', { includeHiddenElements: true })).toBeNull());
+    expect(view.getByText('Budget B', { includeHiddenElements: true })).toBeTruthy();
+    expect(view.queryByText(message)).toBeNull();
+    expect(del).not.toHaveBeenCalled();
+  } finally {
+    view.unmount();
+    list.mockRestore();
+    del.mockRestore();
+  }
+});
+
+it('counts alerts, not the number of budgets carrying them', async () => {
+  changeLocale('en');
+  const detail = await financialPlanningService.getBudgetById('budget-jan');
+  const list = jest.spyOn(financialPlanningService, 'listBudgets')
+    .mockResolvedValue([{ ...detail, budget: { ...detail.budget, status: 'active' } }]);
+  const previous = financialPlanningService.getBudgetAlerts;
+  const alerts = ['a', 'b', 'c'].map(id => ({
+    id, categoryId: id, threshold: 80, daysLeft: 1, overrun: null,
+    donorId: null, amount: null, revision: '0'.repeat(32)
+  }));
+  financialPlanningService.getBudgetAlerts = async () => ({ alerts, salaryDays: null, items: [] });
+  const view = renderWithProviders(<BudgetOverviewScreen periodKey="2041-04" />);
+  try {
+    expect(await view.findByText('Budget alerts (3)')).toBeTruthy();
+  } finally {
+    view.unmount();
+    list.mockRestore();
+    if (previous) financialPlanningService.getBudgetAlerts = previous;
+    else delete financialPlanningService.getBudgetAlerts;
   }
 });

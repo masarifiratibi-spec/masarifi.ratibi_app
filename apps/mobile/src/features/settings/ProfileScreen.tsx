@@ -256,6 +256,7 @@ export function ProfileScreen() {
         >
           {/* 1. Phone Number */}
           <ProfileRow
+            stacked={stacked}
             icon="phone"
             iconBg={colorTokens.raw['EBF5EC']}
             iconFg={colorTokens.raw['1F7A5A']}
@@ -272,6 +273,7 @@ export function ProfileScreen() {
 
           {/* 2. Birthday */}
           <ProfileRow
+            stacked={stacked}
             icon="gift"
             iconBg={colorTokens.raw['FFF8E7']}
             iconFg={colorTokens.raw['D48B17']}
@@ -401,6 +403,7 @@ export function ProfileScreen() {
 }
 
 function ProfileRow({
+  stacked,
   icon,
   iconBg,
   iconFg,
@@ -409,6 +412,7 @@ function ProfileRow({
   onPress,
   showChevron
 }: {
+  stacked: boolean;
   icon: AppIconName;
   iconBg: string;
   iconFg: string;
@@ -420,8 +424,6 @@ function ProfileRow({
   const theme = useTheme();
   const direction = usePreferenceStore((state) => state.direction);
   const isRtl = direction === 'rtl';
-  const { width, fontScale } = useWindowDimensions();
-  const stacked = fontScale >= 1.3 || (width > 0 && width < 360 * fontScale);
 
   return (
     <Pressable

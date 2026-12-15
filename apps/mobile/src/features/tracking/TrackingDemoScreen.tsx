@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { router } from 'expo-router';
+
+import { isDemoModeEnabled } from '@/config/demo-mode';
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
@@ -15,7 +18,17 @@ import { TrackingPage } from './TrackingPage';
 export function TrackingDemoScreen() {
   return (
     <TrackingPage title={translate('tracking.demo.title')}>
-      <TrackingDemoScreenContent />
+      {isDemoModeEnabled() ? (
+        <TrackingDemoScreenContent />
+      ) : (
+        <ScrollView contentContainerStyle={styles.stack}>
+          <StyledText>{translate('tracking.demo.unavailable')}</StyledText>
+          <ActionButton
+            label={translate('tracking.status.title')}
+            onPress={() => router.replace('/tracking')}
+          />
+        </ScrollView>
+      )}
     </TrackingPage>
   );
 }
@@ -25,6 +38,9 @@ function TrackingDemoScreenContent() {
   const [feedback, setFeedback] = useState<AutomaticFeedbackValue | null>(null);
   return (
     <ScrollView contentContainerStyle={styles.stack}>
+      {mutation.isError ? (
+        <StyledText accessibilityRole="alert">{translate('tracking.demo.failed')}</StyledText>
+      ) : null}
       <AutomaticFeedback feedback={feedback} onDone={() => setFeedback(null)} />
       {automaticTrackingScenarios.map((scenario) => (
         <SurfaceCard key={scenario.sourceFingerprint}>
@@ -42,9 +58,11 @@ function TrackingDemoScreenContent() {
               size="large"
               label={translate('tracking.action.process')}
               loading={mutation.isPending}
-              onPress={async () => {
-                const result = await mutation.mutateAsync(scenario);
-                setFeedback(result.feedback);
+              onPress={() => {
+                setFeedback(null);
+                mutation.mutate(scenario, {
+                  onSuccess: (result) => setFeedback(result.feedback)
+                });
               }}
             />
           </View>

@@ -50,6 +50,7 @@ it('shows category search and add controls before its first category read finish
       'coffee'
     );
     expect(view.getByDisplayValue('coffee')).toBeOnTheScreen();
+    expect(view.getByText(translate('coreFinance.categories.search'))).toBeOnTheScreen();
   } finally {
     view.unmount();
     read.mockRestore();

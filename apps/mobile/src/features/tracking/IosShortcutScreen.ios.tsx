@@ -130,7 +130,7 @@ function ShortcutSetup() {
   const savedAt = confirmed ? receipt?.lastSaved : undefined;
   const savedTime =
     savedAt && Number.isFinite(new Date(savedAt).getTime())
-      ? new Intl.DateTimeFormat(locale === 'ar' ? 'ar-u-ca-gregory' : 'en', {
+      ? new Intl.DateTimeFormat(locale === 'ar' ? 'ar-u-ca-gregory-nu-latn' : 'en', {
           day: 'numeric',
           month: 'short',
           year: 'numeric',
@@ -138,12 +138,9 @@ function ShortcutSetup() {
           minute: '2-digit'
         }).format(savedAt)
       : undefined;
-  const numbers = new Intl.NumberFormat(
-    locale === 'ar' ? 'ar-u-nu-arab' : locale
-  );
   const stepLabel = translateDynamic('tracking.bankSms.step', {
-    current: numbers.format(step + 1),
-    total: numbers.format(steps.length)
+    current: String(step + 1),
+    total: String(steps.length)
   });
   const muted = { color: colors.textSecondary };
   const noticeSettings = [

@@ -56,17 +56,14 @@ import {
   canonicalJson,
   validateRuleSnapshot
 } from '@masarifi/transaction-parser';
+import {
+  requestTrackingToken,
+  type TokenProvider
+} from './tracking-token-provider';
+
+export { configureAutomaticTrackingTokenProvider } from './tracking-token-provider';
 
 type Json = Record<string, unknown>;
-type TokenProvider = (readOnly?: boolean) => Promise<string>;
-let tokenProvider: TokenProvider = () =>
-  Promise.reject(new TrackingError('permission_required'));
-
-export function configureAutomaticTrackingTokenProvider(
-  provider: TokenProvider
-): void {
-  tokenProvider = provider;
-}
 
 function record(value: unknown): Json {
   if (!value || typeof value !== 'object' || Array.isArray(value))
@@ -196,7 +193,7 @@ function resource(value: unknown): Json {
 
 export function createLiveAutomaticTrackingService({
   baseUrl = process.env.EXPO_PUBLIC_API_URL ?? '',
-  token = (readOnly) => tokenProvider(readOnly),
+  token = requestTrackingToken,
   request = fetch
 }: {
   baseUrl?: string;

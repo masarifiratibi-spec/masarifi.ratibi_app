@@ -3,7 +3,6 @@ import { MasarifiSmsInbox } from '../../modules/masarifi-sms-inbox';
 import { z } from 'zod';
 
 import { registerRuntimeUserDataReset } from '@/storage/runtime-user-data-reset';
-import { disableTrackingBackground } from './tracking-background-runtime';
 
 import {
   assertTrackingAvailable,
@@ -20,6 +19,17 @@ import {
 
 const storageKey = 'masarifi.tracking.sources.v1';
 let consentEpoch = 0;
+
+// The runtime reads these preferences during startup. Load it only when a
+// source changes and still await the native shutdown before persisting changes.
+function pauseBackgroundForSourceChange() {
+  const { disableTrackingBackground } =
+    // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires
+    require('./tracking-background-runtime') as typeof import('./tracking-background-runtime');
+  return disableTrackingBackground(true);
+}
+
+
 let sourceMutation: Promise<unknown> = Promise.resolve();
 function serializeSources<T>(action: () => Promise<T>): Promise<T> {
   const operation = sourceMutation.then(action, action);
@@ -284,7 +294,7 @@ export class TrackingSourcePreferences {
           : {})
       };
       // Consent changes invalidate all queued native work; the next authenticated pass installs a new generation.
-      await disableTrackingBackground(true);
+      await pauseBackgroundForSourceChange();
       // Fence older consent before a crash can interrupt the local preference write.
       await this.consent.stage?.(next);
       // A local disable is effective even while its durable server revocation is offline.
@@ -311,7 +321,7 @@ export class TrackingSourcePreferences {
         return false;
       const { sources, revision } = await this.read(scope);
       consentEpoch++;
-      await disableTrackingBackground(true);
+      await pauseBackgroundForSourceChange();
       const applied = await this.consent.retry();
       if (!applied) return false;
       const accepted = {
@@ -345,7 +355,7 @@ export class TrackingSourcePreferences {
         ...current,
         ...(accountId ? { notificationAccountId: accountId } : {})
       };
-      await disableTrackingBackground(true);
+      await pauseBackgroundForSourceChange();
       await this.write(scope, next, revision);
       return next;
     });
@@ -358,7 +368,7 @@ export class TrackingSourcePreferences {
       // Validate attribution before cleanup; malformed retained bytes require recovery.
       await this.read(scope);
       await scope.check(false);
-      if (scope.ownerId) await disableTrackingBackground(true);
+      if (scope.ownerId) await pauseBackgroundForSourceChange();
       await this.storage.removeItem(scope.key);
     });
   }

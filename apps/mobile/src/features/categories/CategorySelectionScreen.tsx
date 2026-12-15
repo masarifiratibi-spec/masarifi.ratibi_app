@@ -123,7 +123,8 @@ export function CategorySelectionScreen({
 
       <View style={styles.search}>
         <PickerSearch
-          label={translate('coreFinance.categoryPicker.search')}
+          label={translate('common.search')}
+          placeholder={translate('coreFinance.categoryPicker.search')}
           value={search}
           onChangeText={setSearch}
         />

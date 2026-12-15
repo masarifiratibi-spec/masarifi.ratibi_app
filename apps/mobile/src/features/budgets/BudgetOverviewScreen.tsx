@@ -86,6 +86,9 @@ export function BudgetOverviewScreen({ periodKey, budgetId, alertId }: { periodK
     { focusId: budgetId, showAll: allAlerts, limit: 0, seen: shownBudgets.current }
   );
 
+  const alertCount = alerting.reduce((total, entry) => total + entry.count, 0);
+  const alertsIncomplete = alertReads.some(read => read.isError || read.isPending);
+
   return (
     <PlanningScreen
       footer={budgets.length && hasReadableSnapshot(query) ? (
@@ -153,10 +156,16 @@ export function BudgetOverviewScreen({ periodKey, budgetId, alertId }: { periodK
               {formatMonthPeriod(periodKey, currentLocale())}
             </StyledText>
           </View>
-          {featured ? <BudgetCard detail={featured} featured /> : null}
-          {alerting.length > 0 ? (
+          {featured ? <BudgetCard key={featured.budget.id} detail={featured} featured /> : null}
+          {alertCount > 0 ? (
             <ActionButton
-              label={allAlerts ? translate('planning.budgets.showFewerAlerts') : translateDynamic('planning.budgets.alertSummary', { count: String(alerting.length) })}
+              label={
+                allAlerts
+                  ? translate('planning.budgets.showFewerAlerts')
+                  : alertsIncomplete
+                    ? translate('notifications.groups.budget.label')
+                    : translateDynamic('planning.budgets.alertSummary', { count: String(alertCount) })
+              }
               variant="secondary"
               accessibilityState={{ expanded: allAlerts }}
               onPress={() => setAllAlerts((open) => !open)}

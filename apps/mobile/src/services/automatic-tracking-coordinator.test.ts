@@ -2223,6 +2223,22 @@ describe('old SMS import (T85)', () => {
     expect(queue.cursor).not.toBe(200);
   });
 
+  it('does not report success when more history exists but the reader stalls', async () => {
+    const history = historyStore(running);
+    const context = setup({ history });
+    context.setOnline(false);
+    context.inbox.readRecent.mockResolvedValue([]);
+    Object.assign(context.inbox, {
+      readHistoryPage: async () => ({
+        version: 2, messages: [], lastScanned: { receivedAt: 10, id: '0' },
+        hasMore: true, scanned: 0
+      })
+    });
+
+    expect((await context.coordinator.sync()).status).toBe('error');
+    expect(history.current()).toMatchObject({ status: 'failed', found: 0 });
+  });
+
   it('marks the run failed when this app build cannot read old SMS', async () => {
     const history = historyStore(running);
     const context = setup({ history });

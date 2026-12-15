@@ -6,6 +6,7 @@ import {
   notificationGroupReadiness,
   notificationGroupSchema
 } from '@/domain/notification-groups';
+import { ActionButton } from '@/design-system/components/ActionButton';
 import { StateView } from '@/design-system/components/feedback/StateView';
 import { AppBar } from '@/design-system/components/navigation/AppNavigation';
 import { useSettingsProfile } from '@/features/settings/settings-queries';
@@ -78,6 +79,12 @@ export function NotificationPreferencesScreen() {
   return frame(
     <ScrollView contentContainerStyle={styles.stack}>
       <DeviceNotificationStatusCard />
+      <ActionButton
+        label={t('notifications.preferences.openCenter')}
+        variant="secondary"
+        size="large"
+        onPress={() => router.navigate('/notifications')}
+      />
 
       <SectionHeading
         title={t('notifications.groups.title')}

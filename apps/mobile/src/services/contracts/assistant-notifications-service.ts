@@ -127,6 +127,7 @@ export type PhoneNotificationResponse =
   | { kind: 'app_update'; notificationId: string; action: 'view' };
 
 export interface NotificationService {
+  readonly supportsDelete?: boolean;
   list(
     input: NotificationListQuery
   ): Promise<Page<NotificationEvent> & { unreadCount?: number }>;
