@@ -53,12 +53,12 @@ export default function TrackingDemoRoute() {
     >
       <StyledText variant="subtitle">{translate('tracking.guide.example')}</StyledText>
       <StyledText>{translate(modeMessageKey[mode])}</StyledText>
-      <StyledText>{translate('trust.source.automatic')}</StyledText>
+      <StyledText>{translate('tracking.guide.practice')}</StyledText>
       {clearOutcome === 'add' || clearOutcome === 'review' ? (
         <>
           <ActionButton label={translate('trust.undo')} onPress={() => setDemoResult('undo')} variant="secondary" />
           <ActionButton label={translate('trust.edit')} onPress={() => setDemoResult('edit')} variant="secondary" />
-          <ActionButton label={translate('trust.report')} onPress={() => setDemoResult('report')} variant="secondary" />
+          <ActionButton label={translate('trust.report')} onPress={() => setDemoResult('report')} variant="quiet" />
           {demoResult ? <StyledText accessibilityRole="alert">{translate(`appShell.tracking.demo.${demoResult}`)}</StyledText> : null}
         </>
       ) : null}

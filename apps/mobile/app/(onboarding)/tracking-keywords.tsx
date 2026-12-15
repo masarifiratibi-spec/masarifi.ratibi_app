@@ -63,6 +63,7 @@ function TrackingKeywordsContent() {
 
   return (
     <OnboardingScaffold
+      plainBody
       onPrimary={() => void next()}
       primaryDisabled={blocked || advancing}
       primaryLoading={saving || advancing}

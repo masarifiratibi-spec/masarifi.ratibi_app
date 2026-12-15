@@ -227,6 +227,7 @@ function SmsHistoryImportForOwner({
 
         {phase.kind === 'done' ? (
           <View style={[styles.block, { backgroundColor: theme.colors.surfaces.card, borderColor: theme.colors.border }]}>
+            {selectedRun ? <StyledText style={text}>{runLabel(selectedRun, selectedIndex)}</StyledText> : null}
             <StyledText variant="subtitle" style={text}>
               {phase.scanFailed ? translate('tracking.history.importFailed') : phase.found
                 ? translateDynamic('tracking.history.importDone', {
@@ -256,8 +257,7 @@ function SmsHistoryImportForOwner({
               variant={!smsReady || (counts && counts.review > 0) ? 'secondary' : 'primary'}
             />
             {phase.undoFailed ? <StyledText variant="body">{translate('tracking.history.importFailed')}</StyledText> : null}
-            {selectedRun ? <StyledText style={text}>{runLabel(selectedRun, selectedIndex)}</StyledText> : null}
-            {phase.runId ? (
+            {phase.runId && (phase.found > 0 || phase.scanFailed) ? (
               <ActionButton
                 variant="secondary"
                 label={translate('tracking.history.importUndo')}

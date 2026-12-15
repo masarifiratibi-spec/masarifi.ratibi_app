@@ -81,8 +81,7 @@ export function NotificationPreferencesScreen() {
       <DeviceNotificationStatusCard />
       <ActionButton
         label={t('notifications.preferences.openCenter')}
-        variant="secondary"
-        size="large"
+        variant="quiet"
         onPress={() => router.navigate('/notifications')}
       />
 

@@ -14,6 +14,7 @@ import { translate } from '@/localization/i18n';
 
 interface OnboardingScaffoldProps {
   title: string;
+  plainBody?: boolean;
   children?: ReactNode;
   currentStep?: number;
   totalSteps?: number;
@@ -26,6 +27,7 @@ interface OnboardingScaffoldProps {
 
 export function OnboardingScaffold({
   title,
+  plainBody = false,
   children,
   currentStep,
   totalSteps,
@@ -53,7 +55,7 @@ export function OnboardingScaffold({
             </StyledText>
           ) : null}
           <StyledText variant="title">{title}</StyledText>
-          {children ? (
+          {plainBody ? children : children ? (
             <SurfaceCard style={styles.body}>{children}</SurfaceCard>
           ) : null}
         </ScrollView>

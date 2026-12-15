@@ -10,7 +10,7 @@ import { trackingSourcePreferences } from '@/services/tracking-source-preference
 import { TrackingStatusScreen } from './TrackingStatusScreen';
 import { usePreferenceStore } from '@/state/preferences';
 import { formatDateTime } from '@/utils/format-financial-value';
-import { TrackingHistoryList } from './TrackingHistoryList';
+import { groupHistoryEntries, TrackingHistoryList } from './TrackingHistoryList';
 import { ReviewQueue } from './ReviewQueue';
 import { ReviewDetail } from './ReviewDetail';
 import { DuplicateComparison } from './DuplicateComparison';
@@ -274,4 +274,17 @@ it('shows saved sender rules without treating them as a fresh configuration resu
   ).toBeTruthy();
   expect(save).not.toHaveBeenCalled();
   view.unmount();
+});
+
+it('counts adjacent events without combining different minutes, reasons or actions', () => {
+  const first = { id: 'a', detectedEventId: 'a', action: 'detected' as const, reasonCodes: [], occurredAt: 1000 };
+  const groups = groupHistoryEntries([
+    first,
+    { ...first, id: 'b', occurredAt: 59000 },
+    { ...first, id: 'c', occurredAt: 60000 },
+    { ...first, id: 'd', occurredAt: 60001, reasonCodes: ['clear_success'] },
+    { ...first, id: 'e', occurredAt: 60002, reasonCodes: ['clear_success'], action: 'auto_added' }
+  ]);
+  expect(groups.map(group => group.count)).toEqual([2, 1, 1, 1]);
+  expect(groups[0].entry).toBe(first);
 });

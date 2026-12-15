@@ -13,7 +13,9 @@ import {
 } from '@/design-system/components/navigation/GroupedList';
 import { usePreferenceStore } from '@/state/preferences';
 import { formatDateTime } from '@/utils/format-financial-value';
-import { translate } from '@/localization/i18n';
+import { useTheme } from '@/state/theme-context';
+import type { TrackingHistoryEntry } from '@/domain/automatic-tracking';
+import { translate, translateDynamic } from '@/localization/i18n';
 import { automaticTrackingService } from '@/services/automatic-tracking-service';
 import { trackingReasonSummary } from './tracking-display';
 import { TrackingDemoNotice } from './components/TrackingDemoNotice';
@@ -32,7 +34,25 @@ export function TrackingHistoryList() {
   );
 }
 
+export function groupHistoryEntries(entries: readonly TrackingHistoryEntry[]) {
+  const groups: { entry: TrackingHistoryEntry; count: number }[] = [];
+  for (const entry of entries) {
+    const previous = groups[groups.length - 1];
+    if (
+      previous && previous.entry.action === entry.action &&
+      Math.floor(previous.entry.occurredAt / 60000) === Math.floor(entry.occurredAt / 60000) &&
+      previous.entry.reasonCodes.join() === entry.reasonCodes.join()
+    ) {
+      previous.count += 1;
+    } else {
+      groups.push({entry, count: 1});
+    }
+  }
+  return groups;
+}
+
 function TrackingHistoryListContent() {
+  const { colors } = useTheme();
   const locale = usePreferenceStore((state) => state.locale);
   const timeZone = usePreferenceStore((state) => state.timeZone);
   const ownerId = useAppShellStore((state) => state.session?.userId ?? null);
@@ -63,8 +83,8 @@ function TrackingHistoryListContent() {
       <TrackingDemoNotice />
       <FinancialRefreshStatus query={query} />
       <FlatList
-        data={items}
-        keyExtractor={(item) => item.id}
+        data={groupHistoryEntries(items)}
+        keyExtractor={({entry}) => entry.id}
         ListEmptyComponent={
           pending ? (
             <View accessibilityState={{ busy: true }} />
@@ -75,13 +95,13 @@ function TrackingHistoryListContent() {
             />
           )
         }
-        renderItem={({ item, index }) => {
+        renderItem={({ item: {entry: item, count} }) => {
           const action = translate(`tracking.history.${item.action}` as never);
           return (
             <GroupedList label={action}>
               <NavigationRow
                 label={action}
-                value={String(index + 1)}
+                value={count > 1 ? translateDynamic('tracking.guide.events', { count }) : undefined}
                 description={[
                   trackingReasonSummary(item.reasonCodes),
                   Number.isFinite(item.occurredAt)
@@ -129,6 +149,8 @@ function TrackingHistoryListContent() {
           clear.isPending
         }
         variant="secondary"
+        style={{ borderColor: colors.status.danger }}
+        labelStyle={{ color: colors.status.danger }}
       />
     </View>
   );

@@ -20,7 +20,7 @@ describe('KeywordEditor', () => {
     const rule = { ...defaultKeywordRules[0], group: 'failed_transaction' as const, language: 'ar' as const, origin: 'default' as const };
     const onChange = jest.fn();
     renderWithProviders(<KeywordEditor onChange={onChange} rules={[rule]} />);
-    expect(screen.getByRole('button', { name: /ثابت$/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /لا يمكن إيقافها$/ })).toBeDisabled();
     expect(screen.queryByText('إيقاف')).toBeNull();
     expect(onChange).not.toHaveBeenCalled();
   });

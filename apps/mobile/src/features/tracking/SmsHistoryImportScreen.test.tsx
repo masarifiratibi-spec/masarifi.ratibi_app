@@ -95,6 +95,7 @@ it('lets the owner choose an older run after an empty scan and start another sca
   try {
     renderWithProviders(<SmsHistoryImportScreen undo={undo} />);
     await screen.findByText(translate('tracking.history.importNothing'));
+    expect(screen.queryByText(translate('tracking.history.importUndo'))).toBeNull();
     fireEvent.press(screen.getByRole('button', { name: translateDynamic('tracking.history.runLabel', {
       number: 1, date: new Date(done.startedAt).toLocaleString(currentLocale()), months: done.months
     }) }));
