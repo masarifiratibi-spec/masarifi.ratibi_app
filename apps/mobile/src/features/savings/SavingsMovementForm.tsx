@@ -233,6 +233,17 @@ export function SavingsMovementForm({
     <PlanningScreen
       titleKey="planning.savings.movement"
       hideHeader
+      footer={
+        goalId && !goal.isLoading && (!draftEnabled || draftReady) && !goal.isError && goal.data && !preview ? (
+          <ActionButton
+            size="large"
+            label={translate('planning.savings.previewMovement')}
+            loading={previewing}
+            onPress={() => void buildPreview()}
+            style={styles.button}
+          />
+        ) : undefined
+      }
       backgroundColor={theme.colors.surfaces.page}
     >
       <SavingsHeader
@@ -521,13 +532,6 @@ export function SavingsMovementForm({
             <StyledText accessibilityRole="alert">{error}</StyledText>
           ) : null}
           <SavingsInfo />
-          <ActionButton
-            size="large"
-            label={translate('planning.savings.previewMovement')}
-            loading={previewing}
-            onPress={() => void buildPreview()}
-            style={styles.button}
-          />
         </>
       )}
     </PlanningScreen>

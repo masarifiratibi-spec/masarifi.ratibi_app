@@ -263,6 +263,8 @@ export function BudgetAllocationEditor({
             ))}
           <FormField
             label={translate('planning.budget.moveAmount')}
+            placeholder={translate('common.amountPlaceholder')}
+            suffix={currency}
             onChangeText={setAmount}
             value={amount}
             variant="amount"

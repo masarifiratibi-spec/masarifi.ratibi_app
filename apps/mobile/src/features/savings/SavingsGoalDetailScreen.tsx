@@ -112,12 +112,13 @@ export function SavingsGoalDetailScreen({ goalId = '' }: { goalId?: string }) {
           </SavingsHeader>
           {moreOpen ? (
             <SurfaceCard style={styles.card}>
+              <StyledText variant="subtitle">{translate('planning.savings.moreActions')}</StyledText>
               {item.status === 'active' ? (
                 <ActionButton
                   label={translate('planning.savings.pause')}
                   loading={lifecycle.isPending}
                   onPress={() => lifecycle.mutate('paused')}
-                  variant="quiet"
+                  variant="secondary"
                 />
               ) : null}
               {item.status === 'paused' ? (
@@ -125,7 +126,7 @@ export function SavingsGoalDetailScreen({ goalId = '' }: { goalId?: string }) {
                   label={translate('planning.savings.resume')}
                   loading={lifecycle.isPending}
                   onPress={() => lifecycle.mutate('active')}
-                  variant="quiet"
+                  variant="secondary"
                 />
               ) : null}
               {!['completed', 'archived'].includes(item.status) ? (
@@ -133,7 +134,7 @@ export function SavingsGoalDetailScreen({ goalId = '' }: { goalId?: string }) {
                   label={translate('planning.savings.complete')}
                   loading={lifecycle.isPending}
                   onPress={() => lifecycle.mutate('completed')}
-                  variant="quiet"
+                  variant="secondary"
                 />
               ) : null}
             </SurfaceCard>

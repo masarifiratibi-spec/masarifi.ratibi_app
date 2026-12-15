@@ -252,6 +252,16 @@ export function SavingsGoalForm({ goalId = '' }: { goalId?: string }) {
     <PlanningScreen
       titleKey={goalId ? 'planning.savings.edit' : 'planning.savings.new'}
       hideHeader
+      footer={
+        <ActionButton
+          size="large"
+          label={translate('planning.savings.saveGoal')}
+          loading={save.isPending}
+          disabled={saved}
+          onPress={submit}
+          style={styles.button}
+        />
+      }
       backgroundColor={theme.colors.surfaces.page}
     >
       <SavingsHeader
@@ -270,7 +280,7 @@ export function SavingsGoalForm({ goalId = '' }: { goalId?: string }) {
         />
         {privateEdit ? (
           <ActionButton
-            variant="quiet"
+            variant="secondary"
             label={translate(
               masked
                 ? 'coreFinance.accounts.statement.revealAmounts'
@@ -373,14 +383,6 @@ export function SavingsGoalForm({ goalId = '' }: { goalId?: string }) {
       {error ? (
         <StyledText accessibilityRole="alert">{error}</StyledText>
       ) : null}
-      <ActionButton
-        size="large"
-        label={translate('planning.savings.saveGoal')}
-        loading={save.isPending}
-        disabled={saved}
-        onPress={submit}
-        style={styles.button}
-      />
       {saved ? (
         <StyledText accessibilityRole="alert">
           {translate('planning.state.saved')}
