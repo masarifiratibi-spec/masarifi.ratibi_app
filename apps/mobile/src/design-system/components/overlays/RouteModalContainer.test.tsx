@@ -1,12 +1,24 @@
 import React from 'react';
 import { fireEvent } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { KeyboardAvoidingView, Text } from 'react-native';
 
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { renderWithProviders } from '@/test-utils/render';
 import { usePreferenceStore } from '@/state/preferences';
 import { RouteModalContainer } from './RouteModalContainer';
 
 describe('RouteModalContainer', () => {
+  it('accounts for the top inset above a full-screen keyboard layout', () => {
+    const screen = renderWithProviders(
+      <SafeAreaInsetsContext.Provider value={{ top: 32, bottom: 20, right: 0, left: 0 }}>
+        <RouteModalContainer fullScreen title="Filters" closeLabel="Close" onDismiss={jest.fn()}>
+          <Text>Filters content</Text>
+        </RouteModalContainer>
+      </SafeAreaInsetsContext.Provider>
+    );
+    expect(screen.UNSAFE_getByType(KeyboardAvoidingView).props.keyboardVerticalOffset).toBe(32);
+  });
+
   it('adds route modal chrome without owning feature content or commands', () => {
     const onDismiss = jest.fn();
     const screen = renderWithProviders(
