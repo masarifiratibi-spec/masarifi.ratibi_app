@@ -235,17 +235,27 @@ export function SavingsMovementForm({
       hideHeader
       footer={
         goalId && !goal.isLoading && (!draftEnabled || draftReady) && !goal.isError && goal.data && !preview ? (
-          <View style={{ gap: 6 }}>
-          {live && !linked ? <StyledText variant="caption">{translate('planning.savings.link.required')}</StyledText> : null}
-          <ActionButton
-            size="large"
-            label={translate('planning.savings.previewMovement')}
-            disabled={live && !linked}
-            loading={previewing}
-            onPress={() => void buildPreview()}
-            style={[styles.button, live && !linked && {opacity: 1, backgroundColor: theme.colors.surfaces.inset, borderColor: theme.colors.border}]}
-            labelStyle={live && !linked ? {color: theme.colors.textSecondary} : undefined}
-          />
+          <View style={{ gap: 8 }}>
+            {live && !linked ? (
+              <StyledText style={{ color: theme.colors.content.secondary, textAlign: 'center' }}>
+                {translate('planning.savings.link.required')}
+              </StyledText>
+            ) : null}
+            <ActionButton
+              size="large"
+              label={translate('planning.savings.previewMovement')}
+              disabled={live && !linked}
+              loading={previewing}
+              onPress={() => void buildPreview()}
+              style={[
+                styles.button,
+                live && !linked && {
+                  backgroundColor: theme.colors.borders.disabled,
+                  borderWidth: 0
+                }
+              ]}
+              labelStyle={live && !linked ? { color: theme.colors.content.primary } : undefined}
+            />
           </View>
         ) : undefined
       }
@@ -403,7 +413,7 @@ export function SavingsMovementForm({
             <StyledText variant="subtitle">
               {translate('planning.savings.link.title')}
             </StyledText>
-            <StyledText variant="caption">
+            <StyledText style={{ color: theme.colors.content.secondary }}>
               {translate(
                 kind === 'contribution'
                   ? 'planning.savings.link.hintContribution'
@@ -484,7 +494,7 @@ export function SavingsMovementForm({
             {recent.hasNextPage ? (
               <ActionButton
                 label={translate('planning.savings.link.more')}
-                variant="secondary"
+                variant={candidates.length ? 'secondary' : 'primary'}
                 loading={recent.isFetchingNextPage}
                 onPress={() => void recent.fetchNextPage({ cancelRefetch: false })}
               />

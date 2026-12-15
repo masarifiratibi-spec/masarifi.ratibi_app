@@ -268,10 +268,11 @@ export function SavingsGoalForm({ goalId = '' }: { goalId?: string }) {
         title={translate(
           goalId ? 'planning.savings.edit' : 'planning.savings.new'
         )}
-        description={translate('planning.savings.setupSubtitle')}
+        description={goalId ? undefined : translate('planning.savings.setupSubtitle')}
       />
       <SurfaceCard style={styles.card}>
         <FormField
+          style={{ backgroundColor: theme.colors.surfaces.page }}
           label={translate('planning.savings.goalTitle')}
           onChangeText={setTitle}
           value={title}

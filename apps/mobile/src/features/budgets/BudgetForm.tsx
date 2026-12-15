@@ -457,6 +457,7 @@ export function BudgetForm({
         }}
       >
         <FormField
+          style={{ backgroundColor: theme.colors.surfaces.page }}
           inputRef={nameInput}
           errorText={errorField === 'name' ? (error ?? undefined) : undefined}
           label={translate('planning.budget.name')}
@@ -464,6 +465,7 @@ export function BudgetForm({
           value={name}
         />
         <FormField
+          style={{ backgroundColor: theme.colors.surfaces.page }}
           inputRef={periodInput}
           errorText={errorField === 'period' ? (error ?? undefined) : undefined}
           label={translate('planning.budget.period')}
@@ -562,21 +564,18 @@ export function BudgetForm({
             style={{
               backgroundColor: theme.colors.surfaces.inset,
               borderRadius: 12,
-              gap: 2,
+              gap: 8,
               paddingHorizontal: 12,
               paddingVertical: 10
             }}
           >
-            <StyledText
-              variant="caption"
-              style={{ color: theme.colors.content.secondary }}
-            >
+            <StyledText variant="subtitle">
               {translate('planning.budget.ownedElsewhere')}
             </StyledText>
             {ownerLines.map((line) => (
               <StyledText
                 key={line}
-                variant="caption"
+                variant="body"
                 style={{ color: theme.colors.content.secondary }}
               >
                 {line}

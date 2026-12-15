@@ -179,7 +179,8 @@ export function SavingsGoalDetailScreen({ goalId = '' }: { goalId?: string }) {
                 {translate('planning.savings.noMovements')}
               </StyledText>
             ) : (
-              query.data.movements.map((movement) => {
+              query.data.movements.map((movement, index, movements) => {
+                const startsDay = movements[index - 1]?.movementDate !== movement.movementDate;
                 const directional =
                   movement.status !== 'reversed' &&
                   ['contribution', 'withdrawal', 'correction'].includes(
@@ -188,55 +189,60 @@ export function SavingsGoalDetailScreen({ goalId = '' }: { goalId?: string }) {
                 const negative =
                   movement.amountMinor < 0 || movement.kind === 'withdrawal';
                 return (
-                  <View
-                    key={movement.id}
-                    style={[
-                      styles.detailsRow,
-                      styles.separator,
-                      local.movementRow,
-                      { borderColor: theme.colors.border }
-                    ]}
-                  >
-                    <View>
-                      <StyledText>
-                        {translate(
-                          `planning.savings.movement.${movement.kind}` as MessageKey
-                        )}
-                      </StyledText>
-                      <StyledText variant="caption" style={quiet}>
-                        {savingsDate(movement.movementDate)}
-                      </StyledText>
-                      {movement.status === 'reversed' ? (
-                        <StyledText variant="caption" style={quiet}>
-                          {translate('coreFinance.status.reversed')}
+                  <React.Fragment key={movement.id}>
+                    {startsDay && (
+                      <View style={[local.day, { backgroundColor: theme.colors.surfaces.inset }]}>
+                        <StyledText accessibilityRole="header" variant="subtitle">
+                          {savingsDate(movement.movementDate)}
                         </StyledText>
-                      ) : null}
-                    </View>
-                    {/* Hidden rows show a short mask in a neutral colour: the
-                        sign colour would hint at the direction of money. */}
-                    <StyledText
-                      accessibilityLabel={
-                        hidden ? translate('planning.state.hidden') : undefined
-                      }
-                      testID={`savings-movement-amount-${movement.id}`}
+                      </View>
+                    )}
+                    <View
                       style={[
-                        styles.money,
-                        {
-                          color: hidden
-                            ? theme.colors.content.secondary
-                            : !directional
-                              ? theme.colors.content.primary
-                              : negative
-                                ? theme.colors.financialNegative
-                                : theme.colors.financialPositive
-                        }
+                        styles.detailsRow,
+                        styles.separator,
+                        local.movementRow,
+                        { borderColor: theme.colors.border }
                       ]}
                     >
-                      {hidden
-                        ? HIDDEN_ROW_AMOUNT
-                        : `${directional ? (negative ? '−' : '+') : ''}${amount(Math.abs(movement.amountMinor))}`}
-                    </StyledText>
-                  </View>
+                      <View>
+                        <StyledText>
+                          {translate(
+                            `planning.savings.movement.${movement.kind}` as MessageKey
+                          )}
+                        </StyledText>
+                        {movement.status === 'reversed' ? (
+                          <StyledText variant="caption" style={quiet}>
+                            {translate('coreFinance.status.reversed')}
+                          </StyledText>
+                        ) : null}
+                      </View>
+                      {/* Hidden rows show a short mask in a neutral colour: the
+                          sign colour would hint at the direction of money. */}
+                      <StyledText
+                        accessibilityLabel={
+                          hidden ? translate('planning.state.hidden') : undefined
+                        }
+                        testID={`savings-movement-amount-${movement.id}`}
+                        style={[
+                          styles.money,
+                          {
+                            color: hidden
+                              ? theme.colors.content.secondary
+                              : !directional
+                                ? theme.colors.content.primary
+                                : negative
+                                  ? theme.colors.financialNegative
+                                  : theme.colors.financialPositive
+                          }
+                        ]}
+                      >
+                        {hidden
+                          ? HIDDEN_ROW_AMOUNT
+                          : `${directional ? (negative ? '−' : '+') : ''}${amount(Math.abs(movement.amountMinor))}`}
+                      </StyledText>
+                    </View>
+                  </React.Fragment>
                 );
               })
             )}
@@ -281,5 +287,6 @@ const local = StyleSheet.create({
   compactCard: { gap: spacing.xs },
   // Read-only rows: no touch target to keep, so no tall minimum height.
   detailRow: { minHeight: 0, paddingVertical: spacing.xs },
-  movementRow: { paddingVertical: spacing.xs }
+  day: { marginTop: spacing.sm, padding: spacing.sm, borderRadius: spacing.sm },
+  movementRow: { paddingVertical: spacing.sm }
 });

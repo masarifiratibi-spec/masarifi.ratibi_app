@@ -325,7 +325,9 @@ const BudgetCard = React.memo(function BudgetCard({ detail, featured = false }: 
                     : tone === 'warning' ? colorTokens.bronze[300] : colorTokens.financial.incomeOnHero
                 }]} />
               </View>
-              <StyledText style={[styles.heroLabel, text]}>{view.percentLabel}</StyledText>
+              <View style={[row, { justifyContent: 'flex-end' }]}>
+                <StyledText style={styles.heroLabel}>{view.percentLabel}</StyledText>
+              </View>
             </>
           ) : null}
         </View>

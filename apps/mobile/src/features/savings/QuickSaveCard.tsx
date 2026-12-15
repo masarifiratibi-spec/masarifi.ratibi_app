@@ -125,7 +125,7 @@ export function QuickSaveCard({
                       {
                         borderColor: selected
                           ? theme.colors.borders.selected
-                          : theme.colors.borders.subtle,
+                          : theme.colors.borders.strong,
                         backgroundColor: selected
                           ? theme.colors.surfaces.brandSubtle
                           : theme.colors.surfaces.card
