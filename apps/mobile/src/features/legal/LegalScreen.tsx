@@ -2,13 +2,12 @@ import React from 'react';
 import { ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import { StyledText } from '@/components/StyledText';
-import { ActionButton } from '@/design-system/components/ActionButton';
+import { AppBar } from '@/design-system/components/navigation/AppNavigation';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 import { LegalDocumentLinks } from './LegalDocumentLinks';
 import {
   getLegalDocument,
-  legalCopy,
   type LegalDocumentKind
 } from './legal-documents';
 
@@ -19,6 +18,11 @@ export function LegalScreen({ document }: { document: LegalDocumentKind }) {
   const content = getLegalDocument(locale, document);
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.surfaces.page }}>
+      <AppBar
+        title={content.title}
+        direction={direction}
+        onBack={() => router.canGoBack() ? router.back() : router.replace('/')}
+      />
       <ScrollView
         key={`${locale}:${document}`}
         style={{ flex: 1 }}
@@ -32,9 +36,6 @@ export function LegalScreen({ document }: { document: LegalDocumentKind }) {
           testID="legal-document-body"
           style={{ gap: theme.spacing.md, direction }}
         >
-          <StyledText variant="title" accessibilityRole="header">
-            {content.title}
-          </StyledText>
           {content.sections.map((section) => (
             <View key={section.id} style={{ gap: theme.spacing.sm }}>
               <StyledText variant="subtitle" accessibilityRole="header">
@@ -47,14 +48,6 @@ export function LegalScreen({ document }: { document: LegalDocumentKind }) {
           ))}
         </View>
       </ScrollView>
-      <ActionButton
-        style={{ margin: theme.spacing.md, marginTop: theme.spacing.sm }}
-        label={legalCopy[locale].back}
-        onPress={() =>
-          router.canGoBack() ? router.back() : router.replace('/')
-        }
-        variant="secondary"
-      />
     </View>
   );
 }

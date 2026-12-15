@@ -1,6 +1,7 @@
 import React from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 
+import { useTheme } from '@/state/theme-context';
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { AppSheet } from '@/design-system/components/overlays/AppSheet';
@@ -16,6 +17,7 @@ export function FinancialResetDialog({
   ownerId: string;
   onClose: () => void;
 }) {
+  const { colors } = useTheme();
   const reset = useFinancialReset(ownerId);
   const locale = usePreferenceStore((state) => state.locale);
   const confirming = ['loading', 'review', 'retry'].includes(reset.stage);
@@ -32,8 +34,8 @@ export function FinancialResetDialog({
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
         {confirming ? (
           <>
-            <StyledText>financialReset.confirmMessage</StyledText>
-            <StyledText variant="caption">financialReset.external</StyledText>
+            <StyledText variant="subtitle" style={{color: colors.status.danger}}>financialReset.confirmMessage</StyledText>
+            <StyledText style={{marginBottom: spacing.sm}}>financialReset.external</StyledText>
             {reset.stage === 'retry' ? (
               <StyledText>financialReset.retryNotice</StyledText>
             ) : null}
@@ -102,5 +104,5 @@ export function FinancialResetDialog({
 
 const styles = StyleSheet.create({
   scroll: { flexGrow: 0, flexShrink: 1 },
-  content: { paddingTop: spacing.sm, gap: spacing.md }
+  content: { gap: spacing.lg }
 });

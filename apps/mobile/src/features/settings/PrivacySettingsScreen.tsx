@@ -1,5 +1,5 @@
 import React from 'react';
-import { Platform, ScrollView, StyleSheet } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
@@ -53,27 +53,23 @@ export function PrivacySettingsScreen() {
       <SurfaceCard style={styles.section}>
         <SwitchRow
           label="settings.privacy.tracking"
+          subtext={tracking
+            ? 'settings.privacy.tracking.enabled'
+            : 'settings.privacy.tracking.disabled'}
           value={tracking}
           onValueChange={(value) => update({ trackingPersonalization: value })}
         />
-        <StyledText>
-          {tracking
-            ? 'settings.privacy.tracking.enabled'
-            : 'settings.privacy.tracking.disabled'}
-        </StyledText>
         {!tracking ? (
           <StyledText>settings.privacy.tracking.consequence</StyledText>
         ) : null}
         <SwitchRow
           label="settings.privacy.assistantPersonalization"
+          subtext={assistantPersonalization
+            ? 'settings.privacy.assistantPersonalization.enabled'
+            : 'settings.privacy.assistantPersonalization.disabled'}
           value={assistantPersonalization}
           onValueChange={(value) => update({ assistantPersonalization: value })}
         />
-        <StyledText>
-          {assistantPersonalization
-            ? 'settings.privacy.assistantPersonalization.enabled'
-            : 'settings.privacy.assistantPersonalization.disabled'}
-        </StyledText>
         {!assistantPersonalization ? (
           <StyledText>
             settings.privacy.assistantPersonalization.consequence
@@ -97,12 +93,14 @@ export function PrivacySettingsScreen() {
         ) : (
           <PrivacyExportPanel />
         )}
+      </SurfaceCard>
+      <View style={styles.deleteSection}>
         <ActionButton
           label="settings.privacy.localDelete"
           variant="destructive"
           onPress={() => setReview('local_delete')}
         />
-      </SurfaceCard>
+      </View>
       <AccountDeletionPanel />
       {review === 'data_export' ? (
         <ActionButton
@@ -138,6 +136,7 @@ const styles = StyleSheet.create({
     gap: 12,
     padding: 16
   },
+  deleteSection: { marginTop: 12 },
   section: {
     gap: 12
   }

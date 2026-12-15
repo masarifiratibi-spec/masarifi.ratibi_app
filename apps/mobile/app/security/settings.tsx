@@ -173,7 +173,7 @@ function AmountPrivacyControls() {
           value={privacy.balancesHidden} disabled={mutation.isPending}
           onValueChange={privacy.setBalancesHidden} />
         {privacy.liveOwner ? (
-          <SwitchRow icon="phone" label="notifications.privacy.showAmounts"
+          <SwitchRow icon="lock" label="notifications.privacy.showAmounts"
             subtext="notifications.privacy.showAmountsDescription"
             value={privacy.lockScreenAllowed}
             disabled={!settings.isSuccess || mutation.isPending || (privacy.balancesHidden && !privacy.lockScreenAllowed)}
@@ -196,6 +196,7 @@ const styles = StyleSheet.create({
     padding: 16
   },
   insetRow: {
+    paddingVertical: spacing.sm,
     paddingHorizontal: spacing.lg
   }
 });

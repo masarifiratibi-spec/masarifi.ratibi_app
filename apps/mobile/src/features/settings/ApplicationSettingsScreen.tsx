@@ -631,10 +631,11 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xxl
   },
   sectionWrapper: {
-    gap: spacing.xs
+    gap: spacing.sm
   },
   sectionHeading: {
     fontSize: 15,
+    lineHeight: 24,
     fontWeight: '600',
     paddingHorizontal: 4
   },
