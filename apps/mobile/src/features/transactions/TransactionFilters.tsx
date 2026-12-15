@@ -1,8 +1,16 @@
 import { parseUserAmountToMinor as parseAmountToMinor } from '@/domain/user-amount';
 import React, { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, type TextInput, View } from 'react-native';
+import {
+  Pressable,
+  useWindowDimensions,
+  ScrollView,
+  StyleSheet,
+  type TextInput,
+  View
+} from 'react-native';
 import { router } from 'expo-router';
 
+import { DesignIcon } from '@/design-system/icons';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import {
   currentLocale,
@@ -89,6 +97,21 @@ export function TransactionFilters({
           applied.amountCurrencyCode ?? baseCurrencyCode
         )
   );
+  const { width, fontScale } = useWindowDimensions();
+  const direction = usePreferenceStore((state) => state.direction);
+  const compact = width / fontScale < 360;
+  const row = { direction, flexDirection: compact ? 'column' : 'row' } as const;
+  const [expanded, setExpanded] = useState(() =>
+    Boolean(
+      applied.statuses.length ||
+      applied.syncStatuses.length ||
+      applied.reviewRequired !== null
+    )
+  );
+  const detailCount =
+    draft.statuses.length +
+    draft.syncStatuses.length +
+    Number(draft.reviewRequired !== null);
   const [validate, setValidate] = useState(false);
   const [periodOpen, setPeriodOpen] = useState(false);
   const [picker, setPicker] = useState<'accounts' | 'categories' | null>(null);
@@ -151,16 +174,6 @@ export function TransactionFilters({
         contentContainerStyle={styles.stack}
         keyboardShouldPersistTaps="handled"
       >
-        <ActionButton
-          label={translate('coreFinance.filters.clear')}
-          variant="quiet"
-          onPress={() => {
-            clear();
-            setMinimum('');
-            setMaximum('');
-            setValidate(false);
-          }}
-        />
         <FilterSection>
           <PickerField
             label={translate('coreFinance.filters.period')}
@@ -189,22 +202,24 @@ export function TransactionFilters({
             }
             onDismiss={() => setPeriodOpen(false)}
           />
-        </FilterSection>
-        <FilterSection
-          title={translate('coreFinance.filters.accountsAndCategories')}
-        >
-          <PickerField
-            label={translate('coreFinance.filters.accounts')}
-            value={accountValue || undefined}
-            placeholder={translate('coreFinance.filters.any')}
-            onPress={() => setPicker('accounts')}
-          />
-          <PickerField
-            label={translate('coreFinance.filters.categories')}
-            value={categoryValue || undefined}
-            placeholder={translate('coreFinance.filters.any')}
-            onPress={() => setPicker('categories')}
-          />
+          <View style={[styles.row, row]}>
+            <View style={!compact && styles.cell}>
+              <PickerField
+                label={translate('coreFinance.filters.accounts')}
+                value={accountValue || undefined}
+                placeholder={translate('coreFinance.filters.any')}
+                onPress={() => setPicker('accounts')}
+              />
+            </View>
+            <View style={!compact && styles.cell}>
+              <PickerField
+                label={translate('coreFinance.filters.categories')}
+                value={categoryValue || undefined}
+                placeholder={translate('coreFinance.filters.any')}
+                onPress={() => setPicker('categories')}
+              />
+            </View>
+          </View>
         </FilterSection>
         {picker === 'accounts' ? (
           <AppSheet
@@ -236,7 +251,7 @@ export function TransactionFilters({
             />
           </AppSheet>
         ) : null}
-        <FilterSection title={translate('coreFinance.filters.typesAndSources')}>
+        <FilterSection>
           <FilterChips
             title={translate('coreFinance.filters.types')}
             values={[...transactionTypes]}
@@ -244,6 +259,47 @@ export function TransactionFilters({
             label={(value) => translate(`coreFinance.type.${value}` as never)}
             onToggle={(value) => edit({ types: toggle(draft.types, value) })}
           />
+        </FilterSection>
+        <FilterSection>
+          <View style={[styles.row, row]}>
+            <View style={!compact && styles.cell}>
+              <FormField
+                label={translate('coreFinance.filters.minimum')}
+                variant="amount"
+                inputRef={minimumRef}
+                value={minimum}
+                suffix={amountCurrencyCode}
+                onChangeText={setMinimum}
+                errorText={
+                  validate && invalidMinimum ? invalidAmount : undefined
+                }
+              />
+            </View>
+            <View style={!compact && styles.cell}>
+              <FormField
+                label={translate('coreFinance.filters.maximum')}
+                variant="amount"
+                inputRef={maximumRef}
+                value={maximum}
+                suffix={amountCurrencyCode}
+                onChangeText={setMaximum}
+                errorText={
+                  validate && invalidMaximum ? invalidAmount : undefined
+                }
+              />
+            </View>
+          </View>
+          <FilterChips
+            title={translate('coreFinance.filters.sort')}
+            values={[...sortValues]}
+            selected={[draft.sort]}
+            label={(value) =>
+              translate(`coreFinance.filters.sort.${value}` as never)
+            }
+            onToggle={(sort) => edit({ sort })}
+          />
+        </FilterSection>
+        <FilterSection>
           <FilterChips
             title={translate('coreFinance.filters.sources')}
             values={[...transactionSources]}
@@ -254,69 +310,68 @@ export function TransactionFilters({
             }
           />
         </FilterSection>
-        <FilterSection title={translate('coreFinance.filters.statusAndReview')}>
-          <FilterChips
-            title={translate('coreFinance.filters.statuses')}
-            values={[...recordStatuses]}
-            selected={draft.statuses}
-            label={(value) => translate(`coreFinance.status.${value}` as never)}
-            onToggle={(value) =>
-              edit({ statuses: toggle(draft.statuses, value) })
-            }
-          />
-          <FilterChips
-            title={translate('coreFinance.filters.syncStatuses')}
-            values={[...syncStatuses]}
-            selected={draft.syncStatuses}
-            label={(value) => translate(`coreFinance.sync.${value}` as never)}
-            onToggle={(value) =>
-              edit({ syncStatuses: toggle(draft.syncStatuses, value) })
-            }
-          />
-          <FilterChips
-            title={translate('coreFinance.filters.review')}
-            values={[null, true, false]}
-            selected={[draft.reviewRequired]}
-            label={(value) =>
-              translate(
-                value === null
-                  ? 'coreFinance.filters.reviewAll'
-                  : value
-                    ? 'coreFinance.filters.reviewRequired'
-                    : 'coreFinance.filters.reviewNotRequired'
-              )
-            }
-            onToggle={(reviewRequired) => edit({ reviewRequired })}
-          />
-        </FilterSection>
-        <FilterSection title={translate('coreFinance.filters.amountAndSort')}>
-          <FilterChips
-            title={translate('coreFinance.filters.sort')}
-            values={[...sortValues]}
-            selected={[draft.sort]}
-            label={(value) =>
-              translate(`coreFinance.filters.sort.${value}` as never)
-            }
-            onToggle={(sort) => edit({ sort })}
-          />
-          <FormField
-            label={translate('coreFinance.filters.minimum')}
-            variant="amount"
-            inputRef={minimumRef}
-            value={minimum}
-            suffix={amountCurrencyCode}
-            onChangeText={setMinimum}
-            errorText={validate && invalidMinimum ? invalidAmount : undefined}
-          />
-          <FormField
-            label={translate('coreFinance.filters.maximum')}
-            variant="amount"
-            inputRef={maximumRef}
-            value={maximum}
-            suffix={amountCurrencyCode}
-            onChangeText={setMaximum}
-            errorText={validate && invalidMaximum ? invalidAmount : undefined}
-          />
+        <FilterSection>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded }}
+            testID="filter-details-toggle"
+            onPress={() => setExpanded((value) => !value)}
+            style={[styles.toggle, { direction }]}
+          >
+            <StyledText style={styles.cell} variant="subtitle">
+              {translate('coreFinance.filters.statusAndReview')}
+              {detailCount ? ` (${detailCount})` : ''}
+            </StyledText>
+            <View style={expanded && styles.up}>
+              <DesignIcon
+                decorative
+                name="chevronDown"
+                size="sm"
+                color={theme.colors.primary}
+              />
+            </View>
+          </Pressable>
+          {expanded ? (
+            <>
+              <FilterChips
+                title={translate('coreFinance.filters.statuses')}
+                values={[...recordStatuses]}
+                selected={draft.statuses}
+                label={(value) =>
+                  translate(`coreFinance.status.${value}` as never)
+                }
+                onToggle={(value) =>
+                  edit({ statuses: toggle(draft.statuses, value) })
+                }
+              />
+              <FilterChips
+                title={translate('coreFinance.filters.syncStatuses')}
+                values={[...syncStatuses]}
+                selected={draft.syncStatuses}
+                label={(value) =>
+                  translate(`coreFinance.sync.${value}` as never)
+                }
+                onToggle={(value) =>
+                  edit({ syncStatuses: toggle(draft.syncStatuses, value) })
+                }
+              />
+              <FilterChips
+                title={translate('coreFinance.filters.review')}
+                values={[null, true, false]}
+                selected={[draft.reviewRequired]}
+                label={(value) =>
+                  translate(
+                    value === null
+                      ? 'coreFinance.filters.reviewAll'
+                      : value
+                        ? 'coreFinance.filters.reviewRequired'
+                        : 'coreFinance.filters.reviewNotRequired'
+                  )
+                }
+                onToggle={(reviewRequired) => edit({ reviewRequired })}
+              />
+            </>
+          ) : null}
         </FilterSection>
         <ActionButton
           label={translate('coreFinance.cancel')}
@@ -344,43 +399,52 @@ export function TransactionFilters({
             {translate('coreFinance.filters.rangeInvalid')}
           </StyledText>
         ) : null}
-        <ActionButton
-          size="large"
-          label={translate('coreFinance.filters.apply')}
-          onPress={() => {
-            setValidate(true);
-            if (invalidMinimum || invalidMaximum || inverted) {
-              if (!inverted) {
-                const field = invalidMinimum ? minimumRef : maximumRef;
-                field.current?.focus();
+        <View style={[styles.row, row]}>
+          <ActionButton
+            label={translate('coreFinance.filters.clear')}
+            variant="secondary"
+            style={styles.reset}
+            onPress={() => {
+              clear();
+              setMinimum('');
+              setMaximum('');
+              setValidate(false);
+            }}
+          />
+          <ActionButton
+            style={compact ? undefined : styles.cell}
+            labelStyle={styles.cell}
+            size="large"
+            label={translate('coreFinance.filters.apply')}
+            onPress={() => {
+              setValidate(true);
+              if (invalidMinimum || invalidMaximum || inverted) {
+                if (!inverted) {
+                  const field = invalidMinimum ? minimumRef : maximumRef;
+                  field.current?.focus();
+                }
+                return;
               }
-              return;
-            }
-            edit({
-              minMinor,
-              maxMinor,
-              amountCurrencyCode:
-                minMinor !== null || maxMinor !== null
-                  ? amountCurrencyCode
-                  : null
-            });
-            apply();
-            if (onApplied) onApplied();
-            else router.back();
-          }}
-        />
+              edit({
+                minMinor,
+                maxMinor,
+                amountCurrencyCode:
+                  minMinor !== null || maxMinor !== null
+                    ? amountCurrencyCode
+                    : null
+              });
+              apply();
+              if (onApplied) onApplied();
+              else router.back();
+            }}
+          />
+        </View>
       </View>
     </View>
   );
 }
 
-function FilterSection({
-  title,
-  children
-}: {
-  title?: string;
-  children: React.ReactNode;
-}) {
+function FilterSection({ children }: { children: React.ReactNode }) {
   const theme = useTheme();
   return (
     <View
@@ -393,7 +457,6 @@ function FilterSection({
         }
       ]}
     >
-      {title ? <StyledText variant="subtitle">{title}</StyledText> : null}
       {children}
     </View>
   );
@@ -417,6 +480,7 @@ function FilterChips<T extends string | boolean | null>({
     <>
       <StyledText variant="subtitle">{title}</StyledText>
       <ChipSelector
+        equalColumns
         options={labels}
         selected={selected.map(label)}
         onToggle={(selectedLabel) => {
@@ -429,9 +493,14 @@ function FilterChips<T extends string | boolean | null>({
 }
 
 const styles = StyleSheet.create({
+  row: { gap: 10 },
+  cell: { flex: 1, minWidth: 0 },
+  reset: { minHeight: 56 },
+  toggle: { flexDirection: 'row', gap: 8, minHeight: 48, alignItems: 'center' },
+  up: { transform: [{ rotate: '180deg' }] },
   screen: { flex: 1 },
   sheetScreen: { flexShrink: 1, height: 560 },
   stack: { gap: 12, paddingBottom: 24 },
-  section: { borderRadius: 12, borderWidth: 1, gap: 12, padding: 16 },
+  section: { borderRadius: 12, borderWidth: 1, gap: 10, padding: 12 },
   footer: { borderTopWidth: 1, gap: 8, paddingVertical: 8 }
 });

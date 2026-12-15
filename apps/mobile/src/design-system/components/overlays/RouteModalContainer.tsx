@@ -1,6 +1,6 @@
 import React, { type ReactNode } from 'react';
 import { KeyboardAvoidingView, Pressable, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaInsetsContext, SafeAreaView } from 'react-native-safe-area-context';
 
 import { minTouchTarget, spacing } from '@/design-system/tokens';
 import { usePreferenceStore } from '@/state/preferences';
@@ -20,6 +20,7 @@ export function RouteModalContainer({
   children: ReactNode;
 }) {
   const theme = useTheme();
+  const insets = React.useContext(SafeAreaInsetsContext);
   const direction = usePreferenceStore((state) => state.direction);
 
   return (
@@ -27,7 +28,11 @@ export function RouteModalContainer({
       accessibilityLabel={title}
       style={[styles.safeArea, { backgroundColor: theme.colors.surfaces.page }]}
     >
-      <KeyboardAvoidingView behavior="padding" style={styles.flex}>
+      <KeyboardAvoidingView
+        behavior="padding"
+        keyboardVerticalOffset={fullScreen ? (insets?.top ?? 0) : 0}
+        style={styles.flex}
+      >
         <View
           testID="route-modal-container"
           style={[

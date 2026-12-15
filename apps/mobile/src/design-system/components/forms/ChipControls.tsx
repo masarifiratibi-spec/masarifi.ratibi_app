@@ -11,11 +11,13 @@ import { useTheme } from '@/state/theme-context';
 export function ChipSelector({
   options,
   selected,
+  equalColumns = false,
   disabledOptions = [],
   onToggle
 }: {
   options: string[];
   selected: string[];
+  equalColumns?: boolean;
   disabledOptions?: string[];
   onToggle: (value: string) => void;
 }) {
@@ -36,6 +38,7 @@ export function ChipSelector({
         const disabled = disabledOptions.includes(option);
         return (
           <Chip
+            equalColumns={equalColumns}
             key={option}
             label={option}
             accessibilityLabel={`${option} ${translate(
@@ -125,12 +128,14 @@ export function KeywordChipEditor({
 }
 
 function Chip({
+  equalColumns,
   label,
   accessibilityLabel,
   selected = false,
   disabled = false,
   onPress
 }: {
+  equalColumns?: boolean;
   label: string;
   accessibilityLabel: string;
   selected?: boolean;
@@ -147,6 +152,7 @@ function Chip({
       onPress={onPress}
       style={[
         styles.chip,
+        equalColumns && styles.column,
         {
           borderColor: selected ? theme.colors.primary : theme.colors.border,
           backgroundColor: selected ? theme.colors.primary : theme.colors.surfaces.card,
@@ -170,6 +176,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8
+  },
+  column: {
+    flexBasis: '46%',
+    flexGrow: 1,
+    paddingVertical: 6,
+    paddingHorizontal: 6
   },
   chip: {
     borderRadius: radius.control,
