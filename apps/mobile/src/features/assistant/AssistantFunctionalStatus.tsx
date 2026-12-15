@@ -1,8 +1,11 @@
 import React from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
-import { spacing } from '@/design-system/tokens';
+import { leadingTextStyle } from '@/design-system/direction';
+import { usePreferenceStore } from '@/state/preferences';
+import { useTheme } from '@/state/theme-context';
+import { radius, spacing } from '@/design-system/tokens';
 import { translateDynamic as t } from '@/localization/i18n';
 import type { AssistantService } from '@/services/contracts/assistant-notifications-service';
 
@@ -38,6 +41,8 @@ export function AssistantQuestionRecovery({
   onCheck: () => void;
   onRetry?: () => void;
 }) {
+  const { colors } = useTheme();
+  const direction = usePreferenceStore((state) => state.direction);
   if (
     !error &&
     (!operation ||
@@ -53,9 +58,15 @@ export function AssistantQuestionRecovery({
   return (
     <View
       testID="assistant-inline-recovery"
-      style={{ marginHorizontal: spacing.md, gap: spacing.sm }}
+      style={[
+        styles.recovery,
+        { backgroundColor: colors.surfaces.card, borderColor: colors.borders.default }
+      ]}
     >
-      <StyledText variant="caption" accessibilityLiveRegion="polite">
+      <StyledText
+        style={[styles.explanation, leadingTextStyle(direction)]}
+        accessibilityLiveRegion="polite"
+      >
         {t(
           error
             ? 'assistant.operation.checkFailed'
@@ -64,7 +75,7 @@ export function AssistantQuestionRecovery({
       </StyledText>
       <ActionButton
         label="assistant.operation.check"
-        variant="secondary"
+        variant="primary"
         disabled={loading}
         onPress={onCheck}
       />
@@ -73,7 +84,7 @@ export function AssistantQuestionRecovery({
       onRetry ? (
         <ActionButton
           label="assistant.operation.retrySame"
-          variant="quiet"
+          variant="secondary"
           disabled={loading}
           onPress={onRetry}
         />
@@ -81,3 +92,14 @@ export function AssistantQuestionRecovery({
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  recovery: {
+    marginHorizontal: spacing.md,
+    padding: spacing.lg,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    gap: spacing.md
+  },
+  explanation: { lineHeight: 25 }
+});

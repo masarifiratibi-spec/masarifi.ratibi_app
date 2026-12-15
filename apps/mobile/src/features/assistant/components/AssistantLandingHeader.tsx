@@ -8,6 +8,8 @@ import {
 } from 'react-native';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { AppSheet } from '@/design-system/components/overlays/AppSheet';
+import { leadingTextStyle } from '@/design-system/direction';
+import { formatDateTime } from '@/utils/format-financial-value';
 import { DesignIcon } from '@/design-system/icons';
 import { StyledText } from '@/components/StyledText';
 import { translate } from '@/localization/i18n';
@@ -86,6 +88,8 @@ function AssistantHistory({
   const history = useAssistantConversations();
   const { colors } = useTheme();
   const direction = usePreferenceStore((state) => state.direction);
+  const locale = usePreferenceStore((state) => state.locale);
+  const timeZone = usePreferenceStore((state) => state.timeZone);
   const items = hasReadableSnapshot(history)
     ? (history.data?.pages.flatMap((page) => page.items) ?? [])
     : [];
@@ -123,40 +127,51 @@ function AssistantHistory({
         {!history.isPending && !history.isError && !conversations.length ? (
           <StyledText>assistant.history.empty</StyledText>
         ) : null}
-        {conversations.map((item) => (
-          <Pressable
-            key={item.id}
-            accessibilityRole="button"
-            accessibilityLabel={item.title}
-            onPress={() => onSelect(item.id)}
-            style={({ pressed }) => [
-              styles.historyRow,
-              {
-                borderBottomColor: colors.borders.subtle,
-                backgroundColor: pressed
-                  ? colors.surfaces.brandSubtle
-                  : 'transparent',
-                flexDirection: direction === 'rtl' ? 'row-reverse' : 'row'
-              }
-            ]}
-          >
-            <StyledText
-              style={[
-                styles.historyTitle,
-                { textAlign: direction === 'rtl' ? 'right' : 'left' }
+        {conversations.map((item) => {
+          const updated = item.updatedAt > 0 && Number.isFinite(new Date(item.updatedAt).getTime())
+            ? formatDateTime(item.updatedAt, locale, timeZone)
+            : undefined;
+          return (
+            <Pressable
+              key={item.id}
+              accessibilityRole="button"
+              accessibilityLabel={item.title}
+              accessibilityHint={updated}
+              onPress={() => onSelect(item.id)}
+              style={({ pressed }) => [
+                styles.historyRow,
+                {
+                  borderBottomColor: colors.borders.subtle,
+                  backgroundColor: pressed
+                    ? colors.surfaces.brandSubtle
+                    : 'transparent',
+                  flexDirection: direction === 'rtl' ? 'row-reverse' : 'row'
+                }
               ]}
             >
-              {item.title}
-            </StyledText>
-            <DesignIcon
-              name="chevronEnd"
-              direction={direction}
-              decorative
-              color={colors.content.secondary}
-              size="sm"
-            />
-          </Pressable>
-        ))}
+              <View style={styles.historyCopy}>
+                <StyledText variant="subtitle" style={leadingTextStyle(direction)}>
+                  {item.title}
+                </StyledText>
+                {updated ? (
+                  <StyledText
+                    variant="caption"
+                    style={[leadingTextStyle(direction), { color: colors.content.secondary }]}
+                  >
+                    {updated}
+                  </StyledText>
+                ) : null}
+              </View>
+              <DesignIcon
+                name="chevronEnd"
+                direction={direction}
+                decorative
+                color={colors.content.secondary}
+                size="sm"
+              />
+            </Pressable>
+          );
+        })}
         {history.hasNextPage ? (
           <ActionButton
             label="assistant.history.more"
@@ -194,5 +209,5 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth
   },
-  historyTitle: { flex: 1, lineHeight: 24 }
+  historyCopy: { flex: 1, gap: 4 }
 });
