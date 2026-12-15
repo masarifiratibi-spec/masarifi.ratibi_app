@@ -152,12 +152,25 @@ export function CardStatementDetailScreen({
               testID="credit-card-statement-detail"
               style={[styles.panel, styles.summary, panel]}
             >
-              <StyledText
-                variant="caption"
-                style={[leading, styles.summaryLabel, { color: theme.colors.content.secondary }]}
-              >
-                {translate('coreFinance.accounts.statement.remainingDue')}
-              </StyledText>
+              <View style={[row, styles.summaryHeading]}>
+                <StyledText
+                  variant="caption"
+                  style={[leading, styles.summaryLabel, { color: theme.colors.content.secondary }]}
+                >
+                  {translate('coreFinance.accounts.statement.remainingDue')}
+                </StyledText>
+                {hideBalances ? (
+                  <ActionButton
+                    variant="quiet"
+                    label={translate(
+                      hidden
+                        ? 'coreFinance.accounts.statement.revealAmounts'
+                        : 'coreFinance.accounts.statement.hideAmounts'
+                    )}
+                    onPress={hidden ? reveal : reset}
+                  />
+                ) : null}
+              </View>
               <View style={row}>
                 <CardAmount
                   amount={statement.remainingDueMinor}
@@ -284,17 +297,6 @@ export function CardStatementDetailScreen({
                 </View>
               ) : null}
             </View>
-            {hideBalances ? (
-              <ActionButton
-                variant="quiet"
-                label={translate(
-                  hidden
-                    ? 'coreFinance.accounts.statement.revealAmounts'
-                    : 'coreFinance.accounts.statement.hideAmounts'
-                )}
-                onPress={hidden ? reveal : reset}
-              />
-            ) : null}
           </>
         ) : null}
       </ScrollView>
@@ -307,6 +309,12 @@ const styles = StyleSheet.create({
   body: { padding: spacing.md, paddingBottom: spacing.xl, gap: spacing.md },
   panel: { borderWidth: 1, borderRadius: radius.card },
   summary: { padding: spacing.lg, gap: spacing.sm },
+  summaryHeading: {
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: spacing.xs
+  },
   summaryLabel: { fontWeight: '600' },
   dueRow: {
     flexDirection: 'row',

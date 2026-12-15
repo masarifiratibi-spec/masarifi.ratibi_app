@@ -2,7 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'react-native';
 
-import { layoutDirectionStyle } from '@/design-system/direction';
+import { iosTextLayoutStyle, layoutDirectionStyle, leadingTextStyle } from '@/design-system/direction';
 import { DesignIcon } from '@/design-system/icons';
 import { radius, spacing, colorTokens } from '@/design-system/tokens';
 import { currentLocale, translate, translateDynamic } from '@/localization/i18n';
@@ -71,6 +71,7 @@ export function CategoryRow({
   const direction = usePreferenceStore((state) => state.direction);
   const locale = currentLocale();
   const isRtl = direction === 'rtl';
+  const leading = iosTextLayoutStyle(direction) ?? leadingTextStyle(direction);
   const { category, label, parentLabel, statusLabelKey, originLabelKey } =
     presentation;
   const status = statusLabelKey ? translate(statusLabelKey as never) : null;
@@ -143,19 +144,14 @@ export function CategoryRow({
         </View>
 
         {/* ── Middle: Label & Subtitle (Tx count / parent) ── */}
-        <View
-          style={[
-            styles.textBlock,
-            { alignItems: isRtl ? 'flex-end' : 'flex-start' }
-          ]}
-        >
+        <View style={styles.textBlock}>
           <Text
+            textBreakStrategy="simple"
             style={[
               styles.categoryLabel,
               {
                 color: theme.colors.content?.primary ?? theme.colors.textPrimary,
-                textAlign: isRtl ? 'right' : 'left',
-                writingDirection: direction
+                ...leading
               }
             ]}
           >
@@ -163,12 +159,12 @@ export function CategoryRow({
           </Text>
 
           <Text
+            textBreakStrategy="simple"
             style={[
               styles.categoryMeta,
               {
                 color: theme.colors.content?.secondary ?? theme.colors.textSecondary,
-                textAlign: isRtl ? 'right' : 'left',
-                writingDirection: direction
+                ...leading
               }
             ]}
           >
@@ -180,6 +176,7 @@ export function CategoryRow({
             <Text
               style={[
                 styles.statusLabel,
+                leading,
                 { color: theme.colors.status?.pending ?? colorTokens.raw["6B7280"] }
               ]}
             >
@@ -335,6 +332,7 @@ const styles = StyleSheet.create({
   // Text
   textBlock: {
     flex: 1,
+    minWidth: 0,
     gap: 3,
     justifyContent: 'center'
   },

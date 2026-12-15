@@ -2127,6 +2127,10 @@ it('shows a zero amount placeholder without a browser focus box', async () => {
   expect(amountInput.props.autoFocus).toBeUndefined();
   expect(amountInput).toHaveStyle({ outlineWidth: 0 });
   expect(within(amountUnit).getByText('SAR')).toBeTruthy();
+  expect(amountUnit).toHaveStyle({ borderWidth: 1 });
+  fireEvent(amountInput, 'focus');
+  expect(amountUnit).toHaveStyle({ borderColor: lightThemeColors.primary });
+  fireEvent(amountInput, 'blur');
 });
 
 it.each(['ar', 'en'] as const)(

@@ -280,6 +280,7 @@ function TransactionFormContent({
   ]);
   const editSaved = Boolean(transaction && savedFields === fields);
   const amountInput = useRef<TextInput>(null);
+  const [amountFocused, setAmountFocused] = useState(false);
   const titleInput = useRef<TextInput>(null);
   const noteInput = useRef<TextInput>(null);
   const pendingDetailFocus = useRef<'title' | 'note' | null>(null);
@@ -1523,12 +1524,25 @@ function TransactionFormContent({
                 {translate('coreFinance.form.amount')}
               </StyledText>
             ) : null}
-            <View
+            <Pressable
               testID="transaction-edit-amount-unit"
-              style={cardEntryId ? styles.cardAmountEditor : styles.amountEditor}
+              accessible={false}
+              onPress={() => amountInput.current?.focus()}
+              style={cardEntryId ? [
+                styles.cardAmountEditor,
+                { borderColor: amountFocused ? colorTokens.surface.white : colorTokens.teal[100] }
+              ] : [
+                styles.amountEditor,
+                {
+                  backgroundColor: theme.colors.surfaces.card,
+                  borderColor: amountFocused ? theme.colors.primary : theme.colors.borders.strong
+                }
+              ]}
             >
               <TextInput
                 ref={amountInput}
+                onFocus={() => setAmountFocused(true)}
+                onBlur={() => setAmountFocused(false)}
                 accessibilityLabel={translate('coreFinance.form.amount')}
                 keyboardType="decimal-pad"
                 editable={
@@ -1554,7 +1568,7 @@ function TransactionFormContent({
                     textAlignVertical: 'center'
                   },
                   !cardEntryId && Platform.OS !== 'ios' && {
-                    width: Math.min(300, Math.max(40, amount.length * 27))
+                    width: transaction && hideBalances && !revealed ? 80 : Math.min(300, Math.max(40, amount.length * 27))
                   }
                 ]}
                 value={amount}
@@ -1567,7 +1581,7 @@ function TransactionFormContent({
               >
                 {cardEntryId ? cardCurrencyUnit(selectedCurrencyCode, locale) : selectedCurrencyCode}
               </Text>
-            </View>
+            </Pressable>
           </View>
         </View>
         {type === 'transfer' ? null : (
@@ -2014,6 +2028,10 @@ const styles = StyleSheet.create({
   },
   cardAmountEditor: {
     ...layoutDirectionStyle('ltr'),
+    borderWidth: 1,
+    borderRadius: radius.control,
+    paddingVertical: spacing.xs,
+    marginHorizontal: spacing.lg,
     alignItems: 'center',
     alignSelf: 'stretch'
   },
@@ -2036,6 +2054,10 @@ const styles = StyleSheet.create({
     textAlign: 'center'
   },
   amountEditor: {
+    borderWidth: 1,
+    borderRadius: radius.control,
+    minWidth: '52%',
+    paddingHorizontal: spacing.md,
     alignItems: 'center',
     alignSelf: 'center',
     flexDirection: 'row',
