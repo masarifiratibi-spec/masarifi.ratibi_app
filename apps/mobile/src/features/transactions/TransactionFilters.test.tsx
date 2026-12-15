@@ -54,6 +54,46 @@ it('rejects an inverted amount range without applying it', () => {
   expect(useCoreFinanceViewState.getState().filters.minMinor).toBeNull();
 });
 
+it('summarizes collapsed filters and restores the default after clearing', () => {
+  renderWithProviders(<TransactionFilters />);
+  const toggleDetails = () =>
+    fireEvent.press(screen.getByTestId('filter-details-toggle'));
+  const summary = () => screen.getByTestId('filter-details-summary');
+  expect(summary()).toHaveTextContent(
+    translate('coreFinance.filters.reviewAll')
+  );
+  toggleDetails();
+  expect(screen.queryByTestId('filter-details-summary')).toBeNull();
+  fireEvent.press(screen.getByText(translate('coreFinance.sync.failed')));
+  fireEvent.press(
+    screen.getByText(translate('coreFinance.filters.reviewNotRequired'))
+  );
+  toggleDetails();
+  expect(summary()).toHaveTextContent(
+    [
+      translate('coreFinance.sync.failed'),
+      translate('coreFinance.filters.reviewNotRequired')
+    ].join('، ')
+  );
+  fireEvent.press(screen.getByText(translate('coreFinance.filters.clear')));
+  expect(summary()).toHaveTextContent(
+    translate('coreFinance.filters.reviewAll')
+  );
+  expect(summary()).not.toHaveTextContent(translate('coreFinance.sync.failed'));
+});
+
+it('exposes exactly one checked radio when the sort order changes', () => {
+  renderWithProviders(<TransactionFilters />);
+  expect(screen.getByRole('radio', { checked: true })).toHaveAccessibleName(
+    translate('coreFinance.filters.sort.newest')
+  );
+  const oldest = translate('coreFinance.filters.sort.oldest');
+  fireEvent.press(screen.getByRole('radio', { name: oldest }));
+  expect(screen.getByRole('radio', { checked: true })).toHaveAccessibleName(
+    oldest
+  );
+});
+
 it('edits the existing type, source, sync, review, and sort filters', () => {
   renderWithProviders(<TransactionFilters />);
   fireEvent.press(screen.getByText(translate('coreFinance.type.expense')));
@@ -62,7 +102,9 @@ it('edits the existing type, source, sync, review, and sort filters', () => {
   fireEvent.press(screen.getByTestId('filter-details-toggle'));
   fireEvent.press(screen.getByText(translate('coreFinance.sync.failed')));
   fireEvent.press(screen.getByTestId('filter-details-toggle'));
-  expect(screen.getByText(translate('coreFinance.filters.statusAndReview') + ' (1)')).toBeTruthy();
+  expect(
+    screen.getByText(translate('coreFinance.filters.statusAndReview') + ' (1)')
+  ).toBeTruthy();
   fireEvent.press(screen.getByTestId('filter-details-toggle'));
   fireEvent.press(
     screen.getByText(translate('coreFinance.filters.reviewRequired'))

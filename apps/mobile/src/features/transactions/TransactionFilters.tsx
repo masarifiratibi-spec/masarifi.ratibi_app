@@ -21,7 +21,6 @@ import { useCoreFinanceViewState } from '@/state/core-finance-view-state';
 import { StyledText } from '@/components/StyledText';
 import { ChipSelector } from '@/design-system/components/forms/ChipControls';
 import { FormField } from '@/design-system/components/forms/FormField';
-import { PickerField } from '@/design-system/components/forms/PickerField';
 import { AppSheet } from '@/design-system/components/overlays/AppSheet';
 import {
   syncStatuses,
@@ -59,6 +58,16 @@ function toggle<T>(values: T[], value: T): T[] {
   return values.includes(value)
     ? values.filter((item) => item !== value)
     : [...values, value];
+}
+
+function reviewLabel(value: boolean | null) {
+  return translate(
+    value === null
+      ? 'coreFinance.filters.reviewAll'
+      : value
+        ? 'coreFinance.filters.reviewRequired'
+        : 'coreFinance.filters.reviewNotRequired'
+  );
 }
 
 export function TransactionFilters({
@@ -142,6 +151,15 @@ export function TransactionFilters({
   const separator = locale === 'ar' ? '، ' : ', ';
   const unavailable = translate('coreFinance.filters.unavailable');
   const loading = translate('coreFinance.state.loading');
+  const detailSummary = [
+    ...draft.statuses.map((value) =>
+      translate(`coreFinance.status.${value}` as never)
+    ),
+    ...draft.syncStatuses.map((value) =>
+      translate(`coreFinance.sync.${value}` as never)
+    ),
+    reviewLabel(draft.reviewRequired)
+  ].join(separator);
   const accountValue = draft.accountIds
     .map(
       (id) =>
@@ -171,11 +189,13 @@ export function TransactionFilters({
       ]}
     >
       <ScrollView
+        style={styles.scroll}
         contentContainerStyle={styles.stack}
         keyboardShouldPersistTaps="handled"
       >
         <FilterSection>
-          <PickerField
+          <FilterPicker
+            icon="calendar"
             label={translate('coreFinance.filters.period')}
             value={
               hasPeriod
@@ -202,21 +222,43 @@ export function TransactionFilters({
             }
             onDismiss={() => setPeriodOpen(false)}
           />
-          <View style={[styles.row, row]}>
+          <FilterPicker
+            icon="wallet"
+            label={translate('coreFinance.filters.accounts')}
+            value={accountValue || translate('coreFinance.filters.any')}
+            onPress={() => setPicker('accounts')}
+          />
+          <FilterPicker
+            icon="category"
+            label={translate('coreFinance.filters.categories')}
+            value={categoryValue || translate('coreFinance.filters.any')}
+            onPress={() => setPicker('categories')}
+          />
+          <View style={[styles.row, styles.amountRow, row]}>
             <View style={!compact && styles.cell}>
-              <PickerField
-                label={translate('coreFinance.filters.accounts')}
-                value={accountValue || undefined}
-                placeholder={translate('coreFinance.filters.any')}
-                onPress={() => setPicker('accounts')}
+              <FormField
+                label={translate('coreFinance.filters.minimum')}
+                variant="amount"
+                inputRef={minimumRef}
+                value={minimum}
+                suffix={amountCurrencyCode}
+                onChangeText={setMinimum}
+                errorText={
+                  validate && invalidMinimum ? invalidAmount : undefined
+                }
               />
             </View>
             <View style={!compact && styles.cell}>
-              <PickerField
-                label={translate('coreFinance.filters.categories')}
-                value={categoryValue || undefined}
-                placeholder={translate('coreFinance.filters.any')}
-                onPress={() => setPicker('categories')}
+              <FormField
+                label={translate('coreFinance.filters.maximum')}
+                variant="amount"
+                inputRef={maximumRef}
+                value={maximum}
+                suffix={amountCurrencyCode}
+                onChangeText={setMaximum}
+                errorText={
+                  validate && invalidMaximum ? invalidAmount : undefined
+                }
               />
             </View>
           </View>
@@ -261,43 +303,64 @@ export function TransactionFilters({
           />
         </FilterSection>
         <FilterSection>
-          <View style={[styles.row, row]}>
-            <View style={!compact && styles.cell}>
-              <FormField
-                label={translate('coreFinance.filters.minimum')}
-                variant="amount"
-                inputRef={minimumRef}
-                value={minimum}
-                suffix={amountCurrencyCode}
-                onChangeText={setMinimum}
-                errorText={
-                  validate && invalidMinimum ? invalidAmount : undefined
-                }
-              />
-            </View>
-            <View style={!compact && styles.cell}>
-              <FormField
-                label={translate('coreFinance.filters.maximum')}
-                variant="amount"
-                inputRef={maximumRef}
-                value={maximum}
-                suffix={amountCurrencyCode}
-                onChangeText={setMaximum}
-                errorText={
-                  validate && invalidMaximum ? invalidAmount : undefined
-                }
-              />
-            </View>
+          <StyledText variant="subtitle">
+            {translate('coreFinance.filters.sort')}
+          </StyledText>
+          <View
+            accessibilityRole="radiogroup"
+            style={[styles.sortGrid, { direction }]}
+          >
+            {sortValues.map((sort) => {
+              const checked = draft.sort === sort;
+              const foreground = checked
+                ? theme.colors.textInverse
+                : theme.colors.textPrimary;
+              const label = translate(
+                `coreFinance.filters.sort.${sort}` as never
+              );
+              return (
+                <Pressable
+                  key={sort}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked }}
+                  accessibilityLabel={label}
+                  onPress={() => edit({ sort })}
+                  style={[
+                    styles.sortOption,
+                    {
+                      flexBasis: compact ? '100%' : '46%',
+                      borderColor: checked
+                        ? theme.colors.primary
+                        : theme.colors.border,
+                      backgroundColor: checked
+                        ? theme.colors.primary
+                        : theme.colors.surfaces.card
+                    }
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.radio,
+                      {
+                        borderColor: checked
+                          ? foreground
+                          : theme.colors.borders.strong
+                      }
+                    ]}
+                  >
+                    {checked && (
+                      <View
+                        style={[styles.dot, { backgroundColor: foreground }]}
+                      />
+                    )}
+                  </View>
+                  <StyledText style={[styles.cell, { color: foreground }]}>
+                    {label}
+                  </StyledText>
+                </Pressable>
+              );
+            })}
           </View>
-          <FilterChips
-            title={translate('coreFinance.filters.sort')}
-            values={[...sortValues]}
-            selected={[draft.sort]}
-            label={(value) =>
-              translate(`coreFinance.filters.sort.${value}` as never)
-            }
-            onToggle={(sort) => edit({ sort })}
-          />
         </FilterSection>
         <FilterSection>
           <FilterChips
@@ -318,10 +381,17 @@ export function TransactionFilters({
             onPress={() => setExpanded((value) => !value)}
             style={[styles.toggle, { direction }]}
           >
-            <StyledText style={styles.cell} variant="subtitle">
-              {translate('coreFinance.filters.statusAndReview')}
-              {detailCount ? ` (${detailCount})` : ''}
-            </StyledText>
+            <View style={styles.cell}>
+              <StyledText variant="subtitle">
+                {translate('coreFinance.filters.statusAndReview')}
+                {detailCount ? ` (${detailCount})` : ''}
+              </StyledText>
+              {!expanded && (
+                <StyledText testID="filter-details-summary">
+                  {detailSummary}
+                </StyledText>
+              )}
+            </View>
             <View style={expanded && styles.up}>
               <DesignIcon
                 decorative
@@ -359,15 +429,7 @@ export function TransactionFilters({
                 title={translate('coreFinance.filters.review')}
                 values={[null, true, false]}
                 selected={[draft.reviewRequired]}
-                label={(value) =>
-                  translate(
-                    value === null
-                      ? 'coreFinance.filters.reviewAll'
-                      : value
-                        ? 'coreFinance.filters.reviewRequired'
-                        : 'coreFinance.filters.reviewNotRequired'
-                  )
-                }
+                label={reviewLabel}
                 onToggle={(reviewRequired) => edit({ reviewRequired })}
               />
             </>
@@ -444,19 +506,57 @@ export function TransactionFilters({
   );
 }
 
-function FilterSection({ children }: { children: React.ReactNode }) {
+function FilterPicker({
+  icon,
+  label,
+  value,
+  onPress
+}: {
+  icon: 'calendar' | 'wallet' | 'category';
+  label: string;
+  value: string;
+  onPress: () => void;
+}) {
   const theme = useTheme();
+  const direction = usePreferenceStore((state) => state.direction);
   return (
-    <View
-      testID="advanced-filter-section"
-      style={[
-        styles.section,
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label + ' ' + value}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.picker,
         {
-          backgroundColor: theme.colors.surface,
-          borderColor: theme.colors.border
+          direction,
+          borderColor: theme.colors.border,
+          opacity: pressed ? 0.65 : 1
         }
       ]}
     >
+      <DesignIcon
+        name={icon}
+        decorative
+        size="md"
+        color={theme.colors.primary}
+      />
+      <StyledText variant="subtitle">{label}</StyledText>
+      <View style={styles.spacer} />
+      <StyledText style={{ color: theme.colors.textSecondary, flexShrink: 1 }}>
+        {value}
+      </StyledText>
+      <DesignIcon
+        name="chevronDown"
+        decorative
+        size="sm"
+        color={theme.colors.primary}
+      />
+    </Pressable>
+  );
+}
+
+function FilterSection({ children }: { children: React.ReactNode }) {
+  return (
+    <View testID="advanced-filter-section" style={styles.section}>
       {children}
     </View>
   );
@@ -476,11 +576,15 @@ function FilterChips<T extends string | boolean | null>({
   onToggle: (value: T) => void;
 }) {
   const labels = values.map(label);
+  const { width, fontScale } = useWindowDimensions();
+  const available = width / fontScale;
+  const columns =
+    available < 320 ? 1 : values.length >= 5 && available >= 380 ? 3 : 2;
   return (
     <>
       <StyledText variant="subtitle">{title}</StyledText>
       <ChipSelector
-        equalColumns
+        columns={columns}
         options={labels}
         selected={selected.map(label)}
         onToggle={(selectedLabel) => {
@@ -500,7 +604,38 @@ const styles = StyleSheet.create({
   up: { transform: [{ rotate: '180deg' }] },
   screen: { flex: 1 },
   sheetScreen: { flexShrink: 1, height: 560 },
-  stack: { gap: 12, paddingBottom: 24 },
-  section: { borderRadius: 12, borderWidth: 1, gap: 10, padding: 12 },
+  scroll: { marginHorizontal: -8 },
+  stack: { gap: 22, paddingBottom: 16, paddingHorizontal: 8 },
+  amountRow: { marginTop: 8 },
+  section: { gap: 10 },
+  sortGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  sortOption: {
+    flexGrow: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 48,
+    padding: 10,
+    gap: 10,
+    borderWidth: 1,
+    borderRadius: 12
+  },
+  radio: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  dot: { width: 10, height: 10, borderRadius: 5 },
+  spacer: { flexGrow: 1 },
+  picker: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 52,
+    gap: 10,
+    borderBottomWidth: 1,
+    paddingVertical: 8
+  },
   footer: { borderTopWidth: 1, gap: 8, paddingVertical: 8 }
 });
