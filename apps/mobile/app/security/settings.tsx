@@ -132,14 +132,24 @@ export default function SecuritySettingsRoute() {
               onValueChange={(next) => void updateBiometric(next)}
             />
           </View>
-          <NavigationRow
-            disabled={!privacyLock?.enabled}
-            label={translate('appShell.security.autoLock.title')}
-            value={translate(
-              `appShell.security.autoLock.${privacyLock?.autoLockDuration ?? 'immediate'}`
-            )}
-            onPress={privacyLock?.enabled ? chooseAutoLockDuration : undefined}
-          />
+          {privacyLock?.enabled ? (
+            <NavigationRow
+              label={translate('appShell.security.autoLock.title')}
+              value={translate(`appShell.security.autoLock.${privacyLock.autoLockDuration}`)}
+              onPress={chooseAutoLockDuration}
+            />
+          ) : (
+            <View
+              accessible
+              accessibilityState={{ disabled: true }}
+              style={[styles.inactiveLock, { direction, borderTopColor: theme.colors.border }]}
+            >
+              <StyledText>{translate('appShell.security.autoLock.title')}</StyledText>
+              <StyledText style={{ color: theme.colors.textSecondary }}>
+                {translate(`appShell.security.autoLock.${privacyLock?.autoLockDuration ?? 'immediate'}`)}
+              </StyledText>
+            </View>
+          )}
         </GroupedList>
       ) : (
         <StyledText>
@@ -195,7 +205,17 @@ const styles = StyleSheet.create({
     gap: 12,
     padding: 16
   },
+  inactiveLock: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    justifyContent: 'space-between',
+    marginHorizontal: spacing.lg,
+    paddingVertical: spacing.lg,
+    borderTopWidth: StyleSheet.hairlineWidth
+  },
   insetRow: {
+    gap: spacing.sm,
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.lg
   }

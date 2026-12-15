@@ -1,4 +1,7 @@
 import React from 'react';
+import { router } from 'expo-router';
+import { AppBar } from '@/design-system/components/navigation/AppNavigation';
+import { translate } from '@/localization/i18n';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ActionButton } from '@/design-system/components/ActionButton';
@@ -16,6 +19,7 @@ import { useVoiceCapture } from '@/features/voice/useVoiceCapture';
 
 export function PrivacySettingsScreen() {
   const { colors } = useTheme();
+  const direction = usePreferenceStore((state) => state.direction);
   const voice = useVoiceCapture({ permissionSync: 'on-demand' });
   const request = usePrivacyRequest();
   const localDelete = useDeleteLocalData();
@@ -32,9 +36,15 @@ export function PrivacySettingsScreen() {
   >(null);
 
   return (
-    <ScrollView contentContainerStyle={styles.stack}>
-      <StyledText variant="title">settings.privacy.title</StyledText>
-      <StyledText>settings.privacy.legalExplanation</StyledText>
+    <ScrollView
+      style={{ backgroundColor: colors.surfaces.page }}
+      contentContainerStyle={styles.stack}
+    >
+      <AppBar
+        title={translate('settings.privacy.title')}
+        direction={direction}
+        onBack={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/more')}
+      />
       <LegalDocumentLinks />
       {voice.live ? (
         <>
@@ -83,7 +93,9 @@ export function PrivacySettingsScreen() {
           onValueChange={(value) => update({ analyticsEnabled: value })}
         />
       </SurfaceCard>
+      <StyledText style={styles.explanation}>settings.privacy.legalExplanation</StyledText>
       <SurfaceCard style={styles.section}>
+        <StyledText variant="subtitle" accessibilityRole="header">reports.export.title</StyledText>
         {isFixtureModeEnabled() ? (
           <>
             <ActionButton
@@ -138,10 +150,12 @@ export function PrivacySettingsScreen() {
 const styles = StyleSheet.create({
   stack: {
     gap: 12,
-    padding: 16
+    padding: 16,
+    paddingBottom: 32
   },
-  deleteSection: { marginTop: 12 },
+  explanation: { marginTop: 8, lineHeight: 26 },
+  deleteSection: { marginTop: 8 },
   section: {
-    gap: 12
+    gap: 8
   }
 });

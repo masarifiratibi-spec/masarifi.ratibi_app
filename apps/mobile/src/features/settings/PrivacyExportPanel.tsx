@@ -103,8 +103,8 @@ function OwnedExportPanel({ owner }: { owner: string }) {
   };
   return (
     <View style={{ gap: 12 }}>
-      <StyledText>settings.privacy.exportExplanation</StyledText>
-      <StyledText variant="caption">reports.export.format</StyledText>
+      <StyledText style={{ lineHeight: 26 }}>settings.privacy.exportExplanation</StyledText>
+      <StyledText style={{ fontSize: 14, lineHeight: 22 }}>reports.export.format</StyledText>
       {busy ? (
         <StyledText accessibilityLiveRegion="polite">
           reports.export.loading
@@ -147,7 +147,7 @@ function OwnedExportPanel({ owner }: { owner: string }) {
             loading={busy}
             onPress={() => void perform('share')}
           />
-          <StyledText variant="caption">reports.export.sharePrivacy</StyledText>
+          <StyledText style={{ fontSize: 14, lineHeight: 22 }}>reports.export.sharePrivacy</StyledText>
         </>
       ) : null}
       {value && ['expired', 'failed'].includes(value.status) ? (
