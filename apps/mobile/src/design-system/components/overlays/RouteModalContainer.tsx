@@ -1,5 +1,5 @@
 import React, { type ReactNode } from 'react';
-import { KeyboardAvoidingView, Pressable, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaInsetsContext, SafeAreaView } from 'react-native-safe-area-context';
 
 import { minTouchTarget, spacing } from '@/design-system/tokens';
@@ -21,10 +21,13 @@ export function RouteModalContainer({
 }) {
   const theme = useTheme();
   const insets = React.useContext(SafeAreaInsetsContext);
+  // Android full-screen routes are already inside the foundation safe area.
+  const insideSafeArea = fullScreen && Platform.OS === 'android';
   const direction = usePreferenceStore((state) => state.direction);
 
   return (
     <SafeAreaView
+      edges={insideSafeArea ? [] : undefined}
       accessibilityLabel={title}
       style={[styles.safeArea, { backgroundColor: theme.colors.surfaces.page }]}
     >
@@ -38,6 +41,7 @@ export function RouteModalContainer({
           style={[
             styles.container,
             fullScreen && styles.fullScreen,
+            insideSafeArea && styles.tightEdges,
             {
               backgroundColor: theme.colors.surfaces.overlay,
               borderColor: theme.colors.borders.subtle
@@ -95,6 +99,7 @@ const styles = StyleSheet.create({
     borderWidth: 0,
     margin: 0
   },
+  tightEdges: { paddingVertical: spacing.sm },
   header: {
     alignItems: 'center',
     gap: spacing.md,
