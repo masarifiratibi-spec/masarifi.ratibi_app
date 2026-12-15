@@ -3,6 +3,7 @@ import { useReportAnchorDate } from './useReportAnchorDate';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Share, ScrollView, StyleSheet, View } from 'react-native';
 
+import { DesignIcon } from '@/design-system/icons';
 import { useTheme } from '@/state/theme-context';
 import { router } from 'expo-router';
 import { AppBar } from '@/design-system/components/navigation/AppNavigation';
@@ -196,7 +197,10 @@ export function ReportPreviewScreen() {
             <View style={[styles.panel,{backgroundColor:colors.surfaces.brandSubtle,borderColor:colors.surfaces.brandSubtle}]}>
             <StyledText variant="subtitle">{translate('reports.preview.summaryHeading')}</StyledText>
             <StyledText>{`${translate('reports.preview.period')}: ${formatDate(snapshot.period.startInstant, currentLocale(), snapshot.period.timeZone)} – ${formatDate(snapshot.period.endExclusiveInstant - 1, currentLocale(), snapshot.period.timeZone)}`}</StyledText>
-            <StyledText variant="subtitle" style={{color:colors.primary}}>{reportStateTitle(snapshot.dataState)}</StyledText>
+            <View style={{flexDirection:'row',direction,gap:8,alignItems:'center'}}>
+              <DesignIcon decorative name={snapshot.dataState === 'partial' ? 'warning' : 'info'} color={snapshot.dataState === 'partial' ? colors.status.warning : colors.primary} size="md"/>
+              <StyledText variant="subtitle">{reportStateTitle(snapshot.dataState)}</StyledText>
+            </View>
             </View>
             <View style={panel}>
             {(['income', 'expense', 'netCashFlow'] as const).map((metric) => (
@@ -214,6 +218,17 @@ export function ReportPreviewScreen() {
               </StyledText></View>
             ))}
             </View>
+        <View style={panel}>
+        <StyledText variant="subtitle">
+          {translate('reports.preview.privacy')}
+        </StyledText>
+        <StyledText>{`${translate('reports.preview.privacyWarning')}: ${translate('reports.preview.emailWarning')}`}</StyledText>
+            <StyledText>
+              {fixtureMode
+                ? `${translate('reports.preview.recipient')}: ${recipientEmail ?? translate('reports.preview.notSet')}`
+                : translate('reports.pdf.reviewHint')}
+            </StyledText>
+        </View>
             {snapshot.breakdowns.some(section => section.items.length > 0) && <View style={panel}>
             <StyledText variant="subtitle">{translate('reports.preview.breakdownHeading')}</StyledText>
             {snapshot.breakdowns
@@ -246,11 +261,6 @@ export function ReportPreviewScreen() {
             <StyledText>{`${translate('reports.preview.currency')}: ${snapshot.currencyCode}`}</StyledText>
             <StyledText>{`${translate('reports.preview.sections')}: ${snapshot.breakdowns.map((item: ReportBreakdown) => translate(`reports.dimension.${item.dimension}` as MessageKey)).join(', ')}`}</StyledText>
             <StyledText>{`${translate('reports.preview.detail')}: ${translate(`reports.schedule.${snapshot.detailLevel}` as MessageKey)}`}</StyledText>
-            <StyledText>
-              {fixtureMode
-                ? `${translate('reports.preview.recipient')}: ${recipientEmail ?? translate('reports.preview.notSet')}`
-                : translate('reports.pdf.reviewHint')}
-            </StyledText>
             </View>
           </View>
         ) : (
@@ -266,9 +276,12 @@ export function ReportPreviewScreen() {
           </StyledText>
         )}
 
+        {!snapshot && <View style={panel}>
         <StyledText variant="subtitle">
           {translate('reports.preview.privacy')}
         </StyledText>
+        <StyledText>{`${translate('reports.preview.privacyWarning')}: ${translate('reports.preview.emailWarning')}`}</StyledText>
+        </View>}
         {isFixtureModeEnabled() ? (
           <View style={styles.actions}>
             <ActionButton
@@ -283,7 +296,6 @@ export function ReportPreviewScreen() {
             />
           </View>
         ) : null}
-        <StyledText>{`${translate('reports.preview.privacyWarning')}: ${translate('reports.preview.emailWarning')}`}</StyledText>
         {isFixtureModeEnabled() ? (
           <StyledText>{translate('reports.preview.mockNotice')}</StyledText>
         ) : null}

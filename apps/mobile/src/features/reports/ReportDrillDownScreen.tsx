@@ -25,6 +25,7 @@ import {
   spacing,
   typography
 } from '@/design-system/tokens';
+import { formatDate } from '@/utils/format-financial-value';
 import { currentLocale, translate, translateDynamic } from '@/localization/i18n';
 import { useCoreFinanceViewState } from '@/state/core-finance-view-state';
 import { useAccounts } from '@/features/core-finance/core-finance-queries';
@@ -133,7 +134,7 @@ export function ReportDrillDownScreen() {
                   }
                 ]}
               >
-                {`${report.period.startDate} - ${report.period.endDate}`}
+                {`${formatDate(report.period.startInstant, currentLocale(), report.period.timeZone)} – ${formatDate(report.period.endExclusiveInstant - 1, currentLocale(), report.period.timeZone)}`}
               </Text>
             ) : null}
           </View>

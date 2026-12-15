@@ -575,7 +575,7 @@ function ObligationFormContent({
                 style={[
                   styles.directionChoice,
                   obligationDirection === value && {
-                    backgroundColor: theme.colors.surfaces.card
+                    backgroundColor: theme.colors.primary
                   }
                 ]}
               >
@@ -583,7 +583,7 @@ function ObligationFormContent({
                   style={{
                     color:
                       obligationDirection === value
-                        ? theme.colors.primary
+                        ? theme.colors.textInverse
                         : theme.colors.textSecondary
                   }}
                 >
@@ -726,10 +726,10 @@ function ObligationFormContent({
                         borderColor:
                           paymentKind === kind
                             ? theme.colors.primary
-                            : theme.colors.borders.subtle,
+                            : theme.colors.borders.strong,
                         backgroundColor:
                           paymentKind === kind
-                            ? theme.colors.surfaces.brandSubtle
+                            ? theme.colors.primary
                             : theme.colors.surfaces.card
                       }
                     ]}
@@ -739,8 +739,8 @@ function ObligationFormContent({
                       style={{
                         color:
                           paymentKind === kind
-                            ? theme.colors.primary
-                            : theme.colors.textSecondary
+                            ? theme.colors.textInverse
+                            : theme.colors.textPrimary
                       }}
                     >
                       {translate(
@@ -833,7 +833,7 @@ function ObligationFormContent({
                           borderColor:
                             frequency === value
                               ? theme.colors.primary
-                              : theme.colors.borders.subtle,
+                              : theme.colors.borders.strong,
                           backgroundColor:
                             frequency === value
                               ? theme.colors.surfaces.brandSubtle

@@ -168,6 +168,7 @@ export function CanAffordScreen() {
                       onPress={() => setCategoryId(selected ? '' : item.id)}
                       style={[
                         styles.chip,
+                        label.length > 12 && { flexBasis: '46%' },
                         {
                           borderColor: selected
                             ? theme.colors.primary
@@ -188,7 +189,7 @@ export function CanAffordScreen() {
             <ActionButton
               size="large"
               label={translate('planning.canAfford.check')}
-              style={amountMinor === null ? { opacity: 1, backgroundColor: theme.colors.surfaces.inset, borderColor: theme.colors.border } : undefined}
+              style={amountMinor === null ? { marginTop: spacing.sm, opacity: 1, backgroundColor: theme.colors.surfaces.brandSubtle, borderColor: theme.colors.border } : {marginTop: spacing.sm}}
               labelStyle={amountMinor === null ? {color:theme.colors.textSecondary} : undefined}
               disabled={amountMinor === null}
               onPress={check}
@@ -311,11 +312,11 @@ function AffordRow({
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { padding: spacing.lg, gap: spacing.md },
+  content: { padding: spacing.lg, gap: spacing.lg },
   card: { gap: spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: {
-    flexBasis: '46%', flexGrow: 1,
+    flexBasis: '30%', flexGrow: 1,
     minHeight: 48,
     minWidth: 48,
     maxWidth: '100%',

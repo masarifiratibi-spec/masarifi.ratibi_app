@@ -197,8 +197,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderRadius: 14,
     borderWidth: 1,
-    gap: spacing.md,
-    padding: spacing.md
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md
   },
   rank: { minWidth: 24, textAlign: 'center' },
   rowCopy: { flex: 1, gap: 2 }

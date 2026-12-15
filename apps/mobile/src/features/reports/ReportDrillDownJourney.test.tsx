@@ -42,7 +42,7 @@ test('drill-down applies visible report filters before opening transactions', as
   const screen = renderWithProviders(<ReportDrillDownScreen />);
 
   expect(await screen.findByText('Report records')).toBeTruthy();
-  expect(await screen.findByText('2026-08-01 - 2026-08-31')).toBeTruthy();
+  expect(await screen.findByText('Aug 1, 2026 – Aug 31, 2026')).toBeTruthy();
   fireEvent.press(await screen.findByLabelText(/Charity/));
   expect(useCoreFinanceViewState.getState().filters.categoryIds).toEqual([
     'charity'

@@ -127,6 +127,7 @@ function ScheduleForm() {
           ? scheduleStateTitle(schedule.data.status)
           : translate('reports.schedule.empty')}
       </StyledText>
+      <StyledText>{`${translate('reports.schedule.nextDelivery')}: ${schedule.data?.nextDeliveryAt ? formatDate(schedule.data.nextDeliveryAt, currentLocale()) : translate('reports.schedule.noDelivery')}`}</StyledText>
       <StyledText>
         {translate(
           isFixtureModeEnabled()
@@ -150,7 +151,7 @@ function ScheduleForm() {
       <ActionButton
         size="large"
         variant="secondary"
-        style={!input.recipientEmail.trim() ? inactive : undefined}
+        style={!input.recipientEmail.trim() ? [inactive, {borderColor: colors.borders.strong, backgroundColor: colors.surfaces.card}] : undefined}
         labelStyle={!input.recipientEmail.trim() ? { color: colors.textSecondary } : undefined}
         disabled={!input.recipientEmail.trim()}
         label={translate('reports.schedule.verify')}
@@ -258,6 +259,7 @@ function ScheduleForm() {
         size="large"
         style={!verified ? inactive : undefined}
         labelStyle={!verified ? { color: colors.textSecondary } : undefined}
+        variant={!verified ? "secondary" : "primary"}
         disabled={!verified}
         label={translate('reports.action.saveSchedule')}
         loading={save.isPending}
@@ -280,7 +282,6 @@ function ScheduleForm() {
         onChange={(status) => changeStatus.mutate(status)}
       />
 
-      <StyledText>{`${translate('reports.schedule.nextDelivery')}: ${schedule.data?.nextDeliveryAt ? formatDate(schedule.data.nextDeliveryAt, currentLocale()) : translate('reports.schedule.noDelivery')}`}</StyledText>
     </KeyboardAwareScrollView>
   );
 }
@@ -364,7 +365,7 @@ function inputFromSchedule(schedule: ReportSchedule): ReportScheduleInput {
 }
 
 const styles = StyleSheet.create({
-  panel: { borderWidth: 1, borderRadius: 16, padding: 14, gap: 10 },
+  panel: { borderWidth: 1, borderRadius: 16, padding: 12, gap: 8 },
   stack: { gap: 12, padding: 16 },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }
 });
