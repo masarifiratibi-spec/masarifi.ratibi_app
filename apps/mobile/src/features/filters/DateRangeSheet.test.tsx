@@ -3,6 +3,8 @@ import { Button, Modal, Platform } from 'react-native';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 
+import { resolveTheme } from '@/design-system/theme';
+import { ThemeContext } from '@/state/theme-context';
 import { lightThemeColors, radius } from '@/design-system/tokens';
 import { changeLocale } from '@/localization/i18n';
 import { usePreferenceStore } from '@/state/preferences';
@@ -29,6 +31,22 @@ beforeEach(() => {
 });
 
 afterEach(() => jest.restoreAllMocks());
+
+it('uses dark theme text for presets and their date labels', () => {
+  const theme = resolveTheme('dark');
+  renderWithProviders(
+    <ThemeContext.Provider value={{ theme }}>
+      <DateRangeSheet
+        visible
+        period={todayPeriod(Date.now(), riyadh)}
+        onApply={jest.fn()}
+        onDismiss={jest.fn()}
+      />
+    </ThemeContext.Provider>
+  );
+  expect(screen.getByText('Today')).toHaveStyle({ color: theme.colors.content.primary });
+  expect(screen.getByText('22 August 2026')).toHaveStyle({ color: theme.colors.content.secondary });
+});
 
 it('defers Android date presets until opening the sheet', () => {
   const period = todayPeriod(Date.now(), riyadh);
