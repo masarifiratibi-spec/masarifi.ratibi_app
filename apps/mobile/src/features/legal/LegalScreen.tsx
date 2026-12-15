@@ -1,54 +1,105 @@
-import React from 'react';
-import { ScrollView, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { StyledText } from '@/components/StyledText';
 import { translate } from '@/localization/i18n';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { AppBar } from '@/design-system/components/navigation/AppNavigation';
+import { AppSheet } from '@/design-system/components/overlays/AppSheet';
+import { leadingTextStyle } from '@/design-system/direction';
+import { minTouchTarget, spacing } from '@/design-system/tokens';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 import { LegalDocumentLinks } from './LegalDocumentLinks';
-import {
-  getLegalDocument,
-  type LegalDocumentKind
-} from './legal-documents';
+import { getLegalDocument, legalCopy, type LegalDocumentKind } from './legal-documents';
+
+function formatContact(paragraph: string) {
+  // Keep the address and its trailing punctuation in a single LTR run.
+  return paragraph.replace(/([\w.+-]+@[\w.-]+\.[a-zA-Z]+)(\.$)?/g,
+    (_, address, end) => (end ? '\n' : '') + '\u2066' + address + (end ?? '') + '\u2069'
+  );
+}
 
 export function LegalScreen({ document }: { document: LegalDocumentKind }) {
   const locale = usePreferenceStore((state) => state.locale);
   const direction = usePreferenceStore((state) => state.direction);
-  const theme = useTheme();
+  const reducedMotion = usePreferenceStore((state) => state.reducedMotion);
+  const { colors } = useTheme();
   const back = () => router.canGoBack() ? router.back() : router.replace('/');
   const content = getLegalDocument(locale, document);
+  const indexLabel = legalCopy[locale].index;
+  const [indexOpen, setIndexOpen] = useState(false);
+  const reader = useRef<ScrollView>(null);
+  const bodyTop = useRef(0);
+  const sectionTops = useRef(new Map<string, number>());
+  const leading = leadingTextStyle(direction);
+
+  function jumpTo(id: string) {
+    const offset = sectionTops.current.get(id);
+    setIndexOpen(false);
+    if (offset !== undefined) {
+      reader.current?.scrollTo({
+        y: Math.max(0, bodyTop.current + offset - spacing.md),
+        animated: !reducedMotion
+      });
+    }
+  }
+
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.surfaces.page }}>
+    <View style={{ flex: 1, backgroundColor: colors.surfaces.page }}>
       <AppBar
         title={content.title}
         direction={direction}
         onBack={back}
+        trailingAction={
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: indexOpen }}
+            onPress={() => setIndexOpen(true)}
+            style={styles.indexButton}
+          >
+            <StyledText style={{ color: colors.primary }}>{indexLabel}</StyledText>
+          </Pressable>
+        }
       />
       <ScrollView
+        ref={reader}
         key={`${locale}:${document}`}
         style={{ flex: 1 }}
-        contentContainerStyle={{
-          gap: theme.spacing.md,
-          padding: theme.spacing.md
-        }}
+        contentContainerStyle={styles.page}
       >
         <LegalDocumentLinks active={document} />
         <View
           testID="legal-document-body"
-          style={{ gap: theme.spacing.md, direction }}
+          style={{ gap: spacing.xl, direction }}
+          onLayout={({ nativeEvent }) => { bodyTop.current = nativeEvent.layout.y; }}
         >
-          {content.sections.map((section) => (
-            <View key={section.id} style={{ gap: theme.spacing.sm }}>
-              <StyledText variant="subtitle" accessibilityRole="header">
+          {content.sections.map((section, index) => (
+            <View
+              key={section.id}
+              onLayout={({ nativeEvent }) => {
+                sectionTops.current.set(section.id, nativeEvent.layout.y);
+              }}
+              style={[
+                styles.section,
+                index > 0 && [styles.divider, { borderTopColor: colors.border }]
+              ]}
+            >
+              <StyledText
+                variant="subtitle"
+                accessibilityRole="header"
+                style={[leading, { color: colors.primary, lineHeight: 28 }]}
+              >
                 {section.title}
               </StyledText>
-              {section.paragraphs.map((paragraph, index) => (
-                <StyledText key={index} style={{lineHeight: 26}}>
-                  {paragraph.split(/([\w.+-]+@[\w.-]+\.[a-zA-Z]+)/g).map((part, i) =>
-                    i % 2 ? '\n\u2066' + part + '\u2069' : part
-                  )}
+              {section.paragraphs.map((paragraph, i) => (
+                <StyledText
+                  key={i}
+                  selectable
+                  accessibilityLabel={paragraph}
+                  style={[leading, { lineHeight: locale === 'ar' ? 28 : 24 }]}
+                >
+                  {formatContact(paragraph)}
                 </StyledText>
               ))}
             </View>
@@ -56,6 +107,46 @@ export function LegalScreen({ document }: { document: LegalDocumentKind }) {
         </View>
         <ActionButton variant="secondary" label={translate('appShell.navigation.close')} onPress={back} />
       </ScrollView>
+      <AppSheet title={indexLabel} visible={indexOpen} onDismiss={() => setIndexOpen(false)}>
+        <ScrollView>
+          {content.sections.map((section) => (
+            <Pressable
+              key={section.id}
+              accessibilityRole="button"
+              onPress={() => jumpTo(section.id)}
+              style={[styles.indexItem, { borderBottomColor: colors.border }]}
+            >
+              <StyledText style={[leading, { lineHeight: 26 }]}>{section.title}</StyledText>
+            </Pressable>
+          ))}
+        </ScrollView>
+      </AppSheet>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  page: {
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: 680,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xxl,
+    gap: spacing.xl
+  },
+  section: { gap: spacing.md },
+  divider: { borderTopWidth: 1, paddingTop: spacing.lg },
+  indexButton: {
+    minHeight: minTouchTarget,
+    minWidth: minTouchTarget,
+    justifyContent: 'center',
+    alignItems: 'center'
+  },
+  indexItem: {
+    minHeight: minTouchTarget,
+    justifyContent: 'center',
+    paddingVertical: spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth
+  }
+});
