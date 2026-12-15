@@ -3246,7 +3246,7 @@ const en = {
   'subscriptions.state.error':
     'Subscription details are unavailable. Try again.',
   'subscriptions.backendUnavailable':
-    'Billing is not configured for production.',
+    'Subscriptions are currently unavailable.',
   'subscriptions.state.expired': 'Subscription expired',
   'subscriptions.access.readOnly': 'Existing paid content remains read-only.',
   'subscriptions.access.editable': 'Content remains editable.',
@@ -3489,7 +3489,7 @@ const en = {
   'support.ticket.detailTitle': 'Ticket {{reference}}',
   'support.ticket.error': 'Tickets are unavailable. Try again.',
   'support.backendUnavailable':
-    'Online support tickets are not configured for production.',
+    'Support tickets are currently unavailable.',
   'support.ticket.empty': 'No support tickets yet.',
   'support.ticket.open': 'Open ticket',
   'support.ticket.reply': 'Reply',
