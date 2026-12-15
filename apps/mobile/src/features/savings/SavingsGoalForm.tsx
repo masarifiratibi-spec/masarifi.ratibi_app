@@ -295,7 +295,8 @@ export function SavingsGoalForm({ goalId = '' }: { goalId?: string }) {
           onChangeText={setTarget}
           value={masked ? '••••' : target}
           variant="amount"
-          helperText={owningCurrencyCode}
+          suffix={owningCurrencyCode}
+          placeholder={translate('common.amountPlaceholder')}
           editable={!disabled && !masked}
         />
         <TransactionDateField

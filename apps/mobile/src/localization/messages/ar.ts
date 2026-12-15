@@ -2102,6 +2102,7 @@ const ar: MessageCatalog = {
   'planning.savings.setupSubtitle': 'حدّد هدفك وابدأ متابعة تقدّمك.',
   'planning.savings.optionalDetails': 'تفاصيل اختيارية',
   'planning.savings.saveGoal': 'حفظ الهدف',
+  'planning.savings.progressHidden': 'نسبة التقدّم مخفية مع الأرصدة',
   'planning.savings.savedSoFar': 'المدخر حتى الآن',
   'planning.savings.progressOf': '{{current}} من {{target}}',
   'planning.savings.moreActions': 'إجراءات إضافية',

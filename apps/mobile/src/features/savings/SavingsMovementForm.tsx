@@ -235,13 +235,18 @@ export function SavingsMovementForm({
       hideHeader
       footer={
         goalId && !goal.isLoading && (!draftEnabled || draftReady) && !goal.isError && goal.data && !preview ? (
+          <View style={{ gap: 6 }}>
+          {live && !linked ? <StyledText variant="caption">{translate('planning.savings.link.required')}</StyledText> : null}
           <ActionButton
             size="large"
             label={translate('planning.savings.previewMovement')}
+            disabled={live && !linked}
             loading={previewing}
             onPress={() => void buildPreview()}
-            style={styles.button}
+            style={[styles.button, live && !linked && {opacity: 1, backgroundColor: theme.colors.surfaces.inset, borderColor: theme.colors.border}]}
+            labelStyle={live && !linked ? {color: theme.colors.textSecondary} : undefined}
           />
+          </View>
         ) : undefined
       }
       backgroundColor={theme.colors.surfaces.page}

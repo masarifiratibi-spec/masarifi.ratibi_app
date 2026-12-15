@@ -2169,6 +2169,7 @@ const en = {
     'Set your goal and start tracking your progress.',
   'planning.savings.optionalDetails': 'Optional details',
   'planning.savings.saveGoal': 'Save goal',
+  'planning.savings.progressHidden': 'Progress is hidden with balances',
   'planning.savings.savedSoFar': 'Saved so far',
   'planning.savings.progressOf': '{{current}} of {{target}}',
   'planning.savings.moreActions': 'More actions',
