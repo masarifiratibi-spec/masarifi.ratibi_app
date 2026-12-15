@@ -81,7 +81,7 @@ export function AccountRow({
 
   const stackBalance =
     !groupedPosition &&
-    (largeText || width / fontScale < 400 || groupedBalance.length > 14);
+    (largeText || width / fontScale < 350 || groupedBalance.length > 12);
   const typeLabel = translate(
     `coreFinance.accountType.${account.type}` as never
   );
@@ -179,7 +179,7 @@ export function AccountRow({
           ]}
         >
           <Text
-            numberOfLines={largeText || stackBalance ? undefined : 1}
+            numberOfLines={largeText || stackBalance ? undefined : groupedPosition ? 1 : 2}
             style={[
               styles.name,
               groupedPosition && styles.groupedName,
@@ -197,7 +197,7 @@ export function AccountRow({
           </Text>
 
           <Text
-            numberOfLines={largeText || stackBalance ? undefined : 1}
+            numberOfLines={largeText || stackBalance ? undefined : groupedPosition ? 1 : 2}
             style={[
               styles.meta,
               groupedPosition && styles.groupedMeta,
@@ -358,8 +358,8 @@ const styles = StyleSheet.create({
   },
   meta: {
     color: colorTokens.ink['500'],
-    fontSize: 12,
-    lineHeight: 16
+    fontSize: 13,
+    lineHeight: 19
   },
   ltrText: {
     writingDirection: 'ltr'

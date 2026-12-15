@@ -267,7 +267,7 @@ const styles = StyleSheet.create({
   },
   stepLabel: {
     flexShrink: 1,
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '600'
   },
   closeButton: {
@@ -288,7 +288,7 @@ const styles = StyleSheet.create({
   },
   subTitle: {
     fontSize: 14,
-    lineHeight: 20
+    lineHeight: 23
   },
   cardsContainer: {
     gap: spacing.md
@@ -297,7 +297,8 @@ const styles = StyleSheet.create({
     ...elevation.card,
     borderRadius: radius.card,
     borderWidth: StyleSheet.hairlineWidth,
-    padding: spacing.md,
+    padding: spacing.lg,
+    gap: spacing.sm,
     alignItems: 'center',
     justifyContent: 'space-between',
     minHeight: 74
@@ -316,14 +317,14 @@ const styles = StyleSheet.create({
   },
   textContainer: {
     flex: 1,
-    gap: 3
+    gap: spacing.xs
   },
   cardTitle: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '700'
   },
   cardDesc: {
     fontSize: 14,
-    lineHeight: 20
+    lineHeight: 23
   }
 });

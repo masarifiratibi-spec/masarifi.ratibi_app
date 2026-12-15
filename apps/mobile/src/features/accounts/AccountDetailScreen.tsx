@@ -435,7 +435,6 @@ export function AccountDetailScreen({
               .map((transaction, index, items) => (
                 <TransactionCard
                   key={transaction.id}
-                  accountName={value.name}
                   groupedPosition={
                     items.length === 1
                       ? 'only'
@@ -522,7 +521,7 @@ function ReferenceAction({
       style={[
         styles.action,
         kind === 'primary' && {
-          backgroundColor: colorTokens.raw['1C3934']
+          backgroundColor: theme.colors.primary
         },
         kind === 'secondary' && {
           backgroundColor: theme.colors.surfaces.card,
@@ -536,7 +535,7 @@ function ReferenceAction({
         <DesignIcon
           name="edit"
           label={label}
-          color={colorTokens.surface.white}
+          color={theme.colors.textInverse}
           size="sm"
           decorative
         />
@@ -547,7 +546,7 @@ function ReferenceAction({
           {
             color:
               kind === 'primary'
-                ? colorTokens.surface.white
+                ? theme.colors.textInverse
                 : kind === 'tertiary'
                   ? theme.colors.status.danger
                   : theme.colors.content.primary,

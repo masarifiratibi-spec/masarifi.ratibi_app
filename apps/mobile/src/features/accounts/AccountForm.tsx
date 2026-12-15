@@ -448,7 +448,7 @@ export function AccountForm({
                     : 'coreFinance.accounts.setup.introTitle'
                 )}
           </StyledText>
-          {!editingCard && !directCardCreation ? (
+          {!isEditing && !directCardCreation ? (
             <StyledText
               style={[
                 styles.subTitle,
@@ -471,7 +471,7 @@ export function AccountForm({
         ) : null}
 
         {/* Form Fields Container */}
-        <View style={styles.formContainer}>
+        <View style={[styles.formContainer, directCardCreation && { gap: spacing.md }]}>
           {/* Account Name */}
           <FormField
             label={t('coreFinance.accounts.name')}
@@ -727,7 +727,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     paddingTop: spacing.sm,
     paddingBottom: spacing.xl,
-    gap: spacing.lg
+    gap: spacing.md
   },
   topBar: {
     gap: spacing.sm

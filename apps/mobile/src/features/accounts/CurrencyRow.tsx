@@ -60,8 +60,7 @@ export function CurrencyRow({
                 : theme.colors.surface
               : theme.colors.surfaces?.grouped ?? colorTokens.raw["F8FAFB"],
             borderColor: theme.colors.borders?.subtle ?? colorTokens.raw["E7E9E6"],
-            flexDirection: isRtl ? 'row-reverse' : 'row',
-            opacity: editable ? 1 : 0.7
+            flexDirection: isRtl ? 'row-reverse' : 'row'
           }
         ]}
       >
@@ -98,7 +97,7 @@ export function CurrencyRow({
             style={[
               styles.name,
               {
-                color: theme.colors.textSecondary,
+                color: editable ? theme.colors.textSecondary : theme.colors.textPrimary,
                 textAlign: isRtl ? 'right' : 'left',
                 writingDirection: direction
               }
