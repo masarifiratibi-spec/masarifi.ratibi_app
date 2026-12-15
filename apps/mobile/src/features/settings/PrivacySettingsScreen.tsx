@@ -89,6 +89,9 @@ export function PrivacySettingsScreen() {
         ) : null}
         <SwitchRow readable
           label="settings.privacy.analytics"
+          subtext={analytics
+            ? 'settings.privacy.analytics.enabled'
+            : 'settings.privacy.analytics.disabled'}
           value={analytics}
           onValueChange={(value) => update({ analyticsEnabled: value })}
         />

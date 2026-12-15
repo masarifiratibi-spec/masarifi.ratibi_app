@@ -3239,6 +3239,8 @@ const ar: MessageCatalog = {
   'settings.privacy.tracking': 'تخصيص التتبع',
   'settings.privacy.assistantPersonalization': 'تخصيص المساعد',
   'settings.privacy.analytics': 'التحليلات المجهولة',
+  'settings.privacy.analytics.enabled': 'التحليلات المجهولة مفعّلة.',
+  'settings.privacy.analytics.disabled': 'التحليلات المجهولة متوقفة.',
   'settings.privacy.tracking.enabled': 'تخصيص التتبع مفعّل.',
   'settings.privacy.tracking.disabled': 'تخصيص التتبع متوقف.',
   'settings.privacy.tracking.consequence':

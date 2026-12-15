@@ -14,9 +14,9 @@ import { LegalDocumentLinks } from './LegalDocumentLinks';
 import { getLegalDocument, legalCopy, type LegalDocumentKind } from './legal-documents';
 
 function formatContact(paragraph: string) {
-  // Keep the address and its trailing punctuation in a single LTR run.
+  // A standalone address has no trailing punctuation. The accessible paragraph stays verbatim.
   return paragraph.replace(/([\w.+-]+@[\w.-]+\.[a-zA-Z]+)(\.$)?/g,
-    (_, address, end) => (end ? '\n' : '') + '\u2066' + address + (end ?? '') + '\u2069'
+    (_, address, end) => (end ? '\n' : '') + '\u2066' + address + '\u2069'
   );
 }
 

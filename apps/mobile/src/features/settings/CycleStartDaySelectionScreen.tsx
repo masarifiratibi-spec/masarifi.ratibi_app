@@ -63,13 +63,20 @@ export function CycleStartDaySelectionScreen({
   const renderDayItem = ({
     item,
     isSelected,
+    direction,
     onPress,
     theme
   }: SelectionItemRenderProps<number>) => {
     const range = item.metadata?.range as
       | ReturnType<typeof calculateCycleDateRange>
       | undefined;
-    const isSingleMonth = range && range.startMonthName === range.endMonthName;
+    const rangeStyle = [
+      styles.dayRange,
+      {
+        color: isSelected ? theme.colors.primary : theme.colors.content.secondary,
+        writingDirection: direction
+      }
+    ];
 
     return (
       <Pressable
@@ -123,71 +130,9 @@ export function CycleStartDaySelectionScreen({
         </View>
 
         {/* Structured Date Range */}
-        {range ? (
-          <View style={styles.rangeContainer}>
-            {isSingleMonth ? (
-              <Text
-                testID={`cycle-start-range-${item.id}`}
-                numberOfLines={largeText || compact ? undefined : 2}
-                style={[
-                  styles.dayRangeSingle,
-                  {
-                    color: isSelected
-                      ? theme.colors.primary
-                      : theme.colors.content.secondary
-                  }
-                ]}
-              >
-                {range.compactRange}
-              </Text>
-            ) : (
-              <>
-                <Text
-                  testID={`cycle-start-range-${item.id}`}
-                  numberOfLines={largeText || compact ? undefined : 2}
-                  style={[
-                    styles.dayRangeLine,
-                    {
-                      color: isSelected
-                        ? theme.colors.primary
-                        : theme.colors.content.secondary
-                    }
-                  ]}
-                >
-                  {range.startLabel}
-                </Text>
-                <Text
-                  numberOfLines={largeText || compact ? undefined : 2}
-                  style={[
-                    styles.dayRangeLine,
-                    {
-                      color: isSelected
-                        ? theme.colors.primary
-                        : theme.colors.content.muted
-                    }
-                  ]}
-                >
-                  {range.endLabel}
-                </Text>
-              </>
-            )}
-          </View>
-        ) : item.subtitle ? (
-          <Text
-            testID={`cycle-start-range-${item.id}`}
-            numberOfLines={largeText ? undefined : 2}
-            style={[
-              styles.dayRangeSingle,
-              {
-                color: isSelected
-                  ? theme.colors.primary
-                  : theme.colors.content.muted
-              }
-            ]}
-          >
-            {item.subtitle}
-          </Text>
-        ) : null}
+        <Text testID={`cycle-start-range-${item.id}`} style={rangeStyle}>
+          {range ? `${range.startLabel}\u00a0–\n${range.endLabel}` : item.subtitle}
+        </Text>
       </Pressable>
     );
   };
@@ -212,9 +157,10 @@ const styles = StyleSheet.create({
     ...elevation.card,
     alignItems: 'center',
     borderRadius: radius.card,
-    gap: 3,
-    justifyContent: 'space-between',
-    minHeight: 74,
+    flexGrow: 1,
+    gap: spacing.xs,
+    justifyContent: 'center',
+    minHeight: 84,
     paddingHorizontal: 4,
     paddingVertical: spacing.sm
   },
@@ -237,22 +183,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     width: 16
   },
-  rangeContainer: {
+  dayRange: {
     maxWidth: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 1
-  },
-  dayRangeSingle: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '500',
-    lineHeight: 17,
-    textAlign: 'center'
-  },
-  dayRangeLine: {
-    fontSize: 12,
-    fontWeight: '500',
-    lineHeight: 17,
+    lineHeight: 19,
     textAlign: 'center'
   }
 });

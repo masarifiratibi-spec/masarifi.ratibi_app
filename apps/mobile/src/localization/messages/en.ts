@@ -3416,6 +3416,8 @@ const en = {
   'settings.privacy.tracking': 'Tracking personalization',
   'settings.privacy.assistantPersonalization': 'Assistant personalization',
   'settings.privacy.analytics': 'Anonymous analytics',
+  'settings.privacy.analytics.enabled': 'Anonymous analytics is enabled.',
+  'settings.privacy.analytics.disabled': 'Anonymous analytics is disabled.',
   'settings.privacy.tracking.enabled': 'Tracking personalization is enabled.',
   'settings.privacy.tracking.disabled': 'Tracking personalization is disabled.',
   'settings.privacy.tracking.consequence':
