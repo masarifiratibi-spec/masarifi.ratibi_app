@@ -74,18 +74,19 @@ export function UnlockScreen({ biometricService, onUnlock, sessionExpired = fals
     }
   }
 
-  if (sessionExpired) return <StyledText>{translate('appShell.navigation.authRequired')}</StyledText>;
   return (
     <ScrollView style={{ backgroundColor: theme.colors.surfaces.page }} contentContainerStyle={styles.cover}>
       <View style={styles.recovery}>
         <Image source={require('../../../assets/brand-mark.png')} accessible={false} style={styles.logo} />
         <StyledText accessibilityRole="header" variant="headline" style={styles.center}>
-          {translate('appShell.security.nativeUnlock')}
+          {translate(sessionExpired ? 'appShell.navigation.authRequired' : 'appShell.security.nativeUnlock')}
         </StyledText>
-        <StyledText accessibilityRole={status ? 'alert' : undefined} style={[styles.center, { color: theme.colors.textSecondary }]}>
-          {status ?? translate('appShell.security.unlockHint')}
-        </StyledText>
-        {!pending ? (
+        {!sessionExpired ? (
+          <StyledText accessibilityRole={status ? 'alert' : undefined} style={[styles.center, { color: theme.colors.textSecondary }]}>
+            {status ?? translate('appShell.security.unlockHint')}
+          </StyledText>
+        ) : null}
+        {!sessionExpired && !pending ? (
           <ActionButton size="large" label="appShell.security.biometricUnlock" onPress={() => void unlockWithDevice()} style={styles.retry} />
         ) : null}
       </View>

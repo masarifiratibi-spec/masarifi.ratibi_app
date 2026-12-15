@@ -3344,6 +3344,8 @@ const ar: MessageCatalog = {
   'support.backendUnavailable': 'تذاكر الدعم غير متاحة حاليًا.',
   'support.ticket.empty': 'لا توجد تذاكر دعم بعد.',
   'support.ticket.open': 'فتح التذكرة',
+  'support.ticket.author.user': 'أنت',
+  'support.ticket.author.support': 'فريق الدعم',
   'support.ticket.reply': 'الرد',
   'support.ticket.sendReply': 'إرسال الرد',
   'support.ticket.replyFailed': 'فشل الرد. تم حفظ النص.',

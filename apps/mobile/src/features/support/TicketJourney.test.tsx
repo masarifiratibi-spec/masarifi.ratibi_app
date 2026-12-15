@@ -281,6 +281,7 @@ test('ticket list shows stable references, statuses, updated times, and empty/lo
   renderWithProviders(<TicketListScreen />);
 
   expect(screen.getByText(t('support.ticket.listTitle'))).toBeTruthy();
+  expect(screen.queryByText(t('support.home.ticketHistory'))).toBeNull();
   expect(
     screen.UNSAFE_getByType(FlatList).props.keyExtractor(ticket('open'))
   ).toBe('open');
@@ -374,6 +375,8 @@ test('ticket detail preserves reply input through failure and only rates resolve
     screen.getByText(t('support.ticket.detailTitle', { reference: 'SUP-open' }))
   ).toBeTruthy();
   expect(screen.getByText('SUP-open')).toBeTruthy();
+  expect(screen.getByText(t('support.ticket.author.user'))).toBeTruthy();
+  expect(screen.getByLabelText(t('support.ticket.reply')).props.multiline).toBe(true);
   expect(screen.getByText(t('support.ticket.message.user'))).toBeTruthy();
   expect(screen.queryByText(t('support.ticket.rate.5'))).toBeNull();
   fireEvent.changeText(

@@ -3530,6 +3530,8 @@ const en = {
     'Support tickets are currently unavailable.',
   'support.ticket.empty': 'No support tickets yet.',
   'support.ticket.open': 'Open ticket',
+  'support.ticket.author.user': 'You',
+  'support.ticket.author.support': 'Support team',
   'support.ticket.reply': 'Reply',
   'support.ticket.sendReply': 'Send reply',
   'support.ticket.replyFailed': 'Reply failed. Your text is preserved.',

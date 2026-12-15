@@ -23,7 +23,13 @@ export function SubscriptionCheckoutScreen({ offerId }: { offerId?: string }) {
   if (catalog.isLoading || state.isLoading) return <StateView state="loading" title={translateDynamic('subscriptions.state.loading')} />;
   if (catalog.isError || state.isError || !catalog.data || !state.data) return <StateView state="error" title={translateDynamic('subscriptions.state.error')} />;
   const offer = (catalog.data.offers as SubscriptionOffer[]).find((item) => item.offerId === offerId);
-  if (!offer || state.data.catalogVersion !== catalog.data.version) return <StyledText>subscriptions.checkout.changed</StyledText>;
+  if (!offer || state.data.catalogVersion !== catalog.data.version) {
+    return (
+      <ScrollView contentContainerStyle={{ flexGrow: 1, padding: 24, justifyContent: 'center' }}>
+        <StateView state="stale" title={translateDynamic('subscriptions.checkout.changed')} />
+      </ScrollView>
+    );
+  }
 
   return (
     <ScrollView contentContainerStyle={{ gap: 12, padding: 16 }}>

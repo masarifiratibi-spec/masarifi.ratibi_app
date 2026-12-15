@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
+import { KeyboardAwareScrollView } from '@/design-system/components/KeyboardAwareScrollView';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { StyledText } from '@/components/StyledText';
@@ -127,7 +128,7 @@ export function AuthPendingScreen({
     <SafeAreaView
       style={[styles.screen, { backgroundColor: theme.colors.surfaces.page }]}
     >
-      <ScrollView
+      <KeyboardAwareScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
@@ -209,7 +210,7 @@ export function AuthPendingScreen({
             {translate(messageKey)}
           </StyledText>
         ) : null}
-      </ScrollView>
+      </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }
