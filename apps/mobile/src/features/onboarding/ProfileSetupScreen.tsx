@@ -6,6 +6,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  useWindowDimensions,
   View
 } from 'react-native';
 import { router } from 'expo-router';
@@ -44,6 +45,8 @@ export function ProfileSetupScreen({
   navigateHome?: () => void;
 }) {
   const theme = useTheme();
+  const { width, fontScale } = useWindowDimensions();
+  const compactCurrency = width < 360 * fontScale;
   const direction = usePreferenceStore((state) => state.direction);
   const setBaseCurrencyCode = usePreferenceStore(
     (state) => state.setBaseCurrencyCode
@@ -238,7 +241,14 @@ export function ProfileSetupScreen({
                       styles.physicalLtr
                     ]}
                   >
-                    <View style={styles.currencyValue}>
+                    {selected && compactCurrency ? (
+                      <CurrencyFlagIcon code={selected.code} size={24} />
+                    ) : null}
+                    <View style={[
+                      styles.currencyValue,
+                      compactCurrency && styles.stackedCurrency,
+                      compactCurrency && { alignItems: isRtl ? 'flex-end' : 'flex-start' }
+                    ]}>
                       {selected ? (
                         <StyledText
                           variant="subtitle"
@@ -247,7 +257,7 @@ export function ProfileSetupScreen({
                           {selected.code}
                         </StyledText>
                       ) : null}
-                      {selected ? (
+                      {selected && !compactCurrency ? (
                         <StyledText
                           accessible={false}
                           variant="subtitle"
@@ -262,7 +272,7 @@ export function ProfileSetupScreen({
                       >
                         {currencyName}
                       </StyledText>
-                      {selected ? (
+                      {selected && !compactCurrency ? (
                         <CurrencyFlagIcon code={selected.code} size={24} />
                       ) : null}
                     </View>
@@ -363,6 +373,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexShrink: 1,
     gap: spacing.xs
+  },
+  stackedCurrency: {
+    flex: 1,
+    flexDirection: 'column-reverse',
+    paddingVertical: spacing.sm
   },
   currencyLtrText: { writingDirection: 'ltr' },
   physicalLtr: {

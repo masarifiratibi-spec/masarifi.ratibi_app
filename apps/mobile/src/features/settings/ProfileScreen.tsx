@@ -12,7 +12,7 @@ import DateTimePicker, {
 } from '@react-native-community/datetimepicker';
 import { router } from 'expo-router';
 
-import { layoutDirectionStyle } from '@/design-system/direction';
+import { layoutDirectionStyle, leadingTextStyle } from '@/design-system/direction';
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { FormField } from '@/design-system/components/forms/FormField';
@@ -257,6 +257,7 @@ export function ProfileScreen() {
           {/* 1. Phone Number */}
           <ProfileRow
             stacked={stacked}
+            valueIsPhone={profile.data.phone != null}
             icon="phone"
             iconBg={colorTokens.raw['EBF5EC']}
             iconFg={colorTokens.raw['1F7A5A']}
@@ -409,6 +410,7 @@ function ProfileRow({
   iconFg,
   label,
   value,
+  valueIsPhone,
   onPress,
   showChevron
 }: {
@@ -418,12 +420,14 @@ function ProfileRow({
   iconFg: string;
   label: string;
   value?: string;
+  valueIsPhone?: boolean;
   onPress?: () => void;
   showChevron?: boolean;
 }) {
   const theme = useTheme();
   const direction = usePreferenceStore((state) => state.direction);
   const isRtl = direction === 'rtl';
+  const separateValue = stacked || (value?.length ?? 0) > 18;
 
   return (
     <Pressable
@@ -433,14 +437,14 @@ function ProfileRow({
       accessibilityLabel={value ? `${label}, ${value}` : label}
       style={({ pressed }) => [
         styles.row,
-        stacked ? styles.stackedRow : { flexDirection: isRtl ? 'row-reverse' : 'row' },
+        separateValue ? styles.stackedRow : { flexDirection: isRtl ? 'row-reverse' : 'row' },
         pressed && onPress && { backgroundColor: theme.colors.surfaceMuted }
       ]}
     >
       <View
         style={[
           styles.rowLeft,
-          !stacked && styles.inlineLabel,
+          !separateValue && styles.inlineLabel,
           { flexDirection: isRtl ? 'row-reverse' : 'row' }
         ]}
       >
@@ -469,7 +473,14 @@ function ProfileRow({
       >
         {value ? (
           <StyledText
-            style={[styles.rowValue, { color: theme.colors.content.secondary }]}
+            style={[
+              styles.rowValue,
+              separateValue && styles.stackedValue,
+              valueIsPhone
+                ? { direction: 'ltr', writingDirection: 'ltr', textAlign: isRtl ? 'right' : 'left' }
+                : leadingTextStyle(direction),
+              { color: theme.colors.content.secondary }
+            ]}
           >
             {value}
           </StyledText>
@@ -573,6 +584,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     fontWeight: '600'
   },
+  stackedValue: { flex: 1 },
   rowValue: {
     fontSize: 14,
     flexShrink: 1

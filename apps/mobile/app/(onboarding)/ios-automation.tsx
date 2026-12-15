@@ -35,7 +35,9 @@ export default function IosAutomationRoute() {
       onSkip={() => next('skipped')}
       title={translate('tracking.bankSms.title')}
     >
-      <StyledText>{translate('tracking.ios.intro')}</StyledText>
+      <StyledText style={{ lineHeight: 26 }}>
+        {translate('tracking.ios.intro')}
+      </StyledText>
       {opened && (
         <ActionButton
           variant="secondary"
@@ -48,7 +50,7 @@ export default function IosAutomationRoute() {
         onPress={() => router.push('/(tabs)/add')}
         variant="secondary"
       />
-      <StyledText variant="caption">
+      <StyledText style={{ lineHeight: 24 }}>
         {translate('tracking.ios.later')}
       </StyledText>
     </OnboardingScaffold>

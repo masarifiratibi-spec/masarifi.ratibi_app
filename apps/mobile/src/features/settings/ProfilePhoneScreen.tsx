@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import parsePhoneNumber, {
   getCountries,
   getCountryCallingCode,
@@ -23,7 +23,7 @@ import { translateDynamic } from '@/localization/i18n';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 import { useSaveSettingsProfile, useSettingsProfile } from './settings-queries';
-import { colorTokens } from '@/design-system/tokens';
+import { leadingTextStyle } from '@/design-system/direction';
 import { KeyboardAwareScrollView } from '@/design-system/components/KeyboardAwareScrollView';
 
 export function ProfilePhoneScreen() {
@@ -121,21 +121,15 @@ function ProfilePhoneContent() {
 
       {/* Header Info */}
       <View style={styles.heroSection}>
-        <View style={styles.iconCircle}>
+        <View style={[styles.iconCircle, { backgroundColor: theme.colors.surfaces.brandSubtle }]}>
           <DesignIcon
             name="phone"
             label="Phone"
-            color={colorTokens.raw['1F7A5A']}
+            color={theme.colors.content.link}
             size="xl"
             decorative
           />
         </View>
-        <StyledText
-          style={[styles.heroTitle, { color: theme.colors.textPrimary }]}
-          variant="subtitle"
-        >
-          {translateDynamic('settings.profile.phone.title')}
-        </StyledText>
         <StyledText style={[styles.heroSubtitle, { color: theme.colors.content.secondary }]}>
           {translateDynamic('settings.profile.phone.subtitle')}
         </StyledText>
@@ -152,15 +146,15 @@ function ProfilePhoneContent() {
           }
         ]}
       >
-        <StyledText style={[styles.cardLabel, { color: theme.colors.content.secondary }]} variant="caption">
+        <StyledText style={[styles.cardLabel, leadingTextStyle(direction), { color: theme.colors.content.secondary }]} variant="caption">
           {translateDynamic('settings.profile.phone.current')}
         </StyledText>
         <StyledText
           style={[
             styles.currentPhoneValue,
-            Platform.OS === 'ios' && profile.data.phone != null && {
-              writingDirection: 'ltr'
-            },
+            profile.data.phone != null
+              ? { writingDirection: 'ltr', direction: 'ltr', textAlign: direction === 'rtl' ? 'right' : 'left' }
+              : leadingTextStyle(direction),
             { color: theme.colors.textPrimary }
           ]}
         >
@@ -236,17 +230,13 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: colorTokens.raw['EBF5EC'],
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: spacing.xs
   },
-  heroTitle: {
-    fontSize: 18,
-    fontWeight: '700'
-  },
   heroSubtitle: {
-    fontSize: 13,
+    fontSize: 15,
+    lineHeight: 24,
     textAlign: 'center',
     paddingHorizontal: spacing.lg
   },
@@ -257,7 +247,7 @@ const styles = StyleSheet.create({
     gap: spacing.md
   },
   cardLabel: {
-    fontSize: 12
+    fontSize: 14
   },
   currentPhoneValue: {
     fontSize: 16,

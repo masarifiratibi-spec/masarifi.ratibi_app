@@ -10,6 +10,8 @@ import { StateView } from '@/design-system/components/feedback/StateView';
 import type { RepresentativeSession } from '@/domain/settings';
 import { useRevokeSession, useSettingsSessions } from './settings-queries';
 import { AppBar } from '@/design-system/components/navigation/AppNavigation';
+import { useTheme } from '@/state/theme-context';
+import { leadingTextStyle } from '@/design-system/direction';
 import { StyledText } from '@/components/StyledText';
 import { translateDynamic } from '@/localization/i18n';
 import { usePreferenceStore } from '@/state/preferences';
@@ -21,6 +23,7 @@ export function SessionListScreen() {
 }
 
 function SessionListContent() {
+  const { colors } = useTheme();
   const sessions = useSettingsSessions();
   const revoke = useRevokeSession();
   const direction = usePreferenceStore((state) => state.direction);
@@ -38,6 +41,7 @@ function SessionListContent() {
 
   return (
     <ScrollView
+      style={{ backgroundColor: colors.surfaces.page }}
       contentContainerStyle={styles.stack}
       accessibilityState={{ busy: pending }}
     >
@@ -61,8 +65,15 @@ function SessionListContent() {
       ) : null}
       {sessions.data?.map((session: RepresentativeSession) => (
         <SurfaceCard key={session.id} style={styles.session}>
-          <StyledText variant="subtitle">{session.deviceLabel}</StyledText>
-          <StyledText>
+          <StyledText variant="subtitle" style={leadingTextStyle(direction)}>
+            {session.deviceLabel}
+          </StyledText>
+          <StyledText
+            style={[
+              leadingTextStyle(direction),
+              { color: session.isCurrentDevice ? colors.content.link : colors.content.secondary }
+            ]}
+          >
             {session.isCurrentDevice
               ? 'settings.sessions.current'
               : `settings.sessions.${session.status}`}
@@ -70,6 +81,7 @@ function SessionListContent() {
           {!session.isCurrentDevice && session.status === 'active' ? (
             <ActionButton
               size="large"
+              variant="secondary"
               label={translateDynamic('settings.sessions.revoke', {
                 device: session.deviceLabel
               })}
@@ -98,6 +110,6 @@ const styles = StyleSheet.create({
     padding: 16
   },
   session: {
-    gap: 8
+    gap: 12
   }
 });
