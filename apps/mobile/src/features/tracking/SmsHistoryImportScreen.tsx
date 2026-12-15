@@ -81,6 +81,7 @@ function SmsHistoryImportForOwner({
   const counts = useSmsHistoryProgress(ownerId, phase.kind === 'done' ? phase.runId : undefined,
     phase.kind === 'done' ? phase.found : 0).data;
   const smsReady =
+    status.isSuccess &&
     status.data?.smsTrackingEnabled === true &&
     status.data?.smsPermissionStatus === 'granted';
 
@@ -152,6 +153,19 @@ function SmsHistoryImportForOwner({
         <StyledText variant="caption" style={[text, secondary]}>
           {translate('tracking.history.importPrivacy')}
         </StyledText>
+
+        {status.isError ? (
+          <View style={styles.block}>
+            <StyledText variant="body" style={text}>
+              {translate('tracking.history.statusFailed')}
+            </StyledText>
+            <ActionButton
+              label={translate('designSystem.action.retry')}
+              loading={status.isFetching}
+              onPress={() => void status.refetch()}
+            />
+          </View>
+        ) : null}
 
         {!smsReady && status.isSuccess ? (
           <View style={styles.block}>

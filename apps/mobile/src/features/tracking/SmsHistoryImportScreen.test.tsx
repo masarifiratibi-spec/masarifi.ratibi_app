@@ -38,6 +38,21 @@ beforeEach(() => {
   });
 });
 
+it('offers a retry instead of starting an import with stale permission data', () => {
+  useAppShellStore.setState({ session: { status: 'anonymous' } as never });
+  const refetch = jest.fn();
+  const stale = { smsTrackingEnabled: true, smsPermissionStatus: 'granted' };
+  Object.assign(mockStatus, { data: stale, isError: true, isSuccess: false, refetch });
+  try {
+    renderWithProviders(<SmsHistoryImportScreen />);
+    expect(screen.queryByText(translate('tracking.history.importStart'))).toBeNull();
+    fireEvent.press(screen.getByText(translate('designSystem.action.retry')));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  } finally {
+    Object.assign(mockStatus, { data: undefined, isError: false, isSuccess: true });
+  }
+});
+
 it('identifies an already undone run without requesting another undo', async () => {
   const undo = jest.fn();
   const history = jest.spyOn(smsHistoryImportStore, 'list')

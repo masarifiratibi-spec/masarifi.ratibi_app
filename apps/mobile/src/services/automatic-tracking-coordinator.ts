@@ -661,22 +661,25 @@ export function createAutomaticTrackingCoordinator(
                 limit: capturePageSize,
                 ownerId
               });
+              const moved =
+                historyPage.lastScanned.receivedAt !== progress.cursor ||
+                historyPage.lastScanned.id !== progress.cursorId;
+              if (historyPage.hasMore && !moved) {
+                throw new Error('tracking_history_stalled');
+              }
               const added = await capture(
                 historyPage.messages,
                 'sms',
                 undefined,
                 { activatedAt: progress.from, runId: progress.runId }
               );
-              const moved =
-                historyPage.lastScanned.receivedAt !== progress.cursor ||
-                historyPage.lastScanned.id !== progress.cursorId;
               progress = {
                 ...progress,
                 cursor: historyPage.lastScanned.receivedAt,
                 cursorId: historyPage.lastScanned.id,
                 found: progress.found + added
               };
-              if (!historyPage.hasMore || !moved) {
+              if (!historyPage.hasMore) {
                 progress = {
                   ...progress,
                   status: 'done',
