@@ -8,6 +8,14 @@ import * as keywordRules from './keyword-rules';
 import { KeywordEditor } from './KeywordEditor';
 
 describe('KeywordEditor', () => {
+  it('allows a disabled keyword to be enabled again', () => {
+    const rule = { ...defaultKeywordRules[0], language: 'ar' as const, origin: 'custom' as const, enabled: false };
+    const onChange = jest.fn();
+    renderWithProviders(<KeywordEditor onChange={onChange} rules={[rule]} />);
+    fireEvent.press(screen.getByLabelText(/تفعيل/));
+    expect(onChange).toHaveBeenCalledWith([{ ...rule, enabled: true }]);
+  });
+
   it('reuses rule summaries and surviving rows while typing', () => {
     const groups = jest.spyOn(lists, 'GroupedList');
     const summaries = jest.spyOn(keywordRules, 'deriveKeywordRuleSummaries');

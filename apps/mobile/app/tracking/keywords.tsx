@@ -2,7 +2,7 @@ import React from 'react';
 import { useAppShellStore } from '@/state/app-shell';
 import { useTrackingKeywordDraft } from '@/features/tracking/useTrackingKeywordDraft';
 import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
-import { ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
@@ -23,6 +23,7 @@ export default function TrackingKeywordsRoute() {
 function TrackingKeywordsContent() {
   const { query, rules, readable, blocked, saving, error, save, setRules } =
     useTrackingKeywordDraft();
+  const [saved, setSaved] = React.useState(false);
   if (!readable)
     return (
       <StateView
@@ -38,26 +39,50 @@ function TrackingKeywordsContent() {
     );
 
   return (
-    <ScrollView contentContainerStyle={styles.stack}>
-      <StyledText>{translate('tracking.keywords.permissionScope')}</StyledText>
-      <FinancialRefreshStatus query={query} />
-      {error ? (
-        <StyledText accessibilityRole="alert">
-          {translate('appShell.error.persistenceFailed')}
-        </StyledText>
-      ) : null}
-      <KeywordEditor rules={rules} onChange={setRules} />
-      <ActionButton
-        size="large"
-        label={translate('tracking.action.save')}
-        onPress={() => void save()}
-        disabled={blocked}
-        loading={saving}
-      />
-    </ScrollView>
+    <>
+      <ScrollView
+        style={styles.list}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.stack}
+      >
+        <StyledText>{translate('tracking.keywords.permissionScope')}</StyledText>
+        <FinancialRefreshStatus query={query} />
+        <View pointerEvents={saving ? 'none' : 'auto'}>
+          <KeywordEditor
+            rules={rules}
+            onChange={(next) => {
+              setSaved(false);
+              setRules(next);
+            }}
+          />
+        </View>
+      </ScrollView>
+      <View style={styles.stack}>
+        {error ? (
+          <StyledText accessibilityRole="alert">
+            {translate('appShell.error.persistenceFailed')}
+          </StyledText>
+        ) : saved ? (
+          <StyledText accessibilityLiveRegion="polite">
+            {translate('designSystem.state.success')}
+          </StyledText>
+        ) : null}
+        <ActionButton
+          size="large"
+          label={translate('tracking.action.save')}
+          onPress={async () => {
+            setSaved(false);
+            setSaved(await save());
+          }}
+          disabled={blocked}
+          loading={saving}
+        />
+      </View>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
+  list: { flex: 1 },
   stack: { gap: 12, padding: 16 }
 });

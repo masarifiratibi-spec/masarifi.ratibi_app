@@ -16,7 +16,7 @@ import {
   addKeywordRule,
   deleteKeywordRule,
   deriveKeywordRuleSummaries,
-  disableKeywordRule,
+  setKeywordRuleEnabled,
   restoreDefaultKeywordRules
 } from './keyword-rules';
 
@@ -73,15 +73,10 @@ export function KeywordEditor({
     }
   }
 
-  const commitDisable = useCallback(
-    (id: string) => {
-      const result = disableKeywordRule(rules, id);
-      setError(
-        result.warning === 'last_enabled'
-          ? translate('appShell.tracking.keywords.lastEnabled')
-          : null
-      );
-      if (!result.warning) onChange(result.rules);
+  const commitToggle = useCallback(
+    (id: string, enabled: boolean) => {
+      setError(null);
+      onChange(setKeywordRuleEnabled(rules, id, enabled));
     },
     [onChange, rules]
   );
@@ -124,7 +119,7 @@ export function KeywordEditor({
         <KeywordRow
           key={rule.id}
           rule={rule}
-          onDisable={commitDisable}
+          onToggle={commitToggle}
           onDelete={commitDelete}
         />
       ))}
@@ -139,11 +134,11 @@ export function KeywordEditor({
 
 const KeywordRow = memo(function KeywordRow({
   rule,
-  onDisable,
+  onToggle,
   onDelete
 }: {
   rule: KeywordRuleSummary;
-  onDisable: (id: string) => void;
+  onToggle: (id: string, enabled: boolean) => void;
   onDelete: (id: string) => void;
 }) {
   return (
@@ -154,8 +149,9 @@ const KeywordRow = memo(function KeywordRow({
           '{{value}}',
           String(rule.recentUseCount)
         )}
-        status={translate('tracking.action.disable')}
-        onPress={() => onDisable(rule.id)}
+        disabled={rule.origin === 'default' && rule.group === 'failed_transaction'}
+        status={translate(rule.enabled ? 'tracking.action.disable' : 'tracking.action.enable')}
+        onPress={() => onToggle(rule.id, !rule.enabled)}
       />
       <ActionButton
         label={translate('appShell.tracking.keywords.delete').replace(
