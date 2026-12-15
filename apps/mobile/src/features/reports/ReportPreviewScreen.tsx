@@ -1,7 +1,7 @@
 import { isFixtureModeEnabled } from '@/config/demo-mode';
 import { useReportAnchorDate } from './useReportAnchorDate';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Linking, Share, ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, Platform, Share, ScrollView, StyleSheet, View } from 'react-native';
 
 import { DesignIcon } from '@/design-system/icons';
 import { useTheme } from '@/state/theme-context';
@@ -187,7 +187,7 @@ export function ReportPreviewScreen() {
       <ScrollView
         testID="report-preview-scroll"
         style={{ flex: 1 }}
-        contentContainerStyle={[styles.stack, !fixtureMode && { paddingBottom: pdfClearance }]}
+        contentContainerStyle={styles.stack}
       >
         {snapshot ? (
           <View style={styles.details}>
@@ -225,11 +225,11 @@ export function ReportPreviewScreen() {
           {translate('reports.preview.privacy')}
         </StyledText>
         <StyledText>{`${translate('reports.preview.privacyWarning')}: ${translate('reports.preview.emailWarning')}`}</StyledText>
-            <StyledText>
-              {fixtureMode
-                ? `${translate('reports.preview.recipient')}: ${recipientEmail ?? translate('reports.preview.notSet')}`
-                : translate('reports.pdf.reviewHint')}
-            </StyledText>
+            {fixtureMode && (
+              <StyledText>
+                {`${translate('reports.preview.recipient')}: ${recipientEmail ?? translate('reports.preview.notSet')}`}
+              </StyledText>
+            )}
         </View>
             {snapshot.breakdowns.some(section => section.items.length > 0) && <View style={panel}>
             <StyledText variant="subtitle">{translate('reports.preview.breakdownHeading')}</StyledText>
@@ -360,7 +360,19 @@ export function ReportPreviewScreen() {
         ) : null}
       </ScrollView>
       {!fixtureMode && (
-        <ReportPdfExport input={input} offline={!preview.data && preview.isError} />
+        <View
+          testID="report-preview-export"
+          style={[
+            styles.exportArea,
+            Platform.OS === 'ios' && direction === 'rtl' && styles.iosRtlExportArea,
+            { borderTopColor: colors.border }
+          ]}
+        >
+          <StyledText style={{ color: colors.textSecondary, fontSize: 14, lineHeight: 22 }}>
+            {translate('reports.pdf.reviewHint')}
+          </StyledText>
+          <ReportPdfExport input={input} offline={!preview.data && preview.isError} />
+        </View>
       )}
     </View>
   );
@@ -368,6 +380,16 @@ export function ReportPreviewScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  exportArea: {
+    direction: 'ltr',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    minHeight: pdfClearance,
+    paddingLeft: 16,
+    paddingRight: pdfClearance + 8,
+    paddingVertical: 12,
+    justifyContent: 'center'
+  },
+  iosRtlExportArea: { paddingLeft: pdfClearance + 8, paddingRight: 16 },
   stack: { gap: 12, padding: 16 },
   panel: { gap: 8, padding: 14, borderRadius: 16, borderWidth: 1 },
   line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 40, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth },
