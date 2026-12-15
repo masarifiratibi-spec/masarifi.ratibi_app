@@ -446,10 +446,9 @@ const styles = StyleSheet.create({
     fontSize: 13
   },
   heroHint: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '500',
-    marginTop: spacing.xs,
-    opacity: 0.7
+    marginTop: spacing.sm
   },
 
   // Simple Name Field

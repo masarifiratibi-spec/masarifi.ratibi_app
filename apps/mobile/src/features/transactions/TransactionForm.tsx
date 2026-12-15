@@ -1212,7 +1212,8 @@ function TransactionFormContent({
       />
     );
   const sourceLabel = translate(repaymentCardId
-    ? 'coreFinance.cardRepayment.source' : 'coreFinance.transaction.account');
+    ? 'coreFinance.cardRepayment.source'
+    : type === 'transfer' ? 'coreFinance.form.sourceAccount' : 'coreFinance.transaction.account');
   const pickerSheets = (
     <>
       {picker === 'account' || picker === 'destination' ? (
@@ -1598,7 +1599,7 @@ function TransactionFormContent({
             label={translate('coreFinance.form.destination')}
             title={
               selectedDestination?.name ??
-              translate('coreFinance.form.destination')
+              translate('coreFinance.home.accountScope.title')
             }
             subtitle={selectedDestination?.currencyCode}
             disabled={!draftReady || Boolean(transaction && deleted)}
@@ -1817,7 +1818,7 @@ function TransactionPickerCard({
             textAlign: direction === 'rtl' ? 'right' : 'left'
           },
           iosTextLayoutStyle(direction),
-          opensSheet && leadingTextStyle(direction)
+          (opensSheet || Platform.OS === 'android') && leadingTextStyle(direction)
         ]}
       >
         {label}
@@ -2001,6 +2002,7 @@ const styles = StyleSheet.create({
   },
   amountBlock: {
     alignItems: 'center',
+    gap: spacing.sm,
     minHeight: 72,
     justifyContent: 'center'
   },
@@ -2028,10 +2030,10 @@ const styles = StyleSheet.create({
     textAlign: 'center'
   },
   amountEditor: {
-    alignItems: 'baseline',
+    alignItems: 'center',
     alignSelf: 'center',
     flexDirection: 'row',
-    gap: spacing.sm,
+    gap: spacing.xs,
     maxWidth: '100%',
     justifyContent: 'center'
   },

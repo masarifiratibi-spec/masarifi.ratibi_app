@@ -1350,7 +1350,7 @@ it('passes the source currency to the destination picker for a new transfer', as
 
   fireEvent.press(await screen.findByTestId('transaction-edit-type-transfer'));
   const destination = translate('coreFinance.form.destination');
-  fireEvent.press(screen.getByLabelText(`${destination}, ${destination}`));
+  fireEvent.press(screen.getByLabelText(`${destination}, ${translate('coreFinance.home.accountScope.title')}`));
 
   await waitFor(() =>
     expect(router.push).toHaveBeenCalledWith(
@@ -1769,11 +1769,11 @@ it('clears an incompatible destination when the source account changes', async (
     [coreFinanceKeys.categories(false), fixtureCategories]
   ]);
 
-  fireEvent.press(await screen.findByLabelText('Account, Daily account'));
+  fireEvent.press(await screen.findByLabelText('From account, Daily account'));
   fireEvent.press(screen.getByLabelText(/Travel/));
 
   const destination = translate('coreFinance.form.destination');
-  expect(screen.getByLabelText(`${destination}, ${destination}`)).toBeTruthy();
+  expect(screen.getByLabelText(`${destination}, ${translate('coreFinance.home.accountScope.title')}`)).toBeTruthy();
 });
 
 it('uses the canonical category screen while preserving edit values', async () => {

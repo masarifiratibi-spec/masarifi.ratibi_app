@@ -189,6 +189,9 @@ export function CategoryDetailScreen({ id }: { id: string }) {
   return (
     <ScrollView contentContainerStyle={styles.stack}>
       <CategoryRow presentation={presentation} groupedPosition="only" />
+      {category.kind === 'system' ? (
+        <StyledText>{translate('coreFinance.categories.systemHelp')}</StyledText>
+      ) : null}
       {category.kind === 'custom' ? (
         <ActionButton
           label={translate('coreFinance.categories.edit')}

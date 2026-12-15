@@ -199,12 +199,12 @@ export function TransactionDetailScreen({
       </GroupedList>
       <ActionButton
         label={translate('coreFinance.transaction.edit')}
-        variant="secondary"
+        variant="primary"
         onPress={() => router.push(`/transactions/${id}/edit`)}
       />
       <TransactionActions
         transaction={item}
-        variant={fromCardStatement ? 'quiet-delete' : 'delete-only'}
+        variant="quiet-delete"
       />
     </ScrollView>
   );

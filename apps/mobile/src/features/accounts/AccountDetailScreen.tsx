@@ -304,9 +304,14 @@ export function AccountDetailScreen({
           ) : value.status === 'closed' ? (
             <StyledText>{translate('coreFinance.accounts.closed')}</StyledText>
           ) : (
-            <>
-              <StyledText variant="subtitle" style={leadingTextStyle(direction)}>
+            <View style={{gap: spacing.lg, paddingVertical: spacing.lg}}>
+              <StyledText variant="title" style={leadingTextStyle(direction)}>
                 {value.name}
+              </StyledText>
+              <StyledText style={leadingTextStyle(direction)}>
+                {translate(value.status === 'archived'
+                  ? 'coreFinance.accounts.restoreHelp'
+                  : 'coreFinance.accounts.archiveConfirm')}
               </StyledText>
               <ActionButton
                 label={archiveLabel}
@@ -330,7 +335,7 @@ export function AccountDetailScreen({
               {actionError ? (
                 <StyledText accessibilityRole="alert">{actionError}</StyledText>
               ) : null}
-            </>
+            </View>
           )}
         </View>
       </ScrollView>
@@ -375,7 +380,7 @@ export function AccountDetailScreen({
               { fontFamily: editorialFontFamilyForLocale(locale, 700) }
             ]}
           >
-            {translate('coreFinance.home.details')}
+            {translate('coreFinance.accounts.recentActivity')}
           </StyledText>
           <Pressable
             accessibilityRole="button"
@@ -529,7 +534,7 @@ function ReferenceAction({
     >
       {kind === 'primary' ? (
         <DesignIcon
-          name="check"
+          name="edit"
           label={label}
           color={colorTokens.surface.white}
           size="sm"
