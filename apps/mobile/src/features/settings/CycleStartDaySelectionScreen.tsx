@@ -128,7 +128,7 @@ export function CycleStartDaySelectionScreen({
             {isSingleMonth ? (
               <Text
                 testID={`cycle-start-range-${item.id}`}
-                numberOfLines={largeText || compact ? undefined : 1}
+                numberOfLines={largeText || compact ? undefined : 2}
                 style={[
                   styles.dayRangeSingle,
                   {
@@ -144,7 +144,7 @@ export function CycleStartDaySelectionScreen({
               <>
                 <Text
                   testID={`cycle-start-range-${item.id}`}
-                  numberOfLines={largeText || compact ? undefined : 1}
+                  numberOfLines={largeText || compact ? undefined : 2}
                   style={[
                     styles.dayRangeLine,
                     {
@@ -157,7 +157,7 @@ export function CycleStartDaySelectionScreen({
                   {range.startLabel}
                 </Text>
                 <Text
-                  numberOfLines={largeText || compact ? undefined : 1}
+                  numberOfLines={largeText || compact ? undefined : 2}
                   style={[
                     styles.dayRangeLine,
                     {
@@ -244,15 +244,15 @@ const styles = StyleSheet.create({
     gap: 1
   },
   dayRangeSingle: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '500',
-    lineHeight: 14,
+    lineHeight: 17,
     textAlign: 'center'
   },
   dayRangeLine: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '500',
-    lineHeight: 13,
+    lineHeight: 17,
     textAlign: 'center'
   }
 });

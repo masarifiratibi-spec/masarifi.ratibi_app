@@ -4,6 +4,7 @@ import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
 import { useDeleteLocalData, usePrivacyRequest } from './settings-queries';
+import { useTheme } from '@/state/theme-context';
 import { StyledText } from '@/components/StyledText';
 import { SwitchRow } from '@/design-system/components/forms/SelectionControls';
 import { usePreferenceStore } from '@/state/preferences';
@@ -14,6 +15,7 @@ import { LegalDocumentLinks } from '@/features/legal/LegalDocumentLinks';
 import { useVoiceCapture } from '@/features/voice/useVoiceCapture';
 
 export function PrivacySettingsScreen() {
+  const { colors } = useTheme();
   const voice = useVoiceCapture({ permissionSync: 'on-demand' });
   const request = usePrivacyRequest();
   const localDelete = useDeleteLocalData();
@@ -51,7 +53,7 @@ export function PrivacySettingsScreen() {
         </>
       ) : null}
       <SurfaceCard style={styles.section}>
-        <SwitchRow
+        <SwitchRow readable
           label="settings.privacy.tracking"
           subtext={tracking
             ? 'settings.privacy.tracking.enabled'
@@ -62,7 +64,7 @@ export function PrivacySettingsScreen() {
         {!tracking ? (
           <StyledText>settings.privacy.tracking.consequence</StyledText>
         ) : null}
-        <SwitchRow
+        <SwitchRow readable
           label="settings.privacy.assistantPersonalization"
           subtext={assistantPersonalization
             ? 'settings.privacy.assistantPersonalization.enabled'
@@ -75,7 +77,7 @@ export function PrivacySettingsScreen() {
             settings.privacy.assistantPersonalization.consequence
           </StyledText>
         ) : null}
-        <SwitchRow
+        <SwitchRow readable
           label="settings.privacy.analytics"
           value={analytics}
           onValueChange={(value) => update({ analyticsEnabled: value })}
@@ -97,7 +99,9 @@ export function PrivacySettingsScreen() {
       <View style={styles.deleteSection}>
         <ActionButton
           label="settings.privacy.localDelete"
-          variant="destructive"
+          variant="secondary"
+          labelStyle={{ color: colors.status.danger }}
+          style={{ borderColor: colors.status.danger }}
           onPress={() => setReview('local_delete')}
         />
       </View>

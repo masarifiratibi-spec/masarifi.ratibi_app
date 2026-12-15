@@ -90,6 +90,7 @@ export function SwitchRow({
   label,
   value,
   subtext,
+  readable = false,
   icon,
   iconBg,
   iconFg,
@@ -99,6 +100,7 @@ export function SwitchRow({
   label: string;
   value: boolean;
   subtext?: string;
+  readable?: boolean;
   icon?: AppIconName;
   iconBg?: string;
   iconFg?: string;
@@ -127,7 +129,7 @@ export function SwitchRow({
         styles.switchRow,
         styles.physicalLtr,
         { flexDirection: isRtl ? 'row-reverse' : 'row' },
-        disabled && styles.toggleDisabled,
+        disabled && !readable && styles.toggleDisabled,
         pressed && { backgroundColor: theme.colors.surfaceMuted }
       ]}
     >
@@ -179,6 +181,7 @@ export function SwitchRow({
               accessible={false}
               style={[
                 styles.subtext,
+                readable && { fontSize: 14, lineHeight: 21 },
                 {
                   color: theme.colors.textSecondary,
                   textAlign: isRtl ? 'right' : 'left',

@@ -119,7 +119,7 @@ export default function SecuritySettingsRoute() {
       {appLockEnabled ? (
         <GroupedList label={translate('appShell.security.sections.appLock')}>
           <View style={styles.insetRow}>
-            <SwitchRow
+            <SwitchRow readable
               disabled={!biometricReady || biometricPending}
               icon={prefersFace ? 'faceId' : 'fingerprint'}
               label="appShell.security.nativeLock"
@@ -169,11 +169,11 @@ function AmountPrivacyControls() {
   return (
     <GroupedList label={translate('appShell.security.hideBalances')}>
       <View style={styles.insetRow}>
-        <SwitchRow icon="eyeSlash" label="appShell.security.hideBalances"
+        <SwitchRow readable icon="eyeSlash" label="appShell.security.hideBalances"
           value={privacy.balancesHidden} disabled={mutation.isPending}
           onValueChange={privacy.setBalancesHidden} />
         {privacy.liveOwner ? (
-          <SwitchRow icon="lock" label="notifications.privacy.showAmounts"
+          <SwitchRow readable icon="lock" label="notifications.privacy.showAmounts"
             subtext="notifications.privacy.showAmountsDescription"
             value={privacy.lockScreenAllowed}
             disabled={!settings.isSuccess || mutation.isPending || (privacy.balancesHidden && !privacy.lockScreenAllowed)}
