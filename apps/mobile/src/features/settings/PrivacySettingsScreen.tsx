@@ -1,9 +1,13 @@
 import React from 'react';
-import { Platform, ScrollView, StyleSheet } from 'react-native';
+import { router } from 'expo-router';
+import { AppBar } from '@/design-system/components/navigation/AppNavigation';
+import { translate } from '@/localization/i18n';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
 import { useDeleteLocalData, usePrivacyRequest } from './settings-queries';
+import { useTheme } from '@/state/theme-context';
 import { StyledText } from '@/components/StyledText';
 import { SwitchRow } from '@/design-system/components/forms/SelectionControls';
 import { usePreferenceStore } from '@/state/preferences';
@@ -14,6 +18,8 @@ import { LegalDocumentLinks } from '@/features/legal/LegalDocumentLinks';
 import { useVoiceCapture } from '@/features/voice/useVoiceCapture';
 
 export function PrivacySettingsScreen() {
+  const { colors } = useTheme();
+  const direction = usePreferenceStore((state) => state.direction);
   const voice = useVoiceCapture({ permissionSync: 'on-demand' });
   const request = usePrivacyRequest();
   const localDelete = useDeleteLocalData();
@@ -30,9 +36,15 @@ export function PrivacySettingsScreen() {
   >(null);
 
   return (
-    <ScrollView contentContainerStyle={styles.stack}>
-      <StyledText variant="title">settings.privacy.title</StyledText>
-      <StyledText>settings.privacy.legalExplanation</StyledText>
+    <ScrollView
+      style={{ backgroundColor: colors.surfaces.page }}
+      contentContainerStyle={styles.stack}
+    >
+      <AppBar
+        title={translate('settings.privacy.title')}
+        direction={direction}
+        onBack={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/more')}
+      />
       <LegalDocumentLinks />
       {voice.live ? (
         <>
@@ -51,41 +63,43 @@ export function PrivacySettingsScreen() {
         </>
       ) : null}
       <SurfaceCard style={styles.section}>
-        <SwitchRow
+        <SwitchRow readable
           label="settings.privacy.tracking"
+          subtext={tracking
+            ? 'settings.privacy.tracking.enabled'
+            : 'settings.privacy.tracking.disabled'}
           value={tracking}
           onValueChange={(value) => update({ trackingPersonalization: value })}
         />
-        <StyledText>
-          {tracking
-            ? 'settings.privacy.tracking.enabled'
-            : 'settings.privacy.tracking.disabled'}
-        </StyledText>
         {!tracking ? (
           <StyledText>settings.privacy.tracking.consequence</StyledText>
         ) : null}
-        <SwitchRow
+        <SwitchRow readable
           label="settings.privacy.assistantPersonalization"
+          subtext={assistantPersonalization
+            ? 'settings.privacy.assistantPersonalization.enabled'
+            : 'settings.privacy.assistantPersonalization.disabled'}
           value={assistantPersonalization}
           onValueChange={(value) => update({ assistantPersonalization: value })}
         />
-        <StyledText>
-          {assistantPersonalization
-            ? 'settings.privacy.assistantPersonalization.enabled'
-            : 'settings.privacy.assistantPersonalization.disabled'}
-        </StyledText>
         {!assistantPersonalization ? (
           <StyledText>
             settings.privacy.assistantPersonalization.consequence
           </StyledText>
         ) : null}
-        <SwitchRow
+        <SwitchRow readable
           label="settings.privacy.analytics"
+          accessibilityLabel={translate('settings.privacy.analytics')}
+          subtext={analytics
+            ? 'settings.privacy.analytics.enabled'
+            : 'settings.privacy.analytics.disabled'}
           value={analytics}
           onValueChange={(value) => update({ analyticsEnabled: value })}
         />
       </SurfaceCard>
+      <StyledText style={styles.explanation}>settings.privacy.legalExplanation</StyledText>
       <SurfaceCard style={styles.section}>
+        <StyledText variant="subtitle" accessibilityRole="header">reports.export.title</StyledText>
         {isFixtureModeEnabled() ? (
           <>
             <ActionButton
@@ -97,12 +111,16 @@ export function PrivacySettingsScreen() {
         ) : (
           <PrivacyExportPanel />
         )}
+      </SurfaceCard>
+      <View style={styles.deleteSection}>
         <ActionButton
           label="settings.privacy.localDelete"
-          variant="destructive"
+          variant="secondary"
+          labelStyle={{ color: colors.status.danger }}
+          style={{ borderColor: colors.status.danger }}
           onPress={() => setReview('local_delete')}
         />
-      </SurfaceCard>
+      </View>
       <AccountDeletionPanel />
       {review === 'data_export' ? (
         <ActionButton
@@ -136,9 +154,12 @@ export function PrivacySettingsScreen() {
 const styles = StyleSheet.create({
   stack: {
     gap: 12,
-    padding: 16
+    padding: 16,
+    paddingBottom: 32
   },
+  explanation: { marginTop: 8, lineHeight: 26 },
+  deleteSection: { marginTop: 8 },
   section: {
-    gap: 12
+    gap: 8
   }
 });

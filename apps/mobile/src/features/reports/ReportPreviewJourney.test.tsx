@@ -24,9 +24,12 @@ test('the live preview uses account-email PDF delivery without legacy download o
     await screen.findByText('Report preview');
     const scroll = screen.getByTestId('report-preview-scroll');
     expect(StyleSheet.flatten(scroll.props.style).marginBottom).toBeUndefined();
-    expect(screen.queryByTestId('reports-pdf-overlay')).toBeNull();
-    expect(screen.getByTestId('reports-pdf-header')).toBeOnTheScreen();
-    expect(screen.getByTestId('reports-pdf-fab')).toHaveStyle({ width: 48, height: 48 });
+    expect(screen.getByTestId('reports-pdf-overlay')).toHaveStyle({ position: 'absolute', bottom: 16 });
+    const exportArea = screen.getByTestId('report-preview-export');
+    expect(exportArea).toHaveStyle({ minHeight: 80, paddingRight: 88 });
+    expect(exportArea).toHaveTextContent(translate('reports.pdf.reviewHint'));
+    expect(scroll).not.toHaveTextContent(translate('reports.pdf.reviewHint'));
+    expect(screen.getByTestId('reports-pdf-fab')).toHaveStyle({ width: 56, height: 56 });
     expect(screen.getByLabelText(translate('appShell.navigation.back'))).toBeOnTheScreen();
     expect(screen.queryByText('Simulate download')).toBeNull();
     expect(screen.queryByText('Simulate share')).toBeNull();
@@ -71,6 +74,8 @@ test('preview reviews provenance and recipient and shows only the current output
   expect(
     await screen.findByText('Recipient: reports@example.com')
   ).toBeTruthy();
+  expect(screen.getByText('Report summary')).toBeTruthy();
+  expect(screen.getByText('Report settings')).toBeTruthy();
   expect(screen.getByText(/Period:/)).toBeTruthy();
   expect(screen.getByText(/Generated:/)).toBeTruthy();
   expect(screen.getByText('Detail level: Summary only')).toBeTruthy();

@@ -21,7 +21,7 @@ jest.mock('./useAutomaticTracking', () => ({
 it('routes live users to tracking without submitting mock events', () => {
   renderWithProviders(<TrackingDemoScreen />);
   expect(screen.queryAllByText(translate('tracking.action.process'))).toHaveLength(0);
-  fireEvent.press(screen.getByText(translate('tracking.status.title')));
+  fireEvent.press(screen.getByText(translate('tracking.guide.openSettings')));
   expect(router.replace).toHaveBeenCalledWith('/tracking');
 });
 

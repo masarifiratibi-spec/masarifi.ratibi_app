@@ -15,9 +15,12 @@ test('schedule journey verifies an editable recipient before activation', async 
   const screen = renderWithProviders(<ReportScheduleScreen />);
 
   expect(await screen.findByLabelText(/Monthly selected/)).toBeTruthy();
+  expect(screen.getByText(/Verify the recipient first/)).toBeTruthy();
+  expect(screen.getByText('Save schedule')).toBeDisabled();
   fireEvent.changeText(await screen.findByLabelText('Recipient email'), 'reports@example.com');
   fireEvent.press(screen.getByText('Verify email'));
   expect(await screen.findByText('Email verified')).toBeTruthy();
+  expect(screen.queryByText(/Verify the recipient first/)).toBeNull();
   fireEvent.press(screen.getByText('Save schedule'));
   expect(await screen.findByText('Schedule active')).toBeTruthy();
   expect(screen.getByText('Covered period: Monthly')).toBeTruthy();

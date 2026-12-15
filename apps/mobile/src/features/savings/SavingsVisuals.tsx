@@ -142,7 +142,18 @@ export function SavingsProgressBar({
 }) {
   const theme = useTheme();
   const direction = usePreferenceStore((s) => s.direction);
-  if (hidden || percentage === null || !Number.isFinite(percentage))
+  if (hidden) {
+    return (
+      <View style={styles.progressRow}>
+        <DesignIcon decorative name="eyeSlash" size="sm"
+          color={inverse ? colorTokens.surface.white : theme.colors.textSecondary} />
+        <StyledText variant="caption" style={{flex:1, color: inverse ? colorTokens.surface.white : theme.colors.textSecondary}}>
+          {translate('planning.savings.progressHidden')}
+        </StyledText>
+      </View>
+    );
+  }
+  if (percentage === null || !Number.isFinite(percentage))
     return null;
   const bounded = Math.max(0, Math.min(100, percentage));
   return (
@@ -240,11 +251,11 @@ export function SavingsSegments<T extends string>({
           style={[
             styles.segment,
             option.value === value && {
-              backgroundColor: theme.colors.surfaces.card
+              backgroundColor: theme.colors.primary
             }
           ]}
         >
-          <StyledText variant="subtitle" style={styles.segmentText}>
+          <StyledText variant="subtitle" style={[styles.segmentText, option.value === value && { color: theme.colors.textInverse }]}>
             {option.label}
           </StyledText>
         </Pressable>

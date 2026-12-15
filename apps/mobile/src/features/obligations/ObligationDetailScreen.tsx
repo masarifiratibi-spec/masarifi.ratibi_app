@@ -296,7 +296,7 @@ export function ObligationDetailScreen({
               <View
                 style={[
                   styles.track,
-                  { backgroundColor: theme.colors.horizon.glow }
+                  { backgroundColor: colorTokens.surface.white + '42' }
                 ]}
               >
                 <View
@@ -315,27 +315,20 @@ export function ObligationDetailScreen({
           </View>
           <View
             testID="obligation-detail-totals"
-            style={styles.totals}
+            style={[styles.totals, { backgroundColor: theme.colors.surfaces.card, borderColor: theme.colors.border }]}
           >
-            <StyledText
-              style={[
-                styles.heroSmall,
-                { color: theme.colors.content.secondary }
-              ]}
-            >
-              {translate('planning.obligation.total')}{' '}
-              {`\u2066${money(total)}\u2069`}
-            </StyledText>
-            <StyledText
-              style={[
-                styles.heroSmall,
-                { color: theme.colors.content.secondary }
-              ]}
-            >
-              {translateDynamic('planning.obligation.detail.paid', {
-                amount: `\u2066${money(paid)}\u2069`
-              })}
-            </StyledText>
+            <View style={styles.totalCell}>
+              <StyledText style={{ color: theme.colors.content.secondary }}>
+                {translate('planning.obligation.total')}
+              </StyledText>
+              <StyledText variant="subtitle">{`\u2066${money(total)}\u2069`}</StyledText>
+            </View>
+            <View style={styles.totalCell}>
+              <StyledText style={{ color: theme.colors.content.secondary }}>
+                {translate('planning.obligation.totalPaid')}
+              </StyledText>
+              <StyledText variant="subtitle">{`\u2066${money(paid)}\u2069`}</StyledText>
+            </View>
             {item.installmentCount &&
             item.installmentAmountMinor !== null ? (
               <StyledText
@@ -811,7 +804,7 @@ function ScheduleCard({
                     }}
                   >
                     {installmentLabel}
-                    {next
+                    {next && entry.status !== 'overdue'
                       ? ` · ${translate('planning.obligation.nextInstallment')}`
                       : ''}
                   </StyledText>
@@ -985,8 +978,8 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 26,
     borderBottomRightRadius: 26,
     padding: spacing.lg,
-    paddingBottom: spacing.xl,
-    gap: spacing.lg
+    paddingBottom: spacing.md,
+    gap: spacing.sm
   },
   navigation: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   navigationTitle: { flex: 1, fontSize: 14 },
@@ -1030,12 +1023,16 @@ const styles = StyleSheet.create({
     height: '100%',
     borderRadius: radius.pill
   },
+  totalCell: { flexBasis: 124, flexGrow: 1, gap: spacing.xs },
   totals: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
     gap: spacing.md,
-    paddingHorizontal: spacing.xs
+    borderWidth: 1,
+    borderRadius: 16,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md
   },
   actionPanel: { gap: 0, paddingBottom: spacing.sm },
   menuRow: {

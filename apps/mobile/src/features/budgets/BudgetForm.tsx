@@ -457,6 +457,7 @@ export function BudgetForm({
         }}
       >
         <FormField
+          style={{ backgroundColor: theme.colors.surfaces.page }}
           inputRef={nameInput}
           errorText={errorField === 'name' ? (error ?? undefined) : undefined}
           label={translate('planning.budget.name')}
@@ -464,6 +465,7 @@ export function BudgetForm({
           value={name}
         />
         <FormField
+          style={{ backgroundColor: theme.colors.surfaces.page }}
           inputRef={periodInput}
           errorText={errorField === 'period' ? (error ?? undefined) : undefined}
           label={translate('planning.budget.period')}
@@ -474,6 +476,8 @@ export function BudgetForm({
           inputRef={amountInput}
           errorText={errorField === 'amount' ? (error ?? undefined) : undefined}
           label={translate('planning.budget.expenseLimit')}
+          suffix={owningCurrencyCode}
+          placeholder={translate('common.amountPlaceholder')}
           onChangeText={setExpenseLimit}
           value={expenseLimit}
           variant="amount"
@@ -499,33 +503,6 @@ export function BudgetForm({
         <StyledText variant="subtitle">
           {translate('planning.budget.categoryLimits')}
         </StyledText>
-        {ownerLines.length ? (
-          <View
-            style={{
-              backgroundColor: theme.colors.surfaces.inset,
-              borderRadius: 12,
-              gap: 2,
-              paddingHorizontal: 12,
-              paddingVertical: 10
-            }}
-          >
-            <StyledText
-              variant="caption"
-              style={{ color: theme.colors.content.secondary }}
-            >
-              {translate('planning.budget.ownedElsewhere')}
-            </StyledText>
-            {ownerLines.map((line) => (
-              <StyledText
-                key={line}
-                variant="caption"
-                style={{ color: theme.colors.content.secondary }}
-              >
-                {line}
-              </StyledText>
-            ))}
-          </View>
-        ) : null}
         <PickerField
           label={translate('planning.budget.category')}
           value={
@@ -561,6 +538,8 @@ export function BudgetForm({
         {activeCategoryId ? (
           <FormField
             label={translate('planning.budget.categoryLimit')}
+          suffix={owningCurrencyCode}
+          placeholder={translate('common.amountPlaceholder')}
             onChangeText={(value) => {
               setSelectedCategoryIds((current) =>
                 current.includes(activeCategoryId)
@@ -579,6 +558,30 @@ export function BudgetForm({
             value={categoryLimits[activeCategoryId] ?? ''}
             variant="amount"
           />
+        ) : null}
+        {ownerLines.length ? (
+          <View
+            style={{
+              backgroundColor: theme.colors.surfaces.inset,
+              borderRadius: 12,
+              gap: 8,
+              paddingHorizontal: 12,
+              paddingVertical: 10
+            }}
+          >
+            <StyledText variant="subtitle">
+              {translate('planning.budget.ownedElsewhere')}
+            </StyledText>
+            {ownerLines.map((line) => (
+              <StyledText
+                key={line}
+                variant="body"
+                style={{ color: theme.colors.content.secondary }}
+              >
+                {line}
+              </StyledText>
+            ))}
+          </View>
         ) : null}
         <SwitchRow
           label={translate('planning.budget.rollover')}

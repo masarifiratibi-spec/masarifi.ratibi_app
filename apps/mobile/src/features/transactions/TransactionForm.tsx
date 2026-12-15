@@ -280,6 +280,7 @@ function TransactionFormContent({
   ]);
   const editSaved = Boolean(transaction && savedFields === fields);
   const amountInput = useRef<TextInput>(null);
+  const [amountFocused, setAmountFocused] = useState(false);
   const titleInput = useRef<TextInput>(null);
   const noteInput = useRef<TextInput>(null);
   const pendingDetailFocus = useRef<'title' | 'note' | null>(null);
@@ -1212,7 +1213,8 @@ function TransactionFormContent({
       />
     );
   const sourceLabel = translate(repaymentCardId
-    ? 'coreFinance.cardRepayment.source' : 'coreFinance.transaction.account');
+    ? 'coreFinance.cardRepayment.source'
+    : type === 'transfer' ? 'coreFinance.form.sourceAccount' : 'coreFinance.transaction.account');
   const pickerSheets = (
     <>
       {picker === 'account' || picker === 'destination' ? (
@@ -1512,17 +1514,35 @@ function TransactionFormContent({
             </View>
           )}
           <View style={styles.amountBlock}>
+            {!cardEntryId && (
+              <StyledText accessible={false} variant="caption" style={{color: theme.colors.textSecondary}}>
+                {translate('coreFinance.form.amount')}
+              </StyledText>
+            )}
             {cardEntryId ? (
               <StyledText accessible={false} variant="caption" style={styles.onTealMuted}>
                 {translate('coreFinance.form.amount')}
               </StyledText>
             ) : null}
-            <View
+            <Pressable
               testID="transaction-edit-amount-unit"
-              style={cardEntryId ? styles.cardAmountEditor : styles.amountEditor}
+              accessible={false}
+              onPress={() => amountInput.current?.focus()}
+              style={cardEntryId ? [
+                styles.cardAmountEditor,
+                { borderColor: amountFocused ? colorTokens.surface.white : colorTokens.teal[100] }
+              ] : [
+                styles.amountEditor,
+                {
+                  backgroundColor: theme.colors.surfaces.card,
+                  borderColor: amountFocused ? theme.colors.primary : theme.colors.borders.strong
+                }
+              ]}
             >
               <TextInput
                 ref={amountInput}
+                onFocus={() => setAmountFocused(true)}
+                onBlur={() => setAmountFocused(false)}
                 accessibilityLabel={translate('coreFinance.form.amount')}
                 keyboardType="decimal-pad"
                 editable={
@@ -1548,7 +1568,7 @@ function TransactionFormContent({
                     textAlignVertical: 'center'
                   },
                   !cardEntryId && Platform.OS !== 'ios' && {
-                    width: Math.min(300, Math.max(40, amount.length * 27))
+                    width: transaction && hideBalances && !revealed ? 80 : Math.min(300, Math.max(40, amount.length * 27))
                   }
                 ]}
                 value={amount}
@@ -1561,7 +1581,7 @@ function TransactionFormContent({
               >
                 {cardEntryId ? cardCurrencyUnit(selectedCurrencyCode, locale) : selectedCurrencyCode}
               </Text>
-            </View>
+            </Pressable>
           </View>
         </View>
         {type === 'transfer' ? null : (
@@ -1598,7 +1618,7 @@ function TransactionFormContent({
             label={translate('coreFinance.form.destination')}
             title={
               selectedDestination?.name ??
-              translate('coreFinance.form.destination')
+              translate('coreFinance.home.accountScope.title')
             }
             subtitle={selectedDestination?.currencyCode}
             disabled={!draftReady || Boolean(transaction && deleted)}
@@ -1817,7 +1837,7 @@ function TransactionPickerCard({
             textAlign: direction === 'rtl' ? 'right' : 'left'
           },
           iosTextLayoutStyle(direction),
-          opensSheet && leadingTextStyle(direction)
+          (opensSheet || Platform.OS === 'android') && leadingTextStyle(direction)
         ]}
       >
         {label}
@@ -1971,8 +1991,9 @@ const styles = StyleSheet.create({
     textAlign: 'center'
   },
   editStack: {
-    gap: spacing.md,
-    padding: spacing.lg,
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
     paddingBottom: spacing.xxl
   },
   editHero: {
@@ -2001,23 +2022,28 @@ const styles = StyleSheet.create({
   },
   amountBlock: {
     alignItems: 'center',
-    minHeight: 72,
+    gap: spacing.xs,
+    minHeight: 64,
     justifyContent: 'center'
   },
   cardAmountEditor: {
     ...layoutDirectionStyle('ltr'),
+    borderWidth: 1,
+    borderRadius: radius.control,
+    paddingVertical: spacing.xs,
+    marginHorizontal: spacing.lg,
     alignItems: 'center',
     alignSelf: 'stretch'
   },
   cardAmountInput: {
     // Let native text measurement fit the glyphs at larger text sizes.
-    fontSize: 44,
+    fontSize: 40,
     fontWeight: typography.headline.fontWeight,
     fontVariant: ['tabular-nums'],
     minHeight: 64,
     outlineWidth: 0,
     paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
+    paddingVertical: 0,
     textAlign: 'center',
     textAlignVertical: 'center',
     width: '100%',
@@ -2028,10 +2054,14 @@ const styles = StyleSheet.create({
     textAlign: 'center'
   },
   amountEditor: {
-    alignItems: 'baseline',
+    borderWidth: 1,
+    borderRadius: radius.control,
+    minWidth: '52%',
+    paddingHorizontal: spacing.md,
+    alignItems: 'center',
     alignSelf: 'center',
     flexDirection: 'row',
-    gap: spacing.sm,
+    gap: spacing.xs,
     maxWidth: '100%',
     justifyContent: 'center'
   },
@@ -2051,6 +2081,7 @@ const styles = StyleSheet.create({
   },
   currency: {
     ...typography.title,
+    lineHeight: 44,
     fontVariant: ['tabular-nums'],
     writingDirection: 'ltr'
   },

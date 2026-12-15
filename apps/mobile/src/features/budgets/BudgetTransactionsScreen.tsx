@@ -119,21 +119,14 @@ export function BudgetTransactionsScreen({
               }
             ]}
           >
-            <StyledText
-              variant="caption"
-              style={[text, { color: theme.colors.content.secondary }]}
-            >
-              {[
-                query.data.budget.name,
-                query.data.budget.periodStart && query.data.budget.periodEnd && period
-                  ? [
-                      formatDate(period.periodStart, locale, timeZone),
-                      formatDate(period.periodEnd, locale, timeZone)
-                    ].join(' – ')
-                  : formatMonthPeriod(query.data.budget.periodKey, locale)
-              ]
-                .filter(Boolean)
-                .join(' · ')}
+            <StyledText variant="subtitle" style={text}>{query.data.budget.name}</StyledText>
+            <StyledText variant="caption" style={[text, { color: theme.colors.content.secondary }]}>
+              {query.data.budget.periodStart && query.data.budget.periodEnd && period
+                ? [
+                    formatDate(period.periodStart, locale, timeZone),
+                    formatDate(period.periodEnd, locale, timeZone)
+                  ].join(' – ')
+                : formatMonthPeriod(query.data.budget.periodKey, locale)}
             </StyledText>
             <BudgetProgressSummary
               view={budgetProgressView(query.data, isolated, hideBalances && !revealed)}

@@ -119,7 +119,7 @@ export default function SecuritySettingsRoute() {
       {appLockEnabled ? (
         <GroupedList label={translate('appShell.security.sections.appLock')}>
           <View style={styles.insetRow}>
-            <SwitchRow
+            <SwitchRow readable
               disabled={!biometricReady || biometricPending}
               icon={prefersFace ? 'faceId' : 'fingerprint'}
               label="appShell.security.nativeLock"
@@ -132,14 +132,24 @@ export default function SecuritySettingsRoute() {
               onValueChange={(next) => void updateBiometric(next)}
             />
           </View>
-          <NavigationRow
-            disabled={!privacyLock?.enabled}
-            label={translate('appShell.security.autoLock.title')}
-            value={translate(
-              `appShell.security.autoLock.${privacyLock?.autoLockDuration ?? 'immediate'}`
-            )}
-            onPress={privacyLock?.enabled ? chooseAutoLockDuration : undefined}
-          />
+          {privacyLock?.enabled ? (
+            <NavigationRow
+              label={translate('appShell.security.autoLock.title')}
+              value={translate(`appShell.security.autoLock.${privacyLock.autoLockDuration}`)}
+              onPress={chooseAutoLockDuration}
+            />
+          ) : (
+            <View
+              accessible
+              accessibilityState={{ disabled: true }}
+              style={[styles.inactiveLock, { direction, borderTopColor: theme.colors.border }]}
+            >
+              <StyledText>{translate('appShell.security.autoLock.title')}</StyledText>
+              <StyledText style={{ color: theme.colors.textSecondary }}>
+                {translate(`appShell.security.autoLock.${privacyLock?.autoLockDuration ?? 'immediate'}`)}
+              </StyledText>
+            </View>
+          )}
         </GroupedList>
       ) : (
         <StyledText>
@@ -169,11 +179,11 @@ function AmountPrivacyControls() {
   return (
     <GroupedList label={translate('appShell.security.hideBalances')}>
       <View style={styles.insetRow}>
-        <SwitchRow icon="eyeSlash" label="appShell.security.hideBalances"
+        <SwitchRow readable icon="eyeSlash" label="appShell.security.hideBalances"
           value={privacy.balancesHidden} disabled={mutation.isPending}
           onValueChange={privacy.setBalancesHidden} />
         {privacy.liveOwner ? (
-          <SwitchRow icon="phone" label="notifications.privacy.showAmounts"
+          <SwitchRow readable icon="lock" label="notifications.privacy.showAmounts"
             subtext="notifications.privacy.showAmountsDescription"
             value={privacy.lockScreenAllowed}
             disabled={!settings.isSuccess || mutation.isPending || (privacy.balancesHidden && !privacy.lockScreenAllowed)}
@@ -195,7 +205,18 @@ const styles = StyleSheet.create({
     gap: 12,
     padding: 16
   },
+  inactiveLock: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    justifyContent: 'space-between',
+    marginHorizontal: spacing.lg,
+    paddingVertical: spacing.lg,
+    borderTopWidth: StyleSheet.hairlineWidth
+  },
   insetRow: {
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
     paddingHorizontal: spacing.lg
   }
 });

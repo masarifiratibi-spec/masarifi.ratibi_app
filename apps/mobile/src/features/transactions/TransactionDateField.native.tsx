@@ -91,7 +91,7 @@ export function TransactionDateField({
             backgroundColor: pressed
               ? theme.colors.interactions.quietPressed
               : theme.colors.surfaces.card,
-            borderColor: theme.colors.borders.subtle,
+            borderColor: theme.colors.borders.strong,
             direction: 'ltr',
             flexDirection: direction === 'rtl' ? 'row-reverse' : 'row',
             opacity: disabled ? 0.56 : 1
@@ -108,7 +108,8 @@ export function TransactionDateField({
           style={[
             styles.value,
             { color: theme.colors.content.primary },
-            iosTextLayoutStyle(direction)
+            iosTextLayoutStyle(direction),
+            { textAlign: direction === 'rtl' ? 'right' : 'left' }
           ]}
         >
           {dateLabel}
@@ -147,7 +148,7 @@ const styles = StyleSheet.create({
   card: {
     alignItems: 'center',
     borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     writingDirection: 'ltr',
     gap: spacing.md,
     minHeight: minTouchTarget + spacing.md,

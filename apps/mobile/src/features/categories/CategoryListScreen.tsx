@@ -9,6 +9,7 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View
 } from 'react-native';
 import { PickerSearch } from '@/design-system/components/forms/PickerSearch';
@@ -50,6 +51,8 @@ import {
 
 export function CategoryListScreen() {
   const theme = useTheme();
+  const { width, fontScale } = useWindowDimensions();
+  const stackActions = width < 340 * fontScale;
   const client = useQueryClient();
   const direction = usePreferenceStore((state) => state.direction);
   const locale = usePreferenceStore((state) => state.locale);
@@ -242,7 +245,7 @@ export function CategoryListScreen() {
             <View
               style={[
                 styles.quickActionsRow,
-                { flexDirection: isRtl ? 'row-reverse' : 'row' }
+                { flexDirection: stackActions ? 'column' : isRtl ? 'row-reverse' : 'row' }
               ]}
             >
               {/* Add Category */}
@@ -252,6 +255,7 @@ export function CategoryListScreen() {
                 onPress={() => setCategoryModalVisible(true)}
                 style={({ pressed }) => [
                   styles.quickAction,
+                  !stackActions && styles.inlineAction,
                   {
                     backgroundColor: pressed
                       ? theme.colors.primaryPressed
@@ -265,6 +269,7 @@ export function CategoryListScreen() {
                   <DesignIcon name="add" label="" decorative size="sm" color={theme.colors.textInverse} />
                 </View>
                 <Text
+                  textBreakStrategy="simple"
                   style={[
                     styles.quickActionLabel,
                     {
@@ -287,6 +292,7 @@ export function CategoryListScreen() {
                 onPress={() => setGroupModalVisible(true)}
                 style={({ pressed }) => [
                   styles.quickAction,
+                  !stackActions && styles.inlineAction,
                   {
                     backgroundColor: pressed
                       ? theme.colors.surfaces.brandSubtle
@@ -300,6 +306,7 @@ export function CategoryListScreen() {
                   <DesignIcon name="folder" label="" decorative size="sm" color={theme.colors.primary} />
                 </View>
                 <Text
+                  textBreakStrategy="simple"
                   style={[
                     styles.quickActionLabel,
                     {
@@ -409,10 +416,10 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginTop: spacing.xs
   },
+  inlineAction: { flex: 1 },
   quickAction: {
     alignItems: 'center',
     borderRadius: 18,
-    flex: 1,
     gap: spacing.xs,
     justifyContent: 'center',
     minHeight: 52,
@@ -422,10 +429,10 @@ const styles = StyleSheet.create({
   quickActionIcon: {
     alignItems: 'center',
     justifyContent: 'center',
-    width: 24
+    width: 20
   },
   quickActionLabel: {
-    flexShrink: 1,
+    flex: 1,
     fontSize: 14,
     fontWeight: '700',
     letterSpacing: -0.1

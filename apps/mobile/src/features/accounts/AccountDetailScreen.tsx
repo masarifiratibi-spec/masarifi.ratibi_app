@@ -304,9 +304,14 @@ export function AccountDetailScreen({
           ) : value.status === 'closed' ? (
             <StyledText>{translate('coreFinance.accounts.closed')}</StyledText>
           ) : (
-            <>
-              <StyledText variant="subtitle" style={leadingTextStyle(direction)}>
+            <View style={{gap: spacing.lg, paddingVertical: spacing.lg}}>
+              <StyledText variant="title" style={leadingTextStyle(direction)}>
                 {value.name}
+              </StyledText>
+              <StyledText style={leadingTextStyle(direction)}>
+                {translate(value.status === 'archived'
+                  ? 'coreFinance.accounts.restoreHelp'
+                  : 'coreFinance.accounts.archiveConfirm')}
               </StyledText>
               <ActionButton
                 label={archiveLabel}
@@ -330,7 +335,7 @@ export function AccountDetailScreen({
               {actionError ? (
                 <StyledText accessibilityRole="alert">{actionError}</StyledText>
               ) : null}
-            </>
+            </View>
           )}
         </View>
       </ScrollView>
@@ -375,7 +380,7 @@ export function AccountDetailScreen({
               { fontFamily: editorialFontFamilyForLocale(locale, 700) }
             ]}
           >
-            {translate('coreFinance.home.details')}
+            {translate('coreFinance.accounts.recentActivity')}
           </StyledText>
           <Pressable
             accessibilityRole="button"
@@ -430,7 +435,6 @@ export function AccountDetailScreen({
               .map((transaction, index, items) => (
                 <TransactionCard
                   key={transaction.id}
-                  accountName={value.name}
                   groupedPosition={
                     items.length === 1
                       ? 'only'
@@ -517,7 +521,7 @@ function ReferenceAction({
       style={[
         styles.action,
         kind === 'primary' && {
-          backgroundColor: colorTokens.raw['1C3934']
+          backgroundColor: theme.colors.primary
         },
         kind === 'secondary' && {
           backgroundColor: theme.colors.surfaces.card,
@@ -529,9 +533,9 @@ function ReferenceAction({
     >
       {kind === 'primary' ? (
         <DesignIcon
-          name="check"
+          name="edit"
           label={label}
-          color={colorTokens.surface.white}
+          color={theme.colors.textInverse}
           size="sm"
           decorative
         />
@@ -542,7 +546,7 @@ function ReferenceAction({
           {
             color:
               kind === 'primary'
-                ? colorTokens.surface.white
+                ? theme.colors.textInverse
                 : kind === 'tertiary'
                   ? theme.colors.status.danger
                   : theme.colors.content.primary,

@@ -1,8 +1,10 @@
 import { isFixtureModeEnabled } from '@/config/demo-mode';
 import { useReportAnchorDate } from './useReportAnchorDate';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Linking, Share, ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, Platform, Share, ScrollView, StyleSheet, View } from 'react-native';
 
+import { DesignIcon } from '@/design-system/icons';
+import { useTheme } from '@/state/theme-context';
 import { router } from 'expo-router';
 import { AppBar } from '@/design-system/components/navigation/AppNavigation';
 import { StyledText } from '@/components/StyledText';
@@ -28,7 +30,7 @@ import {
   useReportSchedule
 } from './report-queries';
 import { outputStateTitle, reportStateTitle } from './report-state';
-import { ReportPdfExport } from './ReportPdfExport';
+import { pdfClearance, ReportPdfExport } from './ReportPdfExport';
 import { reportBreakdownItemLabel } from './report-labels';
 
 type OutputRequest = Parameters<typeof reportsService.requestOutput>[0];
@@ -171,14 +173,13 @@ export function ReportPreviewScreen() {
       void download(attempt, pendingOutput.kind);
   }, [pendingAttempt.data, pendingOutput, download]);
   const snapshot = preview.data?.snapshot;
+  const { colors } = useTheme();
+  const panel = [styles.panel, { backgroundColor: colors.surfaces.card, borderColor: colors.border }];
 
   return (
     <View style={styles.screen}>
       <AppBar
         title={translate('reports.preview.title')}
-        trailingAction={!fixtureMode ? (
-          <ReportPdfExport inHeader input={input} offline={!preview.data && preview.isError} />
-        ) : undefined}
         direction={direction}
         variant="page"
         onBack={() => router.canGoBack() ? router.back() : router.replace('/reports')}
@@ -190,22 +191,23 @@ export function ReportPreviewScreen() {
       >
         {snapshot ? (
           <View style={styles.details}>
+            <View style={[styles.panel,{backgroundColor:colors.surfaces.brandSubtle,borderColor:colors.borders.strong}]}>
+            <StyledText variant="subtitle">{translate('reports.preview.summaryHeading')}</StyledText>
             <StyledText>{`${translate('reports.preview.period')}: ${formatDate(snapshot.period.startInstant, currentLocale(), snapshot.period.timeZone)} – ${formatDate(snapshot.period.endExclusiveInstant - 1, currentLocale(), snapshot.period.timeZone)}`}</StyledText>
-            <StyledText>{`${translate('reports.preview.generated')}: ${formatDateTime(snapshot.generatedAt, currentLocale())}`}</StyledText>
-            <StyledText>{`${translate('reports.preview.dataAsOf')}: ${formatDateTime(snapshot.dataAsOf, currentLocale())}`}</StyledText>
-            <StyledText>{`${translate('reports.preview.language')}: ${translate(snapshot.language === 'ar' ? 'common.arabic' : 'common.english')}`}</StyledText>
-            <StyledText>{`${translate('reports.preview.currency')}: ${snapshot.currencyCode}`}</StyledText>
-            <StyledText>{`${translate('reports.preview.sections')}: ${snapshot.breakdowns.map((item: ReportBreakdown) => translate(`reports.dimension.${item.dimension}` as MessageKey)).join(', ')}`}</StyledText>
-            <StyledText>{`${translate('reports.preview.detail')}: ${translate(`reports.schedule.${snapshot.detailLevel}` as MessageKey)}`}</StyledText>
-            <StyledText>
-              {fixtureMode
-                ? `${translate('reports.preview.recipient')}: ${recipientEmail ?? translate('reports.preview.notSet')}`
-                : translate('reports.pdf.reviewHint')}
-            </StyledText>
-            <StyledText>{reportStateTitle(snapshot.dataState)}</StyledText>
+            <View style={{flexDirection:'row',direction,gap:8,alignItems:'center'}}>
+              <DesignIcon decorative name={snapshot.dataState === 'partial' ? 'warning' : 'info'} color={snapshot.dataState === 'partial' ? colors.status.warning : colors.primary} size="md"/>
+              <StyledText variant="subtitle">{reportStateTitle(snapshot.dataState)}</StyledText>
+            </View>
+            {snapshot.dataState === 'partial' && (
+              <StyledText variant="caption" style={{color:colors.textSecondary}}>
+                {translate('reports.pdf.partialHint')}
+              </StyledText>
+            )}
+            </View>
+            <View style={panel}>
             {(['income', 'expense', 'netCashFlow'] as const).map((metric) => (
-              <StyledText key={metric}>
-                {translate(`reports.metric.${metric}`)}:{' '}
+              <View key={metric} style={[styles.line, {direction, borderColor:colors.border}]}><StyledText>
+                {translate(`reports.metric.${metric}`)}</StyledText><StyledText variant="subtitle">
                 {hideBalances
                   ? '••••'
                   : snapshot.summary[metric].value
@@ -215,18 +217,32 @@ export function ReportPreviewScreen() {
                         currentLocale()
                       )
                     : '—'}
-              </StyledText>
+              </StyledText></View>
             ))}
+            </View>
+        <View style={panel}>
+        <StyledText variant="subtitle">
+          {translate('reports.preview.privacy')}
+        </StyledText>
+        <StyledText>{`${translate('reports.preview.privacyWarning')}: ${translate('reports.preview.emailWarning')}`}</StyledText>
+            {fixtureMode && (
+              <StyledText>
+                {`${translate('reports.preview.recipient')}: ${recipientEmail ?? translate('reports.preview.notSet')}`}
+              </StyledText>
+            )}
+        </View>
+            {snapshot.breakdowns.some(section => section.items.length > 0) && <View style={panel}>
+            <StyledText variant="subtitle">{translate('reports.preview.breakdownHeading')}</StyledText>
             {snapshot.breakdowns
               .flatMap(({ dimension, items }) =>
                 items.map((item) => ({ dimension, item }))
               )
               .map(({ dimension, item }) => (
-                <StyledText key={`${dimension}:${item.id}`}>
+                <View key={`${dimension}:${item.id}`} style={[styles.line, {direction,borderColor: colors.border}]}><StyledText>
                   {dimension === 'category'
                     ? reportBreakdownItemLabel(item, snapshot.language)
                     : item.label}
-                  {': '}
+                  </StyledText><StyledText variant="subtitle">
                   {hideBalances
                     ? '••••'
                     : item.value.value
@@ -236,8 +252,18 @@ export function ReportPreviewScreen() {
                           currentLocale()
                         )
                       : '—'}
-                </StyledText>
+                </StyledText></View>
               ))}
+            </View>}
+            <View style={panel}>
+            <StyledText variant="subtitle">{translate('reports.preview.settingsHeading')}</StyledText>
+            <StyledText>{`${translate('reports.preview.generated')}: ${formatDateTime(snapshot.generatedAt, currentLocale())}`}</StyledText>
+            <StyledText>{`${translate('reports.preview.dataAsOf')}: ${formatDateTime(snapshot.dataAsOf, currentLocale())}`}</StyledText>
+            <StyledText>{`${translate('reports.preview.language')}: ${translate(snapshot.language === 'ar' ? 'common.arabic' : 'common.english')}`}</StyledText>
+            <StyledText>{`${translate('reports.preview.currency')}: ${snapshot.currencyCode}`}</StyledText>
+            <StyledText>{`${translate('reports.preview.sections')}: ${snapshot.breakdowns.map((item: ReportBreakdown) => translate(`reports.dimension.${item.dimension}` as MessageKey)).join(', ')}`}</StyledText>
+            <StyledText>{`${translate('reports.preview.detail')}: ${translate(`reports.schedule.${snapshot.detailLevel}` as MessageKey)}`}</StyledText>
+            </View>
           </View>
         ) : (
           <StyledText>
@@ -252,9 +278,12 @@ export function ReportPreviewScreen() {
           </StyledText>
         )}
 
+        {!snapshot && <View style={panel}>
         <StyledText variant="subtitle">
           {translate('reports.preview.privacy')}
         </StyledText>
+        <StyledText>{`${translate('reports.preview.privacyWarning')}: ${translate('reports.preview.emailWarning')}`}</StyledText>
+        </View>}
         {isFixtureModeEnabled() ? (
           <View style={styles.actions}>
             <ActionButton
@@ -269,7 +298,6 @@ export function ReportPreviewScreen() {
             />
           </View>
         ) : null}
-        <StyledText>{`${translate('reports.preview.privacyWarning')}: ${translate('reports.preview.emailWarning')}`}</StyledText>
         {isFixtureModeEnabled() ? (
           <StyledText>{translate('reports.preview.mockNotice')}</StyledText>
         ) : null}
@@ -331,13 +359,40 @@ export function ReportPreviewScreen() {
           />
         ) : null}
       </ScrollView>
+      {!fixtureMode && (
+        <View
+          testID="report-preview-export"
+          style={[
+            styles.exportArea,
+            Platform.OS === 'ios' && direction === 'rtl' && styles.iosRtlExportArea,
+            { borderTopColor: colors.border }
+          ]}
+        >
+          <StyledText style={{ color: colors.textSecondary, fontSize: 14, lineHeight: 22 }}>
+            {translate('reports.pdf.reviewHint')}
+          </StyledText>
+          <ReportPdfExport input={input} offline={!preview.data && preview.isError} />
+        </View>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  exportArea: {
+    direction: 'ltr',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    minHeight: pdfClearance,
+    paddingLeft: 16,
+    paddingRight: pdfClearance + 8,
+    paddingVertical: 12,
+    justifyContent: 'center'
+  },
+  iosRtlExportArea: { paddingLeft: pdfClearance + 8, paddingRight: 16 },
   stack: { gap: 12, padding: 16 },
+  panel: { gap: 8, padding: 14, borderRadius: 16, borderWidth: 1 },
+  line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 40, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth },
   details: { gap: 12 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }
 });

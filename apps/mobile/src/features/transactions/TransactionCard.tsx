@@ -17,6 +17,7 @@ import {
 import { translateDynamic } from '@/localization/i18n';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
+import { formatDateTime } from '@/utils/format-financial-value';
 import { projectTransaction } from './transaction-presentation';
 import { editorialFontFamilyForLocale } from '@/design-system/typography';
 
@@ -57,7 +58,11 @@ export function TransactionCard({
   const amountSign = sign ?? (transaction.type === 'reversal'
     ? transaction.adjustmentSign === 1 ? 'positive' : 'negative'
     : undefined);
-  const localizedAccountName = localizedDemoTransactionTitle(
+  const accountActivity = testIDPrefix === 'account';
+  const activityDate = accountActivity && groupedPosition
+    ? formatDateTime(transaction.occurredAt, locale, timeZone)
+    : presentation.dateLabel;
+  const localizedAccountName = accountActivity ? undefined : localizedDemoTransactionTitle(
     transaction.id,
     locale
   )
@@ -82,7 +87,7 @@ export function TransactionCard({
         presentation.title,
         categoryLabel,
         localizedAccountName,
-        presentation.dateLabel
+        activityDate
       ]
         .filter(Boolean)
         .join(', ')}
@@ -156,6 +161,7 @@ export function TransactionCard({
               styles.meta,
               fixedHomeCard && styles.compactHomeMeta,
               groupedPosition && styles.groupedMeta,
+              accountActivity && styles.accountMeta,
               {
                 color: theme.colors.content.secondary,
                 fontFamily: groupedPosition
@@ -170,6 +176,11 @@ export function TransactionCard({
               ? `${categoryLabel} · ${localizedAccountName}`
               : categoryLabel}
           </Text>
+          {accountActivity && groupedPosition ? (
+            <Text style={[styles.accountMeta, { color: theme.colors.content.secondary, writingDirection: direction }]}>
+              {activityDate}
+            </Text>
+          ) : null}
           {localizedAccountName && !groupedPosition ? (
             <View style={styles.account}>
               <View
@@ -223,14 +234,15 @@ export function TransactionCard({
             style={[
               styles.date,
               fixedHomeCard && styles.compactHomeDate,
+              accountActivity && styles.accountMeta,
               {
-                color: theme.colors.content.muted,
+                color: accountActivity ? theme.colors.content.secondary : theme.colors.content.muted,
                 textAlign: direction === 'rtl' ? 'left' : 'right',
                 writingDirection: direction
               }
             ]}
           >
-            {presentation.dateLabel}
+            {activityDate}
           </Text>
         ) : null}
       </View>
@@ -274,6 +286,7 @@ const styles = StyleSheet.create({
   groupedTitle: { fontSize: 14, lineHeight: 18 },
   meta: { fontSize: 12, lineHeight: 17 },
   compactHomeMeta: { fontSize: 11, lineHeight: 15 },
+  accountMeta: { fontSize: 13, lineHeight: 19 },
   groupedMeta: {
     fontSize: 11,
     lineHeight: 15

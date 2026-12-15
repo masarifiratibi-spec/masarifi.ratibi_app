@@ -85,7 +85,7 @@ afterAll(() => {
 });
 
 test.each(['ar', 'en'] as const)(
-  'keeps PDF export in the header without covering charts during report failure in %s',
+  'floats PDF export above the scroll area during report failure in %s',
   async (locale) => {
     changeLocale(locale);
     const summary = jest
@@ -97,10 +97,10 @@ test.each(['ar', 'en'] as const)(
         name: locale === 'ar' ? 'إرسال تقرير PDF إلى بريدي' : 'Email report PDF'
       });
       const scroll = view.UNSAFE_getByType(ScrollView);
-      expect(within(scroll).getByTestId('reports-pdf-header')).toBeOnTheScreen();
-      expect(view.queryByTestId('reports-pdf-overlay')).toBeNull();
-      expect(button).toHaveStyle({ width: 48, height: 48 });
-      expect(StyleSheet.flatten(scroll.props.contentContainerStyle).paddingBottom).toBe(24);
+      expect(within(scroll).queryByTestId('reports-pdf-fab')).toBeNull();
+      expect(view.getByTestId('reports-pdf-overlay')).toHaveStyle({ position: 'absolute', bottom: 16 });
+      expect(button).toHaveStyle({ width: 56, height: 56 });
+      expect(StyleSheet.flatten(scroll.props.contentContainerStyle).paddingBottom).toBeGreaterThanOrEqual(16 + 56 + 8);
       expect(view.queryByTestId('reports-pdf-dock')).toBeNull();
       expect(view.queryByText(translate('reports.pdf.download'))).toBeNull();
       expect(
@@ -117,7 +117,7 @@ test.each(['ar', 'en'] as const)(
   }
 );
 
-test('keeps the PDF action in the header at 327dp and 140% font', async () => {
+test('keeps the floating PDF action outside the scroll area at 327dp and 140% font', async () => {
   const size = { ...Dimensions.get('window'), width: 327, fontScale: 1.4 };
   const dimensions = jest.spyOn(Dimensions, 'get').mockReturnValue(size);
   const view = renderWithProviders(<ReportsScreen />);
@@ -125,7 +125,7 @@ test('keeps the PDF action in the header at 327dp and 140% font', async () => {
     await view.findByTestId('reports-net-worth');
     const scroll = view.UNSAFE_getByType(ScrollView);
     expect(StyleSheet.flatten(scroll.props.style).marginBottom).toBeUndefined();
-    expect(within(scroll).getByTestId('reports-pdf-header')).toBeOnTheScreen();
+    expect(within(scroll).queryByTestId('reports-pdf-fab')).toBeNull();
     expect(view.getByTestId('reports-pdf-fab')).toBeOnTheScreen();
   } finally {
     view.unmount();

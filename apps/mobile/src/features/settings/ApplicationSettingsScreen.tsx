@@ -121,10 +121,11 @@ export function ApplicationSettingsScreen() {
         <StyledText
           style={[
             styles.sectionHeading,
-            { color: theme.colors.content.secondary },
+            { color: theme.colors.primary },
             { textAlign: isRtl ? 'right' : 'left', writingDirection: direction }
           ]}
-          variant="caption"
+          variant="subtitle"
+          accessibilityRole="header"
         >
           {t('settings.application.regionalGroup')}
         </StyledText>
@@ -367,10 +368,11 @@ export function ApplicationSettingsScreen() {
         <StyledText
           style={[
             styles.sectionHeading,
-            { color: theme.colors.content.secondary },
+            { color: theme.colors.primary },
             { textAlign: isRtl ? 'right' : 'left', writingDirection: direction }
           ]}
-          variant="caption"
+          variant="subtitle"
+          accessibilityRole="header"
         >
           {t('settings.application.accountDisplayGroup')}
         </StyledText>
@@ -631,15 +633,16 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xxl
   },
   sectionWrapper: {
-    gap: spacing.xs
+    gap: spacing.sm
   },
   sectionHeading: {
-    fontSize: 15,
+    fontSize: 17,
+    lineHeight: 26,
     fontWeight: '600',
     paddingHorizontal: 4
   },
   themeSection: {
-    gap: spacing.md,
+    gap: spacing.sm,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
     width: '100%'
@@ -652,15 +655,15 @@ const styles = StyleSheet.create({
     width: '100%'
   },
   fieldGroup: {
-    gap: spacing.xs
+    gap: spacing.sm
   },
   fieldLabel: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '600'
   },
   subtext: {
-    fontSize: 12,
-    lineHeight: 16
+    fontSize: 14,
+    lineHeight: 22
   },
   divider: {
     height: StyleSheet.hairlineWidth,
@@ -728,7 +731,8 @@ const styles = StyleSheet.create({
     fontWeight: '700'
   },
   dropdownItemSub: {
-    fontSize: 12
+    fontSize: 14,
+    lineHeight: 22
   },
   emptyItem: {
     padding: spacing.md,
@@ -743,8 +747,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-    minHeight: 64
+    paddingVertical: spacing.sm,
+    minHeight: 56
   },
   navRowLeft: {
     alignItems: 'center',

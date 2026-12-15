@@ -12,8 +12,17 @@ describe('KeywordEditor', () => {
     const rule = { ...defaultKeywordRules[0], language: 'ar' as const, origin: 'custom' as const, enabled: false };
     const onChange = jest.fn();
     renderWithProviders(<KeywordEditor onChange={onChange} rules={[rule]} />);
-    fireEvent.press(screen.getByLabelText(/تفعيل/));
+    fireEvent.press(screen.getByRole('button', {name: /تفعيل$/}));
     expect(onChange).toHaveBeenCalledWith([{ ...rule, enabled: true }]);
+  });
+
+  it('shows the fixed state instead of offering a toggle for failed transaction rules', () => {
+    const rule = { ...defaultKeywordRules[0], group: 'failed_transaction' as const, language: 'ar' as const, origin: 'default' as const };
+    const onChange = jest.fn();
+    renderWithProviders(<KeywordEditor onChange={onChange} rules={[rule]} />);
+    expect(screen.getByRole('button', { name: /لا يمكن إيقافها$/ })).toBeDisabled();
+    expect(screen.queryByText('إيقاف')).toBeNull();
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it('reuses rule summaries and surviving rows while typing', () => {

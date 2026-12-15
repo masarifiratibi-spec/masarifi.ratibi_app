@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 
 import { ActionButton } from '@/design-system/components/ActionButton';
@@ -7,6 +7,8 @@ import { SurfaceCard } from '@/design-system/components/SurfaceCard';
 import { FormField } from '@/design-system/components/forms/FormField';
 import { StateView } from '@/design-system/components/feedback/StateView';
 import { AppBar } from '@/design-system/components/navigation/AppNavigation';
+import { leadingTextStyle, layoutDirectionStyle } from '@/design-system/direction';
+import { formatDateTime } from '@/utils/format-financial-value';
 import { StyledText } from '@/components/StyledText';
 import { canRateTicket, type SupportTicket } from '@/domain/support';
 import {
@@ -26,6 +28,8 @@ import { KeyboardAwareScrollView } from '@/design-system/components/KeyboardAwar
 export function TicketDetailScreen({ ticketId }: { ticketId: string }) {
   const theme = useTheme();
   const direction = usePreferenceStore((state) => state.direction);
+  const locale = usePreferenceStore((state) => state.locale);
+  const timeZone = usePreferenceStore((state) => state.timeZone);
   const ticket = useSupportTicket(ticketId);
   const reply = useReplyToTicket();
   const rate = useRateTicket();
@@ -89,16 +93,39 @@ export function TicketDetailScreen({ ticketId }: { ticketId: string }) {
       />
       <SurfaceCard style={styles.card}>
         <FinancialRefreshStatus query={ticket} />
-        <StyledText variant="subtitle">{ticket.data.reference}</StyledText>
-        <StyledText>{ticket.data.subject}</StyledText>
-        <StyledText>
-          {translateDynamic(`support.ticket.status.${ticket.data.status}`)}
+        <StyledText variant="subtitle" style={leadingTextStyle(direction)}>
+          {ticket.data.subject}
         </StyledText>
+        <View style={[styles.meta, layoutDirectionStyle(direction)]}>
+          <StyledText style={leadingTextStyle(direction)}>
+            {translateDynamic(`support.ticket.status.${ticket.data.status}`)}
+          </StyledText>
+          <StyledText variant="caption" style={[styles.reference, { color: theme.colors.content.secondary }]}>
+            {ticket.data.reference}
+          </StyledText>
+        </View>
       </SurfaceCard>
       {ticket.data.messages.map(
         (message: SupportTicket['messages'][number]) => (
-          <SurfaceCard key={message.id}>
-            <StyledText>{message.body}</StyledText>
+          <SurfaceCard key={message.id} style={styles.card}>
+            <View style={[styles.meta, layoutDirectionStyle(direction)]}>
+              <StyledText
+                variant="subtitle"
+                style={[leadingTextStyle(direction), {
+                  color: message.author === 'support' ? theme.colors.content.link : theme.colors.content.primary
+                }]}
+              >
+                {translateDynamic(`support.ticket.author.${message.author}`)}
+              </StyledText>
+              {Number.isFinite(new Date(message.createdAt).getTime()) ? (
+                <StyledText variant="caption" style={{ color: theme.colors.content.secondary }}>
+                  {formatDateTime(message.createdAt, locale, timeZone)}
+                </StyledText>
+              ) : null}
+            </View>
+            <StyledText style={[styles.body, leadingTextStyle(direction)]}>
+              {message.body}
+            </StyledText>
           </SurfaceCard>
         )
       )}
@@ -106,6 +133,9 @@ export function TicketDetailScreen({ ticketId }: { ticketId: string }) {
         <>
           <FormField
             label="support.ticket.reply"
+            multiline
+            textAlignVertical="top"
+            style={[styles.reply, leadingTextStyle(direction)]}
             value={body}
             onChangeText={(value) =>
               setDraft({ scope: draftScope, body: value })
@@ -172,6 +202,16 @@ const styles = StyleSheet.create({
     padding: 16,
     minHeight: '100%'
   },
+  meta: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8
+  },
+  reference: { writingDirection: 'ltr' },
+  body: { lineHeight: 26 },
+  reply: { minHeight: 104, maxHeight: 208, paddingVertical: 12, lineHeight: 24 },
   card: {
     gap: 8
   }

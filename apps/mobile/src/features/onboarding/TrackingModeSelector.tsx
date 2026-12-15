@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { ActionButton } from '@/design-system/components/ActionButton';
+import { RadioCard } from '@/design-system/components/forms/SelectionControls';
 import type { TrackingPreference } from '@/domain/app-shell';
-import { StyledText } from '@/components/StyledText';
 import { translate } from '@/localization/i18n';
 
 interface TrackingModeSelectorProps {
@@ -42,19 +41,16 @@ export function TrackingModeSelector({
   }
 
   return (
-    <View style={styles.stack}>
+    <View accessibilityRole="radiogroup" style={styles.stack}>
       {modes.map((item) => (
-        <View key={item.mode} style={styles.option}>
-          <ActionButton
-            accessibilityState={{ selected: selected === item.mode }}
-            label={translate(item.label as never)}
-            onPress={() => choose(item.mode)}
-            variant={selected === item.mode ? 'primary' : 'secondary'}
-          />
-          <StyledText variant="caption">
-            {translate(item.description as never)}
-          </StyledText>
-        </View>
+        <RadioCard
+          key={item.mode}
+          indicator
+          selected={selected === item.mode}
+          label={translate(item.label as never)}
+          description={translate(item.description as never)}
+          onPress={() => choose(item.mode)}
+        />
       ))}
     </View>
   );
@@ -63,8 +59,5 @@ export function TrackingModeSelector({
 const styles = StyleSheet.create({
   stack: {
     gap: 12
-  },
-  option: {
-    gap: 6
   }
 });

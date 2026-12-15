@@ -22,12 +22,13 @@ export default function TrackingIntroRoute() {
   }
 
   return (
-    <OnboardingScaffold
+    <OnboardingScaffold centerContent
       onPrimary={next}
       onSkip={skip}
       title={translate('appShell.onboarding.trackingIntro.title')}
     >
       <StyledText>{translate('appShell.onboarding.trackingIntro.body')}</StyledText>
+      <StyledText variant="subtitle">{translate('tracking.guide.steps')}</StyledText>
     </OnboardingScaffold>
   );
 }

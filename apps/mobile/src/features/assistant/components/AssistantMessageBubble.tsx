@@ -2,7 +2,7 @@ import React from 'react';
 import { View, StyleSheet, Text } from 'react-native';
 import { AssistantBotAvatar } from './AssistantBotAvatar';
 import { useTheme } from '@/state/theme-context';
-import { layoutDirectionStyle } from '@/design-system/direction';
+import { layoutDirectionStyle, leadingTextStyle } from '@/design-system/direction';
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import {
@@ -64,23 +64,25 @@ export function AssistantMessageBubble({
 
   const textBlocks = (response.blocks ?? []).map((block, index) => (
     <View
-      key={block.key ?? `${response.id}-block-${index}`}
-      style={styles.block}
+      key={`${response.id}-block-${index}`}
+      style={[
+        styles.block,
+        index > 0 && [styles.nextBlock, { borderTopColor: colors.borders.subtle }]
+      ]}
     >
       {block.label && response.blocks.length > 1 && (
         <StyledText
-          style={[styles.blockLabel, { color: colors.content.secondary }]}
+          variant="subtitle"
+          style={[styles.blockLabel, leadingTextStyle(direction), { color: colors.content.link }]}
         >
           {translate(`assistant.label.${block.label}`)}
         </StyledText>
       )}
       <StyledText
         style={[
-          { color: colors.content.primary },
-          {
-            textAlign: isRtl ? 'right' : 'left',
-            writingDirection: direction
-          }
+          styles.answer,
+          leadingTextStyle(direction),
+          { color: colors.content.primary }
         ]}
       >
         {hidden
@@ -167,7 +169,7 @@ export function AssistantMessageBubble({
 
         {/* Limitations Notice */}
         {!inlineActions && (response.limitations ?? []).map((item) => (
-          <StyledText key={item} style={[styles.limitationText, { color: colors.content.secondary }]}>
+          <StyledText key={item} style={[styles.limitationText, leadingTextStyle(direction), { color: colors.content.secondary }]}>
             {item === 'review_required_excluded'
               ? translate('assistant.limitation.reviewExcluded')
               : translateDynamic(`assistant.limitation.${item}`) ===
@@ -177,7 +179,7 @@ export function AssistantMessageBubble({
           </StyledText>
         ))}
 
-        {timestamp ? <StyledText style={[styles.timestamp, { color: colors.content.secondary }]}>{timestamp}</StyledText> : null}
+        {timestamp ? <StyledText style={[styles.timestamp, leadingTextStyle(direction), { color: colors.content.secondary }]}>{timestamp}</StyledText> : null}
       </View>
     </View>
   );
@@ -187,7 +189,7 @@ const styles = StyleSheet.create({
   row: {
     alignItems: 'flex-start',
     ...layoutDirectionStyle('ltr'),
-    gap: spacing.xs,
+    gap: spacing.sm,
     marginVertical: spacing.xs,
     paddingHorizontal: spacing.md,
     width: '100%'
@@ -199,10 +201,9 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     borderWidth: 1,
     flex: 1,
-    gap: spacing.xs,
-    maxWidth: '85%',
+    gap: spacing.md,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.md,
     shadowColor: colorTokens.raw['103F37'],
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.03,
@@ -210,23 +211,31 @@ const styles = StyleSheet.create({
     elevation: 1
   },
   bubbleRtl: {
-    borderTopLeftRadius: 4
-  },
-  bubbleLtr: {
     borderTopRightRadius: 4
   },
+  bubbleLtr: {
+    borderTopLeftRadius: 4
+  },
   block: {
-    gap: 2
+    gap: spacing.xs
+  },
+  nextBlock: {
+    paddingTop: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth
   },
   blockLabel: {
-    fontSize: 11,
-    fontWeight: '700'
+    fontSize: 14,
+    lineHeight: 22
+  },
+  answer: {
+    lineHeight: 27
   },
   limitationText: {
-    fontSize: 11.5,
-    fontStyle: 'italic'
+    fontSize: 13,
+    lineHeight: 22
   },
   timestamp: {
-    fontSize: 11
+    fontSize: 12,
+    lineHeight: 18
   }
 });

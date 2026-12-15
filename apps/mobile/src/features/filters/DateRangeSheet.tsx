@@ -38,6 +38,7 @@ type Step = 'choose' | 'custom';
 type DateRangeSheetProps = {
   visible: boolean;
   period: DatePeriod;
+  hasSelection?: boolean;
   monthlyOnly?: boolean;
   onApply: (period: DatePeriod) => void;
   onDismiss: () => void;
@@ -53,6 +54,7 @@ function DateRangeSheetContent({
   visible,
   period,
   monthlyOnly = false,
+  hasSelection = true,
   onApply,
   onDismiss
 }: DateRangeSheetProps) {
@@ -164,23 +166,25 @@ function DateRangeSheetContent({
       {step === 'choose' ? (
         <View style={styles.stack}>
           {/* Subtitle / Instruction directly below title */}
-          <Text
-            style={[
-              styles.sheetInstruction,
-              {
-                color: theme.colors.content.secondary,
-                textAlign: direction === 'rtl' ? 'right' : 'left',
-                writingDirection: direction
-              },
-              iosTextLayoutStyle(direction, styles.sheetInstruction)
-            ]}
-          >
-            {translate(
-              monthlyOnly
-                ? 'reports.period.monthlyHint'
-                : 'coreFinance.home.period.instruction'
-            )}
-          </Text>
+          <View style={[layoutDirectionStyle(direction), { alignItems: 'flex-start' }]}>
+            <Text
+              style={[
+                styles.sheetInstruction,
+                {
+                  color: theme.colors.content.secondary,
+                  textAlign: direction === 'rtl' ? 'right' : 'left',
+                  writingDirection: direction
+                },
+                iosTextLayoutStyle(direction, styles.sheetInstruction)
+              ]}
+            >
+              {translate(
+                monthlyOnly
+                  ? 'reports.period.monthlyHint'
+                  : 'coreFinance.home.period.instruction'
+              )}
+            </Text>
+          </View>
 
           {/* 1. Custom Range (نطاق مخصص) */}
           <DateRangeOptionRow
@@ -196,7 +200,7 @@ function DateRangeSheetContent({
                 ? 'reports.period.month'
                 : 'coreFinance.home.period.customSubtitle'
             )}
-            selected={isCustomSelected}
+            selected={hasSelection && isCustomSelected}
             direction={direction}
             onPress={() => setStep('custom')}
           />
@@ -223,7 +227,7 @@ function DateRangeSheetContent({
                     locale,
                     timeZone
                   )}
-                  selected={isTodaySelected}
+                  selected={hasSelection && isTodaySelected}
                   direction={direction}
                   onPress={() => {
                     onApply(today);
@@ -240,7 +244,7 @@ function DateRangeSheetContent({
                     locale,
                     timeZone
                   )}
-                  selected={isYesterdaySelected}
+                  selected={hasSelection && isYesterdaySelected}
                   direction={direction}
                   onPress={() => {
                     onApply(yesterday);
@@ -257,7 +261,7 @@ function DateRangeSheetContent({
                     locale,
                     timeZone
                   )}
-                  selected={isThisWeekSelected}
+                  selected={hasSelection && isThisWeekSelected}
                   direction={direction}
                   onPress={() => {
                     onApply(thisWeek);
@@ -274,7 +278,7 @@ function DateRangeSheetContent({
                     locale,
                     timeZone
                   )}
-                  selected={isLastWeekSelected}
+                  selected={hasSelection && isLastWeekSelected}
                   direction={direction}
                   onPress={() => {
                     onApply(lastWeek);
@@ -293,7 +297,7 @@ function DateRangeSheetContent({
                 locale,
                 timeZone
               )}
-              selected={isThisMonthSelected}
+              selected={hasSelection && isThisMonthSelected}
               direction={direction}
               onPress={() => {
                 onApply(thisMonth);
@@ -310,7 +314,7 @@ function DateRangeSheetContent({
                 locale,
                 timeZone
               )}
-              selected={isLastMonthSelected}
+              selected={hasSelection && isLastMonthSelected}
               direction={direction}
               onPress={() => {
                 onApply(lastMonth);

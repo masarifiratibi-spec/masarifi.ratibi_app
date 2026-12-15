@@ -19,6 +19,10 @@ import { ActionButton } from '@/design-system/components/ActionButton';
 import { StyledText } from '@/components/StyledText';
 import { openAndroidStore } from './app-update';
 import { useAppUpdate } from './useAppUpdate';
+import { installedApplication } from '@/services/platform/application-version';
+import { SurfaceCard } from '@/design-system/components/SurfaceCard';
+import { DesignIcon } from '@/design-system/icons';
+import { translate } from '@/localization/i18n';
 import { updateCopy } from './update-copy';
 
 function updatesEnabled() {
@@ -141,6 +145,10 @@ export function AppUpdateScreen() {
   const text = updateCopy[locale];
   const enabled = updatesEnabled();
   const update = useAppUpdate(enabled, true);
+  const availableVersion = enabled && update.status === 'available' && update.policy?.enabled
+    ? update.policy.release.version
+    : null;
+  const installed = installedApplication();
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.surfaces.page }}>
@@ -152,27 +160,43 @@ export function AppUpdateScreen() {
           direction
         }}
       >
-        {!enabled ? (
-          <StyledText>{text.unsupported}</StyledText>
-        ) : update.status === 'available' && update.policy?.enabled ? (
-          <UpdateControls version={update.policy.release.version} />
-        ) : (
-          <StyledText
-            accessibilityRole={
-              update.status === 'unavailable' ? 'alert' : 'text'
-            }
-          >
-            {
-              text[
-                update.status === 'checking'
-                  ? 'checking'
-                  : update.status === 'unavailable'
-                    ? 'unavailable'
-                    : 'current'
-              ]
-            }
-          </StyledText>
-        )}
+        <SurfaceCard style={{ gap: theme.spacing.md }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
+            <DesignIcon
+              decorative
+              name={enabled && update.status === 'current' ? 'checkCircle' : 'info'}
+              color={theme.colors.primary}
+              size="lg"
+            />
+            <View style={{ flex: 1, gap: theme.spacing.xs }}>
+              <StyledText variant="subtitle">{translate('support.home.version', locale)}</StyledText>
+              {installed.version ? <StyledText>{installed.version}</StyledText> : null}
+              {!enabled ? (
+                <StyledText>{text.unsupported}</StyledText>
+              ) : availableVersion ? null : (
+                <StyledText
+                  accessibilityRole={
+                    update.status === 'unavailable' ? 'alert' : 'text'
+                  }
+                >
+                  {
+                    text[
+                      update.status === 'checking'
+                        ? 'checking'
+                        : update.status === 'unavailable'
+                          ? 'unavailable'
+                          : 'current'
+                    ]
+                  }
+                </StyledText>
+              )}
+            </View>
+          </View>
+          {availableVersion ? <UpdateControls version={availableVersion} /> : null}
+        </SurfaceCard>
+        {enabled && update.status === 'current' ? (
+          <ActionButton label={text.check} variant="primary" onPress={() => void update.refresh(true)} />
+        ) : null}
         {enabled && update.status === 'unavailable' ? (
           <ActionButton
             label={text.retry}

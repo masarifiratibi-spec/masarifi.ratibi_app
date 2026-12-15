@@ -1455,7 +1455,7 @@ describe('TrackingStatusScreen', () => {
     });
   });
 
-  it('keeps keyword management roomy without changing its layout', async () => {
+  it('aligns the keyword card with the other cards and preserves 48px targets', async () => {
     renderStatus({
       platform: 'android',
       mode: 'automatic_clear',
@@ -1471,9 +1471,9 @@ describe('TrackingStatusScreen', () => {
     });
 
     expect(await screen.findByTestId('tracking-keywords-card')).toHaveStyle({
-      marginHorizontal: -4,
-      padding: 18
+      padding: 16
     });
+    expect(screen.getByTestId('tracking-keywords-card')).not.toHaveStyle({ marginHorizontal: -4 });
     const manage = await screen.findByTestId('tracking-keywords-expand');
     expect(manage).toHaveAccessibilityState({ expanded: false });
     expect(screen.queryByTestId('tracking-keyword-chip-expense-en-default')).toBeNull();

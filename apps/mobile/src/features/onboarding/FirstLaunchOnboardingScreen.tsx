@@ -93,6 +93,7 @@ export function FirstLaunchOnboardingScreen({
   const isIos = Platform.OS === 'ios';
   const { width, fontScale } = useWindowDimensions();
   // At larger text sizes or on narrow phones the title can grow onto more lines.
+  const wrapExample = width < 360 * fontScale;
   const fitIosHeadline = isIos && width >= 390 && fontScale <= 1;
   const visibleExamples = isIos ? iosExamples : examples;
   const savedLabel = translate(
@@ -194,6 +195,7 @@ export function FirstLaunchOnboardingScreen({
               testID={`transaction-example-${index + 1}`}
               style={[
                 styles.card,
+                wrapExample && styles.wrapExample,
                 styles.physicalLtr,
                 {
                   backgroundColor: theme.colors.surfaces.card,
@@ -225,7 +227,7 @@ export function FirstLaunchOnboardingScreen({
                 ]}
               >
                 <StyledText
-                  numberOfLines={1}
+                  numberOfLines={wrapExample ? undefined : 1}
                   variant="caption"
                   style={{
                     color: theme.colors.content.muted,
@@ -238,7 +240,7 @@ export function FirstLaunchOnboardingScreen({
                     : example.source}
                 </StyledText>
                 <StyledText
-                  numberOfLines={1}
+                  numberOfLines={wrapExample ? undefined : 1}
                   variant="subtitle"
                   style={{ textAlign, writingDirection: direction }}
                 >
@@ -249,8 +251,11 @@ export function FirstLaunchOnboardingScreen({
                 testID={`transaction-amount-${index + 1}`}
                 style={[
                   styles.amount,
+                  wrapExample && styles.fullAmount,
                   {
-                    alignItems: direction === 'rtl' ? 'flex-start' : 'flex-end',
+                    alignItems: wrapExample
+                      ? direction === 'rtl' ? 'flex-end' : 'flex-start'
+                      : direction === 'rtl' ? 'flex-start' : 'flex-end',
                     gap: theme.spacing.xs
                   }
                 ]}
@@ -279,7 +284,7 @@ export function FirstLaunchOnboardingScreen({
                   />
                   <StyledText
                     accessibilityLabel={savedLabel}
-                    numberOfLines={1}
+                    numberOfLines={wrapExample ? undefined : 1}
                     variant="caption"
                     style={{
                       color: savedStatusColor,
@@ -422,6 +427,8 @@ const styles = StyleSheet.create({
     elevation: 3,
     width: '90%'
   },
+  wrapExample: { flexWrap: 'wrap', width: '100%' },
+  fullAmount: { width: '100%' },
   merchant: {
     flex: 1
   },

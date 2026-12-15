@@ -233,6 +233,32 @@ export function SavingsMovementForm({
     <PlanningScreen
       titleKey="planning.savings.movement"
       hideHeader
+      footer={
+        goalId && !goal.isLoading && (!draftEnabled || draftReady) && !goal.isError && goal.data && !preview ? (
+          <View style={{ gap: 8 }}>
+            {live && !linked ? (
+              <StyledText style={{ color: theme.colors.content.secondary, textAlign: 'center' }}>
+                {translate('planning.savings.link.required')}
+              </StyledText>
+            ) : null}
+            <ActionButton
+              size="large"
+              label={translate('planning.savings.previewMovement')}
+              disabled={live && !linked}
+              loading={previewing}
+              onPress={() => void buildPreview()}
+              style={[
+                styles.button,
+                live && !linked && {
+                  backgroundColor: theme.colors.borders.disabled,
+                  borderWidth: 0
+                }
+              ]}
+              labelStyle={live && !linked ? { color: theme.colors.content.primary } : undefined}
+            />
+          </View>
+        ) : undefined
+      }
       backgroundColor={theme.colors.surfaces.page}
     >
       <SavingsHeader
@@ -387,7 +413,7 @@ export function SavingsMovementForm({
             <StyledText variant="subtitle">
               {translate('planning.savings.link.title')}
             </StyledText>
-            <StyledText variant="caption">
+            <StyledText style={{ color: theme.colors.content.secondary }}>
               {translate(
                 kind === 'contribution'
                   ? 'planning.savings.link.hintContribution'
@@ -459,7 +485,7 @@ export function SavingsMovementForm({
                 {translate('planning.savings.link.olderFailed')}
               </StyledText>
             ) : recent.hasNextPage && pages.length > 0 ? (
-              <StyledText variant="caption" accessibilityLiveRegion="polite">
+              <StyledText variant="caption" accessibilityLiveRegion="polite" style={{ fontSize: 14, lineHeight: 22, color: theme.colors.content.secondary }}>
                 {translateDynamic('planning.savings.link.checked', {
                   count: pages.length
                 })}
@@ -468,7 +494,7 @@ export function SavingsMovementForm({
             {recent.hasNextPage ? (
               <ActionButton
                 label={translate('planning.savings.link.more')}
-                variant="secondary"
+                variant={candidates.length ? 'secondary' : 'primary'}
                 loading={recent.isFetchingNextPage}
                 onPress={() => void recent.fetchNextPage({ cancelRefetch: false })}
               />
@@ -521,13 +547,6 @@ export function SavingsMovementForm({
             <StyledText accessibilityRole="alert">{error}</StyledText>
           ) : null}
           <SavingsInfo />
-          <ActionButton
-            size="large"
-            label={translate('planning.savings.previewMovement')}
-            loading={previewing}
-            onPress={() => void buildPreview()}
-            style={styles.button}
-          />
         </>
       )}
     </PlanningScreen>

@@ -362,7 +362,7 @@ export function ObligationSegmentedControl<T extends string>({
             onPress={() => onChange(option.value)}
             style={[
               styles.segment,
-              selected && { backgroundColor: theme.colors.surface }
+              selected && { backgroundColor: theme.colors.primary }
             ]}
           >
             <StyledText
@@ -370,7 +370,7 @@ export function ObligationSegmentedControl<T extends string>({
                 styles.segmentText,
                 {
                   color: selected
-                    ? theme.colors.primary
+                    ? theme.colors.textInverse
                     : theme.colors.textSecondary
                 }
               ]}
@@ -461,11 +461,21 @@ const styles = StyleSheet.create({
   heroRow: { alignItems: 'center', flexDirection: 'row' },
   heroRowOverview: { minHeight: 84 },
   heroCopy: { flex: 1, gap: spacing.xs / 2 },
-  heroCopyOverview: { gap: 1, maxWidth: '100%' },
+  heroCopyOverview: { gap: spacing.xs, maxWidth: '100%' },
   heroCopyLtr: { alignItems: 'flex-start' },
   heroCopyRtl: { alignItems: 'flex-start' },
   eyebrow: { fontSize: 14, lineHeight: 20, opacity: 0.74 },
-  eyebrowOverview: { fontSize: 15, lineHeight: 21, opacity: 0.72 },
+  eyebrowOverview: {
+    fontSize: 15,
+    fontWeight: '700',
+    lineHeight: 21,
+    opacity: 1,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    backgroundColor: referenceGlass,
+    borderRadius: radius.pill,
+    overflow: 'hidden'
+  },
   heroAmount: { fontSize: 32, lineHeight: 40 },
   heroAmountOverview: { fontSize: 30, lineHeight: 40, fontVariant: ['tabular-nums'] },
   description: { fontSize: 15, lineHeight: 20, opacity: 0.9 },
@@ -478,7 +488,7 @@ const styles = StyleSheet.create({
   meta: { fontSize: 12, lineHeight: 18, opacity: 0.86 },
   metaOverview: { fontSize: 12, lineHeight: 18, opacity: 0.86 },
   headerChildren: { gap: spacing.sm },
-  headerChildrenOverview: { marginTop: spacing.xs },
+  headerChildrenOverview: { marginTop: spacing.sm },
   metricStrip: {
     borderRadius: 22,
     borderWidth: 1,

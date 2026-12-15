@@ -16,7 +16,7 @@ import {
 import { translate } from '@/localization/i18n';
 import { coreFinanceService } from '@/services/mocks/core-finance-service';
 
-export function SyncConflictScreen({ id }: { id: string }) {
+export function SyncConflictScreen({ id, embedded = false }: { id: string; embedded?: boolean }) {
   const client = useQueryClient();
   const [selected, setSelected] = useState<
     'keep_local' | 'keep_later' | null
@@ -69,9 +69,11 @@ export function SyncConflictScreen({ id }: { id: string }) {
   };
   return (
     <ScrollView contentContainerStyle={styles.stack}>
-      <StyledText variant="title">
-        {translate('coreFinance.conflict.title')}
-      </StyledText>
+      {!embedded ? (
+        <StyledText variant="title" accessibilityRole="header">
+          {translate('coreFinance.conflict.title')}
+        </StyledText>
+      ) : null}
       <StyledText variant="subtitle">
         {translate('coreFinance.conflict.local')}
       </StyledText>

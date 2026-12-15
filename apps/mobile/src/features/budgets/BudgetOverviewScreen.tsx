@@ -156,6 +156,7 @@ export function BudgetOverviewScreen({ periodKey, budgetId, alertId }: { periodK
               {formatMonthPeriod(periodKey, currentLocale())}
             </StyledText>
           </View>
+          {budgets.length > 0 ? <SectionHeading title={translate('planning.budgets.yours')} /> : null}
           {featured ? <BudgetCard key={featured.budget.id} detail={featured} featured /> : null}
           {alertCount > 0 ? (
             <ActionButton
@@ -183,7 +184,6 @@ export function BudgetOverviewScreen({ periodKey, budgetId, alertId }: { periodK
               }
             />
           ))}
-          {budgets.length > (featured ? 1 : 0) ? <SectionHeading title={translate('planning.budgets.yours')} /> : null}
           {budgets.filter((detail) => detail !== featured).map((detail) => (
             <BudgetCard key={detail.budget.id} detail={detail} />
           ))}
@@ -325,7 +325,9 @@ const BudgetCard = React.memo(function BudgetCard({ detail, featured = false }: 
                     : tone === 'warning' ? colorTokens.bronze[300] : colorTokens.financial.incomeOnHero
                 }]} />
               </View>
-              <StyledText style={[styles.heroLabel, text]}>{view.percentLabel}</StyledText>
+              <View style={[row, { justifyContent: 'flex-end' }]}>
+                <StyledText style={styles.heroLabel}>{view.percentLabel}</StyledText>
+              </View>
             </>
           ) : null}
         </View>
@@ -406,8 +408,8 @@ const styles = StyleSheet.create({
   monthRow: { alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   month: { fontSize: 13, lineHeight: 20 },
   newButton: { minHeight: controlHeight.lg },
-  hero: { backgroundColor: colorTokens.teal[900], padding: spacing.lg, gap: spacing.sm, borderRadius: radius.card },
-  heroAmount: { fontSize: 30, lineHeight: 42, fontWeight: '700', color: colorTokens.surface.white, fontVariant: ['tabular-nums'] },
+  hero: { backgroundColor: colorTokens.teal[900], padding: spacing.md, gap: spacing.sm, borderRadius: radius.card },
+  heroAmount: { fontSize: 23, lineHeight: 32, fontWeight: '700', color: colorTokens.surface.white, fontVariant: ['tabular-nums'] },
   heroLabel: { color: colorTokens.teal[50] },
   track: { backgroundColor: colorTokens.teal[600], borderRadius: radius.pill, height: 8, overflow: 'hidden' },
   fill: { borderRadius: radius.pill, height: '100%' },

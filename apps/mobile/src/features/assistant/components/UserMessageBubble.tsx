@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, StyleSheet, Text } from 'react-native';
-import { layoutDirectionStyle } from '@/design-system/direction';
+import { layoutDirectionStyle, leadingTextStyle } from '@/design-system/direction';
 import { StyledText } from '@/components/StyledText';
 import { usePreferenceStore } from '@/state/preferences';
 import { spacing } from '@/design-system/tokens';
@@ -35,7 +35,7 @@ export function UserMessageBubble({
       style={[
         styles.row,
         {
-          justifyContent: 'flex-end'
+          justifyContent: isRtl ? 'flex-start' : 'flex-end'
         }
       ]}
     >
@@ -52,11 +52,8 @@ export function UserMessageBubble({
         <StyledText
           style={[
             styles.messageText,
-            {
-              color: colors.content.primary,
-              textAlign: isRtl ? 'right' : 'left',
-              writingDirection: direction
-            }
+            leadingTextStyle(direction),
+            { color: colors.content.primary }
           ]}
         >
           {hidden ? '••••' : message}
@@ -104,6 +101,7 @@ export function UserMessageBubble({
 
 const styles = StyleSheet.create({
   row: {
+    ...layoutDirectionStyle('ltr'),
     flexDirection: 'row',
     marginVertical: spacing.xs,
     paddingHorizontal: spacing.md,
@@ -113,30 +111,36 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     borderWidth: 1,
     gap: 4,
+    minWidth: '48%',
     maxWidth: '82%',
+    flexShrink: 1,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm
   },
   bubbleRtl: {
-    borderTopRightRadius: 4
-  },
-  bubbleLtr: {
     borderTopLeftRadius: 4
   },
+  bubbleLtr: {
+    borderTopRightRadius: 4
+  },
   messageText: {
-    fontSize: 14.5,
+    flexShrink: 0,
+    alignSelf: 'stretch',
+    fontSize: 16,
     fontWeight: '500',
-    lineHeight: 20
+    lineHeight: 24
   },
   footer: {
     alignItems: 'center',
     alignSelf: 'flex-end',
+    flexWrap: 'wrap',
     ...layoutDirectionStyle('ltr'),
     gap: 4,
     marginTop: 2
   },
   timestamp: {
-    fontSize: 11
+    fontSize: 12,
+    lineHeight: 18
   },
   checkmarks: {
     fontSize: 11,

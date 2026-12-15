@@ -82,7 +82,6 @@ export function NotificationPreferencesScreen() {
       <ActionButton
         label={t('notifications.preferences.openCenter')}
         variant="secondary"
-        size="large"
         onPress={() => router.navigate('/notifications')}
       />
 

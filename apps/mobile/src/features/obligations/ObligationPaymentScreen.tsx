@@ -324,6 +324,9 @@ function PaymentForm({
   ) : formReady ? (
     <ActionButton
       size="large"
+      disabled={!amount.trim()}
+      style={!amount.trim() ? { backgroundColor: theme.colors.borders.disabled, borderWidth: 0 } : undefined}
+      labelStyle={!amount.trim() ? { color: theme.colors.content.primary } : undefined}
       label={translate('planning.obligation.previewPayment')}
       loading={previewing}
       onPress={() => void buildPreview()}
@@ -461,6 +464,7 @@ function PaymentForm({
           ) : null}
           <FormField
             label={translate('planning.obligation.paymentAmount')}
+            helperText={!amount.trim() ? 'planning.obligation.enterPayment' : undefined}
             onChangeText={setAmount}
             value={amount}
             variant="amount"

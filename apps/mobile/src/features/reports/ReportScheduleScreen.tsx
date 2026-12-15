@@ -2,9 +2,11 @@ import { isFixtureModeEnabled } from '@/config/demo-mode';
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useTheme } from '@/state/theme-context';
 import { router } from 'expo-router';
 import { AppBar } from '@/design-system/components/navigation/AppNavigation';
 import { StyledText } from '@/components/StyledText';
+import { DesignIcon } from '@/design-system/icons';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { ChipSelector } from '@/design-system/components/forms/ChipControls';
 import { FormField } from '@/design-system/components/forms/FormField';
@@ -41,6 +43,9 @@ export function ReportScheduleScreen() {
 }
 
 function ScheduleForm() {
+  const { colors } = useTheme();
+  const panel = [styles.panel, {backgroundColor: colors.surfaces.card, borderColor: colors.border}];
+  const inactive = { backgroundColor: colors.surfaces.inset, borderColor: colors.border, opacity: 1 };
   const currencyCode = usePreferenceStore((state) => state.baseCurrencyCode);
   const locale = usePreferenceStore((state) => state.locale);
   const schedule = useReportSchedule();
@@ -117,11 +122,13 @@ function ScheduleForm() {
       contentContainerStyle={styles.stack}
       keyboardShouldPersistTaps="handled"
     >
-      <StyledText>
+      <View style={[styles.panel, { backgroundColor: colors.surfaces.brandSubtle, borderColor: colors.surfaces.brandSubtle }]}>
+      <StyledText variant="subtitle">
         {schedule.data
           ? scheduleStateTitle(schedule.data.status)
           : translate('reports.schedule.empty')}
       </StyledText>
+      <StyledText>{`${translate('reports.schedule.nextDelivery')}: ${schedule.data?.nextDeliveryAt ? formatDate(schedule.data.nextDeliveryAt, currentLocale()) : translate('reports.schedule.noDelivery')}`}</StyledText>
       <StyledText>
         {translate(
           isFixtureModeEnabled()
@@ -130,10 +137,13 @@ function ScheduleForm() {
         )}
       </StyledText>
 
+      </View>
+      <View style={panel}>
       <FormField
         label={translate('reports.schedule.recipient')}
         autoCapitalize="none"
         autoComplete="email"
+        placeholder={translate('reports.schedule.exampleAddress')}
         keyboardType="email-address"
         onChangeText={(recipientEmail) =>
           updateInput('recipientEmail', recipientEmail)
@@ -142,6 +152,10 @@ function ScheduleForm() {
       />
       <ActionButton
         size="large"
+        variant="secondary"
+        style={!input.recipientEmail.trim() ? inactive : undefined}
+        labelStyle={!input.recipientEmail.trim() ? { color: colors.textSecondary } : undefined}
+        icon={!input.recipientEmail.trim() ? <DesignIcon decorative name="lock" color={colors.textSecondary} size="sm" /> : undefined}
         disabled={!input.recipientEmail.trim()}
         label={translate('reports.schedule.verify')}
         loading={verify.isPending}
@@ -155,8 +169,12 @@ function ScheduleForm() {
         <StyledText>{translate('reports.schedule.verified')}</StyledText>
       ) : null}
 
+      {!verified && <StyledText style={{ color: colors.textSecondary }}>{translate('reports.schedule.steps')}</StyledText>}
+      </View>
+      <View style={panel}>
       <FieldLabel label={translate('reports.schedule.frequency')} />
       <ChipSelector
+        columns={2}
         options={frequencyLabels}
         selected={[translate(`reports.period.${input.frequency}`)]}
         onToggle={(label) =>
@@ -239,8 +257,13 @@ function ScheduleForm() {
           />
         </>
       ) : null}
+      </View>
       <ActionButton
         size="large"
+        style={!verified ? inactive : undefined}
+        labelStyle={!verified ? { color: colors.textSecondary } : undefined}
+        variant={!verified ? "secondary" : "primary"}
+        icon={!verified ? <DesignIcon decorative name="lock" color={colors.textSecondary} size="sm" /> : undefined}
         disabled={!verified}
         label={translate('reports.action.saveSchedule')}
         loading={save.isPending}
@@ -263,7 +286,6 @@ function ScheduleForm() {
         onChange={(status) => changeStatus.mutate(status)}
       />
 
-      <StyledText>{`${translate('reports.schedule.nextDelivery')}: ${schedule.data?.nextDeliveryAt ? formatDate(schedule.data.nextDeliveryAt, currentLocale()) : translate('reports.schedule.noDelivery')}`}</StyledText>
     </KeyboardAwareScrollView>
   );
 }
@@ -347,6 +369,7 @@ function inputFromSchedule(schedule: ReportSchedule): ReportScheduleInput {
 }
 
 const styles = StyleSheet.create({
+  panel: { borderWidth: 1, borderRadius: 16, padding: 12, gap: 8 },
   stack: { gap: 12, padding: 16 },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }
 });

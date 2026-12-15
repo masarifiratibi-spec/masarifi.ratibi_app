@@ -30,6 +30,7 @@ export function TransactionRow({
   categoryIcon,
   categoryVisualKey,
   categoryColor,
+  categoryBackground,
   date,
   account,
   source,
@@ -46,6 +47,7 @@ export function TransactionRow({
   categoryIcon?: DesignIconName;
   categoryVisualKey?: string | null;
   categoryColor?: string;
+  categoryBackground?: string;
   date: string;
   account: string;
   source: string;
@@ -109,6 +111,7 @@ export function TransactionRow({
         size={largeText ? 48 : 41}
         visualKey={categoryVisualKey}
         color={categoryColor}
+        backgroundColor={categoryBackground}
       />
       <View
         testID="transaction-row-main"

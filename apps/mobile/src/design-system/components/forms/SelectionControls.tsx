@@ -88,8 +88,10 @@ export function Toggle({
 
 export function SwitchRow({
   label,
+  accessibilityLabel,
   value,
   subtext,
+  readable = false,
   icon,
   iconBg,
   iconFg,
@@ -99,6 +101,8 @@ export function SwitchRow({
   label: string;
   value: boolean;
   subtext?: string;
+  accessibilityLabel?: string;
+  readable?: boolean;
   icon?: AppIconName;
   iconBg?: string;
   iconFg?: string;
@@ -117,7 +121,7 @@ export function SwitchRow({
   return (
     <Pressable
       accessibilityLabel={
-        subtextResolved ? `${text}, ${subtextResolved}` : text
+        accessibilityLabel ?? (subtextResolved ? `${text}, ${subtextResolved}` : text)
       }
       accessibilityRole="switch"
       accessibilityState={{ checked: value, disabled }}
@@ -127,7 +131,7 @@ export function SwitchRow({
         styles.switchRow,
         styles.physicalLtr,
         { flexDirection: isRtl ? 'row-reverse' : 'row' },
-        disabled && styles.toggleDisabled,
+        disabled && !readable && styles.toggleDisabled,
         pressed && { backgroundColor: theme.colors.surfaceMuted }
       ]}
     >
@@ -179,6 +183,7 @@ export function SwitchRow({
               accessible={false}
               style={[
                 styles.subtext,
+                readable && { fontSize: 14, lineHeight: 21 },
                 {
                   color: theme.colors.textSecondary,
                   textAlign: isRtl ? 'right' : 'left',
@@ -256,6 +261,7 @@ export function RadioCard({
   selected,
   disabled = false,
   indicator = false,
+  description,
   onPress
 }: {
   label: string;
@@ -263,6 +269,7 @@ export function RadioCard({
   disabled?: boolean;
   /** Shows a radio mark and a stronger selected surface, for single-choice settings lists. */
   indicator?: boolean;
+  description?: string;
   onPress: () => void;
 }) {
   const theme = useTheme();
@@ -291,11 +298,13 @@ export function RadioCard({
     <Pressable
       accessibilityRole="radio"
       accessibilityLabel={text}
+      accessibilityHint={description}
       accessibilityState={{ selected, checked: selected, disabled }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
         styles.choiceCard,
+        description ? { paddingVertical: spacing.lg } : undefined,
         layoutDirectionStyle(direction),
         {
           borderColor: selected ? theme.colors.borders.selected : theme.colors.borders.subtle,
@@ -314,12 +323,19 @@ export function RadioCard({
           }
         ]}
       />
-      <Text
-        accessible={false}
-        style={[styles.choiceLabel, leadingTextStyle(direction), { color: theme.colors.textPrimary, fontWeight: selected ? '600' : '400' }]}
-      >
-        {text}
-      </Text>
+      <View style={{ flex: 1, gap: spacing.xs }}>
+        <Text
+          accessible={false}
+          style={[styles.choiceLabel, leadingTextStyle(direction), { color: theme.colors.textPrimary, fontWeight: selected ? '600' : '400' }]}
+        >
+          {text}
+        </Text>
+        {description ? (
+          <Text style={[leadingTextStyle(direction), { color: theme.colors.textSecondary, fontSize: 14, lineHeight: 22 }]}>
+            {description}
+          </Text>
+        ) : null}
+      </View>
     </Pressable>
   );
 }
@@ -401,7 +417,6 @@ const styles = StyleSheet.create({
     width: 20
   },
   choiceLabel: {
-    flex: 1,
     fontSize: 15,
     lineHeight: 22
   },

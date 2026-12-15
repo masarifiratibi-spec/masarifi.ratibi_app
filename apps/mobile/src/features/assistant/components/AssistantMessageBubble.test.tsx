@@ -135,6 +135,20 @@ it.each(['light', 'dark'] as const)(
   }
 );
 
+it('separates Arabic budget facts from suggestions without hiding signed numbers', () => {
+  usePreferenceStore.setState({ direction: 'rtl', locale: 'ar' });
+  const response = answer('المتبقي **-٢٤٠٫٥٠ ريال**');
+  response.blocks.push({ label: 'suggestion', key: 'راجع المصروفات', values: {} });
+  renderWithProviders(<AssistantMessageBubble response={response} />);
+  expect(screen.getByText('المتبقي -٢٤٠٫٥٠ ريال')).toHaveStyle({
+    writingDirection: 'rtl', lineHeight: 27
+  });
+  expect(screen.getByText('راجع المصروفات')).toHaveStyle({ writingDirection: 'rtl' });
+  expect(screen.getByText(translateDynamic('assistant.label.suggestion'))).toHaveStyle({
+    fontSize: 14, writingDirection: 'rtl'
+  });
+});
+
 it('preserves requested comparison lines and Arabic digits without appending extra advice', () => {
   const text = 'أكتوبر: ١٣٣٫٥٠ ريال\nسبتمبر: ٣٫٧٥ ريال\nالزيادة: ١٢٩٫٧٥ ريال';
   renderWithProviders(<AssistantMessageBubble response={answer(text)} />);

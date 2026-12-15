@@ -30,12 +30,12 @@ export function CurrencyRow({
   const name = locale === 'ar' ? currency.nameAr : currency.nameEn;
 
   return (
-    <View style={styles.wrapper}>
+    <View style={[styles.wrapper, layoutDirectionStyle(direction)]}>
       <Text
         style={[
           styles.label,
           {
-            color: theme.colors.textSecondary,
+            color: theme.colors.textPrimary,
             textAlign: isRtl ? 'right' : 'left',
             writingDirection: direction
           },
@@ -60,8 +60,7 @@ export function CurrencyRow({
                 : theme.colors.surface
               : theme.colors.surfaces?.grouped ?? colorTokens.raw["F8FAFB"],
             borderColor: theme.colors.borders?.subtle ?? colorTokens.raw["E7E9E6"],
-            flexDirection: isRtl ? 'row-reverse' : 'row',
-            opacity: editable ? 1 : 0.7
+            flexDirection: isRtl ? 'row-reverse' : 'row'
           }
         ]}
       >
@@ -98,7 +97,7 @@ export function CurrencyRow({
             style={[
               styles.name,
               {
-                color: theme.colors.textSecondary,
+                color: editable ? theme.colors.textSecondary : theme.colors.textPrimary,
                 textAlign: isRtl ? 'right' : 'left',
                 writingDirection: direction
               }
@@ -135,7 +134,8 @@ const styles = StyleSheet.create({
     gap: spacing.xs
   },
   label: {
-    fontSize: 13,
+    alignSelf: 'flex-start',
+    fontSize: 14,
     fontWeight: '600',
     paddingHorizontal: 2
   },

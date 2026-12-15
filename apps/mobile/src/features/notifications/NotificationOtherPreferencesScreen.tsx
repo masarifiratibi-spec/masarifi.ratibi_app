@@ -12,12 +12,18 @@ import { translateDynamic } from '@/localization/i18n';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 
-import { PreferenceGroup, PreferenceSwitchRow } from './PreferenceRows';
+import { PreferenceGroup, PreferenceSwitchRow, SectionHeading } from './PreferenceRows';
 import { useNotificationPreferenceEditor } from './use-notification-preference-editor';
 
 // Budget alerts live in the main "What reaches you?" group.
 export const otherNotificationCategories: readonly NotificationCategory[] =
   notificationCategorySchema.options.filter((category) => category !== 'budget');
+
+const serviceCategories = new Set<NotificationCategory>(['security', 'system', 'app_inactivity', 'assistant']);
+const sections = [
+  { title: 'notifications.preferences.financeGroup', categories: otherNotificationCategories.filter(item => !serviceCategories.has(item)) },
+  { title: 'notifications.preferences.serviceGroup', categories: otherNotificationCategories.filter(item => serviceCategories.has(item)) }
+];
 
 export function NotificationOtherPreferencesScreen() {
   const theme = useTheme();
@@ -48,8 +54,11 @@ export function NotificationOtherPreferencesScreen() {
         />
       ) : (
         <ScrollView contentContainerStyle={styles.stack}>
-          <PreferenceGroup>
-            {otherNotificationCategories.map((category) => (
+          {sections.map(({title, categories}) => (
+            <React.Fragment key={title}>
+              <SectionHeading title={t(title)} />
+              <PreferenceGroup>
+                {categories.map((category) => (
               <PreferenceSwitchRow
                 key={category}
                 label={t(`notifications.preferences.category.${category}`)}
@@ -61,7 +70,9 @@ export function NotificationOtherPreferencesScreen() {
                 }
               />
             ))}
-          </PreferenceGroup>
+              </PreferenceGroup>
+            </React.Fragment>
+          ))}
         </ScrollView>
       )}
     </View>

@@ -134,6 +134,9 @@ function ReviewDetailContent({ id }: { id: string }) {
   const context = sourceCurrencyReview
     ? sourceCurrencyReviewContext(proposed, timeZone)
     : stringValue(proposed.merchant) ?? translate('tracking.review.notDetected');
+  const missingFields = !sourceCurrencyReview
+    ? item.missingFields.map(trackingFieldLabel).join(' · ')
+    : '';
   const rows = sourceCurrencyReview ? [] : [
     {
       label: translate('coreFinance.transaction.account'),
@@ -163,14 +166,11 @@ function ReviewDetailContent({ id }: { id: string }) {
         }}
       >
         <View style={styles.hero}>
-          <StyledText
-            style={{ color: theme.colors.content.inverse }}
-            variant="caption"
-          >
-            {translate(sourceCurrencyReview
-              ? 'tracking.review.sourceCurrency.fromBankMessage'
-              : 'tracking.review.detail')}
-          </StyledText>
+          {sourceCurrencyReview ? (
+            <StyledText style={{ color: theme.colors.content.inverse }}>
+              {translate('tracking.review.sourceCurrency.fromBankMessage')}
+            </StyledText>
+          ) : null}
           <StyledText
             style={{ color: theme.colors.content.inverse }}
             variant="title"
@@ -189,6 +189,15 @@ function ReviewDetailContent({ id }: { id: string }) {
             : 'tracking.review.missingFields')}
           description={trackingReasonSummary(item.reasonCodes)}
         />
+        {missingFields ? (
+          <StyledText
+            accessibilityRole="alert"
+            accessibilityLabel={`${translate('tracking.review.missingFields')}: ${missingFields}`}
+            style={{ paddingHorizontal: 16, paddingVertical: 8, color: theme.colors.primary }}
+          >
+            {missingFields}
+          </StyledText>
+        ) : null}
         {rows.map((row) => (
           <NavigationRow key={row.label} label={row.label} value={row.value} />
         ))}
@@ -196,12 +205,6 @@ function ReviewDetailContent({ id }: { id: string }) {
       {sourceCurrencyReview && item.status === 'pending' ? (
         <StyledText testID="source-currency-not-recorded">
           {translate('tracking.review.sourceCurrency.notRecorded')}
-        </StyledText>
-      ) : null}
-      {item.missingFields.length && !sourceCurrencyReview ? (
-        <StyledText accessibilityRole="alert">
-          {translate('tracking.review.missingFields')}:{' '}
-          {item.missingFields.map(trackingFieldLabel).join(' · ')}
         </StyledText>
       ) : null}
       {resolutionError ? (

@@ -91,7 +91,11 @@ function ReviewQueueContent() {
         pending ? (
           <View accessibilityState={{ busy: true }} />
         ) : (
-          <StateView state="empty" title={translate('tracking.review.empty')} />
+          <StateView
+            state="empty"
+            title={translate('tracking.review.empty')}
+            message={translate('tracking.guide.review')}
+          />
         )
       }
       renderItem={({ item }) => {

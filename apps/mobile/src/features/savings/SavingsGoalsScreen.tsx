@@ -165,7 +165,7 @@ export function SavingsGoalsScreen() {
                     <View style={styles.grow}>
                       <StyledText variant="subtitle">{goal.title}</StyledText>
                       <StyledText variant="caption">
-                        {savingsDate(goal.targetDate)}
+                        {[translateDynamic(`planning.savings.status.${goal.status}`), savingsDate(goal.targetDate)].filter(Boolean).join(' · ')}
                       </StyledText>
                     </View>
                     <DesignIcon

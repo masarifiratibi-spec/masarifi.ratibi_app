@@ -5,6 +5,7 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View
 } from 'react-native';
 import { router } from 'expo-router';
@@ -60,6 +61,8 @@ export function AccountForm({
   const baseCurrencyCode = usePreferenceStore(
     (state) => state.baseCurrencyCode
   );
+  const { fontScale } = useWindowDimensions();
+  const dayFieldStyle = { flexGrow: 1, flexBasis: 152 * Math.max(1, fontScale) };
   const isRtl = direction === 'rtl';
 
   const t = (key: string) => translateDynamic(key, {}, locale);
@@ -448,7 +451,7 @@ export function AccountForm({
                     : 'coreFinance.accounts.setup.introTitle'
                 )}
           </StyledText>
-          {!editingCard && !directCardCreation ? (
+          {!isEditing && !directCardCreation ? (
             <StyledText
               style={[
                 styles.subTitle,
@@ -471,7 +474,7 @@ export function AccountForm({
         ) : null}
 
         {/* Form Fields Container */}
-        <View style={styles.formContainer}>
+        <View style={[styles.formContainer, directCardCreation && { gap: spacing.md }]}>
           {/* Account Name */}
           <FormField
             label={t('coreFinance.accounts.name')}
@@ -550,20 +553,26 @@ export function AccountForm({
                 errorText={errorField === 'creditLimit' ? error : undefined}
                 placeholder={t('common.zeroPlaceholder')}
               />
-              <FormField
-                label={t('coreFinance.accounts.setup.statementDay')}
-                value={statementDay}
-                onChangeText={setStatementDay}
-                keyboardType="number-pad"
-                errorText={errorField === 'statementDay' ? error : undefined}
-              />
-              <FormField
-                label={t('coreFinance.accounts.setup.dueDay')}
-                value={paymentDueDay}
-                onChangeText={setPaymentDueDay}
-                keyboardType="number-pad"
-                errorText={errorField === 'paymentDueDay' ? error : undefined}
-              />
+              <View style={[styles.billingDays, layoutDirectionStyle(direction)]}>
+                <View style={dayFieldStyle}>
+                  <FormField
+                    label={t('coreFinance.accounts.setup.statementDay')}
+                    value={statementDay}
+                    onChangeText={setStatementDay}
+                    keyboardType="number-pad"
+                    errorText={errorField === 'statementDay' ? error : undefined}
+                  />
+                </View>
+                <View style={dayFieldStyle}>
+                  <FormField
+                    label={t('coreFinance.accounts.setup.dueDay')}
+                    value={paymentDueDay}
+                    onChangeText={setPaymentDueDay}
+                    keyboardType="number-pad"
+                    errorText={errorField === 'paymentDueDay' ? error : undefined}
+                  />
+                </View>
+              </View>
               <View style={styles.reminderGroup}>
                 <View style={styles.reminderHeading}>
                   <StyledText variant="subtitle" style={leadingTextStyle(direction)}>{t('coreFinance.accounts.setup.reminderTiming')}</StyledText>
@@ -645,7 +654,7 @@ export function AccountForm({
           {!directCardCreation || moreCardTerms ? (
             <>
               <AccountSettingCard
-                icon="check"
+                icon="wallet"
                 iconBg={colorTokens.raw['EBF5EC']}
                 iconFg={colorTokens.raw['1F7A5A']}
                 title={t('coreFinance.accounts.makeDefault')}
@@ -712,6 +721,7 @@ export function AccountForm({
 }
 
 const styles = StyleSheet.create({
+  billingDays: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   reminderGroup: { gap: spacing.sm, marginTop: spacing.xs },
   reminderHeading: { gap: 2 },
   reminderOptions: { gap: spacing.sm },
@@ -727,7 +737,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     paddingTop: spacing.sm,
     paddingBottom: spacing.xl,
-    gap: spacing.lg
+    gap: spacing.md
   },
   topBar: {
     gap: spacing.sm

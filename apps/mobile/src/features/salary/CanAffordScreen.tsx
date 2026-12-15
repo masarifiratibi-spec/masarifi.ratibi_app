@@ -9,6 +9,7 @@ import { FormField } from '@/design-system/components/forms/FormField';
 import { AppBar } from '@/design-system/components/navigation/AppNavigation';
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
 import { leadingTextStyle } from '@/design-system/direction';
+import { DesignIcon } from '@/design-system/icons';
 import { radius, spacing } from '@/design-system/tokens';
 import { checkAffordability, type AffordCheck } from '@/domain/can-afford';
 import { useCategories } from '@/features/core-finance/core-finance-queries';
@@ -45,6 +46,7 @@ export function CanAffordScreen() {
   const categories = useCategories();
   const [amountText, setAmountText] = useState('');
   const [description, setDescription] = useState('');
+  const [showCategories, setShowCategories] = useState(false);
   const [categoryId, setCategoryId] = useState('');
   const [submittedMinor, setSubmittedMinor] = useState<number | null>(null);
 
@@ -73,6 +75,10 @@ export function CanAffordScreen() {
         .slice(0, 8),
     [categories.data]
   );
+  const selectedCategory = expenseCategories.find((item) => item.id === categoryId);
+  const categoryLabel = selectedCategory
+    ? locale === 'ar' ? selectedCategory.labelAr : selectedCategory.labelEn
+    : undefined;
   const text = leadingTextStyle(direction);
   const secondary = { color: theme.colors.content.secondary };
   const money = (minor: number) =>
@@ -133,6 +139,7 @@ export function CanAffordScreen() {
           <>
             <FormField
               label="planning.canAfford.amount"
+              placeholder={translate('common.amountPlaceholder')}
               keyboardType="decimal-pad"
               value={amountText}
               suffix={currencyCode}
@@ -153,38 +160,72 @@ export function CanAffordScreen() {
               onChangeText={setDescription}
             />
             {expenseCategories.length > 0 ? (
-              <View style={styles.chips}>
-                {expenseCategories.map((item) => {
-                  const selected = item.id === categoryId;
-                  const label = locale === 'ar' ? item.labelAr : item.labelEn;
-                  return (
-                    <Pressable
-                      key={item.id}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected }}
-                      accessibilityLabel={label}
-                      onPress={() => setCategoryId(selected ? '' : item.id)}
-                      style={[
-                        styles.chip,
-                        {
-                          borderColor: selected
-                            ? theme.colors.primary
-                            : theme.colors.borders.default,
-                          backgroundColor: selected
-                            ? theme.colors.surfaces.brandSubtle
-                            : theme.colors.surfaces.card
-                        }
-                      ]}
-                    >
-                      <StyledText variant="caption">{label}</StyledText>
-                    </Pressable>
-                  );
-                })}
+              <View style={{ gap: spacing.sm }}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: showCategories }}
+                  onPress={() => setShowCategories((open) => !open)}
+                  style={[styles.categoryPicker, { direction, backgroundColor: theme.colors.surfaces.card }]}
+                >
+                  <View style={{ flex: 1 }}>
+                    <StyledText variant="subtitle" style={leadingTextStyle(direction)}>
+                      {translate('planning.canAfford.category')}
+                    </StyledText>
+                    {categoryLabel ? (
+                      <StyledText style={[leadingTextStyle(direction), { color: theme.colors.primary }]}>
+                        {categoryLabel}
+                      </StyledText>
+                    ) : null}
+                  </View>
+                  <View style={{ transform: [{ rotate: showCategories ? '180deg' : '0deg' }] }}>
+                    <DesignIcon name="chevronDown" decorative color={theme.colors.primary} />
+                  </View>
+                </Pressable>
+                {showCategories && (
+                  <View style={styles.chips}>
+                    {expenseCategories.map((item) => {
+                      const selected = item.id === categoryId;
+                      const label = locale === 'ar' ? item.labelAr : item.labelEn;
+                      return (
+                        <Pressable
+                          key={item.id}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected }}
+                          accessibilityLabel={label}
+                          onPress={() => {
+                            setCategoryId(selected ? '' : item.id);
+                            setShowCategories(false);
+                          }}
+                          style={[
+                            styles.chip,
+                            {
+                              borderColor: selected
+                                ? theme.colors.primary
+                                : theme.colors.borders.default,
+                              backgroundColor: selected
+                                ? theme.colors.surfaces.brandSubtle
+                                : theme.colors.surfaces.card
+                            }
+                          ]}
+                        >
+                          <StyledText variant="body" style={{textAlign: 'center', width:'100%'}}>{label}</StyledText>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                )}
               </View>
             ) : null}
+            {!amountText.trim() && (
+              <StyledText variant="caption" style={{color:theme.colors.textSecondary}}>
+                {translate('planning.canAfford.enterAmount')}
+              </StyledText>
+            )}
             <ActionButton
               size="large"
               label={translate('planning.canAfford.check')}
+              style={amountMinor === null ? { opacity: 1, backgroundColor: theme.colors.surfaces.inset, borderColor: theme.colors.border } : {marginTop: spacing.sm}}
+              labelStyle={amountMinor === null ? {color:theme.colors.textSecondary} : undefined}
               disabled={amountMinor === null}
               onPress={check}
             />
@@ -306,10 +347,19 @@ function AffordRow({
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { padding: spacing.lg, gap: spacing.md },
+  content: { padding: spacing.lg, gap: spacing.lg },
   card: { gap: spacing.sm },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  categoryPicker: {
+    minHeight: 52,
+    padding: spacing.md,
+    borderRadius: radius.control,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm
+  },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: {
+    flexBasis: '46%', flexGrow: 1,
     minHeight: 48,
     minWidth: 48,
     maxWidth: '100%',
@@ -317,7 +367,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 1,
     borderRadius: radius.pill,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.xs,
     paddingVertical: spacing.xs
   },
   row: {

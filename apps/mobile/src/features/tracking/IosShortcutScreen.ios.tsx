@@ -523,10 +523,25 @@ function ShortcutSetup() {
                     style={styles.helpScroll}
                     contentContainerStyle={styles.helpText}
                   >
-                    <StyledText>tracking.bankSms.helpLink</StyledText>
-                    <StyledText>tracking.bankSms.helpAutomation</StyledText>
-                    <StyledText>tracking.bankSms.helpMatch</StyledText>
-                    <StyledText style={muted}>
+                    {([
+                      'tracking.bankSms.helpLink',
+                      'tracking.bankSms.helpAutomation',
+                      'tracking.bankSms.helpMatch'
+                    ] as const).map((key, index) => (
+                      <View key={key} style={[styles.helpStep, layoutDirectionStyle(direction)]}>
+                        <StyledText
+                          variant="subtitle"
+                          style={[styles.stepNumber, {
+                            backgroundColor: colors.surfaces.brandSubtle,
+                            color: colors.content.link
+                          }]}
+                        >
+                          {String(index + 1)}
+                        </StyledText>
+                        <StyledText style={styles.stepText}>{translate(key)}</StyledText>
+                      </View>
+                    ))}
+                    <StyledText style={[muted, styles.syncNote, { borderTopColor: colors.borders.default }]}>
                       tracking.bankSms.helpSync
                     </StyledText>
                   </ScrollView>
@@ -656,7 +671,18 @@ const styles = StyleSheet.create({
   segment: { flex: 1, height: 4, borderRadius: radius.pill },
   preparation: { gap: spacing.lg },
   recordingCard: { gap: spacing.md },
-  helpScroll: { flexGrow: 0 },
+  helpScroll: { flexGrow: 0, flexShrink: 1 },
+  helpStep: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
+  stepNumber: {
+    minWidth: 32,
+    lineHeight: 32,
+    textAlign: 'center',
+    borderRadius: radius.pill,
+    overflow: 'hidden',
+    paddingHorizontal: spacing.sm
+  },
+  stepText: { flex: 1, lineHeight: 26 },
+  syncNote: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.md, lineHeight: 24 },
   helpText: { gap: spacing.md, paddingVertical: spacing.lg },
   link: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   notices: { gap: spacing.xs },

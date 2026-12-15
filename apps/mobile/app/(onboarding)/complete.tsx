@@ -15,11 +15,12 @@ export default function CompleteRoute() {
   }
 
   return (
-    <OnboardingScaffold
+    <OnboardingScaffold centerContent
       onPrimary={finish}
       primaryLabel={translate('appShell.onboarding.complete.openHome')}
       title={translate('appShell.onboarding.complete.title')}
     >
+      <StyledText variant="subtitle">{translate('tracking.guide.ready')}</StyledText>
       <StyledText>{translate('appShell.onboarding.complete.destinations')}</StyledText>
     </OnboardingScaffold>
   );

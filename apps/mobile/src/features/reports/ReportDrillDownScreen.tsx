@@ -25,6 +25,7 @@ import {
   spacing,
   typography
 } from '@/design-system/tokens';
+import { formatDate } from '@/utils/format-financial-value';
 import { currentLocale, translate, translateDynamic } from '@/localization/i18n';
 import { useCoreFinanceViewState } from '@/state/core-finance-view-state';
 import { useAccounts } from '@/features/core-finance/core-finance-queries';
@@ -92,6 +93,22 @@ export function ReportDrillDownScreen() {
             }
           ]}
         >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={translate('appShell.navigation.back')}
+            hitSlop={8}
+            onPress={() => router.back()}
+            style={[styles.backButton, { borderColor: theme.colors.border }]}
+          >
+            <AppIcon
+              name="back"
+              label={translate('appShell.navigation.back')}
+              size="sm"
+              color={theme.colors.primary}
+              direction={direction}
+              decorative
+            />
+          </Pressable>
           <IconBadge
             icon="reports"
             label={translate('reports.drillDown.title')}
@@ -117,26 +134,10 @@ export function ReportDrillDownScreen() {
                   }
                 ]}
               >
-                {`${report.period.startDate} - ${report.period.endDate}`}
+                {`${formatDate(report.period.startInstant, currentLocale(), report.period.timeZone)} – ${formatDate(report.period.endExclusiveInstant - 1, currentLocale(), report.period.timeZone)}`}
               </Text>
             ) : null}
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={translate('appShell.navigation.back')}
-            hitSlop={8}
-            onPress={() => router.back()}
-            style={[styles.backButton, { borderColor: theme.colors.border }]}
-          >
-            <AppIcon
-              name="back"
-              label={translate('appShell.navigation.back')}
-              size="sm"
-              color={theme.colors.primary}
-              direction={direction}
-              decorative
-            />
-          </Pressable>
         </View>
       </SurfaceCard>
 
@@ -147,6 +148,7 @@ export function ReportDrillDownScreen() {
             style={[
               styles.sectionTitle,
               {
+                direction: 'ltr',
                 color: theme.colors.textPrimary,
                 textAlign: direction === 'rtl' ? 'right' : 'left'
               },
@@ -205,7 +207,7 @@ function DrillDownRow({
     <Pressable
       testID={`report-drill-down-row-${index}`}
       accessibilityRole="button"
-      accessibilityLabel={`${label}, ${valueText}, ${transactionCount} ${translate('reports.drillDown.recordCount')}`}
+      accessibilityLabel={`${label}, ${valueText}, ${translate('reports.drillDown.recordCount')} ${transactionCount}`}
       onPress={onPress}
       style={[
         styles.row,
@@ -257,7 +259,7 @@ function DrillDownRow({
         >
           {memberLabels.length
             ? `${translate('reports.drillDown.otherMembers')}: ${memberLabels.join(', ')}`
-            : `${transactionCount} ${translate('reports.drillDown.recordCount')}`}
+            : `${translate('reports.drillDown.recordCount')} ${transactionCount}`}
         </Text>
       </View>
       <View
@@ -273,7 +275,7 @@ function DrillDownRow({
           style={[
             styles.amountText,
             {
-              color: theme.colors.financial.expense,
+              color: hidden ? theme.colors.textSecondary : theme.colors.financial.expense,
               textAlign: direction === 'rtl' ? 'left' : 'right'
             }
           ]}

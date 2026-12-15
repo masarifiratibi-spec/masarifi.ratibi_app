@@ -68,10 +68,13 @@ export function TicketListScreen() {
       />
     );
 
+  const initialRead = (tickets.isLoading || tickets.isPending) && !tickets.data;
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.surfaces.page }}>
       <AppBar
-        title={translateDynamic('support.home.ticketHistory')}
+        title={translateDynamic(
+          initialRead ? 'support.home.ticketHistory' : 'support.ticket.listTitle'
+        )}
         onBack={() => router.back()}
         direction={direction}
       />
@@ -80,7 +83,7 @@ export function TicketListScreen() {
         contentContainerStyle={styles.stack}
         keyExtractor={(ticket: SupportTicket) => ticket.id}
         ListEmptyComponent={
-          (tickets.isLoading || tickets.isPending) && !tickets.data ? (
+          initialRead ? (
             <View accessibilityState={{ busy: true }} />
           ) : (
             <StateView
@@ -90,20 +93,15 @@ export function TicketListScreen() {
           )
         }
         ListHeaderComponent={
-          <>
-            <StyledText variant="title">
-              {translateDynamic('support.ticket.listTitle')}
-            </StyledText>
-            <FinancialRefreshStatus
-              query={{
-                ...tickets,
-                dataUpdatedAt: Math.max(
-                  updatedAt,
-                  pages.ownerId === ownerId ? pages.updatedAt : 0
-                )
-              }}
-            />
-          </>
+          <FinancialRefreshStatus
+            query={{
+              ...tickets,
+              dataUpdatedAt: Math.max(
+                updatedAt,
+                pages.ownerId === ownerId ? pages.updatedAt : 0
+              )
+            }}
+          />
         }
         onEndReached={() => {
           const next = tickets.data?.nextCursor;

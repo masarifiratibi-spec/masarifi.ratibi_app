@@ -13,7 +13,7 @@ export default function SyncConflictRoute() {
       closeLabel={translate('appShell.navigation.close')}
       onDismiss={() => router.back()}
     >
-      <SyncConflictScreen id={id ?? ''} />
+      <SyncConflictScreen embedded id={id ?? ''} />
     </RouteModalContainer>
   );
 }

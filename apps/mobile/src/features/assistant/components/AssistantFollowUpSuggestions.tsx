@@ -74,8 +74,8 @@ export function AssistantFollowUpSuggestions({
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   scrollView: {
-    maxHeight: 44,
-    minHeight: 40
+    flexGrow: 0,
+    minHeight: 48
   },
   container: {
     alignItems: 'center',
@@ -86,6 +86,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     backgroundColor: colors.surfaces.card,
     borderColor: colors.borders.default,
+    minHeight: 48,
     borderRadius: radius.pill,
     borderWidth: 1,
     flexDirection: 'row',
@@ -107,7 +108,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   chipText: {
     color: colors.content.primary,
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '600'
   }
 });

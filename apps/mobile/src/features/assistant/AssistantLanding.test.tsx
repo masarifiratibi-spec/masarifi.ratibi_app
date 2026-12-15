@@ -36,7 +36,7 @@ describe('AssistantLanding', () => {
 
   it('opens an existing conversation from history without sending the current draft', async () => {
     jest.spyOn(queries, 'useAssistantConversations').mockReturnValue({
-      data: { pages: [{ items: [{ id: 'saved-chat', title: 'Budget review' }] }] },
+      data: { pages: [{ items: [{ id: 'saved-chat', title: 'Budget review', updatedAt: Date.UTC(2026, 7, 14) }] }] },
       isPending: false, isError: false
     } as unknown as ReturnType<typeof queries.useAssistantConversations>);
     const select = jest.fn();
@@ -44,7 +44,9 @@ describe('AssistantLanding', () => {
     renderWithProviders(<AssistantLanding onAskQuestion={ask} onSelectConversation={select} />);
     fireEvent.changeText(screen.getByTestId('assistant-ask-input'), 'Unsent question');
     fireEvent.press(screen.getByTestId('assistant-open-history'));
-    fireEvent.press(await screen.findByRole('button', { name: 'Budget review' }));
+    const saved = await screen.findByRole('button', { name: 'Budget review' });
+    expect(saved.props.accessibilityHint).toContain('2026');
+    fireEvent.press(saved);
     expect(select).toHaveBeenCalledWith('saved-chat');
     expect(ask).not.toHaveBeenCalled();
     expect(screen.getByTestId('assistant-ask-input').props.value).toBe('Unsent question');

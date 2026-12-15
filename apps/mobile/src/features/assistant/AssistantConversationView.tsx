@@ -142,6 +142,8 @@ export function AssistantConversationView({
     orderedTurns.some(
       (turn) => !turn.response && ['queued', 'processing'].includes(turn.status)
     );
+  // A restored question can block sending while it needs a status check.
+  const awaitingCheck = functionalStatus && orderedTurns.at(-1)?.status === 'unknown';
   const handleBack = () => {
     if (Keyboard.isVisible()) Keyboard.dismiss();
     else onBack?.();
@@ -226,7 +228,7 @@ export function AssistantConversationView({
               testID="assistant-thinking-indicator"
               style={styles.thinkingContainer}
             >
-              {waitingForAnswer && !error ? <AssistantTypingIndicator /> : null}
+              {waitingForAnswer && !error && !awaitingCheck ? <AssistantTypingIndicator /> : null}
               {functionalStatus}
               {error && !functionalStatus ? (
                 <StyledText
@@ -276,7 +278,7 @@ const styles = StyleSheet.create({
   thinkingContainer: {
     alignItems: 'stretch',
     gap: spacing.xs,
-    marginVertical: spacing.md
+    marginVertical: spacing.xs
   },
   thinkingText: {
     fontSize: 13,

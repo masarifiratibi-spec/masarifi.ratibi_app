@@ -235,12 +235,6 @@ export function SalaryProfileForm() {
       ) : (
         <>
           <View style={[styles.intro, { direction }]}>
-            <StyledText
-              style={{ color: theme.colors.content.secondary }}
-              variant="caption"
-            >
-              {translate('planning.salary.detailsGroup')}
-            </StyledText>
             <StyledText accessibilityRole="header" variant="headline">
               {translate('planning.salary.setup')}
             </StyledText>
@@ -252,6 +246,7 @@ export function SalaryProfileForm() {
           <View style={[styles.fields, { direction }]}>
             <SalarySettingRow
               direction={direction}
+              editableText
               expanded={editingField === 'amount'}
               label={translate('planning.salary.amount')}
               onPress={() => toggleField('amount')}
@@ -327,6 +322,7 @@ export function SalaryProfileForm() {
             </SalarySettingRow>
             <SalarySettingRow
               direction={direction}
+              editableText
               expanded={editingField === 'sourceName'}
               label={translate('planning.salary.source')}
               onPress={() => toggleField('sourceName')}
@@ -414,7 +410,9 @@ export function SalaryProfileForm() {
             style={styles.saveButton}
           />
           {profile.data?.status === 'active' ? (
-            <PlanningArchiveAction kind="salary" id={profile.data.id} version={profile.data.version} name={profile.data.sourceName} />
+            <View style={{marginTop: 16, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.border, paddingTop: 12}}>
+            <PlanningArchiveAction appearance="row" kind="salary"  id={profile.data.id} version={profile.data.version} name={profile.data.sourceName} />
+            </View>
           ) : null}
           {saved ? (
             <StyledText
@@ -431,6 +429,7 @@ export function SalaryProfileForm() {
 }
 
 function SalarySettingRow({
+  editableText = false,
   direction,
   expanded,
   label,
@@ -440,6 +439,7 @@ function SalarySettingRow({
   children
 }: {
   direction: 'ltr' | 'rtl';
+  editableText?: boolean;
   expanded: boolean;
   label: string;
   value: string;
@@ -487,7 +487,7 @@ function SalarySettingRow({
           {value || '—'}
         </StyledText>
         <DesignIcon
-          name="chevronDown"
+          name={editableText && !expanded ? 'edit' : 'chevronDown'}
           decorative
           color={theme.colors.content.secondary}
           style={expanded ? styles.expandedChevron : undefined}
@@ -569,8 +569,8 @@ function InlineAccountOptions({
 
 const styles = StyleSheet.create({
   intro: { gap: spacing.xs },
-  fields: { gap: spacing.md },
-  field: { gap: spacing.xs },
+  fields: { gap: spacing.lg },
+  field: { gap: spacing.sm },
   settingRow: {
     alignItems: 'center',
     borderRadius: radius.control,

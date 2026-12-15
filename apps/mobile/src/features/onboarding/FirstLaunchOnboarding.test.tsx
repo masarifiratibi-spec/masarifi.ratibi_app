@@ -131,6 +131,8 @@ it.each([
         ? 'سجّل مصاريفك يدويًا أو بصوتك.'
         : 'Track spending manually or by voice.'
     );
+    expect(screen.getByTestId('transaction-example-1')).toHaveStyle({ flexWrap: 'wrap' });
+    expect(screen.getByTestId('transaction-amount-1')).toHaveStyle({ width: '100%' });
     expect(title.props.numberOfLines).toBeUndefined();
     expect(title.props.adjustsFontSizeToFit).not.toBe(true);
     expect(title.props.allowFontScaling).not.toBe(false);

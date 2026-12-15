@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   PixelRatio,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -9,7 +10,7 @@ import {
 } from 'react-native';
 
 import { PickerSearch } from '@/design-system/components/forms/PickerSearch';
-import { iosTextLayoutStyle } from '@/design-system/direction';
+import { iosTextLayoutStyle, leadingTextStyle } from '@/design-system/direction';
 import { StateView } from '@/design-system/components/feedback/StateView';
 import { CategoryIcon } from '@/design-system/components/financial/FinancialPrimitives';
 import { DesignIcon } from '@/design-system/icons';
@@ -230,7 +231,8 @@ function CategorySection({
             textAlign: direction === 'rtl' ? 'right' : 'left',
             writingDirection: direction
           },
-          iosTextLayoutStyle(direction, styles.sectionTitle)
+          iosTextLayoutStyle(direction, styles.sectionTitle),
+          Platform.OS === 'android' && leadingTextStyle(direction)
         ]}
       >
         {title}

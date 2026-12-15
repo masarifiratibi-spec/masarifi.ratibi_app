@@ -125,7 +125,7 @@ export function QuickSaveCard({
                       {
                         borderColor: selected
                           ? theme.colors.borders.selected
-                          : theme.colors.borders.subtle,
+                          : theme.colors.borders.strong,
                         backgroundColor: selected
                           ? theme.colors.surfaces.brandSubtle
                           : theme.colors.surfaces.card
@@ -191,7 +191,7 @@ export function QuickSaveCard({
               />
             </View>
           ) : null}
-          <StyledText variant="caption" style={quiet}>
+          <StyledText style={[quiet, { fontSize: 14, lineHeight: 22 }]}>
             {translate('planning.savings.quick.hint')}
           </StyledText>
         </>

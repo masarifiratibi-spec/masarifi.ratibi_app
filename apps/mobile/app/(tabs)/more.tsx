@@ -5,6 +5,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { MenuLink } from '@/components/MenuLink';
+import { layoutDirectionStyle, leadingTextStyle } from '@/design-system/direction';
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { AppBar } from '@/design-system/components/navigation/AppNavigation';
@@ -122,6 +123,7 @@ export default function MoreRoute() {
       <View
         style={[
           styles.profileCard,
+          layoutDirectionStyle(direction),
           {
             backgroundColor: theme.colors.surface,
             borderColor: theme.colors.border,
@@ -130,13 +132,16 @@ export default function MoreRoute() {
         ]}
       >
         <PhotoAvatar size={44} initial={initial} photo={photo.isError ? undefined : photo.data} />
-        <View style={[styles.profileInfo, { alignItems: 'flex-start' }]}>
-          <StyledText style={styles.profileName} variant="body">
+        <View style={styles.profileInfo}>
+          <StyledText style={[styles.profileName, leadingTextStyle(direction)]} variant="body">
             {userName}
           </StyledText>
           <StyledText
             style={[
               styles.profileSub,
+              accountLabel.includes('@')
+                ? { writingDirection: 'ltr', textAlign: isRtl ? 'right' : 'left', direction: 'ltr' }
+                : leadingTextStyle(direction),
               { color: theme.colors.content.secondary }
             ]}
           >
@@ -147,7 +152,7 @@ export default function MoreRoute() {
 
       {/* Finance and Planning */}
       <View style={styles.section}>
-        <StyledText style={styles.sectionHeading} variant="subtitle">
+        <StyledText style={[styles.sectionHeading, leadingTextStyle(direction)]} variant="subtitle">
           {translate('appShell.more.financePlanning')}
         </StyledText>
         <View
@@ -216,7 +221,7 @@ export default function MoreRoute() {
 
       {/* Account and Settings */}
       <View style={styles.section}>
-        <StyledText style={styles.sectionHeading} variant="subtitle">
+        <StyledText style={[styles.sectionHeading, leadingTextStyle(direction)]} variant="subtitle">
           {translate('appShell.more.accountSettings')}
         </StyledText>
         <View
@@ -306,7 +311,7 @@ export default function MoreRoute() {
 
       {/* Services */}
       <View style={styles.section}>
-        <StyledText style={styles.sectionHeading} variant="subtitle">
+        <StyledText style={[styles.sectionHeading, leadingTextStyle(direction)]} variant="subtitle">
           {translate('appShell.more.services')}
         </StyledText>
         <View
@@ -435,8 +440,9 @@ const styles = StyleSheet.create({
     fontWeight: '700'
   },
   profileSub: {
-    fontSize: 12,
-    marginTop: 2
+    fontSize: 13,
+    lineHeight: 20,
+    marginTop: spacing.xs
   },
   cardGroup: {
     borderRadius: 18,

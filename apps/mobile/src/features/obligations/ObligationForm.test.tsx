@@ -372,6 +372,7 @@ it.each([
   'sets up %s as a monthly payment with a reminder before pay day (T56)',
   async (type, label) => {
     const screen = renderWithProviders(<ObligationForm />);
+    fireEvent.press(await screen.findByRole('button', { name: /^Obligation type / }));
     fireEvent.press(await screen.findByRole('button', { name: label }));
     expect(screen.getByLabelText('Obligation name').props.value).toBe(label);
     fireEvent.changeText(screen.getByLabelText('Payment amount'), '1500');
@@ -392,10 +393,13 @@ it.each([
 
 it('updates an untouched salary label while preserving an explicitly typed name', async () => {
   const screen = renderWithProviders(<ObligationForm />);
+  fireEvent.press(await screen.findByRole('button', { name: /^Obligation type / }));
   fireEvent.press(await screen.findByRole('button', { name: 'Domestic worker salary' }));
+  fireEvent.press(await screen.findByRole('button', { name: /^Obligation type / }));
   fireEvent.press(screen.getByRole('button', { name: 'Driver salary' }));
   expect(screen.getByLabelText('Obligation name').props.value).toBe('Driver salary');
   fireEvent.changeText(screen.getByLabelText('Obligation name'), 'My driver');
+  fireEvent.press(await screen.findByRole('button', { name: /^Obligation type / }));
   fireEvent.press(screen.getByRole('button', { name: 'Domestic worker salary' }));
   expect(screen.getByLabelText('Obligation name').props.value).toBe('My driver');
 });

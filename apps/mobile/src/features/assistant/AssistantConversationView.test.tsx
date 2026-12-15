@@ -206,6 +206,24 @@ describe('AssistantConversationView', () => {
     );
   });
 
+  it('shows the complete restored Arabic budget question without a false typing state', () => {
+    const question = 'كيف ميزانيتي؟';
+    renderWithProviders(
+      <AssistantConversationView
+        conversationId="budget"
+        responses={[]}
+        userTurns={[{ id: 'question', status: 'unknown', content: question, createdAt: 1 }]}
+        onSendMessage={jest.fn()}
+        functionalStatus={<Text>Check the request</Text>}
+        isSending
+      />
+    );
+    expect(screen.getByText(question)).toHaveStyle({ writingDirection: 'rtl' });
+    expect(screen.getByText('Check the request')).toBeTruthy();
+    expect(screen.queryByLabelText(translate('assistant.thinking'))).toBeNull();
+    expect(screen.getByTestId('assistant-composer-send-button')).toBeDisabled();
+  });
+
   it('shows thinking indicator when isSending is true', () => {
     renderWithProviders(
       <AssistantConversationView

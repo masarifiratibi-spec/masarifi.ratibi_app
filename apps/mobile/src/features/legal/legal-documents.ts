@@ -44,9 +44,11 @@ export function getLegalDocument(locale: 'ar' | 'en', kind: LegalDocumentKind) {
 
 export const legalCopy = {
   ar: {
-    back: 'رجوع'
+    back: 'رجوع',
+    index: 'الفهرس'
   },
   en: {
-    back: 'Back'
+    back: 'Back',
+    index: 'Index'
   }
 };

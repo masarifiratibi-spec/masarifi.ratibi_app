@@ -63,17 +63,20 @@ function SenderRuleContent() {
           {translate('tracking.state.error')}
         </StyledText>
       ) : null}
+      {senders.length || search ? (
       <FormField
         label={translate('tracking.senders.search')}
         value={search}
         onChangeText={setSearch}
       />
+      ) : null}
       <FlatList
         data={items}
         keyExtractor={(item) => item.id}
         ListEmptyComponent={
           <StateView
             state="empty"
+            message={term ? undefined : translate('tracking.guide.senders')}
             title={translate(term ? 'tracking.senders.noMatches' : 'tracking.senders.empty')}
           />
         }

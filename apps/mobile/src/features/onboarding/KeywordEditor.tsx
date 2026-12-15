@@ -1,14 +1,14 @@
 import React, { memo, useCallback, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { ChipSelector } from '@/design-system/components/forms/ChipControls';
 import { FormField } from '@/design-system/components/forms/FormField';
-import {
-  GroupedList,
-  NavigationRow
-} from '@/design-system/components/navigation/GroupedList';
+import { useTheme } from '@/state/theme-context';
+import { usePreferenceStore } from '@/state/preferences';
+import { DesignIcon } from '@/design-system/icons';
+import { GroupedList } from '@/design-system/components/navigation/GroupedList';
 import type { KeywordRule } from '@/domain/app-shell';
 import { currentLocale, translate } from '@/localization/i18n';
 import {
@@ -40,6 +40,9 @@ export function KeywordEditor({
   const [error, setError] = useState<string | null>(null);
 
   const locale = currentLocale();
+  const { width, fontScale } = useWindowDimensions();
+  const stacked = width < 350 * fontScale;
+  const direction = usePreferenceStore(state => state.direction);
   const searchIndex = useMemo(
     () =>
       deriveKeywordRuleSummaries(rules, recentUseByRuleId)
@@ -100,18 +103,23 @@ export function KeywordEditor({
         label={translate('appShell.tracking.keywords.search')}
         onChangeText={setQuery}
         variant="search"
+        placeholder={translate('tracking.guide.search')}
         value={query}
       />
+      <View style={stacked ? styles.stack : [styles.addRow, {direction}]}>
+        <View style={stacked ? undefined : styles.copy}>
       <FormField
         label={translate('appShell.tracking.keywords.draft')}
         onChangeText={setDraft}
         value={draft}
       />
+        </View>
       <ActionButton
-        size="large"
+        variant="secondary"
         label={translate('appShell.tracking.keywords.add')}
         onPress={commitAdd}
       />
+      </View>
       {error ? (
         <StyledText accessibilityRole="alert">{error}</StyledText>
       ) : null}
@@ -141,32 +149,64 @@ const KeywordRow = memo(function KeywordRow({
   onToggle: (id: string, enabled: boolean) => void;
   onDelete: (id: string) => void;
 }) {
+  const { colors } = useTheme();
+  const direction = usePreferenceStore((state) => state.direction);
+  const locked = rule.origin === 'default' && rule.group === 'failed_transaction';
+  const status = translate(rule.enabled ? 'tracking.senders.enabled' : 'tracking.senders.disabled');
+  const action = translate(rule.enabled ? 'tracking.action.disable' : 'tracking.action.enable');
+  const usage = translate('appShell.tracking.keywords.useCount').replace(
+    '{{value}}', String(rule.recentUseCount)
+  );
+  const lockedLabel = translate('tracking.keywords.fixed');
   return (
     <GroupedList label={rule.value}>
-      <NavigationRow
-        label={rule.value}
-        description={translate('appShell.tracking.keywords.useCount').replace(
-          '{{value}}',
-          String(rule.recentUseCount)
-        )}
-        disabled={rule.origin === 'default' && rule.group === 'failed_transaction'}
-        status={translate(rule.enabled ? 'tracking.action.disable' : 'tracking.action.enable')}
-        onPress={() => onToggle(rule.id, !rule.enabled)}
-      />
-      <ActionButton
-        label={translate('appShell.tracking.keywords.delete').replace(
-          '{{value}}',
-          rule.value
-        )}
-        onPress={() => onDelete(rule.id)}
-        variant="quiet"
-      />
+      <View style={[styles.row, { direction }]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${rule.value}، ${status}، ${usage}، ${locked ? lockedLabel : action}`}
+          accessibilityState={{ disabled: locked }}
+          disabled={locked}
+          onPress={() => onToggle(rule.id, !rule.enabled)}
+          style={styles.toggle}
+        >
+          <View style={styles.copy}>
+            <StyledText variant="subtitle">{rule.value}</StyledText>
+            <StyledText variant="caption" style={{color: colors.textSecondary, fontSize: 13, lineHeight: 20}}>
+              {`${status} · ${usage}`}
+            </StyledText>
+          </View>
+          <StyledText variant="caption" style={{
+            color: locked ? colors.textSecondary : colors.primary,
+            fontWeight: locked ? '400' : '700',
+            fontSize: 14,
+            lineHeight: 21,
+            paddingHorizontal: 10,
+            paddingVertical: 8,
+            maxWidth: '45%',
+            borderRadius: 10,
+            backgroundColor: locked ? 'transparent' : colors.surfaces.page
+          }}>
+            {locked ? lockedLabel : action}
+          </StyledText>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={translate('appShell.tracking.keywords.delete').replace('{{value}}', rule.value)}
+          onPress={() => onDelete(rule.id)}
+          style={[styles.remove, { borderStartColor: colors.border }]}
+        >
+          <DesignIcon decorative name="trash" color={colors.textSecondary} size="md" />
+        </Pressable>
+      </View>
     </GroupedList>
   );
 });
 
 const styles = StyleSheet.create({
-  stack: {
-    gap: 12
-  }
+  row: { flexDirection: 'row', alignItems: 'center' },
+  toggle: { flex: 1, minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 8, paddingStart: 12, paddingVertical: 8 },
+  copy: { flex: 1, gap: 2 },
+  remove: { marginStart: 8, borderStartWidth: 1, width: 52, height: 48, alignItems: 'center', justifyContent: 'center' },
+  addRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
+  stack: { gap: 10 }
 });

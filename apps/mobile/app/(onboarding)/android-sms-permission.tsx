@@ -84,6 +84,11 @@ export default function AndroidSmsPermissionRoute() {
 
   return (
     <PermissionEducation
+      status={requiresSettings && permission ? (
+          <StyledText variant="subtitle">
+            {translate(`appShell.permission.status.${statusKey(permission.status)}` as never)}
+          </StyledText>
+      ) : null}
       onEnable={
         requiresSettings
           ? openSettings
@@ -102,7 +107,7 @@ export default function AndroidSmsPermissionRoute() {
               : undefined
       }
     >
-      {requiresSettings ? (
+      {requiresSettings && permission ? (
         <>
           <StyledText accessibilityRole="alert">
             appShell.permission.settingsHelp

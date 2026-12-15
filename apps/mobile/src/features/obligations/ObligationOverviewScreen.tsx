@@ -90,6 +90,12 @@ export function ObligationOverviewScreen() {
     ? daysBetween(localDateFromTimestamp(Date.now()), query.data.nextDueDate)
     : null;
 
+  const overdue = daysUntilNext !== null && daysUntilNext < 0;
+  // Only the next due item has an authoritative schedule date in this summary.
+  if (overdue && nextItem) {
+    const index = visibleItems.indexOf(nextItem);
+    if (index > 0) visibleItems.unshift(...visibleItems.splice(index, 1));
+  }
   const nextMeta = nextDate
     ? `${nextDate}${daysUntilNext === null ? '' : ` · ${dueRelative(daysUntilNext)}`}`
     : undefined;
@@ -118,9 +124,9 @@ export function ObligationOverviewScreen() {
             <PlanningState state="error" onRetry={() => void query.refetch()} />
           ) : null}
           <ObligationHeroHeader
-            accessibilityLabel={`${translate('planning.obligation.dueSoon')}, ${nextDueAmount}, ${translate('planning.obligation.currentTotal')}, ${totals(query.data?.payablesByCurrency)}`}
+            accessibilityLabel={`${translate(overdue ? 'planning.obligation.scheduleStatus.overdue' : 'planning.obligation.dueSoon')}, ${nextDueAmount}, ${translate('planning.obligation.currentTotal')}, ${totals(query.data?.payablesByCurrency)}`}
             title={translate('planning.obligations.title')}
-            eyebrow={translate('planning.obligation.dueSoon')}
+            eyebrow={translate(overdue ? 'planning.obligation.scheduleStatus.overdue' : 'planning.obligation.dueSoon')}
             amount={nextDueAmount}
             description={
               query.data
@@ -195,6 +201,8 @@ export function ObligationOverviewScreen() {
             <ObligationRow
               key={item.id}
               item={item}
+              due={item.id === nextItem?.id ? nextMeta : undefined}
+              overdue={item.id === nextItem?.id && overdue}
               remaining={query.data!.remainingByObligationId[item.id] ?? null}
               hidden={hidden}
               rtl={rtl}
@@ -209,6 +217,8 @@ export function ObligationOverviewScreen() {
 }
 
 function ObligationRow({
+  due,
+  overdue,
   item,
   remaining,
   hidden,
@@ -217,6 +227,8 @@ function ObligationRow({
   onPress
 }: {
   item: Obligation;
+  due?: string;
+  overdue: boolean;
   remaining: number | null;
   hidden: boolean;
   rtl: boolean;
@@ -242,10 +254,11 @@ function ObligationRow({
   const iconColors = theme.colors.iconBadges.category[visual.paletteIndex];
   const textAlign = rtl ? 'right' : 'left';
   const amountAlign = rtl ? 'left' : 'right';
+  const lateLabel = overdue ? translate('planning.obligation.scheduleStatus.overdue') : '';
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${item.title}, ${item.provider ?? ''}, ${translate('planning.field.remaining')}, ${money(remaining)}`}
+      accessibilityLabel={`${item.title}, ${item.provider ?? ''}, ${lateLabel} ${due ?? ''}, ${translate('planning.field.remaining')}, ${money(remaining)}`}
       onPress={onPress}
     >
       <SurfaceCard
@@ -253,7 +266,7 @@ function ObligationRow({
           styles.itemCard,
           {
             backgroundColor: theme.colors.surfaces.card,
-            borderColor: theme.colors.borders.subtle
+            borderColor: overdue ? theme.colors.status.danger : theme.colors.borders.subtle
           }
         ]}
       >
@@ -290,7 +303,7 @@ function ObligationRow({
                 variant="subtitle"
                 style={[
                   styles.itemTitle,
-                  { color: theme.colors.content.primary, textAlign }
+                  { color: theme.colors.content.primary, textAlign, writingDirection: rtl ? 'rtl' : 'ltr' }
                 ]}
               >
                 {item.title}
@@ -303,15 +316,20 @@ function ObligationRow({
                   { color: theme.colors.content.secondary, textAlign }
                 ]}
               >
-                {rowMeta(item)}
+                {rowMeta(item, !due)}
               </StyledText>
+              {due && (
+                <StyledText style={{ textAlign, color: overdue ? theme.colors.status.danger : theme.colors.primary }}>
+                  {overdue ? `${lateLabel} · ${due}` : due}
+                </StyledText>
+              )}
             </View>
           </View>
           <View style={styles.itemAmountGroup}>
             <View
               style={[
                 stacked ? styles.stackedAmount : styles.itemAmount,
-                { alignItems: rtl ? 'flex-start' : 'flex-end' }
+                { alignItems: 'flex-end' }
               ]}
             >
               <StyledText
@@ -409,14 +427,14 @@ function ObligationProgress({
   );
 }
 
-function rowMeta(item: Obligation) {
+function rowMeta(item: Obligation, showDay: boolean) {
   const side = translate(
     item.direction === 'payable'
       ? 'planning.obligation.iOwe'
       : 'planning.obligation.owedToMe'
   );
   const parts = [side, paymentScheduleLabel(item)];
-  if (item.dueDay && item.scheduleKind !== 'irregular')
+  if (showDay && item.dueDay && item.scheduleKind !== 'irregular')
     parts.push(translateDynamic('planning.obligation.dueDayShort', { day: item.dueDay }));
   if (item.provider) parts.push(item.provider);
   return parts.join(' · ');
@@ -435,7 +453,7 @@ const styles = StyleSheet.create({
   itemTop: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: spacing.md,
+    gap: spacing.lg,
     justifyContent: 'space-between'
   },
   stackedTop: { flexDirection: 'column', alignItems: 'stretch', gap: spacing.sm },
@@ -444,17 +462,17 @@ const styles = StyleSheet.create({
   itemIdentity: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: spacing.md,
+    gap: spacing.sm,
     minWidth: 0
   },
   categoryIcon: {
     alignItems: 'center',
     borderRadius: 15,
     borderWidth: 1,
-    height: 51,
+    height: 44,
     justifyContent: 'center',
     overflow: 'hidden',
-    width: 51
+    width: 44
   },
   categoryIconGlow: {
     borderRadius: radius.pill,
@@ -466,13 +484,13 @@ const styles = StyleSheet.create({
     width: 32
   },
   itemCopy: { flex: 1, gap: 4, minWidth: 0 },
-  itemTitle: { fontSize: 17, lineHeight: 23 },
+  itemTitle: { fontSize: 16, lineHeight: 22, width: '100%' },
   itemProvider: { fontSize: 12, lineHeight: 17 },
   itemAmountGroup: {
     alignItems: 'center',
     flexDirection: 'row',
     flexShrink: 0,
-    gap: spacing.md
+    gap: spacing.sm
   },
   itemAmount: { gap: 2, maxWidth: 108, minWidth: 84 },
   remainingAmount: { fontSize: 15, lineHeight: 21 },

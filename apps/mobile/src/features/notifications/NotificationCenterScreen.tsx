@@ -1,3 +1,4 @@
+import { formatDateTime } from '@/utils/format-financial-value';
 import React, { useState } from 'react';
 import { routeForTarget as notificationDestination } from './notification-response-controller';
 import { AppState, FlatList, PixelRatio, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -378,7 +379,8 @@ const NotificationRow = React.memo(function NotificationRow({
     (value) => typeof value === 'string' && /\d/.test(value)
   );
   // The translation helpers read the current locale outside React.
-  usePreferenceStore((state) => state.locale);
+  const locale = usePreferenceStore((state) => state.locale);
+  const timeZone = usePreferenceStore((state) => state.timeZone);
   // Live and cached wire records can contain complete localized sentences, with no messageValues.
   const copy = (key: string, fallback: string) => {
     const content = translateDynamicOr(key, fallback, item.messageValues);
@@ -389,7 +391,9 @@ const NotificationRow = React.memo(function NotificationRow({
   const section = unavailable || !canOpen ? notificationSection(item) : null;
   const openLabel = section
     ? translateDynamic('notifications.center.goToSection', { section: t(section.label) })
-    : t('notifications.center.open');
+    : expired
+      ? t('notifications.center.viewDetails')
+      : t('notifications.center.open');
 
   return (
     <View style={[styles.card, { borderColor: theme.colors.border, backgroundColor: theme.colors.surfaces.card }]}>
@@ -402,6 +406,11 @@ const NotificationRow = React.memo(function NotificationRow({
           </View>
         ) : null}
       </View>
+      {Number.isFinite(item.occurredAt) && (
+        <StyledText variant="caption" style={{color: theme.colors.textSecondary}}>
+          {formatDateTime(item.occurredAt, locale, timeZone)}
+        </StyledText>
+      )}
       <StyledText style={{ color: theme.colors.textSecondary }}>
         {body}
       </StyledText>
@@ -444,7 +453,7 @@ const NotificationRow = React.memo(function NotificationRow({
         {/* Short visible words; the screen reader still hears which notification. */}
         <ActionButton
           label={openLabel}
-          accessibilityLabel={`${section ? openLabel : t('notifications.center.openPrefix')} ${title}`}
+          accessibilityLabel={`${section || expired ? openLabel : t('notifications.center.openPrefix')} ${title}`}
           variant="secondary"
           onPress={() => section ? router.push(section.route) : onOpen(item)}
         />

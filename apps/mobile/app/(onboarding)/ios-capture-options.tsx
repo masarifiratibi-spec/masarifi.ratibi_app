@@ -30,7 +30,9 @@ export default function IosCaptureOptionsRoute() {
       onSkip={() => next('skipped')}
       title={translate('tracking.ios.title')}
     >
-      <StyledText>{translate('tracking.ios.limitation')}</StyledText>
+      <StyledText style={{ lineHeight: 26 }}>
+        {translate('tracking.ios.limitation')}
+      </StyledText>
       <ActionButton
         label={translate('capture.manual')}
         onPress={() => router.push('/(tabs)/add')}

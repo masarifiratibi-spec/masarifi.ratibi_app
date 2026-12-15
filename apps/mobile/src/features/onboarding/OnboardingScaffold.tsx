@@ -14,6 +14,8 @@ import { translate } from '@/localization/i18n';
 
 interface OnboardingScaffoldProps {
   title: string;
+  plainBody?: boolean;
+  centerContent?: boolean;
   children?: ReactNode;
   currentStep?: number;
   totalSteps?: number;
@@ -26,6 +28,8 @@ interface OnboardingScaffoldProps {
 
 export function OnboardingScaffold({
   title,
+  plainBody = false,
+  centerContent = false,
   children,
   currentStep,
   totalSteps,
@@ -42,7 +46,7 @@ export function OnboardingScaffold({
         style={styles.root}
       >
         <ScrollView
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[styles.content, centerContent && { justifyContent: 'center' }]}
           keyboardShouldPersistTaps="handled"
         >
           {currentStep && totalSteps ? (
@@ -53,9 +57,11 @@ export function OnboardingScaffold({
             </StyledText>
           ) : null}
           <StyledText variant="title">{title}</StyledText>
-          {children ? (
+          {plainBody ? children : children ? (
             <SurfaceCard style={styles.body}>{children}</SurfaceCard>
           ) : null}
+        </ScrollView>
+        {onPrimary || onSkip ? (
           <View style={styles.actions}>
             {onPrimary ? (
               <ActionButton
@@ -74,7 +80,7 @@ export function OnboardingScaffold({
               />
             ) : null}
           </View>
-        </ScrollView>
+        ) : null}
       </KeyboardAvoidingView>
     </View>
   );
@@ -89,7 +95,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     padding: 16
   },
-  actions: { marginTop: 'auto', gap: 8 },
+  actions: { paddingHorizontal: 16, paddingBottom: 16, paddingTop: 8, gap: 8 },
   body: {
     gap: 12
   }

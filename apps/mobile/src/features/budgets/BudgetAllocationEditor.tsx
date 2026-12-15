@@ -247,7 +247,7 @@ export function BudgetAllocationEditor({
               onPress={() => setFromId(item.categoryId)}
             />
           ))}
-          <StyledText variant="subtitle">
+          <StyledText variant="subtitle" style={{ marginTop: 16 }}>
             {translate('planning.budget.moveTo')}
           </StyledText>
           {allocations
@@ -263,6 +263,8 @@ export function BudgetAllocationEditor({
             ))}
           <FormField
             label={translate('planning.budget.moveAmount')}
+            placeholder={translate('common.amountPlaceholder')}
+            suffix={currency}
             onChangeText={setAmount}
             value={amount}
             variant="amount"

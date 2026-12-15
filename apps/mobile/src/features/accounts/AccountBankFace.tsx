@@ -194,15 +194,24 @@ export function AccountBankFace({
               {account.name}
             </StyledText>
           )}
-          <StyledText
-            variant="caption"
-            style={[styles.lightText, leadingTextStyle(direction)]}
-          >
-            {onOpen
-              ? translate('coreFinance.accounts.setup.cardBasics') +
-                (direction === 'rtl' ? ' ‹' : ' ›')
-              : identity}
-          </StyledText>
+          {onOpen ? (
+            <View style={[styles.detailLink, row]}>
+              <StyledText variant="caption" style={[styles.lightText, leadingTextStyle(direction)]}>
+                {translate('coreFinance.accounts.setup.cardBasics')}
+              </StyledText>
+              <DesignIcon
+                name="chevronEnd"
+                direction={direction}
+                decorative
+                color={colorTokens.sand[200]}
+                size="sm"
+              />
+            </View>
+          ) : (
+            <StyledText variant="caption" style={[styles.lightText, leadingTextStyle(direction)]}>
+              {identity}
+            </StyledText>
+          )}
         </View>
         {identifier ? (
           <StyledText variant="subtitle" style={styles.digits}>
@@ -262,6 +271,7 @@ const styles = StyleSheet.create({
   rtl: { ...layoutDirectionStyle('ltr'), flexDirection: 'row-reverse' },
   line: { alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
   bottom: { alignItems: 'flex-end', flexWrap: 'wrap' },
+  detailLink: { alignItems: 'center', gap: 4 },
   labelBlock: { flexGrow: 1, flexShrink: 1, minWidth: 80 },
   lightText: { color: colorTokens.sand[200], fontSize: 13, lineHeight: 20 },
   name: { color: colorTokens.surface.white },
