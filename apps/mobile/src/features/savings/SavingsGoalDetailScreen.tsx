@@ -251,6 +251,7 @@ export function SavingsGoalDetailScreen({ goalId = '' }: { goalId?: string }) {
             <ActionButton
               size="large"
               label={translate('planning.savings.addMovement')}
+              labelStyle={{ flex: 1, textAlign: 'center' }}
               onPress={() => router.push(`/savings/${goalId}/movement`)}
               style={styles.button}
             />

@@ -485,7 +485,7 @@ export function SavingsMovementForm({
                 {translate('planning.savings.link.olderFailed')}
               </StyledText>
             ) : recent.hasNextPage && pages.length > 0 ? (
-              <StyledText variant="caption" accessibilityLiveRegion="polite">
+              <StyledText variant="caption" accessibilityLiveRegion="polite" style={{ fontSize: 14, lineHeight: 22, color: theme.colors.content.secondary }}>
                 {translateDynamic('planning.savings.link.checked', {
                   count: pages.length
                 })}

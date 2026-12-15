@@ -191,7 +191,7 @@ export function QuickSaveCard({
               />
             </View>
           ) : null}
-          <StyledText variant="caption" style={quiet}>
+          <StyledText style={[quiet, { fontSize: 14, lineHeight: 22 }]}>
             {translate('planning.savings.quick.hint')}
           </StyledText>
         </>
