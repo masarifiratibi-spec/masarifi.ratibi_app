@@ -576,7 +576,7 @@ function InlineAccountOptions({
 const styles = StyleSheet.create({
   intro: { gap: spacing.xs },
   fields: { gap: spacing.lg },
-  field: { gap: spacing.xs },
+  field: { gap: spacing.sm },
   settingRow: {
     alignItems: 'center',
     borderRadius: radius.control,

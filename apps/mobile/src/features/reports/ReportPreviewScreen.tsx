@@ -194,7 +194,7 @@ export function ReportPreviewScreen() {
       >
         {snapshot ? (
           <View style={styles.details}>
-            <View style={[styles.panel,{backgroundColor:colors.surfaces.brandSubtle,borderColor:colors.surfaces.brandSubtle}]}>
+            <View style={[styles.panel,{backgroundColor:colors.surfaces.brandSubtle,borderColor:colors.borders.strong}]}>
             <StyledText variant="subtitle">{translate('reports.preview.summaryHeading')}</StyledText>
             <StyledText>{`${translate('reports.preview.period')}: ${formatDate(snapshot.period.startInstant, currentLocale(), snapshot.period.timeZone)} – ${formatDate(snapshot.period.endExclusiveInstant - 1, currentLocale(), snapshot.period.timeZone)}`}</StyledText>
             <View style={{flexDirection:'row',direction,gap:8,alignItems:'center'}}>

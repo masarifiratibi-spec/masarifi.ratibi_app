@@ -207,7 +207,7 @@ function DrillDownRow({
     <Pressable
       testID={`report-drill-down-row-${index}`}
       accessibilityRole="button"
-      accessibilityLabel={`${label}, ${valueText}, ${transactionCount} ${translate('reports.drillDown.recordCount')}`}
+      accessibilityLabel={`${label}, ${valueText}, ${translate('reports.drillDown.recordCount')} ${transactionCount}`}
       onPress={onPress}
       style={[
         styles.row,
@@ -259,7 +259,7 @@ function DrillDownRow({
         >
           {memberLabels.length
             ? `${translate('reports.drillDown.otherMembers')}: ${memberLabels.join(', ')}`
-            : `${transactionCount} ${translate('reports.drillDown.recordCount')}`}
+            : `${translate('reports.drillDown.recordCount')} ${transactionCount}`}
         </Text>
       </View>
       <View

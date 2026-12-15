@@ -296,7 +296,7 @@ export function ObligationDetailScreen({
               <View
                 style={[
                   styles.track,
-                  { backgroundColor: theme.colors.horizon.glow }
+                  { backgroundColor: colorTokens.surface.white + '42' }
                 ]}
               >
                 <View
@@ -323,7 +323,7 @@ export function ObligationDetailScreen({
                 { color: theme.colors.content.secondary }
               ]}
             >
-              {translate('planning.obligation.total')}{' '}
+              <StyledText variant="caption" style={{fontWeight:'700'}}>{translate('planning.obligation.total')}</StyledText>{' '}
               {`\u2066${money(total)}\u2069`}
             </StyledText>
             <StyledText
@@ -985,8 +985,8 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 26,
     borderBottomRightRadius: 26,
     padding: spacing.lg,
-    paddingBottom: spacing.xl,
-    gap: spacing.lg
+    paddingBottom: spacing.md,
+    gap: spacing.sm
   },
   navigation: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   navigationTitle: { flex: 1, fontSize: 14 },
@@ -1037,7 +1037,8 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     borderWidth: 1,
     borderRadius: 16,
-    padding: spacing.md
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md
   },
   actionPanel: { gap: 0, paddingBottom: spacing.sm },
   menuRow: {

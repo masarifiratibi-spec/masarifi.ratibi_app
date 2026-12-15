@@ -296,7 +296,7 @@ function ObligationRow({
                 variant="subtitle"
                 style={[
                   styles.itemTitle,
-                  { color: theme.colors.content.primary, textAlign }
+                  { color: theme.colors.content.primary, textAlign, writingDirection: rtl ? 'rtl' : 'ltr' }
                 ]}
               >
                 {item.title}
@@ -446,7 +446,7 @@ const styles = StyleSheet.create({
   itemTop: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: spacing.md,
+    gap: spacing.sm,
     justifyContent: 'space-between'
   },
   stackedTop: { flexDirection: 'column', alignItems: 'stretch', gap: spacing.sm },
@@ -455,7 +455,7 @@ const styles = StyleSheet.create({
   itemIdentity: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: spacing.md,
+    gap: spacing.sm,
     minWidth: 0
   },
   categoryIcon: {
@@ -477,13 +477,13 @@ const styles = StyleSheet.create({
     width: 32
   },
   itemCopy: { flex: 1, gap: 4, minWidth: 0 },
-  itemTitle: { fontSize: 17, lineHeight: 23 },
+  itemTitle: { fontSize: 16, lineHeight: 22, width: '100%' },
   itemProvider: { fontSize: 12, lineHeight: 17 },
   itemAmountGroup: {
     alignItems: 'center',
     flexDirection: 'row',
     flexShrink: 0,
-    gap: spacing.md
+    gap: spacing.sm
   },
   itemAmount: { gap: 2, maxWidth: 108, minWidth: 84 },
   remainingAmount: { fontSize: 15, lineHeight: 21 },

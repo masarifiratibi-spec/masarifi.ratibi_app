@@ -61,7 +61,7 @@ test('drill-down localizes Arabic category rows', async () => {
   expect(await screen.findByText('سجلات التقرير')).toBeTruthy();
   expect(await screen.findByText('الصدقة')).toBeTruthy();
   expect(screen.queryByText('Charity')).toBeNull();
-  expect(screen.getAllByText(/سجلًا مساهمًا/).length).toBeGreaterThan(0);
+  expect(screen.getAllByText(/عدد السجلات \d+/).length).toBeGreaterThan(0);
 });
 
 test('drill-down retains the selected account and native currency when opening transactions', async () => {
@@ -84,8 +84,8 @@ test('drill-down retains the selected account and native currency when opening t
   const screen = renderWithProviders(<ReportDrillDownScreen />);
   try {
     const row = await screen.findByLabelText(/Charity/);
-    expect(row.props.accessibilityLabel).toContain('1 contributing records');
-    expect(screen.getByText('1 contributing records')).toBeTruthy();
+    expect(row.props.accessibilityLabel).toContain('Record count 1');
+    expect(screen.getByText('Record count 1')).toBeTruthy();
     fireEvent.press(row);
     expect(useCoreFinanceViewState.getState().filters).toMatchObject({ accountIds: [account.id], categoryIds: ['charity'] });
     expect(screen.getAllByText(/EGP/).length).toBeGreaterThan(0);
