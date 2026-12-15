@@ -69,7 +69,7 @@ import {
   useReport,
   useReportInput
 } from './report-queries';
-import { ReportPdfExport } from './ReportPdfExport';
+import { pdfClearance, ReportPdfExport } from './ReportPdfExport';
 import { ReportLocalStatus } from './ReportLocalStatus';
 
 const timeframeOptions: readonly ReportTimeframe[] = [
@@ -176,13 +176,7 @@ export function ReportsScreen({ onBack }: { onBack?: () => void } = {}) {
         }
       >
         <View style={styles.ltrCanvas}>
-          <AnalyticsHeader direction={direction} onBack={onBack}>
-            <ReportPdfExport
-              inHeader
-              input={reportInput}
-              offline={reportQuery.data?.dataState === 'offline'}
-            />
-          </AnalyticsHeader>
+          <AnalyticsHeader direction={direction} onBack={onBack} />
           <FinancialRefreshStatus query={reportQuery} />
           <ReportLocalStatus report={reportQuery.data} />
           <View
@@ -330,17 +324,18 @@ export function ReportsScreen({ onBack }: { onBack?: () => void } = {}) {
           onDismiss={() => setDateSheetOpen(false)}
         />
       </ScrollView>
-
+      <ReportPdfExport
+        input={reportInput}
+        offline={reportQuery.data?.dataState === 'offline'}
+      />
     </View>
   );
 }
 
 function AnalyticsHeader({
-  children,
   direction,
   onBack
 }: {
-  children: React.ReactNode;
   direction: 'ltr' | 'rtl';
   onBack?: () => void;
 }) {
@@ -386,7 +381,6 @@ function AnalyticsHeader({
       >
         {translate('reports.analytics.title')}
       </Text>
-      {children}
     </View>
   );
 }
@@ -1404,7 +1398,7 @@ function moneyInline(value: number, currency: string) {
 const styles = StyleSheet.create({
   page: {
     flexGrow: 1,
-    paddingBottom: spacing.xl,
+    paddingBottom: pdfClearance,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg
   },

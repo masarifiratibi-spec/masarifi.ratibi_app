@@ -52,12 +52,10 @@ type Feedback =
 
 export function ReportPdfExport({
   input,
-  inHeader = false,
   offline = false
 }: {
   input: ReportQuery;
   offline?: boolean;
-  inHeader?: boolean;
 }) {
   const owner = useAppShellStore((state) =>
     state.session?.status === 'authenticated' ? state.session.userId : null
@@ -78,7 +76,6 @@ export function ReportPdfExport({
       key={scope}
       owner={owner}
       input={input}
-      inHeader={inHeader}
       offline={offline}
     />
   );
@@ -87,13 +84,11 @@ export function ReportPdfExport({
 function OwnedReportPdfExport({
   owner,
   input,
-  inHeader,
   offline
 }: {
   owner?: string | null;
   input: ReportQuery;
   offline: boolean;
-  inHeader: boolean;
 }) {
   const theme = useTheme();
   const locale = usePreferenceStore((state) => state.locale);
@@ -244,9 +239,9 @@ function OwnedReportPdfExport({
   return (
     <>
       <View
-        testID={inHeader ? 'reports-pdf-header' : 'reports-pdf-overlay'}
+        testID="reports-pdf-overlay"
         pointerEvents="box-none"
-        style={inHeader ? undefined : [
+        style={[
           styles.export,
           Platform.OS === 'ios' && locale === 'ar' && styles.iosRtlExport,
           { bottom }
@@ -261,15 +256,13 @@ function OwnedReportPdfExport({
           accessibilityState={{ busy, disabled: busy || !owner }}
           disabled={busy || !owner}
           onPress={review}
-          style={[styles.fab, inHeader && styles.headerButton, { backgroundColor: theme.colors.primary }]}
+          style={[styles.fab, { backgroundColor: theme.colors.primary }]}
         >
           {busy ? (
             <ActivityIndicator
               accessible={false}
               color={theme.colors.textInverse}
             />
-          ) : inHeader ? (
-            <StyledText variant="caption" style={{color: theme.colors.textInverse, fontWeight: '700'}}>{translate('reports.pdf.shortLabel')}</StyledText>
           ) : (
             <AppIcon
               name="pdf"
@@ -405,7 +398,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     ...elevation.raised
   },
-  headerButton: { width: 48, height: 48 },
   backdrop: { flex: 1 },
   viewport: {
     flexGrow: 1,

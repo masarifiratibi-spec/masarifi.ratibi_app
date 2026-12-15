@@ -1,14 +1,13 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { AppBar } from '@/design-system/components/navigation/AppNavigation';
-import { SegmentedControl } from '@/design-system/components/navigation/NavigationControls';
 import { leadingTextStyle } from '@/design-system/direction';
-import { spacing } from '@/design-system/tokens';
+import { radius, spacing } from '@/design-system/tokens';
 import {
   emptyTransactionFilters,
   type Transaction
@@ -104,6 +103,8 @@ export function TopExpensesScreen({ now = Date.now() }: { now?: number }) {
       query.data ? topExpenses(query.data, { ...bounds, currencyCode }) : [],
     [query.data, bounds, currencyCode]
   );
+  const { width, fontScale } = useWindowDimensions();
+  const stackAmounts = width / fontScale < 345;
   const text = leadingTextStyle(direction);
   const secondary = { color: theme.colors.content.secondary };
   const dateFormatter = new Intl.DateTimeFormat(
@@ -121,20 +122,32 @@ export function TopExpensesScreen({ now = Date.now() }: { now?: number }) {
         direction={direction}
       />
       <ScrollView contentContainerStyle={styles.content}>
-        <SegmentedControl
-          options={[
-            { key: 'current', label: translate('reports.topExpenses.current') },
-            {
-              key: 'previous',
-              label: translate('reports.topExpenses.previous')
-            }
-          ]}
-          selected={cycle}
-          onSelect={(key) => setCycle(key as Cycle)}
-        />
-        <StyledText variant="body" style={[text, secondary, { paddingVertical: spacing.xs }]}>
-          {translate('reports.topExpenses.hint')}
-        </StyledText>
+        <View style={[styles.cycles, { direction, backgroundColor: theme.colors.surfaces.card }]}>
+          {(['current', 'previous'] as const).map((key) => {
+            const selected = cycle === key;
+            return (
+              <Pressable
+                key={key}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                onPress={() => setCycle(key)}
+                style={[styles.cycle, selected && { backgroundColor: theme.colors.primary }]}
+              >
+                <StyledText style={[styles.cycleLabel, selected && { color: theme.colors.textInverse }]}>
+                  {translate(key === 'current' ? 'reports.topExpenses.current' : 'reports.topExpenses.previous')}
+                </StyledText>
+              </Pressable>
+            );
+          })}
+        </View>
+        <View style={styles.intro}>
+          <StyledText variant="subtitle" style={text}>
+            {dateFormatter.format(bounds.start)} – {dateFormatter.format(bounds.endExclusive - 1)}
+          </StyledText>
+          <StyledText style={[text, secondary]}>
+            {translate('reports.topExpenses.hint')}
+          </StyledText>
+        </View>
         {query.isFetching ? (
           <StyledText variant="body" style={text} accessibilityLiveRegion="polite" accessibilityState={{ busy: true }}>
             {translate('designSystem.state.loading')}
@@ -152,39 +165,55 @@ export function TopExpensesScreen({ now = Date.now() }: { now?: number }) {
             {translate('reports.topExpenses.empty')}
           </StyledText>
         ) : null}
-        {items.map(({ transaction, netMinor }, index) => (
-          <Pressable
-            key={transaction.id}
-            accessibilityRole="button"
-            testID={`top-expense-${transaction.id}`}
-            onPress={() => router.push(`/transactions/${transaction.id}`)}
-            style={[
-              styles.row,
-              {
-                backgroundColor: theme.colors.surface,
-                borderColor: theme.colors.border,
-                direction, flexDirection: 'row'
-              }
-            ]}
-          >
-            <StyledText variant="subtitle" style={styles.rank}>
-              {String(index + 1)}
-            </StyledText>
-            <View style={styles.rowCopy}>
-              <StyledText variant="body" style={text} numberOfLines={1}>
-                {transaction.merchant || transaction.title}
-              </StyledText>
-              <StyledText variant="body" style={[text, secondary]}>
-                {dateFormatter.format(new Date(transaction.occurredAt))}
-              </StyledText>
-            </View>
-            <StyledText variant="body" style={secondary}>
-              {hidden
+        {items.length > 0 && (
+          <View style={[styles.list, { backgroundColor: theme.colors.surfaces.card }]}>
+            {items.map(({ transaction, netMinor }, index) => {
+              const amount = hidden
                 ? translate('designSystem.privacy.hidden')
-                : formatMinorAmount(netMinor, transaction.currencyCode, locale)}
-            </StyledText>
-          </Pressable>
-        ))}
+                : formatMinorAmount(netMinor, transaction.currencyCode, locale);
+              return (
+                <Pressable
+                  key={transaction.id}
+                  accessibilityRole="button"
+                  testID={`top-expense-${transaction.id}`}
+                  onPress={() => router.push(`/transactions/${transaction.id}`)}
+                  style={({ pressed }) => [
+                    styles.row,
+                    { direction, borderColor: theme.colors.border },
+                    index > 0 && styles.divider,
+                    pressed && { backgroundColor: theme.colors.surfaces.brandSubtle }
+                  ]}
+                >
+                  <View style={[styles.rank, { backgroundColor: theme.colors.surfaces.brandSubtle }]}>
+                    <StyledText style={[styles.number, { color: theme.colors.primary }]}>
+                      {String(index + 1)}
+                    </StyledText>
+                  </View>
+                  <View style={[styles.detail, !stackAmounts && styles.horizontal]}>
+                    <View style={[styles.copy, !stackAmounts && styles.grow]}>
+                      <StyledText variant="subtitle" style={text} numberOfLines={2}>
+                        {transaction.merchant || transaction.title}
+                      </StyledText>
+                      <StyledText style={[text, secondary]}>
+                        {dateFormatter.format(transaction.occurredAt)}
+                      </StyledText>
+                    </View>
+                    <StyledText
+                      accessibilityLabel={amount}
+                      variant={hidden ? 'body' : 'subtitle'}
+                      style={[
+                        hidden ? secondary : styles.amount,
+                        stackAmounts ? text : styles.trailingAmount
+                      ]}
+                    >
+                      {hidden ? '••••' : amount}
+                    </StyledText>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
       </ScrollView>
     </View>
   );
@@ -192,15 +221,39 @@ export function TopExpensesScreen({ now = Date.now() }: { now?: number }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { padding: spacing.lg, gap: 6 },
-  row: {
-    alignItems: 'center',
-    borderRadius: 14,
-    borderWidth: 1,
-    gap: spacing.sm,
-    paddingVertical: spacing.xs,
-    paddingHorizontal: spacing.md
+  content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xl },
+  cycles: { flexDirection: 'row', padding: spacing.xs, borderRadius: radius.card },
+  cycle: {
+    flex: 1,
+    minHeight: 48,
+    borderRadius: radius.control,
+    justifyContent: 'center',
+    padding: spacing.sm
   },
-  rank: { minWidth: 24, textAlign: 'center' },
-  rowCopy: { flex: 1, gap: 2 }
+  cycleLabel: { textAlign: 'center', fontWeight: '600' },
+  intro: { gap: spacing.xs },
+  list: { borderRadius: radius.card, overflow: 'hidden' },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    minHeight: 72,
+    padding: spacing.md
+  },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth },
+  rank: {
+    minWidth: 34,
+    minHeight: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xs
+  },
+  number: { fontVariant: ['tabular-nums'], fontWeight: '700' },
+  detail: { flex: 1, gap: spacing.xs },
+  horizontal: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  grow: { flex: 1 },
+  copy: { gap: spacing.xs },
+  amount: { fontVariant: ['tabular-nums'] },
+  trailingAmount: { maxWidth: '48%', textAlign: 'center' }
 });

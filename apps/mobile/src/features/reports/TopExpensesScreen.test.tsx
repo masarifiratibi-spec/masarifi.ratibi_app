@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
 import type { Transaction } from '@/domain/core-finance';
@@ -120,4 +120,17 @@ it('switches to the previous salary cycle', async () => {
   );
   // December 2026 cycle -> November 2026 starts at 00:00 Dubai time.
   expect(previous.start).toBe(Date.UTC(2026, 10, 1) - 4 * 60 * 60 * 1000);
+});
+
+it('keeps masked amounts private even in accessibility labels', async () => {
+  usePreferenceStore.setState({ hideBalances: true });
+  jest.spyOn(coreFinanceService, 'listTransactions').mockResolvedValue({
+    items: [tx({ id: 'private', title: 'Private', amountMinor: 123456 })],
+    nextCursor: null
+  });
+  renderWithProviders(<TopExpensesScreen now={NOW} />);
+  const row = within(await screen.findByTestId('top-expense-private'));
+  expect(row.getByText('••••')).toBeOnTheScreen();
+  expect(row.getByLabelText(translate('designSystem.privacy.hidden'))).toBeTruthy();
+  expect(row.queryByText(/1,?234/)).toBeNull();
 });

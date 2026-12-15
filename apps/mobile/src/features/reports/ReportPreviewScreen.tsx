@@ -30,7 +30,7 @@ import {
   useReportSchedule
 } from './report-queries';
 import { outputStateTitle, reportStateTitle } from './report-state';
-import { ReportPdfExport } from './ReportPdfExport';
+import { pdfClearance, ReportPdfExport } from './ReportPdfExport';
 import { reportBreakdownItemLabel } from './report-labels';
 
 type OutputRequest = Parameters<typeof reportsService.requestOutput>[0];
@@ -180,9 +180,6 @@ export function ReportPreviewScreen() {
     <View style={styles.screen}>
       <AppBar
         title={translate('reports.preview.title')}
-        trailingAction={!fixtureMode ? (
-          <ReportPdfExport inHeader input={input} offline={!preview.data && preview.isError} />
-        ) : undefined}
         direction={direction}
         variant="page"
         onBack={() => router.canGoBack() ? router.back() : router.replace('/reports')}
@@ -190,7 +187,7 @@ export function ReportPreviewScreen() {
       <ScrollView
         testID="report-preview-scroll"
         style={{ flex: 1 }}
-        contentContainerStyle={styles.stack}
+        contentContainerStyle={[styles.stack, !fixtureMode && { paddingBottom: pdfClearance }]}
       >
         {snapshot ? (
           <View style={styles.details}>
@@ -362,6 +359,9 @@ export function ReportPreviewScreen() {
           />
         ) : null}
       </ScrollView>
+      {!fixtureMode && (
+        <ReportPdfExport input={input} offline={!preview.data && preview.isError} />
+      )}
     </View>
   );
 }
