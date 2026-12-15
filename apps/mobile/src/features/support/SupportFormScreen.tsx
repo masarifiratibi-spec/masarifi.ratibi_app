@@ -145,8 +145,8 @@ export function SupportFormScreen({
             decorative
           />
         </Pressable>
-        <StyledText accessible={false} style={styles.topBarTitle}>
-          {translateDynamic('support.home.title')}
+        <StyledText accessibilityRole="header" style={styles.topBarTitle}>
+          {translateDynamic('support.form.title')}
         </StyledText>
         <View style={styles.backButton} />
       </View>
@@ -179,16 +179,13 @@ export function SupportFormScreen({
         </View>
       ) : (
         <>
-          {/* Screen Title & Subtitle */}
+          {/* Support guidance */}
           <View
             style={[
               styles.heroHeader,
               { alignItems: isRtl ? 'flex-end' : 'flex-start' }
             ]}
           >
-            <StyledText style={styles.heroTitle} variant="title">
-              {translateDynamic('support.form.title')}
-            </StyledText>
             <StyledText
               style={[
                 styles.heroSubtitle,
@@ -386,7 +383,8 @@ export function SupportFormScreen({
                   {
                     borderColor: showSubjectError
                       ? theme.colors.status.danger
-                      : theme.colors.border,
+                      : theme.colors.content.secondary,
+                    backgroundColor: theme.colors.surfaces.page,
                     color: theme.colors.content.primary,
                     fontFamily: fontFamilyForLocale(locale, 400),
                     textAlign: isRtl ? 'right' : 'left',
@@ -458,7 +456,8 @@ export function SupportFormScreen({
                   {
                     borderColor: showDescriptionError
                       ? theme.colors.status.danger
-                      : theme.colors.border,
+                      : theme.colors.content.secondary,
+                    backgroundColor: theme.colors.surfaces.page,
                     color: theme.colors.content.primary,
                     fontFamily: fontFamilyForLocale(locale, 400),
                     textAlign: isRtl ? 'right' : 'left',

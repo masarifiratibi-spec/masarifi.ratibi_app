@@ -104,5 +104,5 @@ export function FinancialResetDialog({
 
 const styles = StyleSheet.create({
   scroll: { flexGrow: 0, flexShrink: 1 },
-  content: { gap: spacing.lg }
+  content: { gap: spacing.md, paddingBottom: spacing.md }
 });

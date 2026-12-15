@@ -145,6 +145,9 @@ export function AppUpdateScreen() {
   const text = updateCopy[locale];
   const enabled = updatesEnabled();
   const update = useAppUpdate(enabled, true);
+  const availableVersion = enabled && update.status === 'available' && update.policy?.enabled
+    ? update.policy.release.version
+    : null;
   const installed = installedApplication();
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
   return (
@@ -165,35 +168,34 @@ export function AppUpdateScreen() {
               color={theme.colors.primary}
               size="lg"
             />
-            <View style={{flex: 1}}>
+            <View style={{ flex: 1, gap: theme.spacing.xs }}>
               <StyledText variant="subtitle">{translate('support.home.version', locale)}</StyledText>
               {installed.version ? <StyledText>{installed.version}</StyledText> : null}
+              {!enabled ? (
+                <StyledText>{text.unsupported}</StyledText>
+              ) : availableVersion ? null : (
+                <StyledText
+                  accessibilityRole={
+                    update.status === 'unavailable' ? 'alert' : 'text'
+                  }
+                >
+                  {
+                    text[
+                      update.status === 'checking'
+                        ? 'checking'
+                        : update.status === 'unavailable'
+                          ? 'unavailable'
+                          : 'current'
+                    ]
+                  }
+                </StyledText>
+              )}
             </View>
           </View>
-        {!enabled ? (
-          <StyledText>{text.unsupported}</StyledText>
-        ) : update.status === 'available' && update.policy?.enabled ? (
-          <UpdateControls version={update.policy.release.version} />
-        ) : (
-          <StyledText
-            accessibilityRole={
-              update.status === 'unavailable' ? 'alert' : 'text'
-            }
-          >
-            {
-              text[
-                update.status === 'checking'
-                  ? 'checking'
-                  : update.status === 'unavailable'
-                    ? 'unavailable'
-                    : 'current'
-              ]
-            }
-          </StyledText>
-        )}
+          {availableVersion ? <UpdateControls version={availableVersion} /> : null}
         </SurfaceCard>
         {enabled && update.status === 'current' ? (
-          <ActionButton label={text.check} variant="secondary" onPress={() => void update.refresh(true)} />
+          <ActionButton label={text.check} variant="primary" onPress={() => void update.refresh(true)} />
         ) : null}
         {enabled && update.status === 'unavailable' ? (
           <ActionButton
