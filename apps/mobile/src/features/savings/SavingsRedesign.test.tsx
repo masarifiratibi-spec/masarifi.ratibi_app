@@ -5,6 +5,8 @@ import { financialPlanningKeys } from '@/features/financial-planning/financial-p
 import { localDateInTimeZone } from '@/domain/financial-period';
 import { formatMinorAmount } from '@/utils/format-financial-value';
 import { changeLocale, translate } from '@/localization/i18n';
+import { ThemeContext } from '@/state/theme-context';
+import { resolveTheme } from '@/design-system/theme';
 import { colorTokens } from '@/design-system/tokens';
 import { financialPlanningService } from '@/services/mocks/financial-planning-service';
 import { usePreferenceStore } from '@/state/preferences';
@@ -462,3 +464,18 @@ it.each([
     expect(screen.queryByText(`+${amount}`)).toBeNull();
   }
 );
+
+it('keeps the goal action on the primary dark theme surface', async () => {
+  changeLocale('en');
+  const theme = resolveTheme('dark');
+  const form = renderWithProviders(
+    <ThemeContext.Provider value={{ theme }}>
+      <SavingsGoalForm />
+    </ThemeContext.Provider>
+  );
+  expect(await form.findByRole('button', { name: 'Save goal' })).toHaveStyle({
+    backgroundColor: theme.colors.primary,
+    borderColor: theme.colors.primary,
+    minHeight: 56
+  });
+});

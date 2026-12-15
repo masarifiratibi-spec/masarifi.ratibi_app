@@ -19,7 +19,6 @@ import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 import { projectTransaction } from './transaction-presentation';
 import { editorialFontFamilyForLocale } from '@/design-system/typography';
-import { colorTokens } from '@/design-system/tokens';
 
 export function TransactionCard({
   accountName,
@@ -100,16 +99,16 @@ export function TransactionCard({
           ? styles.stacked
           : { flexDirection: direction === 'rtl' ? 'row-reverse' : 'row' },
         {
-          backgroundColor: groupedPosition
-            ? colorTokens.surface.white
-            : theme.colors.surfaces.card,
+          backgroundColor: theme.colors.surfaces.card,
           borderColor: groupedPosition
-            ? colorTokens.raw.E2E7E3
+            ? theme.colors.borders.default
             : theme.colors.horizon.sheetBorder
         },
         groupedPosition === 'first' && styles.groupedFirst,
-        groupedPosition === 'middle' && styles.groupedMiddle,
-        groupedPosition === 'last' && styles.groupedLast,
+        (groupedPosition === 'middle' || groupedPosition === 'last') && {
+          borderTopColor: theme.colors.borders.subtle,
+          borderTopWidth: 1
+        },
         groupedPosition === 'only' && styles.groupedOnly,
         pressed && { backgroundColor: theme.colors.interactions.quietPressed }
       ]}
@@ -266,8 +265,6 @@ const styles = StyleSheet.create({
     paddingVertical: 13
   },
   groupedFirst: { borderTopWidth: 0 },
-  groupedMiddle: { borderTopColor: colorTokens.raw.EDF0ED, borderTopWidth: 1 },
-  groupedLast: { borderTopColor: colorTokens.raw.EDF0ED, borderTopWidth: 1 },
   groupedOnly: { borderTopWidth: 0 },
   stacked: { alignItems: 'stretch', flexDirection: 'column' },
   info: { alignItems: 'center', flex: 1, gap: spacing.md, minWidth: 0 },
@@ -278,7 +275,6 @@ const styles = StyleSheet.create({
   meta: { fontSize: 12, lineHeight: 17 },
   compactHomeMeta: { fontSize: 11, lineHeight: 15 },
   groupedMeta: {
-    color: colorTokens.raw['68716C'],
     fontSize: 11,
     lineHeight: 15
   },
