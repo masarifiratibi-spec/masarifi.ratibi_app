@@ -111,7 +111,9 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     borderWidth: 1,
     gap: 4,
+    minWidth: '48%',
     maxWidth: '82%',
+    flexShrink: 1,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm
   },
@@ -122,7 +124,9 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 4
   },
   messageText: {
-    fontSize: 15,
+    flexShrink: 0,
+    alignSelf: 'stretch',
+    fontSize: 16,
     fontWeight: '500',
     lineHeight: 24
   },
