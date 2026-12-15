@@ -334,7 +334,7 @@ export function SavingsGoalForm({ goalId = '' }: { goalId?: string }) {
               onChangeText={setOpening}
               value={masked ? '••••' : opening}
               variant="amount"
-              helperText={owningCurrencyCode}
+              suffix={owningCurrencyCode}
               editable={!goalId && !disabled}
             />
             <PickerField

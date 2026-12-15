@@ -247,7 +247,7 @@ export function BudgetAllocationEditor({
               onPress={() => setFromId(item.categoryId)}
             />
           ))}
-          <StyledText variant="subtitle">
+          <StyledText variant="subtitle" style={{ marginTop: 16 }}>
             {translate('planning.budget.moveTo')}
           </StyledText>
           {allocations

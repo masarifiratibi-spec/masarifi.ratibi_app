@@ -92,13 +92,15 @@ export function SavingsGoalDetailScreen({ goalId = '' }: { goalId?: string }) {
               onPress: () => setMoreOpen(!moreOpen)
             }}
           >
-            <SavingsProgressBar
-              percentage={
-                percentage?.status === 'available' ? percentage.value : null
-              }
-              hidden={hidden}
-              inverse
-            />
+            {!hidden && (
+              <SavingsProgressBar
+                percentage={
+                  percentage?.status === 'available' ? percentage.value : null
+                }
+                hidden={hidden}
+                inverse
+              />
+            )}
             <View style={styles.detailsRow}>
               <StyledText style={styles.headerCopy}>
                 {translate('planning.field.target')} ·{' '}
