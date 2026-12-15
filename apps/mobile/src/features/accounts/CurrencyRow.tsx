@@ -1,7 +1,7 @@
 import React from 'react';
 import { PixelRatio, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { layoutDirectionStyle, leadingTextStyle } from '@/design-system/direction';
+import { iosTextLayoutStyle, layoutDirectionStyle } from '@/design-system/direction';
 import { CurrencyFlagIcon } from '@/design-system/components/currency/CurrencyFlagIcon';
 import { DesignIcon } from '@/design-system/icons';
 import { spacing } from '@/design-system/tokens';
@@ -30,7 +30,7 @@ export function CurrencyRow({
   const name = locale === 'ar' ? currency.nameAr : currency.nameEn;
 
   return (
-    <View style={styles.wrapper}>
+    <View style={[styles.wrapper, layoutDirectionStyle(direction)]}>
       <Text
         style={[
           styles.label,
@@ -39,7 +39,7 @@ export function CurrencyRow({
             textAlign: isRtl ? 'right' : 'left',
             writingDirection: direction
           },
-          leadingTextStyle(direction)
+          iosTextLayoutStyle(direction)
         ]}
       >
         {t('coreFinance.accounts.currency')}
@@ -135,6 +135,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs
   },
   label: {
+    alignSelf: 'flex-start',
     fontSize: 14,
     fontWeight: '600',
     paddingHorizontal: 2

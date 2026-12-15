@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   PixelRatio,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -231,7 +232,7 @@ function CategorySection({
             writingDirection: direction
           },
           iosTextLayoutStyle(direction, styles.sectionTitle),
-          leadingTextStyle(direction)
+          Platform.OS === 'android' && leadingTextStyle(direction)
         ]}
       >
         {title}
