@@ -6,6 +6,7 @@ import { useTheme } from '@/state/theme-context';
 import { router } from 'expo-router';
 import { AppBar } from '@/design-system/components/navigation/AppNavigation';
 import { StyledText } from '@/components/StyledText';
+import { DesignIcon } from '@/design-system/icons';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { ChipSelector } from '@/design-system/components/forms/ChipControls';
 import { FormField } from '@/design-system/components/forms/FormField';
@@ -151,8 +152,9 @@ function ScheduleForm() {
       <ActionButton
         size="large"
         variant="secondary"
-        style={!input.recipientEmail.trim() ? [inactive, {borderColor: colors.borders.strong, backgroundColor: colors.surfaces.card}] : undefined}
+        style={!input.recipientEmail.trim() ? inactive : undefined}
         labelStyle={!input.recipientEmail.trim() ? { color: colors.textSecondary } : undefined}
+        icon={!input.recipientEmail.trim() ? <DesignIcon decorative name="lock" color={colors.textSecondary} size="sm" /> : undefined}
         disabled={!input.recipientEmail.trim()}
         label={translate('reports.schedule.verify')}
         loading={verify.isPending}
@@ -260,6 +262,7 @@ function ScheduleForm() {
         style={!verified ? inactive : undefined}
         labelStyle={!verified ? { color: colors.textSecondary } : undefined}
         variant={!verified ? "secondary" : "primary"}
+        icon={!verified ? <DesignIcon decorative name="lock" color={colors.textSecondary} size="sm" /> : undefined}
         disabled={!verified}
         label={translate('reports.action.saveSchedule')}
         loading={save.isPending}

@@ -201,6 +201,11 @@ export function ReportPreviewScreen() {
               <DesignIcon decorative name={snapshot.dataState === 'partial' ? 'warning' : 'info'} color={snapshot.dataState === 'partial' ? colors.status.warning : colors.primary} size="md"/>
               <StyledText variant="subtitle">{reportStateTitle(snapshot.dataState)}</StyledText>
             </View>
+            {snapshot.dataState === 'partial' && (
+              <StyledText variant="caption" style={{color:colors.textSecondary}}>
+                {translate('reports.pdf.partialHint')}
+              </StyledText>
+            )}
             </View>
             <View style={panel}>
             {(['income', 'expense', 'netCashFlow'] as const).map((metric) => (

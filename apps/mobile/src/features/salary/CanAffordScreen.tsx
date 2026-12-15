@@ -168,7 +168,6 @@ export function CanAffordScreen() {
                       onPress={() => setCategoryId(selected ? '' : item.id)}
                       style={[
                         styles.chip,
-                        label.length > 12 && { flexBasis: '46%' },
                         {
                           borderColor: selected
                             ? theme.colors.primary
@@ -186,10 +185,15 @@ export function CanAffordScreen() {
               </View>
               </View>
             ) : null}
+            {!amountText.trim() && (
+              <StyledText variant="caption" style={{color:theme.colors.textSecondary}}>
+                {translate('planning.canAfford.enterAmount')}
+              </StyledText>
+            )}
             <ActionButton
               size="large"
               label={translate('planning.canAfford.check')}
-              style={amountMinor === null ? { marginTop: spacing.sm, opacity: 1, backgroundColor: theme.colors.surfaces.brandSubtle, borderColor: theme.colors.border } : {marginTop: spacing.sm}}
+              style={amountMinor === null ? { opacity: 1, backgroundColor: theme.colors.surfaces.inset, borderColor: theme.colors.border } : {marginTop: spacing.sm}}
               labelStyle={amountMinor === null ? {color:theme.colors.textSecondary} : undefined}
               disabled={amountMinor === null}
               onPress={check}
@@ -316,7 +320,7 @@ const styles = StyleSheet.create({
   card: { gap: spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: {
-    flexBasis: '30%', flexGrow: 1,
+    flexBasis: '46%', flexGrow: 1,
     minHeight: 48,
     minWidth: 48,
     maxWidth: '100%',

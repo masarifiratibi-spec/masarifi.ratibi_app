@@ -195,6 +195,8 @@ export function ObligationOverviewScreen() {
             <ObligationRow
               key={item.id}
               item={item}
+              due={item.id === nextItem?.id ? nextMeta : undefined}
+              overdue={item.id === nextItem?.id && daysUntilNext !== null && daysUntilNext < 0}
               remaining={query.data!.remainingByObligationId[item.id] ?? null}
               hidden={hidden}
               rtl={rtl}
@@ -209,6 +211,8 @@ export function ObligationOverviewScreen() {
 }
 
 function ObligationRow({
+  due,
+  overdue,
   item,
   remaining,
   hidden,
@@ -217,6 +221,8 @@ function ObligationRow({
   onPress
 }: {
   item: Obligation;
+  due?: string;
+  overdue: boolean;
   remaining: number | null;
   hidden: boolean;
   rtl: boolean;
@@ -245,7 +251,7 @@ function ObligationRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${item.title}, ${item.provider ?? ''}, ${translate('planning.field.remaining')}, ${money(remaining)}`}
+      accessibilityLabel={`${item.title}, ${item.provider ?? ''}, ${due ?? ''}, ${translate('planning.field.remaining')}, ${money(remaining)}`}
       onPress={onPress}
     >
       <SurfaceCard
@@ -303,8 +309,13 @@ function ObligationRow({
                   { color: theme.colors.content.secondary, textAlign }
                 ]}
               >
-                {rowMeta(item)}
+                {rowMeta(item, !due)}
               </StyledText>
+              {due && (
+                <StyledText variant="caption" style={{ textAlign, color: overdue ? theme.colors.status.warning : theme.colors.primary }}>
+                  {overdue ? translate('planning.obligation.scheduleStatus.overdue') + ' · ' : ''}{due}
+                </StyledText>
+              )}
             </View>
           </View>
           <View style={styles.itemAmountGroup}>
@@ -409,14 +420,14 @@ function ObligationProgress({
   );
 }
 
-function rowMeta(item: Obligation) {
+function rowMeta(item: Obligation, showDay: boolean) {
   const side = translate(
     item.direction === 'payable'
       ? 'planning.obligation.iOwe'
       : 'planning.obligation.owedToMe'
   );
   const parts = [side, paymentScheduleLabel(item)];
-  if (item.dueDay && item.scheduleKind !== 'irregular')
+  if (showDay && item.dueDay && item.scheduleKind !== 'irregular')
     parts.push(translateDynamic('planning.obligation.dueDayShort', { day: item.dueDay }));
   if (item.provider) parts.push(item.provider);
   return parts.join(' · ');

@@ -1227,6 +1227,8 @@ const en = {
   'planning.canAfford.amount': 'Amount',
   'planning.canAfford.amountInvalid': 'Enter a valid amount above zero.',
   'planning.canAfford.description': 'What do you want to buy? (optional)',
+  'planning.canAfford.enterAmount': 'Enter the purchase amount to enable the calculation.',
+  'reports.pdf.partialHint': 'Review transactions for this period before sending. Totals may change.',
   'planning.canAfford.check': 'Check',
   'planning.canAfford.error': 'We could not read your salary cycle right now. Try again.',
   'planning.canAfford.needsSalary': 'We need an active salary cycle for this. Confirm your salary first.',

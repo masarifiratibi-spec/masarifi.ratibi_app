@@ -1177,6 +1177,8 @@ const ar: MessageCatalog = {
   'planning.canAfford.amount': 'المبلغ',
   'planning.canAfford.amountInvalid': 'اكتب مبلغ صحيح أكبر من صفر.',
   'planning.canAfford.description': 'وش تبي تشتري؟ (اختياري)',
+  'planning.canAfford.enterAmount': 'أدخل مبلغ الشراء أولًا لتفعيل الحساب.',
+  'reports.pdf.partialHint': 'راجع عمليات الفترة قبل إرسال التقرير، فقد تتغيّر الإجماليات.',
   'planning.canAfford.check': 'احسب قدرتي على الشراء',
   'planning.canAfford.error': 'ما قدرنا نقرأ دورة الراتب الحين. حاول مرة ثانية.',
   'planning.canAfford.needsSalary': 'نحتاج دورة راتب نشطة عشان نحسبها. أكّد استلام راتبك أول.',

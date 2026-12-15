@@ -192,13 +192,13 @@ export function TopExpensesScreen({ now = Date.now() }: { now?: number }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { padding: spacing.lg, gap: spacing.md },
+  content: { padding: spacing.lg, gap: spacing.xs },
   row: {
     alignItems: 'center',
     borderRadius: 14,
     borderWidth: 1,
     gap: spacing.sm,
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.xs,
     paddingHorizontal: spacing.md
   },
   rank: { minWidth: 24, textAlign: 'center' },
