@@ -389,7 +389,9 @@ const NotificationRow = React.memo(function NotificationRow({
   const section = unavailable || !canOpen ? notificationSection(item) : null;
   const openLabel = section
     ? translateDynamic('notifications.center.goToSection', { section: t(section.label) })
-    : t('notifications.center.open');
+    : expired
+      ? t('notifications.center.viewDetails')
+      : t('notifications.center.open');
 
   return (
     <View style={[styles.card, { borderColor: theme.colors.border, backgroundColor: theme.colors.surfaces.card }]}>
@@ -444,7 +446,7 @@ const NotificationRow = React.memo(function NotificationRow({
         {/* Short visible words; the screen reader still hears which notification. */}
         <ActionButton
           label={openLabel}
-          accessibilityLabel={`${section ? openLabel : t('notifications.center.openPrefix')} ${title}`}
+          accessibilityLabel={`${section || expired ? openLabel : t('notifications.center.openPrefix')} ${title}`}
           variant="secondary"
           onPress={() => section ? router.push(section.route) : onOpen(item)}
         />

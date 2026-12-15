@@ -1,14 +1,14 @@
 import React, { memo, useCallback, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { ChipSelector } from '@/design-system/components/forms/ChipControls';
 import { FormField } from '@/design-system/components/forms/FormField';
-import {
-  GroupedList,
-  NavigationRow
-} from '@/design-system/components/navigation/GroupedList';
+import { useTheme } from '@/state/theme-context';
+import { usePreferenceStore } from '@/state/preferences';
+import { DesignIcon } from '@/design-system/icons';
+import { GroupedList } from '@/design-system/components/navigation/GroupedList';
 import type { KeywordRule } from '@/domain/app-shell';
 import { currentLocale, translate } from '@/localization/i18n';
 import {
@@ -109,6 +109,7 @@ export function KeywordEditor({
       />
       <ActionButton
         size="large"
+        variant="secondary"
         label={translate('appShell.tracking.keywords.add')}
         onPress={commitAdd}
       />
@@ -141,32 +142,53 @@ const KeywordRow = memo(function KeywordRow({
   onToggle: (id: string, enabled: boolean) => void;
   onDelete: (id: string) => void;
 }) {
+  const { colors } = useTheme();
+  const direction = usePreferenceStore((state) => state.direction);
+  const locked = rule.origin === 'default' && rule.group === 'failed_transaction';
+  const status = translate(rule.enabled ? 'tracking.senders.enabled' : 'tracking.senders.disabled');
+  const action = translate(rule.enabled ? 'tracking.action.disable' : 'tracking.action.enable');
+  const usage = translate('appShell.tracking.keywords.useCount').replace(
+    '{{value}}', String(rule.recentUseCount)
+  );
+  const lockedLabel = translate('tracking.keywords.fixed');
   return (
     <GroupedList label={rule.value}>
-      <NavigationRow
-        label={rule.value}
-        description={translate('appShell.tracking.keywords.useCount').replace(
-          '{{value}}',
-          String(rule.recentUseCount)
-        )}
-        disabled={rule.origin === 'default' && rule.group === 'failed_transaction'}
-        status={translate(rule.enabled ? 'tracking.action.disable' : 'tracking.action.enable')}
-        onPress={() => onToggle(rule.id, !rule.enabled)}
-      />
-      <ActionButton
-        label={translate('appShell.tracking.keywords.delete').replace(
-          '{{value}}',
-          rule.value
-        )}
-        onPress={() => onDelete(rule.id)}
-        variant="quiet"
-      />
+      <View style={[styles.row, { direction }]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${rule.value}، ${status}، ${usage}، ${locked ? lockedLabel : action}`}
+          accessibilityState={{ disabled: locked }}
+          disabled={locked}
+          onPress={() => onToggle(rule.id, !rule.enabled)}
+          style={styles.toggle}
+        >
+          <View style={styles.copy}>
+            <StyledText variant="subtitle">{rule.value}</StyledText>
+            <StyledText variant="caption" style={{color: colors.textSecondary}}>
+              {`${status} · ${usage}`}
+            </StyledText>
+          </View>
+          <StyledText variant="caption" style={{color: locked ? colors.textSecondary : colors.primary}}>
+            {locked ? lockedLabel : action}
+          </StyledText>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={translate('appShell.tracking.keywords.delete').replace('{{value}}', rule.value)}
+          onPress={() => onDelete(rule.id)}
+          style={styles.remove}
+        >
+          <DesignIcon decorative name="trash" color={colors.textSecondary} size="md" />
+        </Pressable>
+      </View>
     </GroupedList>
   );
 });
 
 const styles = StyleSheet.create({
-  stack: {
-    gap: 12
-  }
+  row: { flexDirection: 'row', alignItems: 'center' },
+  toggle: { flex: 1, minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 8, paddingStart: 12, paddingVertical: 8 },
+  copy: { flex: 1, gap: 2 },
+  remove: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  stack: { gap: 10 }
 });

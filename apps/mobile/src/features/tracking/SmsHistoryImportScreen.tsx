@@ -155,7 +155,7 @@ function SmsHistoryImportForOwner({
         </StyledText>
 
         {status.isError ? (
-          <View style={styles.block}>
+          <View style={[styles.block, { backgroundColor: theme.colors.surfaces.card, borderColor: theme.colors.border }]}>
             <StyledText variant="body" style={text}>
               {translate('tracking.history.statusFailed')}
             </StyledText>
@@ -168,7 +168,7 @@ function SmsHistoryImportForOwner({
         ) : null}
 
         {!smsReady && status.isSuccess ? (
-          <View style={styles.block}>
+          <View style={[styles.block, { backgroundColor: theme.colors.surfaces.card, borderColor: theme.colors.border }]}>
             <StyledText variant="body" style={text}>
               {translate('tracking.history.importNeedsSms')}
             </StyledText>
@@ -181,7 +181,7 @@ function SmsHistoryImportForOwner({
         ) : null}
 
         {smsReady && phase.kind !== 'running' && phase.kind !== 'undoing' ? (
-          <View style={styles.block}>
+          <View style={[styles.block, { backgroundColor: theme.colors.surfaces.card, borderColor: theme.colors.border }]}>
             <StyledText variant="subtitle" style={text}>
               {translate('tracking.history.importPeriod')}
             </StyledText>
@@ -212,7 +212,7 @@ function SmsHistoryImportForOwner({
         ) : null}
 
         {phase.kind === 'running' ? (
-          <View style={styles.block}>
+          <View style={[styles.block, { backgroundColor: theme.colors.surfaces.card, borderColor: theme.colors.border }]}>
             <ActionButton
               label={translate('tracking.history.importRunning')}
               loading
@@ -226,7 +226,7 @@ function SmsHistoryImportForOwner({
         ) : null}
 
         {phase.kind === 'done' ? (
-          <View style={styles.block}>
+          <View style={[styles.block, { backgroundColor: theme.colors.surfaces.card, borderColor: theme.colors.border }]}>
             <StyledText variant="subtitle" style={text}>
               {phase.scanFailed ? translate('tracking.history.importFailed') : phase.found
                 ? translateDynamic('tracking.history.importDone', {
@@ -253,7 +253,7 @@ function SmsHistoryImportForOwner({
             <ActionButton
               label={translate('tracking.history.importOpenTransactions')}
               onPress={() => router.push('/(tabs)/transactions')}
-              variant={counts && counts.review > 0 ? 'secondary' : 'primary'}
+              variant={!smsReady || (counts && counts.review > 0) ? 'secondary' : 'primary'}
             />
             {phase.undoFailed ? <StyledText variant="body">{translate('tracking.history.importFailed')}</StyledText> : null}
             {selectedRun ? <StyledText style={text}>{runLabel(selectedRun, selectedIndex)}</StyledText> : null}
@@ -275,7 +275,7 @@ function SmsHistoryImportForOwner({
         ) : null}
 
         {phase.kind === 'undone' ? (
-          <View style={styles.block}>
+          <View style={[styles.block, { backgroundColor: theme.colors.surfaces.card, borderColor: theme.colors.border }]}>
             <StyledText variant="subtitle" style={text}>
               {phase.removed === undefined ? translate('tracking.history.runUndone') :
                 translateDynamic('tracking.history.importUndone', { count: phase.removed })}
@@ -284,7 +284,7 @@ function SmsHistoryImportForOwner({
           </View>
         ) : null}
         {runs.length && phase.kind !== 'running' && phase.kind !== 'undoing' ? (
-          <View style={styles.block}>
+          <View style={[styles.block, { backgroundColor: theme.colors.surfaces.card, borderColor: theme.colors.border }]}>
             <StyledText variant="subtitle" style={text}>{translate('tracking.history.runList')}</StyledText>
             {runs.map((item, index) => (
               <ActionButton
@@ -305,5 +305,5 @@ function SmsHistoryImportForOwner({
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { padding: spacing.lg, gap: spacing.md },
-  block: { gap: spacing.md, marginTop: spacing.sm }
+  block: { gap: spacing.md, padding: spacing.md, borderWidth: 1, borderRadius: 16 }
 });

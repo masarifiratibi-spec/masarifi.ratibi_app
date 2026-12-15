@@ -186,14 +186,17 @@ export default function TrackingPermissionRoute() {
               : undefined
       }
     >
-      {requiresSettings ? (
+      {requiresSettings && permission ? (
         <>
+          <StyledText variant="subtitle">
+            {translate(`appShell.permission.status.${statusKey(permission.status)}` as never)}
+          </StyledText>
           <StyledText accessibilityRole="alert">
             appShell.permission.settingsHelp
           </StyledText>
           <ActionButton
             label="appShell.permission.requestAgain"
-            variant="secondary"
+            variant="quiet"
             loading={busy}
             onPress={() => void retryPermission()}
           />

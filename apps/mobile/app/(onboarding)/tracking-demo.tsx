@@ -51,6 +51,7 @@ export default function TrackingDemoRoute() {
       onPrimary={next}
       title={translate('appShell.tracking.demo.title')}
     >
+      <StyledText variant="subtitle">{translate('tracking.guide.example')}</StyledText>
       <StyledText>{translate(modeMessageKey[mode])}</StyledText>
       <StyledText>{translate('trust.source.automatic')}</StyledText>
       {clearOutcome === 'add' || clearOutcome === 'review' ? (

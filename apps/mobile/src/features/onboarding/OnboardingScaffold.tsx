@@ -56,6 +56,8 @@ export function OnboardingScaffold({
           {children ? (
             <SurfaceCard style={styles.body}>{children}</SurfaceCard>
           ) : null}
+        </ScrollView>
+        {onPrimary || onSkip ? (
           <View style={styles.actions}>
             {onPrimary ? (
               <ActionButton
@@ -74,7 +76,7 @@ export function OnboardingScaffold({
               />
             ) : null}
           </View>
-        </ScrollView>
+        ) : null}
       </KeyboardAvoidingView>
     </View>
   );
@@ -89,7 +91,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     padding: 16
   },
-  actions: { marginTop: 'auto', gap: 8 },
+  actions: { paddingHorizontal: 16, paddingBottom: 16, paddingTop: 8, gap: 8 },
   body: {
     gap: 12
   }

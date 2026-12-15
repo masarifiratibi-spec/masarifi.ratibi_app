@@ -74,6 +74,7 @@ function SenderRuleContent() {
         ListEmptyComponent={
           <StateView
             state="empty"
+            message={term ? undefined : translate('tracking.guide.senders')}
             title={translate(term ? 'tracking.senders.noMatches' : 'tracking.senders.empty')}
           />
         }

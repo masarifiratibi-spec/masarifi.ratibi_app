@@ -28,6 +28,7 @@ export default function TrackingIntroRoute() {
       title={translate('appShell.onboarding.trackingIntro.title')}
     >
       <StyledText>{translate('appShell.onboarding.trackingIntro.body')}</StyledText>
+      <StyledText variant="subtitle">{translate('tracking.guide.steps')}</StyledText>
     </OnboardingScaffold>
   );
 }

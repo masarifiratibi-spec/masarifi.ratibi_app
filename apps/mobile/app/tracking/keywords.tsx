@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTheme } from '@/state/theme-context';
 import { useAppShellStore } from '@/state/app-shell';
 import { useTrackingKeywordDraft } from '@/features/tracking/useTrackingKeywordDraft';
 import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
@@ -21,6 +22,7 @@ export default function TrackingKeywordsRoute() {
 }
 
 function TrackingKeywordsContent() {
+  const { colors } = useTheme();
   const { query, rules, readable, blocked, saving, error, save, setRules } =
     useTrackingKeywordDraft();
   const [saved, setSaved] = React.useState(false);
@@ -75,6 +77,8 @@ function TrackingKeywordsContent() {
             setSaved(await save());
           }}
           disabled={blocked}
+          style={blocked ? { opacity: 1, backgroundColor: colors.surfaces.inset, borderColor: colors.border } : undefined}
+          labelStyle={blocked ? { color: colors.textSecondary } : undefined}
           loading={saving}
         />
       </View>

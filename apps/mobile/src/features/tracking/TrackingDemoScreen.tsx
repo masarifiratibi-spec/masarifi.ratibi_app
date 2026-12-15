@@ -22,6 +22,12 @@ export function TrackingDemoScreen() {
         <TrackingDemoScreenContent />
       ) : (
         <ScrollView contentContainerStyle={styles.stack}>
+          <SurfaceCard>
+            <View style={styles.stack}>
+              <StyledText variant="subtitle">{translate('tracking.guide.example')}</StyledText>
+              <StyledText>{translate('tracking.guide.steps')}</StyledText>
+            </View>
+          </SurfaceCard>
           <StyledText>{translate('tracking.demo.unavailable')}</StyledText>
           <ActionButton
             label={translate('tracking.status.title')}

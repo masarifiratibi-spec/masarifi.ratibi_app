@@ -75,12 +75,13 @@ function TrackingHistoryListContent() {
             />
           )
         }
-        renderItem={({ item }) => {
+        renderItem={({ item, index }) => {
           const action = translate(`tracking.history.${item.action}` as never);
           return (
             <GroupedList label={action}>
               <NavigationRow
                 label={action}
+                value={String(index + 1)}
                 description={[
                   trackingReasonSummary(item.reasonCodes),
                   Number.isFinite(item.occurredAt)
@@ -127,7 +128,7 @@ function TrackingHistoryListContent() {
           query.isFetching ||
           clear.isPending
         }
-        variant="destructive"
+        variant="secondary"
       />
     </View>
   );

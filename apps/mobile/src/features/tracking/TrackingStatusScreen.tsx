@@ -179,7 +179,7 @@ function TrackingStatusPending({ onRetry }: { onRetry?: () => void }) {
         />
         <SurfaceCard
           testID="tracking-keywords-card"
-          style={[styles.card, styles.keywordCard]}
+          style={styles.card}
         >
           <StyledText variant="subtitle">
             {translate('tracking.keywords.sectionTitle')} (—)
@@ -809,7 +809,7 @@ function TrackingStatusContent() {
         {/* 4. Keyword Management Card */}
         <SurfaceCard
           testID="tracking-keywords-card"
-          style={[styles.card, styles.keywordCard]}
+          style={styles.card}
         >
           {keywordLoadState === 'ready' ? (
             <TrackingKeywordChips
@@ -1092,10 +1092,6 @@ const createStyles = (colors: ThemeColors) =>
       borderWidth: 1,
       gap: spacing.md,
       padding: spacing.lg
-    },
-    keywordCard: {
-      marginHorizontal: -4,
-      padding: 18
     },
     statusRow: {
       alignItems: 'center',
