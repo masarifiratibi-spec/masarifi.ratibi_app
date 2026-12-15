@@ -13,7 +13,9 @@ describe('PickerField', () => {
     expect(selected.getByText('Main account')).toBeTruthy();
     expect(selected.getByLabelText('Account Main account')).toHaveStyle({
       backgroundColor: lightThemeColors.surfaces.card,
-      borderColor: lightThemeColors.borders.subtle,
+      borderColor: lightThemeColors.borders.strong,
+      borderWidth: 1,
+      minHeight: 48,
       borderRadius: radius.control
     });
 

@@ -332,7 +332,6 @@ export function TransactionFilters({
         style={[
           styles.footer,
           {
-            backgroundColor: theme.colors.surface,
             borderColor: theme.colors.border
           }
         ]}

@@ -2,7 +2,8 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { iosTextLayoutStyle } from '@/design-system/direction';
-import { minTouchTarget, radius } from '@/design-system/tokens';
+import { DesignIcon } from '@/design-system/icons';
+import { minTouchTarget, radius, spacing } from '@/design-system/tokens';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 
@@ -39,13 +40,15 @@ export function PickerField({
         style={[
           styles.trigger,
           {
+            direction,
             backgroundColor: theme.colors.surfaces.card,
-            borderColor: theme.colors.borders.subtle
+            borderColor: theme.colors.borders.strong
           }
         ]}
       >
         <Text
           style={{
+            flex: 1,
             color: value
               ? theme.colors.textPrimary
               : theme.colors.textSecondary,
@@ -59,6 +62,7 @@ export function PickerField({
         >
           {display}
         </Text>
+        <DesignIcon name="chevronDown" decorative size="sm" color={theme.colors.textSecondary} />
       </Pressable>
     </View>
   );
@@ -73,8 +77,11 @@ const styles = StyleSheet.create({
   },
   trigger: {
     borderRadius: radius.control,
-    borderWidth: StyleSheet.hairlineWidth,
-    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
     minHeight: minTouchTarget,
     paddingHorizontal: 12
   }
