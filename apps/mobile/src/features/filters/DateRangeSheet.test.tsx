@@ -32,6 +32,21 @@ beforeEach(() => {
 
 afterEach(() => jest.restoreAllMocks());
 
+it('does not highlight the calendar seed when all dates are included', () => {
+  renderWithProviders(
+    <DateRangeSheet
+      visible
+      hasSelection={false}
+      period={todayPeriod(Date.now(), riyadh)}
+      onApply={jest.fn()}
+      onDismiss={jest.fn()}
+    />
+  );
+  for (const option of screen.getAllByTestId(/^date-period-option-/)) {
+    expect(option).toHaveAccessibilityState({ selected: false });
+  }
+});
+
 it('uses dark theme text for presets and their date labels', () => {
   const theme = resolveTheme('dark');
   renderWithProviders(

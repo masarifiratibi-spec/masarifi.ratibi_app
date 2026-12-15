@@ -1977,8 +1977,9 @@ const styles = StyleSheet.create({
     textAlign: 'center'
   },
   editStack: {
-    gap: spacing.md,
-    padding: spacing.lg,
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
     paddingBottom: spacing.xxl
   },
   editHero: {
@@ -2008,7 +2009,7 @@ const styles = StyleSheet.create({
   amountBlock: {
     alignItems: 'center',
     gap: spacing.xs,
-    minHeight: 72,
+    minHeight: 64,
     justifyContent: 'center'
   },
   cardAmountEditor: {

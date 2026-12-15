@@ -214,6 +214,7 @@ export function TransactionFilters({
           <DateRangeSheet
             visible={periodOpen}
             period={period}
+            hasSelection={hasPeriod}
             onApply={(next) =>
               edit({
                 periodStart: next.periodStart,
