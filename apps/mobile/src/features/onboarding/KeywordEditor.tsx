@@ -1,5 +1,5 @@
 import React, { memo, useCallback, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
@@ -40,6 +40,9 @@ export function KeywordEditor({
   const [error, setError] = useState<string | null>(null);
 
   const locale = currentLocale();
+  const { width, fontScale } = useWindowDimensions();
+  const stacked = width < 350 * fontScale;
+  const direction = usePreferenceStore(state => state.direction);
   const searchIndex = useMemo(
     () =>
       deriveKeywordRuleSummaries(rules, recentUseByRuleId)
@@ -100,19 +103,23 @@ export function KeywordEditor({
         label={translate('appShell.tracking.keywords.search')}
         onChangeText={setQuery}
         variant="search"
+        placeholder={translate('tracking.guide.search')}
         value={query}
       />
+      <View style={stacked ? styles.stack : [styles.addRow, {direction}]}>
+        <View style={stacked ? undefined : styles.copy}>
       <FormField
         label={translate('appShell.tracking.keywords.draft')}
         onChangeText={setDraft}
         value={draft}
       />
+        </View>
       <ActionButton
-        size="large"
         variant="secondary"
         label={translate('appShell.tracking.keywords.add')}
         onPress={commitAdd}
       />
+      </View>
       {error ? (
         <StyledText accessibilityRole="alert">{error}</StyledText>
       ) : null}
@@ -190,5 +197,6 @@ const styles = StyleSheet.create({
   toggle: { flex: 1, minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 8, paddingStart: 12, paddingVertical: 8 },
   copy: { flex: 1, gap: 2 },
   remove: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  addRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
   stack: { gap: 10 }
 });

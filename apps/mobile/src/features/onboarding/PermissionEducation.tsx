@@ -11,12 +11,14 @@ export function PermissionEducation({
   onSkip,
   primaryLabel,
   primaryLoading,
+  status,
   children
 }: {
   onEnable: () => void;
   onSkip: () => void;
   primaryLabel?: string;
   primaryLoading?: boolean;
+  status?: ReactNode;
   children?: ReactNode;
 }) {
   return (
@@ -27,6 +29,7 @@ export function PermissionEducation({
       primaryLabel={primaryLabel ?? translate('appShell.permission.enable')}
       title={translate('appShell.onboarding.permission.title')}
     >
+      {status}
       <StyledText>
         {translate('appShell.onboarding.permission.purpose')}
       </StyledText>

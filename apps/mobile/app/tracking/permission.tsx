@@ -169,6 +169,11 @@ export default function TrackingPermissionRoute() {
 
   return (
     <PermissionEducation
+      status={requiresSettings && permission ? (
+          <StyledText variant="subtitle">
+            {translate(`appShell.permission.status.${statusKey(permission.status)}` as never)}
+          </StyledText>
+      ) : null}
       onEnable={() => void enable()}
       primaryLoading={busy}
       onSkip={() => {
@@ -188,9 +193,6 @@ export default function TrackingPermissionRoute() {
     >
       {requiresSettings && permission ? (
         <>
-          <StyledText variant="subtitle">
-            {translate(`appShell.permission.status.${statusKey(permission.status)}` as never)}
-          </StyledText>
           <StyledText accessibilityRole="alert">
             appShell.permission.settingsHelp
           </StyledText>

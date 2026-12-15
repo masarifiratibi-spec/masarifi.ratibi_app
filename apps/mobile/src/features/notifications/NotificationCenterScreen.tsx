@@ -1,3 +1,4 @@
+import { formatDateTime } from '@/utils/format-financial-value';
 import React, { useState } from 'react';
 import { routeForTarget as notificationDestination } from './notification-response-controller';
 import { AppState, FlatList, PixelRatio, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -378,7 +379,8 @@ const NotificationRow = React.memo(function NotificationRow({
     (value) => typeof value === 'string' && /\d/.test(value)
   );
   // The translation helpers read the current locale outside React.
-  usePreferenceStore((state) => state.locale);
+  const locale = usePreferenceStore((state) => state.locale);
+  const timeZone = usePreferenceStore((state) => state.timeZone);
   // Live and cached wire records can contain complete localized sentences, with no messageValues.
   const copy = (key: string, fallback: string) => {
     const content = translateDynamicOr(key, fallback, item.messageValues);
@@ -404,6 +406,11 @@ const NotificationRow = React.memo(function NotificationRow({
           </View>
         ) : null}
       </View>
+      {Number.isFinite(item.occurredAt) && (
+        <StyledText variant="caption" style={{color: theme.colors.textSecondary}}>
+          {formatDateTime(item.occurredAt, locale, timeZone)}
+        </StyledText>
+      )}
       <StyledText style={{ color: theme.colors.textSecondary }}>
         {body}
       </StyledText>

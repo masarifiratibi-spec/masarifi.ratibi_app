@@ -35,7 +35,7 @@ export function TrackingHistoryList() {
 }
 
 export function groupHistoryEntries(entries: readonly TrackingHistoryEntry[]) {
-  const groups: { entry: TrackingHistoryEntry; count: number }[] = [];
+  const groups: { entry: TrackingHistoryEntry; count: number; events: TrackingHistoryEntry[] }[] = [];
   for (const entry of entries) {
     const previous = groups[groups.length - 1];
     if (
@@ -44,8 +44,9 @@ export function groupHistoryEntries(entries: readonly TrackingHistoryEntry[]) {
       previous.entry.reasonCodes.join() === entry.reasonCodes.join()
     ) {
       previous.count += 1;
+      previous.events.push(entry);
     } else {
-      groups.push({entry, count: 1});
+      groups.push({entry, count: 1, events: [entry]});
     }
   }
   return groups;
@@ -53,6 +54,7 @@ export function groupHistoryEntries(entries: readonly TrackingHistoryEntry[]) {
 
 function TrackingHistoryListContent() {
   const { colors } = useTheme();
+  const [expanded, setExpanded] = React.useState<string | null>(null);
   const locale = usePreferenceStore((state) => state.locale);
   const timeZone = usePreferenceStore((state) => state.timeZone);
   const ownerId = useAppShellStore((state) => state.session?.userId ?? null);
@@ -95,12 +97,14 @@ function TrackingHistoryListContent() {
             />
           )
         }
-        renderItem={({ item: {entry: item, count} }) => {
+        renderItem={({ item: {entry: item, count, events} }) => {
           const action = translate(`tracking.history.${item.action}` as never);
           return (
             <GroupedList label={action}>
               <NavigationRow
                 label={action}
+                status={count > 1 ? translate(expanded === item.id ? 'tracking.guide.less' : 'tracking.guide.more') : undefined}
+                onPress={count > 1 ? () => setExpanded(expanded === item.id ? null : item.id) : undefined}
                 value={count > 1 ? translateDynamic('tracking.guide.events', { count }) : undefined}
                 description={[
                   trackingReasonSummary(item.reasonCodes),
@@ -109,6 +113,15 @@ function TrackingHistoryListContent() {
                     : null
                 ].filter(Boolean).join(' · ')}
               />
+              {expanded === item.id && count > 1 && events.map((event, index) => (
+                <NavigationRow
+                  key={event.id}
+                  label={translateDynamic('tracking.guide.event', { number: index + 1 })}
+                  value={new Date(event.occurredAt).toLocaleTimeString(locale, {
+                    timeZone, hour: '2-digit', minute: '2-digit', second: '2-digit'
+                  })}
+                />
+              ))}
             </GroupedList>
           );
         }}
