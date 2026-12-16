@@ -28,11 +28,14 @@ it.each(['salary', 'obligation'] as const)('confirms the named %s and sends only
   const label = translate(`planning.${kind}.archive`);
   fireEvent.press(view.getByRole('button', { name: label }));
   expect(view.getByText('Example')).toBeTruthy();
+  expect(view.getByRole('button', { name: label })).toBeDisabled();
+  fireEvent.press(view.getByRole('button', { name: label }));
   fireEvent.press(view.getByRole('button', { name: translate('coreFinance.cancel') }));
   expect(salary).not.toHaveBeenCalled();
   expect(obligation).not.toHaveBeenCalled();
   fireEvent.press(view.getByRole('button', { name: label }));
-  fireEvent.press(view.getAllByRole('button', { name: label }).at(-1)!);
+  await waitFor(() => expect(view.getByRole('button', { name: label })).toBeEnabled());
+  fireEvent.press(view.getByRole('button', { name: label }));
   await waitFor(() => kind === 'salary'
     ? expect(salary).toHaveBeenCalledWith('item', 7, 'archive:salary:item:7')
     : expect(obligation).toHaveBeenCalledWith('item', 7, 'archived', 'archive:obligation:item:7'));
@@ -47,7 +50,8 @@ it('does not submit a previous owner’s confirmation or queue an offline archiv
   expect(view.queryByText('Example')).toBeNull();
   act(() => onlineManager.setOnline(false));
   fireEvent.press(view.getByRole('button', { name: label }));
-  fireEvent.press(view.getAllByRole('button', { name: label }).at(-1)!);
+  await waitFor(() => expect(view.getByRole('button', { name: label })).toBeEnabled());
+  fireEvent.press(view.getByRole('button', { name: label }));
   expect(await view.findByText(translate('planning.archiveFailed'))).toBeTruthy();
   act(() => onlineManager.setOnline(true));
   expect(archive).not.toHaveBeenCalled();

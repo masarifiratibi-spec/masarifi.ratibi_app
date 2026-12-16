@@ -4,13 +4,14 @@ import { StyledText } from '@/components/StyledText';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { DesignIcon } from '@/design-system/icons';
-import { colorTokens, spacing } from '@/design-system/tokens';
+import { spacing } from '@/design-system/tokens';
 import { useTheme } from '@/state/theme-context';
 import { AppSheet } from '@/design-system/components/overlays/AppSheet';
 import { FinancialPlanningError } from '@/domain/financial-planning';
 import { translate } from '@/localization/i18n';
 import { financialPlanningService } from '@/services/financial-planning-service';
 import { useAppShellStore } from '@/state/app-shell';
+import { PlanningConfirmationActions } from './PlanningConfirmationActions';
 import { usePlanningMutation } from './financial-planning-queries';
 
 type Target = {
@@ -61,7 +62,6 @@ function OwnedArchiveAction({ kind, id, version, name, owner, onArchived, render
       onPress={() => setConfirming(true)} />
   );
   const close = () => setConfirming(false);
-  const danger = theme.mode === 'dark' ? theme.colors.status.danger : colorTokens.financial.negative;
   const confirmation = (
     <View style={styles.confirmation}>
       <StyledText variant="subtitle" accessibilityRole="header">
@@ -70,17 +70,15 @@ function OwnedArchiveAction({ kind, id, version, name, owner, onArchived, render
       <StyledText style={{ color: theme.colors.content.primary }}>
         {translate(`planning.${kind}.archiveEffect`)}
       </StyledText>
-      <View style={styles.kept}>
+      <View style={[styles.kept, { backgroundColor: theme.colors.surfaceMuted }]}>
         <DesignIcon name="checkCircle" decorative color={theme.colors.content.primary} size="sm" />
         <StyledText style={styles.keptText}>{translate(`planning.${kind}.archiveKept`)}</StyledText>
       </View>
-      <View style={styles.actions}>
-        <ActionButton size="large" label="coreFinance.cancel" variant="secondary"
-          style={[styles.action, { borderColor: theme.colors.primary }]} onPress={close} />
-        <ActionButton size="large" label={label} variant="destructive"
-          style={[styles.action, { backgroundColor: danger, borderColor: danger }]}
-          onPress={() => { close(); mutation.mutate(); }} />
-      </View>
+      <PlanningConfirmationActions
+        label={label}
+        onCancel={close}
+        onConfirm={() => { close(); mutation.mutate(); }}
+      />
     </View>
   );
   return (
@@ -97,9 +95,7 @@ function OwnedArchiveAction({ kind, id, version, name, owner, onArchived, render
 
 const styles = StyleSheet.create({
   confirmation: { gap: spacing.md, paddingBottom: spacing.sm },
-  actions: { flexDirection: 'row', gap: spacing.md, flexWrap: 'wrap', marginTop: spacing.xs },
-  action: { flexGrow: 1, flexBasis: 140, paddingHorizontal: spacing.sm },
-  kept: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.xs },
+  kept: { padding: spacing.md, borderRadius: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.xs },
   keptText: { flex: 1, fontWeight: '600' },
   row: { alignItems: 'center', flexDirection: 'row', gap: spacing.md, minHeight: 52 },
   rowLabel: { flex: 1, fontWeight: '600' },

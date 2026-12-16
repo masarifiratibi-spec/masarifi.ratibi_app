@@ -31,6 +31,7 @@ import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 import { formatDate, formatMinorAmount } from '@/utils/format-financial-value';
 import { useObligationDetail, usePlanningMutation } from './obligation-queries';
+import { PlanningConfirmationActions } from '@/features/financial-planning/PlanningConfirmationActions';
 import { PlanningArchiveAction } from '@/features/financial-planning/PlanningArchiveAction';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { AppSheet } from '@/design-system/components/overlays/AppSheet';
@@ -411,28 +412,31 @@ export function ObligationDetailScreen({
             </ScrollView>
           </AppSheet>
           <AppSheet
+            appearance="menu"
             visible={Boolean(postedPayment)}
-            title={translate('planning.obligation.reversePayment')}
+            title={translate('planning.obligation.reversePaymentTitle')}
             onDismiss={() => setPaymentToReverse(null)}
           >
-            <View style={{ gap: spacing.md }}>
+            <ScrollView contentContainerStyle={styles.actionPanel}>
+              {postedPayment ? (
+                <View style={[styles.paymentReview, { backgroundColor: theme.colors.surfaceMuted }]}>
+                  <StyledText variant="subtitle">{money(postedPayment.amountMinor)}</StyledText>
+                  <StyledText>{formatLocalDate(postedPayment.paidDate)}</StyledText>
+                </View>
+              ) : null}
               <StyledText>{translate('planning.obligation.reversePaymentConfirm')}</StyledText>
-              <ActionButton
+              {postedPayment ? <PlanningConfirmationActions
+                key={postedPayment.id}
                 testID="obligation-confirm-reverse"
                 label="planning.obligation.reversePayment"
-                variant="destructive"
-                onPress={() => {
+                onCancel={() => setPaymentToReverse(null)}
+                onConfirm={() => {
                   if (!postedPayment || reverse.isPending) return;
                   setPaymentToReverse(null);
                   reverse.mutate(postedPayment.id);
                 }}
-              />
-              <ActionButton
-                label="coreFinance.cancel"
-                variant="secondary"
-                onPress={() => setPaymentToReverse(null)}
-              />
-            </View>
+              /> : null}
+            </ScrollView>
           </AppSheet>
           {/* The menu shows its own lifecycle failure while it is open. */}
           {(lifecycle.isError && !moreOpen) || reverse.isError ? (
@@ -1047,6 +1051,15 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.md
+  },
+  paymentReview: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+    borderRadius: spacing.md
   },
   actionPanel: { paddingBottom: spacing.sm },
   menuCancel: { marginTop: spacing.md },
