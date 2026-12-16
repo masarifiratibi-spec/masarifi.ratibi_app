@@ -2221,7 +2221,7 @@ const ar: MessageCatalog = {
   'planning.action.retry': 'إعادة المحاولة',
   'planning.obligation.reversePayment': 'عكس الدفعة',
   'planning.obligation.reversePaymentTitle': 'هل تريد عكس هذه الدفعة؟',
-  'planning.obligation.reversePaymentConfirm': 'قد يزيد المبلغ المتبقي على الالتزام ويعود القسط إلى المستحقات.',
+  'planning.obligation.reversePaymentConfirm': 'قد يزيد المبلغ المتبقي على الالتزام،\nوقد يصبح القسط مستحقًا من جديد.',
   'planning.action.undo': 'تراجع',
   'planning.action.keepLocal': 'الاحتفاظ بنسخة هذا الجهاز',
   'planning.action.keepLater': 'الاحتفاظ بالنسخة الأحدث',
