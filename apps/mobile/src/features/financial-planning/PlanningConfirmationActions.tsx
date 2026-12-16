@@ -35,7 +35,7 @@ export function PlanningConfirmationActions({ label, testID, onConfirm, onCancel
         size="large"
         label="coreFinance.cancel"
         variant="secondary"
-        style={{ borderWidth: 1.5, borderColor: theme.colors.primary }}
+        style={{ borderRadius: spacing.md, borderWidth: 1.5, borderColor: theme.colors.primary }}
         onPress={onCancel}
       />
     </View>
@@ -44,6 +44,6 @@ export function PlanningConfirmationActions({ label, testID, onConfirm, onCancel
 
 const styles = StyleSheet.create({
   actions: { gap: spacing.lg, marginTop: spacing.md },
-  confirm: { backgroundColor: colorTokens.financial.negative, borderColor: colorTokens.financial.negative },
+  confirm: { borderRadius: spacing.md, backgroundColor: colorTokens.financial.negative, borderColor: colorTokens.financial.negative },
   confirmLabel: { color: colorTokens.surface.white }
 });

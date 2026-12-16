@@ -424,7 +424,12 @@ export function ObligationDetailScreen({
                   <StyledText>{formatLocalDate(postedPayment.paidDate)}</StyledText>
                 </View>
               ) : null}
-              <StyledText>{translate('planning.obligation.reversePaymentConfirm')}</StyledText>
+              <View style={styles.reversalWarning}>
+                <DesignIcon name="warning" decorative color={theme.colors.status.danger} size="sm" />
+                <StyledText style={{ flex: 1 }}>
+                  {translate('planning.obligation.reversePaymentConfirm')}
+                </StyledText>
+              </View>
               {postedPayment ? <PlanningConfirmationActions
                 key={postedPayment.id}
                 testID="obligation-confirm-reverse"
@@ -1052,6 +1057,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.md
   },
+  reversalWarning: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.sm },
   paymentReview: {
     flexDirection: 'row',
     flexWrap: 'wrap',
