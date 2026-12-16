@@ -408,18 +408,12 @@ const NotificationRow = React.memo(function NotificationRow({
           </View>
         ) : null}
       </View>
-      {Number.isFinite(item.occurredAt) && (
-        <StyledText variant="caption" style={{color: theme.colors.textSecondary}}>
-          {formatDateTime(item.occurredAt, locale, timeZone)}
-        </StyledText>
-      )}
-      {body && title !== body ? (
-        <StyledText style={{ color: theme.colors.textSecondary }}>
-          {body}
-        </StyledText>
-      ) : null}
-      {item.syncStatus === 'pending' || !item.target || item.safeFailure === 'unavailable' || expired ? (
       <View style={styles.badgeRow}>
+        {Number.isFinite(item.occurredAt) && (
+          <StyledText variant="caption" style={[styles.timestamp, { color: theme.colors.textSecondary }]}>
+            {formatDateTime(item.occurredAt, locale, timeZone)}
+          </StyledText>
+        )}
         {item.syncStatus === 'pending' ? (
           <StatusBadge
             status="sync"
@@ -439,6 +433,10 @@ const NotificationRow = React.memo(function NotificationRow({
           />
         ) : null}
       </View>
+      {body && title !== body ? (
+        <StyledText style={{ color: theme.colors.textSecondary }}>
+          {body}
+        </StyledText>
       ) : null}
       {!hideFigures && typeof amount === 'string' ? (
         <SensitiveValue
@@ -627,17 +625,19 @@ const styles = StyleSheet.create({
   count: {
     fontWeight: '600'
   },
+  timestamp: { fontSize: 13, lineHeight: 20 },
   group: {
-    marginTop: spacing.lg,
+    marginTop: spacing.sm,
     fontSize: 17,
     fontWeight: '700'
   },
   card: {
     borderRadius: radius.card,
     borderWidth: StyleSheet.hairlineWidth,
-    gap: spacing.xs,
+    gap: spacing.sm,
     marginTop: spacing.sm,
-    padding: spacing.md
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm
   },
   title: {
     fontSize: 16,
