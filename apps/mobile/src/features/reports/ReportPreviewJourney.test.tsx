@@ -77,8 +77,8 @@ test('preview reviews provenance and recipient and shows only the current output
   expect(screen.getByText('Report summary')).toBeTruthy();
   expect(screen.getByText('Report settings')).toBeTruthy();
   expect(screen.getByText(/Period:/)).toBeTruthy();
-  expect(screen.getByText(/Generated:/)).toBeTruthy();
-  expect(screen.getByText('Detail level: Summary only')).toBeTruthy();
+  expect(screen.getByLabelText(/Generated:/)).toBeTruthy();
+  expect(screen.getByLabelText('Detail level: Summary only')).toBeTruthy();
   expect(
     screen.getByText(
       'Privacy warning: Report content leaves the app for email delivery.'
