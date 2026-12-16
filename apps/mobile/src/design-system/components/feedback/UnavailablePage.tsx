@@ -54,7 +54,7 @@ const styles = StyleSheet.create({
   actions: { gap: spacing.md },
   card: {
     gap: spacing.xl,
-    paddingVertical: 28,
+    paddingVertical: 32,
     paddingHorizontal: spacing.lg,
     width: '100%',
     maxWidth: 480,

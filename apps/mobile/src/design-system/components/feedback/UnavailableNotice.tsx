@@ -20,9 +20,9 @@ export function UnavailableNotice({
     <View style={styles.notice}>
       <View style={[
         styles.icon,
-        { backgroundColor: colors.iconBadges.primary.background }
+        { backgroundColor: colors.primary }
       ]}>
-        <AppIcon name={icon} decorative size="lg" color={colors.iconBadges.primary.foreground} />
+        <AppIcon name={icon} decorative size="lg" color={colors.textInverse} />
       </View>
       <StyledText accessibilityRole="alert" variant="subtitle" style={styles.title}>
         {title}
@@ -37,14 +37,14 @@ export function UnavailableNotice({
 }
 
 const styles = StyleSheet.create({
-  notice: { alignItems: 'center', gap: spacing.lg },
+  notice: { alignItems: 'center', gap: spacing.md },
   icon: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
     alignItems: 'center',
     justifyContent: 'center'
   },
   detail: { textAlign: 'center', fontSize: 16, lineHeight: 27 },
-  title: { textAlign: 'center', fontWeight: '700', fontSize: 20, lineHeight: 30 }
+  title: { marginTop: spacing.sm, textAlign: 'center', fontWeight: '700', fontSize: 20, lineHeight: 30 }
 });

@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
 import { FormField } from '@/design-system/components/forms/FormField';
+import { AppIcon } from '@/design-system/icons';
 import { UnavailableNotice } from '@/design-system/components/feedback/UnavailableNotice';
 import { StateView } from '@/design-system/components/feedback/StateView';
 import { AppBar } from '@/design-system/components/navigation/AppNavigation';
@@ -72,6 +73,7 @@ export function TicketDetailScreen({ ticketId }: { ticketId: string }) {
                 <ActionButton
                   emphasized
                   size="large"
+                  icon={<AppIcon name="refreshPhoto" decorative color={theme.colors.textInverse} />}
                   label="support.ticket.refresh"
                   onPress={() => void ticket.refetch({ cancelRefetch: false })}
                 />
