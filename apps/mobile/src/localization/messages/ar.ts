@@ -327,7 +327,7 @@ const ar: MessageCatalog = {
   'googleAuth.incomplete':
     'حساب Google يحتاج معلومات إضافية. جرّب حسابًا آخر أو الدعم.',
   'googleAuth.welcome': 'حيّاك في\nمصاريفي وراتبي',
-  'googleAuth.supporting': 'أموالك في مكان واحد.\nكمّل بحساب Google وابدأ.',
+  'googleAuth.supporting': 'تابع دخلك ومصاريفك في مكان واحد.',
   'appleAuth.continue': 'المتابعة باستخدام Apple',
   'appleAuth.supporting': 'أموالك في مكان واحد.\nاختر حسابًا وابدأ.',
   'appleAuth.notCompleted': 'لم يكتمل تسجيل الدخول. أعد المحاولة أو اختر حسابًا آخر.',

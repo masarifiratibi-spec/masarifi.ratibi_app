@@ -97,7 +97,7 @@ export function GoogleAuthScreen({
                 styles.title,
                 {
                   writingDirection: direction,
-                  textAlign: 'auto',
+                  textAlign: 'center',
                   fontFamily: editorialFontFamilyForLocale(locale, 600),
                   color: foreground
                 }
@@ -110,7 +110,7 @@ export function GoogleAuthScreen({
                 styles.supporting,
                 {
                   writingDirection: direction,
-                  textAlign: 'auto',
+                  textAlign: 'center',
                   color: secondary,
                   fontFamily: editorialFontFamilyForLocale(locale, 400)
                 }
@@ -249,10 +249,10 @@ const styles = StyleSheet.create({
   },
   intro: { alignItems: 'stretch' },
   title: { fontSize: 32, lineHeight: 46, fontWeight: '600' },
-  supporting: { fontSize: 17, lineHeight: 28, marginTop: 16 },
+  supporting: { fontSize: 17, lineHeight: 28, marginTop: 8 },
   actions: { width: '100%', gap: 16, marginTop: 24 },
   googleButton: { minHeight: 56, borderRadius: 16 },
-  bottomSpace: { flexGrow: 1, minHeight: 24 },
+  bottomSpace: { flexGrow: 1, minHeight: 16 },
   documents: {
     flexDirection: 'row',
     flexWrap: 'wrap',

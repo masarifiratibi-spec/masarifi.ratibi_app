@@ -363,7 +363,7 @@ const en = {
     'This Google account needs more details. Try another account or contact support.',
   'googleAuth.welcome': 'Welcome to\nMasarifi & Ratibi',
   'googleAuth.supporting':
-    'Your finances, together in one place.\nContinue with Google to get started.',
+    'Track your income and spending in one place.',
   'googleAuth.continue': 'Continue with Google',
   'appleAuth.continue': 'Continue with Apple',
   'appleAuth.supporting': 'Your finances, together in one place.\nChoose an account to get started.',
