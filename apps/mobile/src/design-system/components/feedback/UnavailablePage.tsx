@@ -23,7 +23,7 @@ export function UnavailablePage({ title, icon, detail, onBack, children }: Props
       style={{ backgroundColor: colors.surfaces.page }}
       contentContainerStyle={styles.page}
     >
-      <SurfaceCard style={styles.card}>
+      <SurfaceCard style={[styles.card, icon === 'card' && styles.billing]}>
         <UnavailableNotice title={title} icon={icon} detail={detail} />
         {children}
         <ActionButton
@@ -48,6 +48,7 @@ export function UnavailablePage({ title, icon, detail, onBack, children }: Props
 
 const styles = StyleSheet.create({
   page: { flexGrow: 1, justifyContent: 'center', padding: spacing.lg },
+  billing: { paddingVertical: 32, gap: 28 },
   card: {
     gap: spacing.xl,
     padding: spacing.xl,

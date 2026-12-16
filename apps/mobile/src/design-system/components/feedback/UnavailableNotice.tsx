@@ -18,7 +18,11 @@ export function UnavailableNotice({
   const { colors } = useTheme();
   return (
     <View style={styles.notice}>
-      <View style={[styles.icon, { backgroundColor: colors.iconBadges.primary.background }]}>
+      <View style={[
+        styles.icon,
+        icon === 'card' && styles.billingIcon,
+        { backgroundColor: colors.iconBadges.primary.background }
+      ]}>
         <AppIcon name={icon} decorative size="lg" color={colors.iconBadges.primary.foreground} />
       </View>
       <StyledText accessibilityRole="alert" variant="subtitle" style={styles.title}>
@@ -35,6 +39,7 @@ export function UnavailableNotice({
 
 const styles = StyleSheet.create({
   notice: { alignItems: 'center', gap: spacing.md },
+  billingIcon: { width: 72, height: 72, borderRadius: 36 },
   icon: {
     width: 56,
     height: 56,

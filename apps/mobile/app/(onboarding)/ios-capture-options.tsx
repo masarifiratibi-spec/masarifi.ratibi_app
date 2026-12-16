@@ -48,7 +48,7 @@ export default function IosCaptureOptionsRoute() {
               label={translate('capture.manual')}
               decorative
               shape="circle"
-              size="md"
+              size="lg"
               tone="primary"
             />
           }
@@ -65,7 +65,7 @@ export default function IosCaptureOptionsRoute() {
               label={translate('capture.voice')}
               decorative
               shape="circle"
-              size="md"
+              size="lg"
               tone="accent"
             />
           }
@@ -80,5 +80,5 @@ export default function IosCaptureOptionsRoute() {
 
 const styles = StyleSheet.create({
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  option: { flexDirection: 'column', flexBasis: 138, flexGrow: 1, paddingVertical: 16 }
+  option: { flexDirection: 'column', flexBasis: 128, flexGrow: 1, paddingVertical: 20 }
 });
