@@ -37,7 +37,7 @@ export function UnavailableNotice({
 }
 
 const styles = StyleSheet.create({
-  notice: { alignItems: 'center', gap: spacing.md },
+  notice: { alignItems: 'center', gap: spacing.sm },
   icon: {
     width: 64,
     height: 64,
@@ -46,5 +46,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center'
   },
   detail: { textAlign: 'center', fontSize: 16, lineHeight: 27 },
-  title: { marginTop: spacing.sm, textAlign: 'center', fontWeight: '700', fontSize: 20, lineHeight: 30 }
+  title: { marginTop: spacing.lg, textAlign: 'center', fontWeight: '700', fontSize: 22, lineHeight: 32 }
 });

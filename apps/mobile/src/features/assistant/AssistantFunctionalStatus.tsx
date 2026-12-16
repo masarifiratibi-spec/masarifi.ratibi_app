@@ -88,7 +88,9 @@ export function AssistantQuestionRecovery({
       onRetry ? (
         <ActionButton
           size="large"
-          icon={<AppIcon name="refreshPhoto" color={colors.primary} decorative />}
+          icon={<AppIcon name="refreshPhoto" color={colors.content.primary} decorative />}
+          style={{ borderColor: colors.primary }}
+          labelStyle={{ color: colors.content.primary }}
           label="assistant.operation.retrySame"
           variant="secondary"
           disabled={loading}

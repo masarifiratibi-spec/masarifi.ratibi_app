@@ -31,12 +31,14 @@ export function UnavailablePage({ title, icon, detail, backLabel, onBack, childr
           <ActionButton
             emphasized={!children}
             variant={children ? 'secondary' : 'primary'}
+            style={children ? { borderColor: colors.primary } : undefined}
+            labelStyle={children ? { color: colors.content.primary } : undefined}
             icon={
               <AppIcon
                 name="back"
                 direction={direction}
                 decorative
-                color={children ? colors.primary : colors.textInverse}
+                color={children ? colors.content.primary : colors.textInverse}
               />
             }
             label={backLabel ?? translate('common.back')}
@@ -53,9 +55,9 @@ const styles = StyleSheet.create({
   page: { flexGrow: 1, justifyContent: 'center', padding: spacing.lg },
   actions: { gap: spacing.md },
   card: {
-    gap: spacing.xl,
+    gap: 28,
     paddingVertical: 32,
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.xl,
     width: '100%',
     maxWidth: 480,
     alignSelf: 'center'
