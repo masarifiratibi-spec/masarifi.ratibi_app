@@ -56,27 +56,29 @@ export function TicketDetailScreen({ ticketId }: { ticketId: string }) {
           onBack={goBack}
           direction={direction}
         />
-        <SurfaceCard>
-          {loading ? (
-            <StateView
-              state="loading"
-              title={translateDynamic('support.ticket.loading')}
-            />
-          ) : (
-            <View style={{ gap: 20, paddingVertical: 8 }}>
-              <UnavailableNotice
-                title={translateDynamic('support.ticket.detailError')}
-                detail={translateDynamic('support.ticket.guidance')}
+        <View style={styles.empty}>
+          <SurfaceCard>
+            {loading ? (
+              <StateView
+                state="loading"
+                title={translateDynamic('support.ticket.loading')}
               />
-              <ActionButton
-                emphasized
-                size="large"
-                label="support.ticket.refresh"
-                onPress={() => void ticket.refetch({ cancelRefetch: false })}
-              />
-            </View>
-          )}
-        </SurfaceCard>
+            ) : (
+              <View style={{ gap: 24, paddingVertical: 12 }}>
+                <UnavailableNotice
+                  title={translateDynamic('support.ticket.detailError')}
+                  detail={translateDynamic('support.ticket.guidance')}
+                />
+                <ActionButton
+                  emphasized
+                  size="large"
+                  label="support.ticket.refresh"
+                  onPress={() => void ticket.refetch({ cancelRefetch: false })}
+                />
+              </View>
+            )}
+          </SurfaceCard>
+        </View>
       </KeyboardAwareScrollView>
     );
   }
@@ -214,6 +216,7 @@ export function TicketDetailScreen({ ticketId }: { ticketId: string }) {
 }
 
 const styles = StyleSheet.create({
+  empty: { flexGrow: 1, justifyContent: 'center', paddingBottom: 48 },
   stack: {
     gap: 12,
     padding: 16,

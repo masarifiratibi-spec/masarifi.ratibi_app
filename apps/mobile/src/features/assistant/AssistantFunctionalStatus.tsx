@@ -77,7 +77,7 @@ export function AssistantQuestionRecovery({
       <ActionButton
         emphasized
         size="large"
-        icon={<AppIcon name="refreshPhoto" color={colors.textInverse} decorative />}
+        icon={<AppIcon name="search" color={colors.textInverse} decorative />}
         label="assistant.operation.check"
         variant="primary"
         disabled={loading}
@@ -88,6 +88,7 @@ export function AssistantQuestionRecovery({
       onRetry ? (
         <ActionButton
           size="large"
+          icon={<AppIcon name="refreshPhoto" color={colors.primary} decorative />}
           label="assistant.operation.retrySame"
           variant="secondary"
           disabled={loading}
@@ -100,12 +101,12 @@ export function AssistantQuestionRecovery({
 
 const styles = StyleSheet.create({
   recovery: {
-    marginHorizontal: spacing.md,
+    marginHorizontal: spacing.lg,
     marginVertical: spacing.sm,
-    padding: spacing.lg,
+    padding: spacing.xl,
     borderRadius: radius.card,
     borderWidth: 1,
-    gap: spacing.lg
+    gap: spacing.md
   },
-  explanation: { fontSize: 17, lineHeight: 28 }
+  explanation: { fontSize: 17, lineHeight: 28, marginBottom: spacing.sm }
 });

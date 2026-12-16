@@ -79,7 +79,14 @@ function ReviewDetailContent({ id }: { id: string }) {
         title={translate('tracking.review.missing')}
         detail={translate('tracking.review.guidance')}
         onBack={() => router.canGoBack() ? router.back() : router.replace('/tracking/review')}
-      />
+      >
+        <ActionButton
+          emphasized
+          size="large"
+          label="tracking.openReviewQueue"
+          onPress={() => router.replace('/tracking/review')}
+        />
+      </UnavailablePage>
     );
   const item = query.data;
   const proposed = item.proposedValues;

@@ -1539,6 +1539,8 @@ const en = {
   'coreFinance.conflict.keepBoth': 'Keep both transactions',
   'planning.paymentMatch.guidance': 'Check the payment in your transaction history before matching it.',
   'coreFinance.receipt.guidance': 'Open your card account to review the transaction.',
+  'coreFinance.viewTransactions': 'View transactions',
+  'tracking.openReviewQueue': 'Open review queue',
   'coreFinance.receipt.accounts': 'Return to accounts',
   'tracking.review.guidance': 'Check pending transactions to see what still needs confirmation.',
   'tracking.duplicate.guidance': 'Check your transaction history before adding this transaction again.',

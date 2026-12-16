@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
@@ -24,24 +24,26 @@ export function UnavailablePage({ title, icon, detail, backLabel, onBack, childr
       style={{ backgroundColor: colors.surfaces.page }}
       contentContainerStyle={styles.page}
     >
-      <SurfaceCard style={[styles.card, icon === 'card' && styles.billing]}>
+      <SurfaceCard style={styles.card}>
         <UnavailableNotice title={title} icon={icon} detail={detail} />
-        {children}
-        <ActionButton
-          emphasized={!children}
-          variant={children ? 'secondary' : 'primary'}
-          icon={
-            <AppIcon
-              name="back"
-              direction={direction}
-              decorative
-              color={children ? colors.primary : colors.textInverse}
-            />
-          }
-          label={backLabel ?? translate('common.back')}
-          size="large"
-          onPress={onBack}
-        />
+        <View style={styles.actions}>
+          {children}
+          <ActionButton
+            emphasized={!children}
+            variant={children ? 'secondary' : 'primary'}
+            icon={
+              <AppIcon
+                name="back"
+                direction={direction}
+                decorative
+                color={children ? colors.primary : colors.textInverse}
+              />
+            }
+            label={backLabel ?? translate('common.back')}
+            size="large"
+            onPress={onBack}
+          />
+        </View>
       </SurfaceCard>
     </ScrollView>
   );
@@ -49,10 +51,11 @@ export function UnavailablePage({ title, icon, detail, backLabel, onBack, childr
 
 const styles = StyleSheet.create({
   page: { flexGrow: 1, justifyContent: 'center', padding: spacing.lg },
-  billing: { paddingVertical: 32, gap: 28 },
+  actions: { gap: spacing.md },
   card: {
     gap: spacing.xl,
-    padding: spacing.xl,
+    paddingVertical: 28,
+    paddingHorizontal: spacing.lg,
     width: '100%',
     maxWidth: 480,
     alignSelf: 'center'

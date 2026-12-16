@@ -44,7 +44,14 @@ export function SyncConflictScreen({ id, embedded = false }: { id: string; embed
         title={title}
         detail={detail}
         onBack={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/transactions')}
-      />
+      >
+        <ActionButton
+          emphasized
+          size="large"
+          label="coreFinance.viewTransactions"
+          onPress={() => router.replace('/(tabs)/transactions')}
+        />
+      </UnavailablePage>
     );
   }
   if (!query.data)
