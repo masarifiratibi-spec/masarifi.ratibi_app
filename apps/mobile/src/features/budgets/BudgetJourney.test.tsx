@@ -9,12 +9,13 @@ import {
   completeCategorySelection,
   getCategorySelectionSession
 } from '@/features/categories/category-selection-session';
-import { changeLocale } from '@/localization/i18n';
+import { changeLocale, translate } from '@/localization/i18n';
 import { financialPlanningService } from '@/services/mocks/financial-planning-service';
 import { usePreferenceStore } from '@/state/preferences';
 import { renderWithProviders } from '@/test-utils/render';
 import { BudgetAllocationEditor } from './BudgetAllocationEditor';
 import { BudgetForm } from './BudgetForm';
+import { BudgetMoveChanges } from './BudgetMoveChanges';
 import { FoundationProviders } from '@/state/FoundationProviders';
 import * as progress from './BudgetProgressSummary';
 import { financialPlanningKeys } from '@/features/financial-planning/financial-planning-queries';
@@ -910,4 +911,22 @@ it('counts alerts, not the number of budgets carrying them', async () => {
     if (previous) financialPlanningService.getBudgetAlerts = previous;
     else delete financialPlanningService.getBudgetAlerts;
   }
+});
+
+it('masks both directions of a budget move visually and for screen readers', () => {
+  const money = jest.fn(String);
+  const view = renderWithProviders(
+    <BudgetMoveChanges
+      hidden
+      money={money}
+      rows={[
+        { id: 'a', name: 'Food', beforeMinor: 400, afterMinor: 300 },
+        { id: 'b', name: 'Bills', beforeMinor: 100, afterMinor: 200 }
+      ]}
+    />
+  );
+  expect(view.getAllByText('••••')).toHaveLength(2);
+  expect(view.getByLabelText(`Food: ${translate('planning.state.hidden')}`)).toBeTruthy();
+  expect(view.getByLabelText(`Bills: ${translate('planning.state.hidden')}`)).toBeTruthy();
+  expect(money).not.toHaveBeenCalled();
 });

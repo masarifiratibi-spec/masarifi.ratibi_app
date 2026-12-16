@@ -11,6 +11,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View
 } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
@@ -191,6 +192,7 @@ function TransactionFormContent({
   const accounts = useAccounts();
   const client = useQueryClient();
   const theme = useTheme();
+  const { fontScale } = useWindowDimensions();
   const direction = usePreferenceStore((state) => state.direction);
   const hideBalances = usePreferenceStore((state) => state.hideBalances);
   const preferredAccountId = usePreferenceStore((state) => state.defaultAccountId);
@@ -1359,7 +1361,7 @@ function TransactionFormContent({
   const newEntry = !transaction && !cardEntryId;
   const heroForeground = cardEntryId
     ? colorTokens.surface.white
-    : !transaction && amountFocused ? theme.colors.primary : theme.colors.content.primary;
+    : amountFocused ? theme.colors.primary : theme.colors.content.primary;
 
   return (
     <View style={[styles.editRoot, { backgroundColor: theme.colors.background, paddingBottom: keyboardLift }]}>
@@ -1519,9 +1521,12 @@ function TransactionFormContent({
           )}
           <View style={styles.amountBlock}>
             {transaction && !cardEntryId && (
-              <StyledText accessible={false} variant="caption" style={{color: theme.colors.textSecondary}}>
-                {translate('coreFinance.form.amount')}
-              </StyledText>
+              <View style={[styles.amountPrompt, { direction }]}>
+                <DesignIcon name="edit" decorative color={theme.colors.content.link} size="sm" />
+                <StyledText accessible={false} style={[styles.fieldLabel, { color: theme.colors.content.link }]}>
+                  {translate('coreFinance.form.amount')}
+                </StyledText>
+              </View>
             )}
             {cardEntryId ? (
               <StyledText accessible={false} variant="caption" style={styles.onTealMuted}>
@@ -1534,17 +1539,11 @@ function TransactionFormContent({
               onPress={() => amountInput.current?.focus()}
               style={cardEntryId ? [
                 styles.cardAmountEditor,
-                { borderColor: amountFocused ? colorTokens.surface.white : colorTokens.teal[100] }
+                { borderBottomColor: amountFocused ? colorTokens.teal[100] : 'transparent' }
               ] : [
                 styles.amountEditor,
                 newEntry && styles.newAmountEditor,
-                newEntry && direction === 'ltr' && { flexDirection: 'row' },
-                transaction && {
-                  borderWidth: 1,
-                  borderRadius: radius.control,
-                  backgroundColor: theme.colors.surfaces.card,
-                  borderColor: amountFocused ? theme.colors.primary : theme.colors.borders.strong
-                }
+                newEntry && direction === 'ltr' && { flexDirection: 'row' }
               ]}
             >
               {newEntry && (
@@ -1583,6 +1582,10 @@ function TransactionFormContent({
                 selectTextOnFocus
                 style={[
                   cardEntryId ? styles.cardAmountInput : styles.amountInput,
+                  cardEntryId ? {
+                    // Keep the unit next to short amounts. Let the native field scroll for long values.
+                    maxWidth: Math.max(48, 16 + 27 * Math.max(1, amount.length) * fontScale)
+                  } : null,
                   { color: heroForeground },
                   !cardEntryId && (amount === '' || amount === '0') && {
                     textAlign: 'center',
@@ -2053,15 +2056,15 @@ const styles = StyleSheet.create({
   },
   cardAmountEditor: {
     ...layoutDirectionStyle('ltr'),
-    borderWidth: 1,
-    borderRadius: radius.control,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.md,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    borderBottomWidth: 1,
     marginHorizontal: spacing.sm,
     alignItems: 'center',
     alignSelf: 'stretch'
   },
   cardAmountInput: {
+    flexShrink: 1,
     // Let native text measurement fit the glyphs at larger text sizes.
     fontSize: 40,
     fontWeight: typography.headline.fontWeight,

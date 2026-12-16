@@ -29,6 +29,7 @@ it('combines search with language filters without changing a keyword or its stat
   const arabic: KeywordRule = { ...builtin, id: 'arabic', value: 'إيداع', language: 'ar' };
   renderWithProviders(<TrackingKeywordChips rules={[builtin, arabic]} onChange={onChange} onRestore={jest.fn()} />);
   const input = screen.getByTestId('tracking-keyword-search');
+  expect(input.props).toMatchObject({ autoComplete: 'off', autoCorrect: false, spellCheck: false, importantForAutofill: 'no' });
   fireEvent.changeText(input, ' PURCH ');
   expect(screen.getByText('purchase')).toBeTruthy();
   expect(screen.queryByText('إيداع')).toBeNull();
@@ -112,6 +113,7 @@ it('preserves typed keywords while another change is saving', () => {
   const view = render(form(false));
   fireEvent.press(screen.getByTestId('tracking-add-keyword-toggle'));
   const input = screen.getByTestId('tracking-new-keyword-input');
+  expect(input.props).toMatchObject({ autoComplete: 'off', autoCorrect: false, importantForAutofill: 'no' });
   fireEvent.changeText(input, 'MyBank alert');
   view.rerender(form(true));
   expect(screen.getByTestId('tracking-submit-add-keyword')).toBeDisabled();

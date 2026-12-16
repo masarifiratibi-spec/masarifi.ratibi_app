@@ -1,6 +1,7 @@
 import { formatDate } from '@/utils/format-financial-value';
 import React from 'react';
 import { ScrollView } from 'react-native';
+import { useTheme } from '@/state/theme-context';
 import { router } from 'expo-router';
 
 import { ActionButton } from '@/design-system/components/ActionButton';
@@ -30,6 +31,7 @@ export function SubscriptionManageScreen({
 }: {
   operationId?: string;
 }) {
+  const theme = useTheme();
   const state = useSubscriptionState();
   const catalog = useSubscriptionCatalog();
   const operation = useSubscriptionOperation(operationId);
@@ -68,8 +70,8 @@ export function SubscriptionManageScreen({
     visibleOperation?.status === 'pending';
 
   return (
-    <ScrollView contentContainerStyle={{ gap: 12, padding: 16 }}>
-      <StyledText variant="title">subscriptions.manage.title</StyledText>
+    <ScrollView style={{ backgroundColor: theme.colors.surfaces.page }} contentContainerStyle={{ gap: 16, padding: 16, paddingBottom: 32 }}>
+      <StyledText variant="title" accessibilityRole="header">subscriptions.manage.title</StyledText>
       <GroupedList label={translateDynamic('subscriptions.manage.title')}>
         <NavigationRow
           label={translateDynamic('subscriptions.manage.current', {
@@ -96,10 +98,10 @@ export function SubscriptionManageScreen({
           )}
         />
       </GroupedList>
-      <StyledText>subscriptions.representative.notice</StyledText>
+      <StyledText style={{ lineHeight: 25 }}>subscriptions.representative.notice</StyledText>
       {visibleOperation ? (
-        <SurfaceCard>
-          <StyledText>{`subscriptions.operation.${visibleOperation.status}`}</StyledText>
+        <SurfaceCard style={{ gap: 12 }}>
+          <StyledText variant="subtitle">{`subscriptions.operation.${visibleOperation.status}`}</StyledText>
           {visibleOperation.status === 'review' ||
           visibleOperation.status === 'pending' ? (
             <ActionButton

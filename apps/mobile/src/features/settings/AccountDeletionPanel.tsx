@@ -224,8 +224,8 @@ function OwnedAccountDeletionPanel({
     <View style={styles.stack}>
       {presentation === 'default' ? (
         <>
-          <StyledText>appShell.security.deleteAccount.description</StyledText>
-          <StyledText>settings.deletion.retentionNotice</StyledText>
+          <StyledText style={{ lineHeight: 26, fontWeight: '600' }}>appShell.security.deleteAccount.description</StyledText>
+          <StyledText style={{ color: theme.colors.content.secondary, lineHeight: 24 }}>settings.deletion.retentionNotice</StyledText>
         </>
       ) : null}
       {pending ? (

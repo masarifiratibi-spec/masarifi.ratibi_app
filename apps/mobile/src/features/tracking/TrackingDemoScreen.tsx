@@ -23,7 +23,7 @@ export function TrackingDemoScreen() {
       ) : (
         <ScrollView contentContainerStyle={styles.stack}>
           <SurfaceCard>
-            <View style={styles.stack}>
+            <View style={styles.example}>
               <StyledText variant="subtitle">{translate('tracking.guide.example')}</StyledText>
               <StyledText>{translate('tracking.guide.outcome')}</StyledText>
             </View>
@@ -50,7 +50,7 @@ function TrackingDemoScreenContent() {
       <AutomaticFeedback feedback={feedback} onDone={() => setFeedback(null)} />
       {automaticTrackingScenarios.map((scenario) => (
         <SurfaceCard key={scenario.sourceFingerprint}>
-          <View style={styles.stack}>
+          <View style={styles.example}>
             <StyledText variant="subtitle">
               {scenario.merchant ?? scenario.eventType}
             </StyledText>
@@ -79,5 +79,6 @@ function TrackingDemoScreenContent() {
 }
 
 const styles = StyleSheet.create({
-  stack: { gap: 12, padding: 16 }
+  example: { gap: 12 },
+  stack: { gap: 16, padding: 16, paddingBottom: 32 }
 });

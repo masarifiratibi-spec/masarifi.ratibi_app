@@ -13,6 +13,8 @@ import {
 } from '@/design-system/components/navigation/GroupedList';
 import { usePreferenceStore } from '@/state/preferences';
 import { formatDateTime } from '@/utils/format-financial-value';
+import { StyledText } from '@/components/StyledText';
+import { leadingTextStyle } from '@/design-system/direction';
 import { useTheme } from '@/state/theme-context';
 import type { TrackingHistoryEntry } from '@/domain/automatic-tracking';
 import { translate, translateDynamic } from '@/localization/i18n';
@@ -54,6 +56,7 @@ export function groupHistoryEntries(entries: readonly TrackingHistoryEntry[]) {
 
 function TrackingHistoryListContent() {
   const { colors } = useTheme();
+  const direction = usePreferenceStore((state) => state.direction);
   const [expanded, setExpanded] = React.useState<string | null>(null);
   const locale = usePreferenceStore((state) => state.locale);
   const timeZone = usePreferenceStore((state) => state.timeZone);
@@ -104,13 +107,13 @@ function TrackingHistoryListContent() {
               <NavigationRow
                 label={action}
                 value={count > 1 ? translateDynamic('tracking.guide.events', { count }) : undefined}
-                description={[
-                  trackingReasonSummary(item.reasonCodes),
-                  Number.isFinite(item.occurredAt)
-                    ? formatDateTime(item.occurredAt, locale, timeZone)
-                    : null
-                ].filter(Boolean).join(' · ')}
+                description={trackingReasonSummary(item.reasonCodes)}
               />
+              {Number.isFinite(item.occurredAt) ? (
+                <StyledText style={[styles.timestamp, leadingTextStyle(direction), { color: colors.content.secondary }]}>
+                  {formatDateTime(item.occurredAt, locale, timeZone)}
+                </StyledText>
+              ) : null}
               {count > 1 && (
                 <ActionButton
                   variant={expanded === item.id ? 'secondary' : 'primary'}
@@ -182,6 +185,7 @@ function TrackingHistoryListContent() {
 
 const styles = StyleSheet.create({
   stack: { flex: 1, gap: 12, padding: 16 },
+  timestamp: { fontSize: 15, lineHeight: 23, paddingHorizontal: 16, paddingBottom: 12 },
   actions: { gap: 8, paddingTop: 8 },
   list: { gap: 14, paddingHorizontal: 2, paddingBottom: 12 }
 });

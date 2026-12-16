@@ -217,7 +217,7 @@ export function CanAffordScreen() {
               </View>
             ) : null}
             {!amountText.trim() && (
-              <StyledText variant="caption" style={{color:theme.colors.textSecondary}}>
+              <StyledText variant="body" style={[text, secondary]}>
                 {translate('planning.canAfford.enterAmount')}
               </StyledText>
             )}
@@ -288,7 +288,7 @@ export function CanAffordScreen() {
                 value={`${money(result.check.forecastBeforeMinor)} ← ${money(result.check.forecastAfterMinor)}`}
               />
             ) : null}
-            <StyledText variant="caption" style={[text, secondary]}>
+            <StyledText variant="body" style={[text, secondary]}>
               {translateDynamic('planning.canAfford.days', {
                 days: result.check.daysRemaining
               })}
@@ -309,7 +309,7 @@ export function CanAffordScreen() {
               label={translate('planning.canAfford.bought')}
               onPress={() => record(result.check, submittedMinor)}
             />
-            <StyledText variant="caption" style={[text, secondary]}>
+            <StyledText variant="body" style={[text, secondary]}>
               {translate('planning.canAfford.nothingSaved')}
             </StyledText>
           </SurfaceCard>

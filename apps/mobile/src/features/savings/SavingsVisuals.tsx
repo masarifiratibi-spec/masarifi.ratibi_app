@@ -214,7 +214,7 @@ export function SavingsInfo() {
       ]}
     >
       <DesignIcon name="info" decorative color={theme.colors.content.primary} />
-      <StyledText variant="caption" style={styles.infoCopy}>
+      <StyledText variant="body" style={styles.infoCopy}>
         {translate('planning.savings.trackingOnly')}
       </StyledText>
     </View>

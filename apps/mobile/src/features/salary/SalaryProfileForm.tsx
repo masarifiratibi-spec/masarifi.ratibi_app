@@ -379,7 +379,7 @@ export function SalaryProfileForm() {
                       Platform.OS === 'ios' && direction === 'rtl' ? 'right' : 'left',
                     writingDirection: direction
                   }}
-                  variant="caption"
+                  variant="body"
                 >
                   {translate('planning.salary.automaticDetectionSubtitle')}
                 </StyledText>

@@ -473,6 +473,9 @@ it('opens the lens search, submits it, and clears it', () => {
     translate('coreFinance.ledger.search')
   );
   expect(search).toHaveProp('returnKeyType', 'search');
+  expect(search).toHaveProp('autoCorrect', false);
+  expect(search).toHaveProp('autoComplete', 'off');
+  expect(search).toHaveProp('importantForAutofill', 'no');
   fireEvent.changeText(search, 'cof');
   fireEvent.press(screen.getByTestId('transaction-search-action'));
   expect(useCoreFinanceViewState.getState().filters.search).toBe('cof');

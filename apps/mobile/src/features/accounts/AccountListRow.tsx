@@ -133,8 +133,8 @@ export function AccountListRow({
                     writingDirection:
                       label === maskedNumber ? 'ltr' : direction,
                     color: palette.secondary,
-                    fontSize: 12,
-                    lineHeight: 18,
+                    fontSize: 14,
+                    lineHeight: 21,
                     includeFontPadding: false,
                     fontFamily: editorialFontFamilyForLocale(locale, 400)
                   }}

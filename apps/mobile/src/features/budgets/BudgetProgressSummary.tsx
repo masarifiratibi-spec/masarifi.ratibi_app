@@ -158,6 +158,6 @@ const styles = StyleSheet.create({
   trackRtl: { alignItems: 'flex-end' },
   fill: { borderRadius: 999, height: '100%' },
   metaRow: { alignItems: 'center', gap: 12, justifyContent: 'space-between' },
-  meta: { flex: 1, fontSize: 13, lineHeight: 20 },
-  percent: { fontSize: 13, lineHeight: 20 }
+  meta: { flex: 1, fontSize: 14, lineHeight: 22 },
+  percent: { fontSize: 14, lineHeight: 22 }
 });

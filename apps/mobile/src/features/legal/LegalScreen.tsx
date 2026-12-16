@@ -15,7 +15,11 @@ import { getLegalDocument, legalCopy, type LegalDocumentKind } from './legal-doc
 
 function formatContact(paragraph: string) {
   // A standalone address has no trailing punctuation. The accessible paragraph stays verbatim.
-  return paragraph.replace(/([\w.+-]+@[\w.-]+\.[a-zA-Z]+)(\.$)?/g,
+  const withBrand = paragraph.replace(
+    /\(Masarifi & Ratibi\)/g,
+    '\u2066(Masarifi\u00a0&\u00a0Ratibi)\u2069'
+  );
+  return withBrand.replace(/([\w.+-]+@[\w.-]+\.[a-zA-Z]+)(\.$)?/g,
     (_, address, end) => (end ? '\n' : '') + '\u2066' + address + '\u2069'
   );
 }
@@ -104,7 +108,7 @@ export function LegalScreen({ document }: { document: LegalDocumentKind }) {
               <StyledText
                 variant="subtitle"
                 accessibilityRole="header"
-                style={[leading, { color: colors.primary, lineHeight: 28 }]}
+                style={[leading, { color: colors.primary, fontSize: 18, lineHeight: 30 }]}
               >
                 {section.title}
               </StyledText>
@@ -113,7 +117,7 @@ export function LegalScreen({ document }: { document: LegalDocumentKind }) {
                   key={i}
                   selectable
                   accessibilityLabel={paragraph}
-                  style={[leading, { lineHeight: locale === 'ar' ? 28 : 24 }]}
+                  style={[leading, { fontSize: 16, lineHeight: locale === 'ar' ? 30 : 25 }]}
                 >
                   {formatContact(paragraph)}
                 </StyledText>
@@ -132,7 +136,7 @@ export function LegalScreen({ document }: { document: LegalDocumentKind }) {
               onPress={() => jumpTo(section.id)}
               style={[styles.indexItem, { borderBottomColor: colors.border }]}
             >
-              <StyledText style={[leading, { lineHeight: 26 }]}>{section.title}</StyledText>
+              <StyledText style={[leading, { fontSize: 16, lineHeight: 27 }]}>{section.title}</StyledText>
             </Pressable>
           ))}
         </ScrollView>
@@ -151,7 +155,7 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xxl,
     gap: spacing.xl
   },
-  section: { gap: spacing.md },
+  section: { gap: spacing.lg },
   divider: { borderTopWidth: 1, paddingTop: spacing.lg },
   listLine: { flexDirection: 'row', gap: 3, height: 2 },
   indexButton: {

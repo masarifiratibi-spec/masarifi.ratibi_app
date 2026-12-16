@@ -120,7 +120,7 @@ export function BudgetTransactionsScreen({
             ]}
           >
             <StyledText variant="subtitle" style={text}>{query.data.budget.name}</StyledText>
-            <StyledText variant="caption" style={[text, { color: theme.colors.content.secondary }]}>
+            <StyledText variant="body" style={[text, { color: theme.colors.content.secondary }]}>
               {query.data.budget.periodStart && query.data.budget.periodEnd && period
                 ? [
                     formatDate(period.periodStart, locale, timeZone),
@@ -167,14 +167,14 @@ export function BudgetTransactionsScreen({
                 >
                   <View style={styles.flex}>
                     <StyledText
-                      numberOfLines={1}
+                      numberOfLines={2}
                       style={[styles.title, text, { color: theme.colors.content.primary }]}
                     >
                       {transaction.title}
                     </StyledText>
                     <StyledText
-                      variant="caption"
-                      numberOfLines={1}
+                      variant="body"
+                      numberOfLines={2}
                       style={[text, { color: theme.colors.content.secondary }]}
                     >
                       {categoryNames.get(transaction.categoryId ?? '') ??
@@ -203,7 +203,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14
   },
   list: { borderRadius: 18, borderWidth: 1, paddingHorizontal: 16 },
-  item: { alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 10 },
-  flex: { flex: 1, gap: 2 },
+  item: { alignItems: 'center', flexWrap: 'wrap', columnGap: 12, rowGap: 4, minHeight: 64, paddingVertical: 10 },
+  flex: { flexGrow: 1, flexBasis: 150, gap: 4 },
   title: { fontSize: 15, fontWeight: '600', lineHeight: 22 }
 });

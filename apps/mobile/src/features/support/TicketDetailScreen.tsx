@@ -200,6 +200,7 @@ const styles = StyleSheet.create({
   stack: {
     gap: 12,
     padding: 16,
+    paddingBottom: 32,
     minHeight: '100%'
   },
   meta: {
@@ -209,10 +210,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8
   },
-  reference: { writingDirection: 'ltr' },
+  reference: { writingDirection: 'ltr', flexShrink: 1, fontSize: 14, lineHeight: 22 },
   body: { lineHeight: 26 },
   reply: { minHeight: 104, maxHeight: 208, paddingVertical: 12, lineHeight: 24 },
   card: {
-    gap: 8
+    gap: 12
   }
 });

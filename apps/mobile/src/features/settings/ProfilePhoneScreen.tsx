@@ -238,7 +238,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 24,
     textAlign: 'center',
-    paddingHorizontal: spacing.lg
+    paddingHorizontal: spacing.sm
   },
   card: {
     borderRadius: radius.card,
@@ -247,9 +247,13 @@ const styles = StyleSheet.create({
     gap: spacing.md
   },
   cardLabel: {
+    lineHeight: 22,
+    fontWeight: '600',
     fontSize: 14
   },
   currentPhoneValue: {
+    lineHeight: 24,
+    fontVariant: ['tabular-nums'],
     fontSize: 16,
     fontWeight: '600'
   }

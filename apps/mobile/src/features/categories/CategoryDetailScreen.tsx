@@ -4,6 +4,7 @@ import { Alert, ScrollView, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 
+import { useTheme } from '@/state/theme-context';
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { StateView } from '@/design-system/components/feedback/StateView';
@@ -25,6 +26,7 @@ import { projectCategory } from './category-presentation';
 import { openCategorySelection } from './category-selection-session';
 
 export function CategoryDetailScreen({ id }: { id: string }) {
+  const theme = useTheme();
   const client = useQueryClient();
   const query = useCategories(true);
   const locale = currentLocale();
@@ -187,7 +189,7 @@ export function CategoryDetailScreen({ id }: { id: string }) {
     });
   };
   return (
-    <ScrollView contentContainerStyle={styles.stack}>
+    <ScrollView style={{ backgroundColor: theme.colors.surfaces.page }} contentContainerStyle={styles.stack}>
       <CategoryRow presentation={presentation} groupedPosition="only" />
       {category.kind === 'system' ? (
         <StyledText style={styles.help}>
@@ -240,12 +242,12 @@ export function CategoryDetailScreen({ id }: { id: string }) {
         </>
       ) : null}
       {actionError ? (
-        <StyledText variant="caption">{actionError}</StyledText>
+        <StyledText accessibilityRole="alert" style={{ color: theme.colors.status.danger }}>{actionError}</StyledText>
       ) : null}
     </ScrollView>
   );
 }
 const styles = StyleSheet.create({
-  stack: { gap: 16, padding: 16 },
+  stack: { gap: 16, padding: 16, paddingBottom: 32 },
   help: { lineHeight: 26, paddingHorizontal: 4 }
 });

@@ -447,6 +447,10 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
                 <TextInput
                   accessibilityLabel={translate('coreFinance.ledger.search')}
                   autoFocus
+                  autoCorrect={false}
+                  autoCapitalize="none"
+                  autoComplete="off"
+                  importantForAutofill="no"
                   placeholder={translate('coreFinance.ledger.search')}
                   placeholderTextColor={theme.colors.content.secondary}
                   style={[
@@ -1496,7 +1500,7 @@ const styles = StyleSheet.create({
     minHeight: 48,
     paddingHorizontal: spacing.md
   },
-  searchInput: { flex: 1, minHeight: 48, paddingHorizontal: 10 },
+  searchInput: { flex: 1, minWidth: 0, minHeight: 48, fontSize: 16, paddingHorizontal: 10 },
   sectionHeading: {
     marginBottom: spacing.md,
     marginTop: spacing.lg,

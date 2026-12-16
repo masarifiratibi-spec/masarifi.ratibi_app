@@ -82,7 +82,7 @@ export function UnlockScreen({ biometricService, onUnlock, sessionExpired = fals
           {translate(sessionExpired ? 'appShell.navigation.authRequired' : 'appShell.security.nativeUnlock')}
         </StyledText>
         {!sessionExpired ? (
-          <StyledText accessibilityRole={status ? 'alert' : undefined} style={[styles.center, { color: theme.colors.textSecondary }]}>
+          <StyledText accessibilityRole={status ? 'alert' : undefined} style={[styles.center, { color: status ? theme.colors.status.danger : theme.colors.textSecondary, lineHeight: 26 }]}>
             {status ?? translate('appShell.security.unlockHint')}
           </StyledText>
         ) : null}
@@ -95,8 +95,8 @@ export function UnlockScreen({ biometricService, onUnlock, sessionExpired = fals
 }
 
 const styles = StyleSheet.create({
-  cover: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
-  recovery: { width: '100%', maxWidth: 340, alignItems: 'center', gap: 12 },
+  cover: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, paddingVertical: 32 },
+  recovery: { width: '100%', maxWidth: 400, alignItems: 'center', gap: 12 },
   logo: { width: 72, height: 72, marginBottom: 8 },
   center: { textAlign: 'center' },
   retry: { alignSelf: 'stretch', marginTop: 12 }

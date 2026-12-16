@@ -64,14 +64,18 @@ function SessionListContent() {
         <StyledText>settings.sessions.currentCleared</StyledText>
       ) : null}
       {sessions.data?.map((session: RepresentativeSession) => (
-        <SurfaceCard key={session.id} style={styles.session}>
+        <SurfaceCard key={session.id} style={[styles.session, session.isCurrentDevice && { borderColor: colors.primary, borderWidth: 1.5 }]}>
           <StyledText variant="subtitle" style={leadingTextStyle(direction)}>
             {session.deviceLabel}
           </StyledText>
           <StyledText
             style={[
               leadingTextStyle(direction),
-              { color: session.isCurrentDevice ? colors.content.link : colors.content.secondary }
+              {
+                color: session.isCurrentDevice ? colors.content.link : colors.content.secondary,
+                fontWeight: session.isCurrentDevice ? '700' : '500',
+                lineHeight: 24
+              }
             ]}
           >
             {session.isCurrentDevice
@@ -107,7 +111,8 @@ function SessionListContent() {
 const styles = StyleSheet.create({
   stack: {
     gap: 12,
-    padding: 16
+    padding: 16,
+    paddingBottom: 32
   },
   session: {
     gap: 12

@@ -230,7 +230,9 @@ export function FirstLaunchOnboardingScreen({
                   numberOfLines={wrapExample ? undefined : 1}
                   variant="caption"
                   style={{
-                    color: theme.colors.content.muted,
+                    color: theme.colors.content.secondary,
+                    fontSize: 14,
+                    lineHeight: 22,
                     textAlign,
                     writingDirection: isIos ? direction : 'ltr'
                   }}
@@ -288,6 +290,9 @@ export function FirstLaunchOnboardingScreen({
                     variant="caption"
                     style={{
                       color: savedStatusColor,
+                      fontSize: 14,
+                      lineHeight: 22,
+                      flexShrink: 1,
                       textAlign,
                       writingDirection: direction
                     }}
@@ -314,6 +319,7 @@ export function FirstLaunchOnboardingScreen({
         ]}
       >
         <StyledText
+          accessibilityRole="header"
           variant="headline"
           numberOfLines={fitIosHeadline ? 1 : undefined}
           adjustsFontSizeToFit={fitIosHeadline || undefined}
@@ -393,6 +399,7 @@ const styles = StyleSheet.create({
   },
   content: {
     flexGrow: 1,
+    gap: 12,
     justifyContent: 'space-between'
   },
   language: {

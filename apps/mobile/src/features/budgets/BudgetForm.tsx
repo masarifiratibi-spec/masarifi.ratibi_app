@@ -2,7 +2,7 @@ import { localDateInTimeZone } from '@/domain/financial-period';
 import { parseUserAmountToMinor as parseAmountToMinor } from '@/domain/user-amount';
 import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { router } from 'expo-router';
-import { TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
@@ -572,11 +572,17 @@ export function BudgetForm({
             <StyledText variant="subtitle">
               {translate('planning.budget.ownedElsewhere')}
             </StyledText>
-            {ownerLines.map((line) => (
+            {ownerLines.map((line, index) => (
               <StyledText
                 key={line}
                 variant="body"
-                style={{ color: theme.colors.content.secondary }}
+                style={{
+                  color: theme.colors.content.secondary,
+                  lineHeight: 24,
+                  paddingTop: index ? 8 : 0,
+                  borderTopWidth: index ? StyleSheet.hairlineWidth : 0,
+                  borderTopColor: theme.colors.borders.default
+                }}
               >
                 {line}
               </StyledText>

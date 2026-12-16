@@ -83,8 +83,9 @@ export function BudgetAllocationEditor({
       ? (category?.labelAr ?? id)
       : (category?.labelEn ?? id);
   };
+  const hidden = hideBalances && !revealed;
   const money = (minor: number) =>
-    hideBalances && !revealed
+    hidden
       ? translate('planning.state.hidden')
       : formatMinorAmount(
           minor,
@@ -187,6 +188,7 @@ export function BudgetAllocationEditor({
             })}
           </StyledText>
           <BudgetMoveChanges
+            hidden={hidden}
             money={money}
             rows={[reviewed.fromId, reviewed.toId].map(id => {
               const afterMinor = reviewed.preview.categories.find(item => item.categoryId === id)!.limitMinor;
@@ -195,7 +197,7 @@ export function BudgetAllocationEditor({
             })}
           />
           <StyledText
-            variant="caption"
+            variant="body"
             style={{ color: theme.colors.content.secondary }}
           >
             {translateDynamic('planning.budget.totalUnchanged', {
@@ -273,7 +275,7 @@ export function BudgetAllocationEditor({
           {typedMinor > 0 && selectedFrom && selectedTo && selectedFrom !== selectedTo ? (
             liveTooMuch ? (
               <StyledText
-                variant="caption"
+                variant="body"
                 style={{ color: theme.colors.status.danger }}
               >
                 {translateDynamic('planning.budget.moveOverLimit', {
@@ -283,6 +285,7 @@ export function BudgetAllocationEditor({
               </StyledText>
             ) : (
               <BudgetMoveChanges
+                hidden={hidden}
                 money={money}
                 rows={changeRows((id) =>
                   id === selectedFrom

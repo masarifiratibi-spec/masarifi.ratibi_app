@@ -41,7 +41,7 @@ export function KeywordEditor({
 
   const locale = currentLocale();
   const { width, fontScale } = useWindowDimensions();
-  const stacked = width < 350 * fontScale;
+  const stacked = width < 400 * fontScale;
   const direction = usePreferenceStore(state => state.direction);
   const searchIndex = useMemo(
     () =>
@@ -100,6 +100,11 @@ export function KeywordEditor({
       <FormField
         label={translate('appShell.tracking.keywords.search')}
         onChangeText={setQuery}
+        autoCorrect={false}
+        autoComplete="off"
+        spellCheck={false}
+        importantForAutofill="no"
+        autoCapitalize="none"
         variant="search"
         placeholder={translate('tracking.guide.search')}
         value={query}
@@ -109,6 +114,11 @@ export function KeywordEditor({
           <FormField
             label={translate('appShell.tracking.keywords.draft')}
             onChangeText={setDraft}
+            autoCorrect={false}
+            autoComplete="off"
+            spellCheck={false}
+            importantForAutofill="no"
+            autoCapitalize="none"
             value={draft}
           />
         </View>
@@ -130,6 +140,7 @@ export function KeywordEditor({
         <KeywordRow
           key={rule.id}
           rule={rule}
+          stacked={width < 350 * fontScale}
           onToggle={commitToggle}
           onDelete={commitDelete}
         />
@@ -145,10 +156,12 @@ export function KeywordEditor({
 
 const KeywordRow = memo(function KeywordRow({
   rule,
+  stacked,
   onToggle,
   onDelete
 }: {
   rule: KeywordRuleSummary;
+  stacked: boolean;
   onToggle: (id: string, enabled: boolean) => void;
   onDelete: (id: string) => void;
 }) {
@@ -170,9 +183,9 @@ const KeywordRow = memo(function KeywordRow({
           accessibilityState={{ disabled: locked }}
           disabled={locked}
           onPress={() => onToggle(rule.id, !rule.enabled)}
-          style={styles.toggle}
+          style={[styles.toggle, stacked && styles.toggleStacked]}
         >
-          <View style={styles.copy}>
+          <View style={stacked ? styles.fullCopy : styles.copy}>
             <StyledText variant="subtitle">{rule.value}</StyledText>
             <StyledText variant="caption" style={{color: colors.textSecondary, fontSize: 14, lineHeight: 21}}>
               {`${status} · ${usage}`}
@@ -185,7 +198,7 @@ const KeywordRow = memo(function KeywordRow({
             lineHeight: 21,
             paddingHorizontal: locked ? 4 : 10,
             paddingVertical: 8,
-            maxWidth: '45%',
+            maxWidth: stacked ? '100%' : '45%',
             borderRadius: 10,
             backgroundColor: locked ? 'transparent' : colors.surfaces.page
           }}>
@@ -208,7 +221,9 @@ const KeywordRow = memo(function KeywordRow({
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
   toggle: { flex: 1, minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 8, paddingStart: 12, paddingVertical: 8 },
-  copy: { flex: 1, gap: 2 },
+  toggleStacked: { flexDirection: 'column', alignItems: 'flex-start' },
+  fullCopy: { width: '100%', gap: 4 },
+  copy: { flex: 1, gap: 4 },
   remove: { marginStart: 8, borderStartWidth: 1, width: 52, height: 48, alignItems: 'center', justifyContent: 'center' },
   addRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
   stack: { gap: 12 }

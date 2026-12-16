@@ -679,6 +679,12 @@ function FinalWeekTile({ label, value, direction }: {
   );
 }
 
+// The hero states the privacy setting once. Keep the spoken label on each
+// repeated value while giving long Arabic row labels room to wrap.
+function compactValue(value: string) {
+  return value === translate('planning.state.hidden') ? '••••' : value;
+}
+
 function TodayTile({ label, value, valueColor, direction }: {
   label: string;
   value: string;
@@ -689,7 +695,7 @@ function TodayTile({ label, value, valueColor, direction }: {
   return (
     <View style={styles.todayTile}>
       <StyledText variant="caption" style={[textStyle, styles.heroCaption]}>{label}</StyledText>
-      <StyledText style={[textStyle, styles.todayTileValue, valueColor ? { color: valueColor } : null]}>{value}</StyledText>
+      <StyledText style={[textStyle, styles.todayTileValue, valueColor ? { color: valueColor } : null]}>{compactValue(value)}</StyledText>
     </View>
   );
 }
@@ -754,7 +760,7 @@ function ConfirmedHero({ direction, amount, today, daily }: {
       ) : (
         <View style={[styles.stripRow, layoutDirectionStyle(direction)]}>
           <StyledText style={[textStyle, styles.heroCaption]}>{translate('planning.salary.dailyInsight')}</StyledText>
-          <StyledText variant="subtitle" style={styles.heroValue}>{daily}</StyledText>
+          <StyledText variant="subtitle" style={styles.heroValue} accessibilityLabel={daily}>{compactValue(daily)}</StyledText>
         </View>
       )}
     </View>
@@ -805,7 +811,7 @@ function SalaryHero({ label, amount, daily, direction, rail }: {
       {daily ? (
         <View style={styles.daily}>
           <StyledText variant="caption" style={[textStyle, styles.heroCaption]}>{translate('planning.salary.dailyInsight')}</StyledText>
-          <StyledText variant="caption" style={styles.heroValue}>{daily}</StyledText>
+          <StyledText variant="caption" style={styles.heroValue} accessibilityLabel={daily}>{compactValue(daily)}</StyledText>
         </View>
       ) : null}
     </View>
@@ -829,9 +835,9 @@ function DetailRow({ label, value, direction, last, note, strong }: {
     ]}>
       <View style={styles.rowLabel}>
         <StyledText style={[salaryTextStyle(direction), { color: strong ? colors.content.primary : colors.content.secondary }]}>{label}</StyledText>
-        {note ? <StyledText variant="caption" style={[salaryTextStyle(direction), { color: colors.content.muted }]}>{note}</StyledText> : null}
+        {note ? <StyledText variant="body" style={[salaryTextStyle(direction), { color: colors.content.secondary }]}>{note}</StyledText> : null}
       </View>
-      <StyledText variant="subtitle" style={styles.rowValue}>{value}</StyledText>
+      <StyledText variant="subtitle" style={styles.rowValue} accessibilityLabel={value}>{compactValue(value)}</StyledText>
     </View>
   );
 }
@@ -854,7 +860,7 @@ function SalaryLink({ label, subtitle, icon, direction, onPress }: {
       ) : null}
       <View style={styles.rowLabel}>
         <StyledText style={[salaryTextStyle(direction), styles.linkTitle]}>{label}</StyledText>
-        {subtitle ? <StyledText variant="caption" style={[salaryTextStyle(direction), { color: colors.content.muted }]}>{subtitle}</StyledText> : null}
+        {subtitle ? <StyledText variant="body" style={[salaryTextStyle(direction), { color: colors.content.secondary }]}>{subtitle}</StyledText> : null}
       </View>
       <DesignIcon name="chevronEnd" direction={direction} color={colors.content.secondary} decorative />
     </Pressable>
@@ -873,7 +879,7 @@ const styles = StyleSheet.create({
   stripTrack: { height: 6, borderRadius: 4, overflow: 'hidden', flexDirection: 'row' },
   stripFill: { height: '100%', borderRadius: 4 },
   hero: { borderRadius: 22, gap: 6, overflow: 'hidden', paddingVertical: 18, paddingHorizontal: 20 },
-  heroCaption: { color: colorTokens.teal[100] },
+  heroCaption: { color: colorTokens.teal[100], fontSize: 14, lineHeight: 22 },
   heroValue: { color: colorTokens.surface.white, flexShrink: 1 },
   heroAmount: { color: colorTokens.surface.white, fontSize: 40, lineHeight: 48, fontWeight: '700', fontVariant: ['tabular-nums'] },
   heroCurrency: { color: colorTokens.surface.white, fontSize: 24, fontWeight: '500', opacity: 0.85 },

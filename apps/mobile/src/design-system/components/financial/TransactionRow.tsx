@@ -296,8 +296,8 @@ const styles = StyleSheet.create({
   },
   accountIndicator: { borderRadius: 999, height: 6, width: 6 },
   category: {
-    fontSize: 11.5,
-    lineHeight: 15
+    fontSize: 13,
+    lineHeight: 19
   },
   title: {
     fontSize: 14.5,

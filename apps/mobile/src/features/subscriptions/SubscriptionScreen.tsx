@@ -1,5 +1,6 @@
 import React from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { useTheme } from '@/state/theme-context';
 import { router } from 'expo-router';
 
 import { ActionButton } from '@/design-system/components/ActionButton';
@@ -13,14 +14,15 @@ import { translateDynamic } from '@/localization/i18n';
 
 export function SubscriptionScreen() {
   const catalog = useSubscriptionCatalog();
+  const theme = useTheme();
   const state = useSubscriptionState();
   const start = useStartSubscriptionOperation();
 
   if (catalog.isLoading || state.isLoading || catalog.isError || state.isError || !catalog.data || !state.data) {
     const loading = catalog.isLoading || state.isLoading;
     return (
-      <ScrollView contentContainerStyle={styles.stack}>
-        <StyledText variant="title">subscriptions.title</StyledText>
+      <ScrollView style={{ backgroundColor: theme.colors.surfaces.page }} contentContainerStyle={styles.stack}>
+        <StyledText variant="title" accessibilityRole="header">subscriptions.title</StyledText>
         <SurfaceCard style={styles.offer}>
           <StateView
             state={loading ? 'loading' : 'error'}
@@ -40,8 +42,8 @@ export function SubscriptionScreen() {
   const restoreOffer = offers.find((offer) => offer.plan !== 'free') ?? offers[0];
 
   return (
-    <ScrollView contentContainerStyle={styles.stack}>
-      <StyledText variant="title">subscriptions.title</StyledText>
+    <ScrollView style={{ backgroundColor: theme.colors.surfaces.page }} contentContainerStyle={styles.stack}>
+      <StyledText variant="title" accessibilityRole="header">subscriptions.title</StyledText>
       <SurfaceCard style={styles.offer}>
         <StyledText variant="subtitle">{translateDynamic('subscriptions.current', { plan: planLabel(state.data.plan) })}</StyledText>
       </SurfaceCard>
@@ -55,12 +57,14 @@ export function SubscriptionScreen() {
           {offer.features.map((feature) => <StyledText key={feature}>{feature.startsWith('subscriptions.') ? feature : `subscriptions.feature.${feature}`}</StyledText>)}
           {Object.entries(offer.limits).map(([key, value]) => <StyledText key={key}>{translateDynamic(`subscriptions.limit.${key}`, { count: value })}</StyledText>)}
           {offer.trial.eligible ? <StyledText>{translateDynamic('subscriptions.trial.eligible', { days: offer.trial.durationDays })}</StyledText> : null}
-          <StyledText>{offer.renewalTermsKey}</StyledText>
-          <StyledText>{offer.cancellationTermsKey}</StyledText>
+          <View style={[styles.terms, { borderColor: theme.colors.borders.default }]}>
+            <StyledText style={styles.term}>{offer.renewalTermsKey}</StyledText>
+            <StyledText style={styles.term}>{offer.cancellationTermsKey}</StyledText>
+          </View>
           {offer.plan !== 'free' ? <ActionButton size="large" label={translateDynamic('subscriptions.action.choose', { plan: planLabel(offer.plan) })} onPress={() => router.push(`/subscriptions/checkout?offerId=${offer.offerId}`)} /> : null}
         </SurfaceCard>
       ))}
-      <StyledText>subscriptions.representative.notice</StyledText>
+      <StyledText style={{ lineHeight: 25 }}>subscriptions.representative.notice</StyledText>
       <ActionButton
         label="subscriptions.action.restore"
         onPress={() => start.mutate({
@@ -76,9 +80,12 @@ export function SubscriptionScreen() {
 
 const styles = StyleSheet.create({
   stack: {
-    gap: 24,
-    padding: 16
+    gap: 16,
+    padding: 16,
+    paddingBottom: 32
   },
+  terms: { gap: 6, paddingTop: 12, marginVertical: 4, borderTopWidth: 1 },
+  term: { lineHeight: 25 },
   price: { fontSize: 22, lineHeight: 32, fontWeight: '700', fontVariant: ['tabular-nums'] },
   offer: {
     gap: 8

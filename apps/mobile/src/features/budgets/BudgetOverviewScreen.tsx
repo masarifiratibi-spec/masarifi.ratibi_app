@@ -406,7 +406,7 @@ const BudgetCard = React.memo(function BudgetCard({ detail, featured = false }: 
 
 const styles = StyleSheet.create({
   monthRow: { alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  month: { fontSize: 13, lineHeight: 20 },
+  month: { fontSize: 14, lineHeight: 22 },
   newButton: { minHeight: controlHeight.lg },
   hero: { backgroundColor: colorTokens.teal[900], padding: spacing.md, gap: spacing.sm, borderRadius: radius.card },
   heroAmount: { fontSize: 23, lineHeight: 32, fontWeight: '700', color: colorTokens.surface.white, fontVariant: ['tabular-nums'] },

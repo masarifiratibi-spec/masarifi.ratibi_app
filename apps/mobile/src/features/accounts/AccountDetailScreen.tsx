@@ -281,7 +281,7 @@ export function AccountDetailScreen({
             >
               {hidden ? (
                 <>
-                  <StyledText>
+                  <StyledText style={[leadingTextStyle(direction), { lineHeight: 25 }]}>
                     {translate(
                       'coreFinance.accounts.statement.revealForPayoff'
                     )}
@@ -305,14 +305,16 @@ export function AccountDetailScreen({
             <StyledText>{translate('coreFinance.accounts.closed')}</StyledText>
           ) : (
             <View style={{gap: spacing.lg, paddingVertical: spacing.lg}}>
-              <StyledText variant="title" style={leadingTextStyle(direction)}>
-                {value.name}
-              </StyledText>
-              <StyledText style={leadingTextStyle(direction)}>
-                {translate(value.status === 'archived'
-                  ? 'coreFinance.accounts.restoreHelp'
-                  : 'coreFinance.accounts.archiveConfirm')}
-              </StyledText>
+              <View style={{ gap: spacing.sm, paddingBottom: spacing.sm }}>
+                <StyledText accessibilityRole="header" variant="title" style={leadingTextStyle(direction)}>
+                  {value.name}
+                </StyledText>
+                <StyledText style={[leadingTextStyle(direction), { lineHeight: 25 }]}>
+                  {translate(value.status === 'archived'
+                    ? 'coreFinance.accounts.restoreHelp'
+                    : 'coreFinance.accounts.archiveConfirm')}
+                </StyledText>
+              </View>
               <ActionButton
                 label={archiveLabel}
                 variant={
@@ -590,10 +592,9 @@ const styles = StyleSheet.create({
   creditCardPanel: {
     borderWidth: 1,
     borderRadius: 17,
-    gap: spacing.sm,
-    marginTop: 11,
-    paddingHorizontal: 13,
-    paddingVertical: 6
+    gap: spacing.lg,
+    marginTop: spacing.md,
+    padding: spacing.lg
   },
   sectionHeader: {
     alignItems: 'center',

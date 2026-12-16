@@ -1,6 +1,7 @@
 import React, { type ReactNode } from 'react';
 import { router } from 'expo-router';
 
+import { SurfaceCard } from '@/design-system/components/SurfaceCard';
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { translate } from '@/localization/i18n';
@@ -23,30 +24,37 @@ export function PermissionEducation({
 }) {
   return (
     <OnboardingScaffold
+      plainBody
       onPrimary={onEnable}
       onSkip={onSkip}
       primaryLoading={primaryLoading}
       primaryLabel={primaryLabel ?? translate('appShell.permission.enable')}
       title={translate('appShell.onboarding.permission.title')}
     >
-      {status}
-      <StyledText>
-        {translate('appShell.onboarding.permission.purpose')}
-      </StyledText>
-      <StyledText>
-        {translate('appShell.onboarding.permission.dataUse')}
-      </StyledText>
-      <ActionButton
-        label="privacy.details"
-        variant="quiet"
-        onPress={() =>
-          router.push({
-            pathname: '/(public)/legal',
-            params: { document: 'privacy' }
-          })
-        }
-      />
-      {children}
+      <SurfaceCard style={{ gap: 12 }}>
+        <StyledText style={{ lineHeight: 26 }}>
+          {translate('appShell.onboarding.permission.purpose')}
+        </StyledText>
+        <StyledText style={{ lineHeight: 26 }}>
+          {translate('appShell.onboarding.permission.dataUse')}
+        </StyledText>
+        <ActionButton
+          label="privacy.details"
+          variant="quiet"
+          onPress={() =>
+            router.push({
+              pathname: '/(public)/legal',
+              params: { document: 'privacy' }
+            })
+          }
+        />
+      </SurfaceCard>
+      {status || React.Children.toArray(children).length > 0 ? (
+        <SurfaceCard style={{ gap: 12 }}>
+          {status}
+          {children}
+        </SurfaceCard>
+      ) : null}
     </OnboardingScaffold>
   );
 }

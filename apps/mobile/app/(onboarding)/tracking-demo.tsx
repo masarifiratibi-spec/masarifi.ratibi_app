@@ -58,11 +58,11 @@ export default function TrackingDemoRoute() {
       {clearOutcome === 'add' || clearOutcome === 'review' ? (
         <>
           <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap' }}>
-            <ActionButton style={{ flexGrow: 1, flexBasis: 120 }} label={translate('trust.undo')} onPress={() => setDemoResult('undo')} variant="secondary" />
-            <ActionButton style={{ flexGrow: 1, flexBasis: 120 }} label={translate('trust.edit')} onPress={() => setDemoResult('edit')} variant="secondary" />
+            <ActionButton style={{ flexGrow: 1, flexBasis: 136 }} label={translate('trust.undo')} onPress={() => setDemoResult('undo')} variant="quiet" />
+            <ActionButton style={{ flexGrow: 1, flexBasis: 136 }} label={translate('trust.edit')} onPress={() => setDemoResult('edit')} variant="secondary" />
           </View>
           <ActionButton label={translate('trust.report')} onPress={() => setDemoResult('report')} variant="quiet" />
-          {demoResult ? <StyledText accessibilityRole="alert">{translate(`appShell.tracking.demo.${demoResult}`)}</StyledText> : null}
+          {demoResult ? <StyledText accessibilityRole="alert" variant="subtitle">{translate(`appShell.tracking.demo.${demoResult}`)}</StyledText> : null}
         </>
       ) : null}
       <StyledText accessibilityRole="alert">

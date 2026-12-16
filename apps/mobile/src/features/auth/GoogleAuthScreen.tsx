@@ -53,7 +53,8 @@ export function GoogleAuthScreen({
   }
   const locale = usePreferenceStore((state) => state.locale);
   const direction = usePreferenceStore((state) => state.direction);
-  const { height } = useWindowDimensions();
+  const { height, fontScale } = useWindowDimensions();
+  const compact = height < 720 || fontScale > 1.15;
   async function finishAuthentication(result: AuthResult) {
     if (result.status !== 'authenticated') return;
     await usePreferenceStore.getState().completeFirstLaunchOnboarding();
@@ -76,11 +77,12 @@ export function GoogleAuthScreen({
           accessible={false}
           source={require('../../../assets/auth/saudi-courtyard.png')}
           resizeMode="cover"
-          style={[styles.hero, { height: Math.min(480, height * 0.52) }]}
+          style={[styles.hero, { height: Math.min(480, height * (compact ? 0.36 : 0.52)) }]}
         />
         <View style={styles.body}>
           <View style={styles.intro}>
             <StyledText
+              accessibilityRole="header"
               variant="headline"
               accessibilityLabel={translate('googleAuth.welcome').replace(
                 /\n/g,
@@ -254,5 +256,5 @@ const styles = StyleSheet.create({
     columnGap: 24
   },
   documentLink: { minHeight: 48, minWidth: 48, justifyContent: 'center' },
-  legalText: { fontSize: 13, lineHeight: 24, textAlign: 'center' }
+  legalText: { fontSize: 14, lineHeight: 24, textAlign: 'center' }
 });

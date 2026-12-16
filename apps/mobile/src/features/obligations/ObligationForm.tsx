@@ -736,8 +736,9 @@ function ObligationFormContent({
                     ]}
                   >
                     <StyledText
-                      variant="caption"
+                      variant="body"
                       style={{
+                        textAlign: 'center',
                         color:
                           paymentKind === kind
                             ? theme.colors.textInverse
@@ -786,7 +787,7 @@ function ObligationFormContent({
                   errorText={fieldError('installment')}
                 />
                 <StyledText
-                  variant="caption"
+                  variant="body"
                   style={[
                     styles.planNote,
                     validInstallments
@@ -842,7 +843,7 @@ function ObligationFormContent({
                         }
                       ]}
                     >
-                      <StyledText style={{color: frequency === value ? theme.colors.textInverse : theme.colors.textPrimary}}>
+                      <StyledText style={{ textAlign: 'center', color: frequency === value ? theme.colors.textInverse : theme.colors.textPrimary}}>
                         {translate(
                           `planning.obligation.form.frequency.${value}` as MessageKey
                         )}
@@ -873,7 +874,7 @@ function ObligationFormContent({
           <SurfaceCard style={styles.section}>
             <View style={styles.reminderHeading}>
               <StyledText variant="subtitle">{translate('planning.installment.reminder')}</StyledText>
-              <StyledText variant="caption" style={{ color: theme.colors.content.secondary }}>
+              <StyledText variant="body" style={{ color: theme.colors.content.secondary }}>
                 {translate('planning.installment.reminderHelp')}
               </StyledText>
             </View>
@@ -899,7 +900,7 @@ function ObligationFormContent({
                 {translate('planning.obligation.form.optional')}
               </StyledText>
               {!optionalOpen ? (
-                <StyledText variant="caption" style={{ color: theme.colors.content.secondary }}>
+                <StyledText variant="body" style={{ color: theme.colors.content.secondary }}>
                   {translate('planning.obligation.optionalHint')}
                 </StyledText>
               ) : null}
@@ -966,7 +967,7 @@ function ObligationFormContent({
                 { backgroundColor: theme.colors.surfaces.brandSubtle }
               ]}
             >
-              <StyledText variant="caption">
+              <StyledText variant="body">
                 {title.trim()} · {money(amountMinor)} ·{' '}
                 {formatDate(
                   Date.parse(`${startDate}T12:00:00`),
@@ -1092,8 +1093,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.control,
     borderWidth: 1,
     flex: 1,
-    minHeight: 48,
-    minWidth: 80,
+    minHeight: 52,
+    minWidth: 92,
     padding: spacing.sm
   },
   optionalToggle: {

@@ -346,7 +346,7 @@ function ObligationRow({
           <View style={styles.itemAmountGroup}>
             <View
               style={[
-                stacked ? styles.stackedAmount : styles.itemAmount,
+                stacked ? styles.stackedAmount : hidden ? styles.maskedAmount : styles.itemAmount,
                 { alignItems: 'flex-end' }
               ]}
             >
@@ -363,7 +363,7 @@ function ObligationRow({
                   }
                 ]}
               >
-                {money(remaining)}
+                {hidden && remaining !== null ? '••••' : money(remaining)}
               </StyledText>
               <StyledText
                 variant="caption"
@@ -506,16 +506,17 @@ const styles = StyleSheet.create({
   lateLine: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.sm, alignItems: 'center' },
   lateStatus: { fontSize: 14, lineHeight: 22, fontWeight: '700' },
   lateDate: { fontSize: 14, lineHeight: 22 },
-  itemProvider: { fontSize: 12, lineHeight: 17 },
+  itemProvider: { fontSize: 14, lineHeight: 21 },
   itemAmountGroup: {
     alignItems: 'center',
     flexDirection: 'row',
     flexShrink: 0,
     gap: spacing.sm
   },
+  maskedAmount: { gap: 2, maxWidth: 84 },
   itemAmount: { gap: 2, maxWidth: 108, minWidth: 84 },
   remainingAmount: { fontSize: 15, lineHeight: 21 },
-  remainingLabel: { fontSize: 12, lineHeight: 17 },
+  remainingLabel: { fontSize: 14, lineHeight: 21 },
   chevronButton: {
     alignItems: 'center',
     height: 32,

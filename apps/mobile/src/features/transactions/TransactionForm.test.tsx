@@ -2101,6 +2101,7 @@ it('groups the edit types and hero amount with the selected Masarifi treatment',
     minWidth: 0
   });
   expect(screen.getByTestId('transaction-edit-amount-unit')).toHaveStyle({
+    borderWidth: 0,
     alignSelf: 'center',
     flexDirection: 'row',
     maxWidth: '100%'

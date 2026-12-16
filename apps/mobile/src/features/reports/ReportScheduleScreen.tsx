@@ -148,6 +148,7 @@ function ScheduleForm() {
         onChangeText={(recipientEmail) =>
           updateInput('recipientEmail', recipientEmail)
         }
+        style={styles.latinInput}
         value={input.recipientEmail}
       />
       <ActionButton
@@ -169,7 +170,7 @@ function ScheduleForm() {
         <StyledText>{translate('reports.schedule.verified')}</StyledText>
       ) : null}
 
-      {!verified && <StyledText style={{ color: colors.textSecondary }}>{translate('reports.schedule.steps')}</StyledText>}
+      {!verified && <StyledText style={{ color: colors.textSecondary, lineHeight: 24 }}>{translate('reports.schedule.steps')}</StyledText>}
       </View>
       <View style={panel}>
       <FieldLabel label={translate('reports.schedule.frequency')} />
@@ -223,6 +224,7 @@ function ScheduleForm() {
       ) : null}
       <FormField
         label={translate('reports.schedule.timeZone')}
+        style={styles.latinInput}
         value={input.timeZone}
         autoCapitalize="none"
         onChangeText={(value) => updateInput('timeZone', value.trim())}
@@ -369,7 +371,8 @@ function inputFromSchedule(schedule: ReportSchedule): ReportScheduleInput {
 }
 
 const styles = StyleSheet.create({
-  panel: { borderWidth: 1, borderRadius: 16, padding: 12, gap: 8 },
+  latinInput: { writingDirection: 'ltr' },
+  panel: { borderWidth: 1, borderRadius: 16, padding: 16, gap: 12 },
   stack: { gap: 12, padding: 16 },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }
 });

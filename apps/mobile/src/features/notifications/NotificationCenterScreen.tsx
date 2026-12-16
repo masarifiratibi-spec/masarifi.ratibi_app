@@ -615,7 +615,7 @@ const styles = StyleSheet.create({
   filterButton: { paddingHorizontal: spacing.sm, gap: spacing.xs },
   markAction: { paddingHorizontal: spacing.xs, marginStart: 'auto', maxWidth: '100%' },
   iconButton: { borderWidth: 0, borderRadius: radius.control },
-  cardTitle: { flexGrow: 1, flexShrink: 1 },
+  cardTitle: { flexGrow: 1, flexShrink: 1, flexBasis: 180, lineHeight: 25 },
   newBadge: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.pill },
   dot: { width: 7, height: 7, borderRadius: radius.pill },
   unread: {
@@ -625,7 +625,7 @@ const styles = StyleSheet.create({
   count: {
     fontWeight: '600'
   },
-  timestamp: { fontSize: 13, lineHeight: 20 },
+  timestamp: { fontSize: 14, lineHeight: 22 },
   group: {
     marginTop: spacing.sm,
     fontSize: 17,
@@ -637,7 +637,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginTop: spacing.sm,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm
+    paddingVertical: spacing.md
   },
   title: {
     fontSize: 16,

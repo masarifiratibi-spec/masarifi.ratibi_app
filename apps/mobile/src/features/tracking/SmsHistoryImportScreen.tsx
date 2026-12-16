@@ -229,8 +229,8 @@ function SmsHistoryImportForOwner({
 
         {phase.kind === 'done' ? (
           <View style={[styles.block, { backgroundColor: theme.colors.surfaces.card, borderColor: theme.colors.border }]}>
-            {selectedRun ? <StyledText style={text}>{runLabel(selectedRun, selectedIndex)}</StyledText> : null}
-            <StyledText variant="subtitle" style={text}>
+            {selectedRun ? <StyledText style={[text, secondary]}>{runLabel(selectedRun, selectedIndex)}</StyledText> : null}
+            <StyledText variant="subtitle" style={[text, phase.scanFailed && { color: theme.colors.status.danger }]}>
               {phase.scanFailed ? translate('tracking.history.importFailed') : phase.found
                 ? translateDynamic('tracking.history.importDone', {
                     count: phase.found
@@ -256,9 +256,9 @@ function SmsHistoryImportForOwner({
             <ActionButton
               label={translate('tracking.history.importOpenTransactions')}
               onPress={() => router.push('/(tabs)/transactions')}
-              variant={!smsReady || (counts && counts.review > 0) ? 'secondary' : 'primary'}
+              variant={!smsReady || !phase.found || (counts && counts.review > 0) ? 'secondary' : 'primary'}
             />
-            {phase.undoFailed ? <StyledText variant="body">{translate('tracking.history.importFailed')}</StyledText> : null}
+            {phase.undoFailed ? <StyledText accessibilityRole="alert" variant="body" style={[text, { color: theme.colors.status.danger }]}>{translate('tracking.history.importFailed')}</StyledText> : null}
             {phase.runId && (phase.found > 0 || phase.scanFailed) ? (
               <ActionButton
                 variant="secondary"
@@ -314,7 +314,7 @@ function SmsHistoryImportForOwner({
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { padding: spacing.lg, gap: spacing.md },
+  content: { padding: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.md },
   history: { borderWidth: 1, borderRadius: 16, overflow: 'hidden' },
   historyTitle: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
   block: { gap: spacing.md, padding: spacing.lg, borderWidth: 1, borderRadius: 16 }

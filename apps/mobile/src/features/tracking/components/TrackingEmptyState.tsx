@@ -2,7 +2,6 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { StyledText } from '@/components/StyledText';
-import { leadingTextStyle } from '@/design-system/direction';
 import { IconBadge, type DesignIconName } from '@/design-system/icons';
 import { spacing } from '@/design-system/tokens';
 import { usePreferenceStore } from '@/state/preferences';
@@ -15,16 +14,16 @@ export function TrackingEmptyState({ icon, title, message }: {
 }) {
   const direction = usePreferenceStore((state) => state.direction);
   const { colors } = useTheme();
-  const leading = leadingTextStyle(direction);
+  const copy = { writingDirection: direction, textAlign: 'center' } as const;
 
   return (
     <View style={[styles.content, { direction }]} accessibilityLiveRegion="polite">
       <IconBadge icon={icon} label={title} tone="primary" size="lg" decorative />
-      <StyledText variant="subtitle" accessibilityRole="header" style={leading}>
+      <StyledText variant="subtitle" accessibilityRole="header" style={copy}>
         {title}
       </StyledText>
       {message ? (
-        <StyledText style={[leading, { color: colors.content.secondary, lineHeight: 26 }]}>
+        <StyledText style={[copy, { color: colors.content.secondary, lineHeight: 26 }]}>
           {message}
         </StyledText>
       ) : null}
@@ -34,7 +33,10 @@ export function TrackingEmptyState({ icon, title, message }: {
 
 const styles = StyleSheet.create({
   content: {
-    paddingTop: spacing.xxl,
+    alignSelf: 'center',
+    alignItems: 'center',
+    maxWidth: 440,
+    paddingVertical: spacing.xxl,
     paddingHorizontal: spacing.md,
     gap: spacing.md
   }

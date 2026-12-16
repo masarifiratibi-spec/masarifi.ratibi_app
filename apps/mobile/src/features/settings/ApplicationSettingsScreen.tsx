@@ -223,13 +223,13 @@ export function ApplicationSettingsScreen() {
               <View
                 style={[
                   styles.iconBadge,
-                  { backgroundColor: colorTokens.raw['E3F7F2'] }
+                  { backgroundColor: theme.colors.iconBadges.primary.background }
                 ]}
               >
                 <DesignIcon
                   name="accounts"
                   label="Currency"
-                  color={colorTokens.raw['0F6B58']}
+                  color={theme.colors.iconBadges.primary.foreground}
                   size="md"
                   direction={direction}
                   decorative
@@ -304,13 +304,13 @@ export function ApplicationSettingsScreen() {
               <View
                 style={[
                   styles.iconBadge,
-                  { backgroundColor: colorTokens.raw['F3EEF9'] }
+                  { backgroundColor: theme.colors.iconBadges.accent.background }
                 ]}
               >
                 <DesignIcon
-                  name="tracking"
+                  name="calendar"
                   label="Month Start"
-                  color={colorTokens.raw['68469C']}
+                  color={theme.colors.iconBadges.accent.foreground}
                   size="md"
                   direction={direction}
                   decorative
@@ -744,6 +744,7 @@ const styles = StyleSheet.create({
     writingDirection: 'ltr'
   },
   navRow: {
+    columnGap: spacing.sm,
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.md,
@@ -767,14 +768,19 @@ const styles = StyleSheet.create({
     gap: 2
   },
   navRowTitle: {
+    flexShrink: 1,
+    lineHeight: 23,
     fontSize: 15,
     fontWeight: '700'
   },
   navRowRight: {
+    maxWidth: '42%',
     alignItems: 'center',
     gap: spacing.xs
   },
   navRowValue: {
+    flexShrink: 1,
+    lineHeight: 22,
     fontSize: 14,
     fontWeight: '600'
   }

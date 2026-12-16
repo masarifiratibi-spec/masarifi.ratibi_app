@@ -101,9 +101,9 @@ export function AssistantActionPreviewScreen({ previewId, inline = false, fallba
         {!effectsHidden ? <StyledText>{[preview.effect?.date, preview.effect?.merchant, preview.effect?.note].filter(value => typeof value === 'string' && value.length > 0).join(' · ')}</StyledText> : null}
         {effectsHidden ? <ActionButton label="assistant.actionPreview.action.revealEffects" variant="secondary" onPress={revealEffects} /> : null}
         {preview.status !== 'ready' || preview.confirmationAllowed === false || !disclosure?.complete || !accountName ? <StyledText>{`assistant.actionPreview.state.${['expired','stale','failed'].includes(preview.status) ? preview.status : 'incomplete'}`}</StyledText> : null}
-        <View style={{flexDirection: 'row', gap: 8}}>
-          <ActionButton label="assistant.transactionReview.confirm" style={{flex: 1}} disabled={!canConfirm || !accountName || cancel.isPending} loading={confirm.isPending} onPress={() => submitConfirmation(signature)} />
-          <ActionButton label="assistant.transactionReview.cancel" style={{flex: 1}} variant="secondary" disabled={!cancellable} loading={cancel.isPending} onPress={() => cancel.mutate({previewId, expectedVersion: preview.version, operationId: `preview-cancel-${previewId}-${preview.version}`}, {onSuccess: (result: {value: AssistantActionPreview}) => setDecisionResult(result.value)})} />
+        <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 12}}>
+          <ActionButton label="assistant.transactionReview.confirm" style={{flexGrow: 1, flexBasis: 148, flexShrink: 1}} disabled={!canConfirm || !accountName || cancel.isPending} loading={confirm.isPending} onPress={() => submitConfirmation(signature)} />
+          <ActionButton label="assistant.transactionReview.cancel" style={{flexGrow: 1, flexBasis: 148, flexShrink: 1}} variant="secondary" disabled={!cancellable} loading={cancel.isPending} onPress={() => cancel.mutate({previewId, expectedVersion: preview.version, operationId: `preview-cancel-${previewId}-${preview.version}`}, {onSuccess: (result: {value: AssistantActionPreview}) => setDecisionResult(result.value)})} />
         </View>
       </>}
       {confirm.isError || cancel.isError || confirmationBlocked || checkFailed || outcomeUnknown ? <StyledText>{outcomeUnknown ? 'assistant.actionPreview.state.unknown' : 'assistant.actionPreview.state.error'}</StyledText> : null}

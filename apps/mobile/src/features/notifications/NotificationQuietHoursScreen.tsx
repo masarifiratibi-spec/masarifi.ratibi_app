@@ -552,7 +552,7 @@ function t(key: string) {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   stack: { gap: 12, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 32 },
-  note: { fontSize: 12.5, lineHeight: 20, marginHorizontal: 4 },
+  note: { fontSize: 14, lineHeight: 23, marginHorizontal: 4 },
   card: {
     borderRadius: 18,
     borderWidth: 1,
@@ -574,7 +574,7 @@ const styles = StyleSheet.create({
   suffix: { fontSize: 15, lineHeight: 22 },
   tileHint: { fontSize: 11.5, lineHeight: 17 },
   arrow: { alignSelf: 'center', fontSize: 18, lineHeight: 22 },
-  zone: { fontSize: 12.5, lineHeight: 19, marginTop: 12 },
+  zone: { fontSize: 14, lineHeight: 22, marginTop: 12 },
   days: { gap: 5 },
   day: {
     flex: 1,
@@ -589,7 +589,7 @@ const styles = StyleSheet.create({
   segments: { borderRadius: 14, padding: 3, gap: 3 },
   segment: {
     flex: 1,
-    minHeight: 40,
+    minHeight: 48,
     borderRadius: 11,
     borderWidth: 1,
     borderColor: 'transparent',
@@ -599,7 +599,7 @@ const styles = StyleSheet.create({
   },
   presetText: { fontSize: 13, lineHeight: 18, flexShrink: 0 },
   offHint: { borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12 },
-  offText: { fontSize: 13, lineHeight: 21 },
+  offText: { fontSize: 14, lineHeight: 23 },
   saveArea: { marginTop: 4, gap: 8 },
-  status: { fontSize: 12.5, lineHeight: 19, textAlign: 'center' }
+  status: { fontSize: 14, lineHeight: 22, textAlign: 'center' }
 });

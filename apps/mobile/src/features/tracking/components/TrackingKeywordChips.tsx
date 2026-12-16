@@ -277,6 +277,9 @@ export const TrackingKeywordChips = React.memo(function TrackingKeywordChips({
           value={search}
           onChangeText={setSearch}
           autoCorrect={false}
+          autoComplete="off"
+          spellCheck={false}
+          importantForAutofill="no"
           autoCapitalize="none"
           returnKeyType="search"
         />
@@ -306,6 +309,12 @@ export const TrackingKeywordChips = React.memo(function TrackingKeywordChips({
               testID="tracking-new-keyword-input"
               value={draftKeyword}
               onChangeText={setDraftKeyword}
+              accessibilityLabel={translate('appShell.tracking.keywords.draft')}
+              autoCorrect={false}
+              autoComplete="off"
+              spellCheck={false}
+              importantForAutofill="no"
+              autoCapitalize="none"
               placeholder={translate('appShell.tracking.keywords.draft')}
               placeholderTextColor={colors.content.secondary}
               style={[
@@ -392,22 +401,28 @@ export const TrackingKeywordChips = React.memo(function TrackingKeywordChips({
             <View
               key={rule.id}
               testID={`tracking-keyword-chip-${rule.id}`}
-              style={styles.chip}
+              style={[styles.chip, stackHeader && rule.origin === 'custom' && styles.stackedChip]}
             >
               {editingId === rule.id ? (
                 <TextInput
                   testID={`tracking-keyword-edit-input-${rule.id}`}
                   value={editKeyword}
                   onChangeText={setEditKeyword}
+                  autoCorrect={false}
+                  autoComplete="off"
+                  spellCheck={false}
+                  importantForAutofill="no"
+                  autoCapitalize="none"
                   onSubmitEditing={() => submitKeywordEdit(rule)}
                   autoFocus
-                  style={styles.editInput}
+                  style={[styles.editInput, leadingTextStyle(isArabicKeyword ? 'rtl' : 'ltr')]}
                   accessibilityLabel={translate('trust.edit')}
                 />
               ) : (
                 <StyledText
                   style={[
                     styles.chipText,
+                    stackHeader && rule.origin === 'custom' && styles.stackedLabel,
                     {
                       writingDirection: isArabicKeyword ? 'rtl' : 'ltr',
                       textAlign: isArabicKeyword ? 'right' : 'left'
@@ -434,7 +449,7 @@ export const TrackingKeywordChips = React.memo(function TrackingKeywordChips({
                     }
                   }}
                   disabled={disabled}
-                  hitSlop={6}
+                  hitSlop={3}
                   style={styles.chipRemoveButton}
                   accessibilityLabel={translate(
                     editingId === rule.id
@@ -468,7 +483,7 @@ export const TrackingKeywordChips = React.memo(function TrackingKeywordChips({
                     } else handleRemove(rule);
                   }}
                   disabled={disabled}
-                  hitSlop={6}
+                  hitSlop={3}
                   style={styles.chipRemoveButton}
                   accessibilityLabel={
                     editingId === rule.id
@@ -510,7 +525,7 @@ export const TrackingKeywordChips = React.memo(function TrackingKeywordChips({
                       rule.group === 'failed_transaction')
                 }}
                 accessibilityLabel={`${translate(rule.enabled ? 'tracking.action.disable' : 'tracking.action.enable')} ${rule.value}`}
-                hitSlop={6}
+                hitSlop={3}
                 style={styles.chipRemoveButton}
               >
                 <StyledText
@@ -598,7 +613,7 @@ const createStyles = (colors: ThemeColors) =>
       lineHeight: 22
     },
     searchRow: { flexDirection: 'row', alignItems: 'center' },
-    search: { minHeight: 48, fontSize: 15 },
+    search: { minHeight: 48, fontSize: 16 },
     clearSearch: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
     filterRow: {
       flexWrap: 'wrap',
@@ -650,7 +665,7 @@ const createStyles = (colors: ThemeColors) =>
       borderWidth: 1,
       color: colors.content.primary,
       flex: 1,
-      fontSize: 13,
+      fontSize: 16,
       minHeight: 48,
       paddingHorizontal: spacing.sm
     },
@@ -688,11 +703,15 @@ const createStyles = (colors: ThemeColors) =>
       gap: spacing.sm,
       paddingTop: spacing.xs
     },
+    stackedChip: { width: '100%', borderRadius: radius.sm },
+    stackedLabel: { flexBasis: '100%' },
     chip: {
+      maxWidth: '100%',
+      flexWrap: 'wrap',
       alignItems: 'center',
       backgroundColor: colors.surfaces.page,
       borderColor: colors.borders.default,
-      borderRadius: radius.pill,
+      borderRadius: 24,
       borderWidth: 1,
       flexDirection: 'row',
       gap: 6,
@@ -702,12 +721,17 @@ const createStyles = (colors: ThemeColors) =>
     },
     chipText: {
       color: colors.content.primary,
-      fontSize: 13,
+      flexShrink: 1,
+      fontSize: 15,
+      lineHeight: 23,
       fontWeight: '600'
     },
     editInput: {
       color: colors.content.primary,
-      fontSize: 13,
+      fontSize: 16,
+      minHeight: 44,
+      flexGrow: 1,
+      flexShrink: 1,
       minWidth: 96,
       padding: 0
     },
@@ -715,14 +739,14 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       backgroundColor: colors.borders.default,
       borderRadius: radius.pill,
-      height: 18,
+      height: 42,
       justifyContent: 'center',
-      width: 18
+      width: 42
     },
     chipActionSymbol: {
       color: colors.content.secondary,
-      fontSize: 14,
-      lineHeight: 14,
+      fontSize: 18,
+      lineHeight: 22,
       includeFontPadding: false,
       textAlign: 'center',
       writingDirection: 'ltr'

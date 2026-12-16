@@ -147,14 +147,14 @@ const styles = StyleSheet.create({
   },
   textContainer: {
     flex: 1,
-    gap: 2
+    gap: spacing.xs
   },
   title: {
     fontSize: 16,
     fontWeight: '700'
   },
   desc: {
-    fontSize: 14,
-    lineHeight: 20
+    fontSize: 15,
+    lineHeight: 23
   }
 });

@@ -435,7 +435,7 @@ function ReceiptHeading({ scopeKey, titleKey, detailKey, step }: {
   const secondary = { color: theme.colors.content.secondary };
   return (
     <View style={styles.heading}>
-      {scopeKey ? <StyledText style={secondary} variant="caption">{translate(scopeKey)}</StyledText> : null}
+      {scopeKey ? <StyledText style={secondary} variant="body">{translate(scopeKey)}</StyledText> : null}
       <StyledText accessibilityRole="header" variant="headline">{translate(titleKey)}</StyledText>
       {detailKey ? <StyledText style={secondary}>{translate(detailKey)}</StyledText> : null}
       {step ? (
@@ -482,7 +482,7 @@ function ReceiptOption({ label, detail, selected, onPress }: {
       </View>
       <View style={styles.optionCopy}>
         <StyledText variant="subtitle">{label}</StyledText>
-        <StyledText variant="caption" style={{ color: theme.colors.content.secondary }}>{detail}</StyledText>
+        <StyledText variant="body" style={{ color: theme.colors.content.secondary }}>{detail}</StyledText>
       </View>
     </Pressable>
   );
@@ -496,7 +496,7 @@ function ReceiptHero({ amount, source }: { amount: string; source: string }) {
       styles.hero,
       { backgroundColor: theme.colors.surfaces.financialHero }
     ]}>
-      <StyledText variant="caption" style={{ color }}>{translate('planning.salary.depositAmount')}</StyledText>
+      <StyledText variant="body" style={{ color }}>{translate('planning.salary.depositAmount')}</StyledText>
       <StyledText variant="amount" style={{ color }}>{amount}</StyledText>
       <StyledText style={{ color }}>{source}</StyledText>
     </View>
@@ -528,7 +528,7 @@ const styles = StyleSheet.create({
   heading: { gap: spacing.xs },
   steps: { flexDirection: 'row', gap: spacing.xs, marginTop: spacing.sm },
   step: { flex: 1, height: 5, borderRadius: radius.pill },
-  options: { gap: spacing.sm },
+  options: { gap: spacing.md },
   option: {
     alignItems: 'center',
     borderWidth: 1,
@@ -538,7 +538,7 @@ const styles = StyleSheet.create({
     minHeight: minTouchTarget,
     padding: spacing.md
   },
-  optionCopy: { flex: 1, gap: spacing.xs },
+  optionCopy: { flex: 1, gap: spacing.sm },
   radio: {
     alignItems: 'center',
     justifyContent: 'center',

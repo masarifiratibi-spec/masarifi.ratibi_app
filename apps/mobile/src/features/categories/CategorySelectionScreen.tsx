@@ -224,6 +224,7 @@ function CategorySection({
   return (
     <View style={styles.section}>
       <Text
+        accessibilityRole="header"
         style={[
           styles.sectionTitle,
           {
@@ -352,10 +353,9 @@ const styles = StyleSheet.create({
   content: { gap: spacing.xl, padding: spacing.lg, paddingBottom: spacing.xxl },
   section: { gap: spacing.sm },
   sectionTitle: {
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '700',
-    letterSpacing: 0.4,
-    lineHeight: 18
+    lineHeight: 23
   },
   group: {
     ...elevation.card,

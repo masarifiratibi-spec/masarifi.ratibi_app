@@ -192,7 +192,7 @@ export function CardStatementDetailScreen({
                 <View style={styles.dueText}>
                   <StyledText
                     variant="caption"
-                    style={[leading, { color: theme.colors.content.secondary }]}
+                    style={[leading, styles.dueLabel, { color: theme.colors.content.secondary }]}
                   >
                     {translate('coreFinance.accounts.statement.dueDate')}
                   </StyledText>
@@ -315,7 +315,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: spacing.xs
   },
-  summaryLabel: { fontWeight: '600' },
+  summaryLabel: { fontSize: 15, lineHeight: 22, fontWeight: '600' },
   dueRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -325,7 +325,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     marginBottom: spacing.xs
   },
-  dueText: { flex: 1, gap: 2 },
+  dueText: { flex: 1, gap: spacing.xs },
+  dueLabel: { fontSize: 14, lineHeight: 21 },
   actions: { paddingHorizontal: spacing.sm },
   divider: { borderTopWidth: StyleSheet.hairlineWidth },
   entry: {

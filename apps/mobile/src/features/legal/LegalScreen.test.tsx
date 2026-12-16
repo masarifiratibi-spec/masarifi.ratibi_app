@@ -23,5 +23,6 @@ it.each([
   fireEvent.press(options[2]);
   expect(index).toHaveAccessibilityState({ expanded: false });
   expect(view.getByRole('header', { name: numbered[2].title })).toBeTruthy();
-  expect(view.getByLabelText(content.sections[0].paragraphs[0])).toBeTruthy();
+  const firstParagraph = view.getByLabelText(content.sections[0].paragraphs[0]);
+  expect(firstParagraph.props.children).toContain('\u2066(Masarifi\u00a0&\u00a0Ratibi)\u2069');
 });

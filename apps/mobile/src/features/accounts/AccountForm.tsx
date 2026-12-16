@@ -413,7 +413,7 @@ export function AccountForm({
                 {t('coreFinance.accounts.addCreditCard')}
               </StyledText>
             ) : (
-              <Text style={[styles.stepLabel, { color: theme.colors.textSecondary }]}>
+              <Text style={[styles.stepLabel, leadingTextStyle(direction), { color: theme.colors.textSecondary }]}>
                 {isEditing ? account?.name : t('coreFinance.accounts.step2Of2')}
               </Text>
             )}
@@ -770,7 +770,8 @@ const styles = StyleSheet.create({
   },
   stepLabel: {
     flexShrink: 1,
-    fontSize: 12,
+    lineHeight: 21,
+    fontSize: 14,
     fontWeight: '600'
   },
   headingSection: {
@@ -784,8 +785,8 @@ const styles = StyleSheet.create({
     fontWeight: '700'
   },
   subTitle: {
-    fontSize: 14,
-    lineHeight: 20
+    fontSize: 15,
+    lineHeight: 23
   },
   formContainer: {
     gap: spacing.lg
@@ -794,7 +795,8 @@ const styles = StyleSheet.create({
     gap: spacing.sm
   },
   formErrorText: {
-    fontSize: 13,
+    lineHeight: 21,
+    fontSize: 14,
     textAlign: 'center'
   },
   bottomBar: {

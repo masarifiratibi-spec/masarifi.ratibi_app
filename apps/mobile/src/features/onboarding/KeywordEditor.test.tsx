@@ -12,6 +12,7 @@ describe('KeywordEditor', () => {
     renderWithProviders(<KeywordEditor onChange={jest.fn()} rules={defaultKeywordRules} />);
     fireEvent.press(screen.getByText('English'));
     const search = screen.getByLabelText('بحث في الكلمات');
+    expect(search.props).toMatchObject({ autoCorrect: false, autoComplete: 'off', spellCheck: false, importantForAutofill: 'no' });
     fireEvent.changeText(search, 'xyzxyz');
     expect(screen.getByText(/لا توجد كلمات مطابقة/)).toBeOnTheScreen();
     fireEvent.changeText(search, ' Grocery ');

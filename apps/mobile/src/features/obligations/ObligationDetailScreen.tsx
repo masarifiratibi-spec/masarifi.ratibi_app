@@ -275,7 +275,7 @@ export function ObligationDetailScreen({
               >
                 {money(remaining)}
               </StyledText>
-              <View style={styles.progressCopy}>
+              {!hidden && <View style={styles.progressCopy}>
                 <StyledText
                   style={[
                     styles.heroSmall,
@@ -292,11 +292,11 @@ export function ObligationDetailScreen({
                 >
                   {progressLabel}
                 </StyledText>
-              </View>
+              </View>}
               <View
                 style={[
                   styles.track,
-                  { backgroundColor: colorTokens.surface.white + '42' }
+                  { backgroundColor: hidden ? 'transparent' : colorTokens.surface.white + '42' }
                 ]}
               >
                 <View
@@ -440,6 +440,7 @@ export function ObligationDetailScreen({
             <ScheduleCard
               schedule={schedule}
               money={money}
+              hidden={hidden}
               rtl={rtl}
               item={item}
               onRetry={() => void query.refetch()}
@@ -653,7 +654,7 @@ function DetailLine({
   return (
     <View style={styles.detailLine}>
       <StyledText
-        variant="caption"
+        variant="body"
         style={{ color: theme.colors.content.secondary }}
       >
         {label}
@@ -668,6 +669,7 @@ function DetailLine({
 function ScheduleCard({
   schedule,
   money,
+  hidden,
   rtl,
   item,
   onRetry,
@@ -675,6 +677,7 @@ function ScheduleCard({
 }: {
   schedule: ObligationScheduleItem[];
   money: (minor: number | null) => string;
+  hidden: boolean;
   rtl: boolean;
   item: Obligation;
   onRetry: () => void;
@@ -827,7 +830,7 @@ function ScheduleCard({
                     minimumFontScale={0.7}
                     numberOfLines={1}
                   >
-                    {amountLabel}
+                    {hidden ? '••••' : amountLabel}
                   </StyledText>
                   <View
                     style={[
@@ -1015,7 +1018,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     marginTop: spacing.md
   },
-  heroSmall: { fontSize: 12, lineHeight: 20, flexShrink: 1 },
+  heroSmall: { fontSize: 14, lineHeight: 22, flexShrink: 1 },
   track: { height: 6, borderRadius: radius.pill, overflow: 'hidden' },
   fill: {
     position: 'absolute',

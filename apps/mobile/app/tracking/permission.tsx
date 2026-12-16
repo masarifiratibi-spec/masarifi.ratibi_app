@@ -198,7 +198,7 @@ export default function TrackingPermissionRoute() {
           </StyledText>
           <ActionButton
             label="appShell.permission.requestAgain"
-            variant="secondary"
+            variant="quiet"
             loading={busy}
             onPress={() => void retryPermission()}
           />

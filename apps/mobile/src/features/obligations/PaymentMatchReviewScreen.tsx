@@ -78,9 +78,9 @@ export function PaymentMatchReviewScreen({ matchId = '' }: { matchId?: string })
                 <DesignIcon name="card" decorative color={theme.colors.content.secondary} />
               </View>
               <View style={styles.cardCopy}>
-                <StyledText variant="caption" style={{ color: theme.colors.content.secondary }}>{translate('planning.paymentMatch.transaction')}</StyledText>
+                <StyledText variant="body" style={{ color: theme.colors.content.secondary }}>{translate('planning.paymentMatch.transaction')}</StyledText>
                 <StyledText variant="subtitle">{match.transaction?.merchant ?? match.transaction?.title ?? translate('reports.state.unavailable')}</StyledText>
-                {match.transaction ? <StyledText variant="caption" style={{ color: theme.colors.content.secondary }}>{formatDate(match.transaction.occurredAt, currentLocale())} · {match.transaction.sourceAccountName ?? translate('reports.state.unavailable')}</StyledText> : null}
+                {match.transaction ? <StyledText variant="body" style={{ color: theme.colors.content.secondary }}>{formatDate(match.transaction.occurredAt, currentLocale())} · {match.transaction.sourceAccountName ?? translate('reports.state.unavailable')}</StyledText> : null}
               </View>
               <StyledText variant="subtitle" style={[styles.amount, compact && styles.stackedAmount]}>{match.transaction ? money(match.transaction.amountMinor, match.transaction.currencyCode) : translate('reports.state.unavailable')}</StyledText>
             </View>
@@ -100,9 +100,9 @@ export function PaymentMatchReviewScreen({ matchId = '' }: { matchId?: string })
                 );
               })()}
               <View style={styles.cardCopy}>
-                <StyledText variant="caption" style={{ color: theme.colors.content.secondary }}>{translate('planning.paymentMatch.suggestedObligation')}</StyledText>
+                <StyledText variant="body" style={{ color: theme.colors.content.secondary }}>{translate('planning.paymentMatch.suggestedObligation')}</StyledText>
                 <StyledText variant="subtitle">{match.candidate?.title ?? translate('reports.state.unavailable')}</StyledText>
-                {match.candidate?.provider ? <StyledText variant="caption" style={{ color: theme.colors.content.secondary }}>{match.candidate.provider}</StyledText> : null}
+                {match.candidate?.provider ? <StyledText variant="body" style={{ color: theme.colors.content.secondary }}>{match.candidate.provider}</StyledText> : null}
               </View>
               <StyledText variant="subtitle" style={[styles.amount, compact && styles.stackedAmount]}>{match.suggestedAllocation ? money(match.suggestedAllocation.amountMinor) : translate('reports.state.unavailable')}</StyledText>
             </View>
@@ -111,12 +111,12 @@ export function PaymentMatchReviewScreen({ matchId = '' }: { matchId?: string })
             <View style={[styles.confidence, { direction }]}>
               <View style={[styles.badge, { backgroundColor: (strong ? theme.colors.iconBadges.success : theme.colors.iconBadges.warning).background }]}>
                 <DesignIcon name={strong ? 'checkCircle' : 'warning'} decorative size="sm" color={(strong ? theme.colors.iconBadges.success : theme.colors.iconBadges.warning).foreground} />
-                <StyledText variant="caption" style={{ color: (strong ? theme.colors.iconBadges.success : theme.colors.iconBadges.warning).foreground, fontWeight: '700' }}>
+                <StyledText variant="caption" style={{ flexShrink: 1, color: (strong ? theme.colors.iconBadges.success : theme.colors.iconBadges.warning).foreground, fontWeight: '700' }}>
                   {translate(strong ? 'planning.paymentMatch.confidenceStrong' : 'planning.paymentMatch.confidenceReview')}
                 </StyledText>
               </View>
             </View>
-            {match.reasonCodes.map((reason) => <StyledText key={reason} variant="caption" style={{ color: theme.colors.content.secondary }}>• {translate(`planning.paymentMatch.reason.${reason}` as MessageKey)}</StyledText>)}
+            {match.reasonCodes.map((reason) => <StyledText key={reason} variant="body" style={{ color: theme.colors.content.secondary }}>• {translate(`planning.paymentMatch.reason.${reason}` as MessageKey)}</StyledText>)}
           </SurfaceCard>
           <FinancialTransition beforeLabel={translate('planning.paymentMatch.remainingBefore')} before={money(match.candidate?.remainingMinor ?? null)} afterLabel={translate('planning.paymentMatch.remainingAfter')} after={money(after)} />
         </>
@@ -137,8 +137,8 @@ const styles = StyleSheet.create({
   link: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, paddingStart: 14 },
   linkLine: { flex: 1, height: StyleSheet.hairlineWidth },
   linkArrow: { transform: [{ rotate: '180deg' }] },
-  confidence: { alignItems: 'center', flexDirection: 'row', gap: spacing.md },
-  badge: { alignItems: 'center', borderRadius: radius.pill, flexDirection: 'row', gap: 6, paddingHorizontal: spacing.md, paddingVertical: 6 },
+  confidence: { flexWrap: 'wrap', alignItems: 'center', flexDirection: 'row', gap: spacing.md },
+  badge: { maxWidth: '100%', alignItems: 'center', borderRadius: radius.pill, flexDirection: 'row', gap: 6, paddingHorizontal: spacing.md, paddingVertical: 6 },
   actions: { flexDirection: 'row', gap: spacing.sm },
   stackedActions: { flexDirection: 'column' },
   primary: { flex: 1 }

@@ -162,7 +162,6 @@ export function CategoryRow({
             textBreakStrategy="simple"
             style={[
               styles.categoryMeta,
-              !onPress && styles.detailMeta,
               {
                 color: theme.colors.content?.secondary ?? theme.colors.textSecondary,
                 ...leading
@@ -343,13 +342,13 @@ const styles = StyleSheet.create({
     letterSpacing: -0.1,
     lineHeight: 22
   },
-  detailMeta: { fontSize: 14, lineHeight: 21 },
   categoryMeta: {
-    fontSize: 12,
-    lineHeight: 17
+    fontSize: 14,
+    lineHeight: 21
   },
   statusLabel: {
-    fontSize: 11,
+    fontSize: 13,
+    lineHeight: 20,
     fontWeight: '600',
     letterSpacing: 0.2,
     marginTop: 2

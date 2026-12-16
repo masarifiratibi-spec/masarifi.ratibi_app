@@ -39,11 +39,12 @@ describe('CycleStartDaySelectionScreen', () => {
     }
   });
 
-  it('leaves space for month names on narrow screens', () => {
-    const size = { ...Dimensions.get('window'), width: 320, fontScale: 1 };
+  it.each([320, 393])('leaves space for month names at width %i', (width) => {
+    const size = { ...Dimensions.get('window'), width, fontScale: 1 };
     jest.spyOn(Dimensions, 'get').mockReturnValue(size);
     renderWithProviders(<CycleStartDaySelectionScreen />);
     expect(within(screen.getByTestId('selection-grid-row-0')).getAllByTestId(/^cycle-start-day-/)).toHaveLength(3);
+    expect(screen.getByTestId('cycle-start-range-1')).toHaveStyle({ lineHeight: 22 });
     expect(screen.getByTestId('cycle-start-range-1').props.numberOfLines).toBeUndefined();
   });
 

@@ -152,8 +152,8 @@ function ReviewDetailContent({ id }: { id: string }) {
     }
   ];
   return (
-    <ScrollView contentContainerStyle={styles.stack}>
-      <StyledText variant="title">
+    <ScrollView style={{ backgroundColor: theme.colors.surfaces.page }} contentContainerStyle={styles.stack}>
+      <StyledText variant="title" accessibilityRole="header">
         {translate('tracking.review.detail')}
       </StyledText>
       <TrackingDemoNotice />
@@ -203,7 +203,7 @@ function ReviewDetailContent({ id }: { id: string }) {
         ))}
       </GroupedList>
       {sourceCurrencyReview && item.status === 'pending' ? (
-        <StyledText testID="source-currency-not-recorded">
+        <StyledText testID="source-currency-not-recorded" style={{ lineHeight: 25 }}>
           {translate('tracking.review.sourceCurrency.notRecorded')}
         </StyledText>
       ) : null}
@@ -287,6 +287,6 @@ function canConfirmRepayment(
 }
 
 const styles = StyleSheet.create({
-  stack: { gap: 12, padding: 16 },
-  hero: { gap: 8 }
+  stack: { gap: 16, padding: 16, paddingBottom: 32 },
+  hero: { gap: 12 }
 });

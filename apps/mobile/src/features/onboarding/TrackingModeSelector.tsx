@@ -41,7 +41,11 @@ export function TrackingModeSelector({
   }
 
   return (
-    <View accessibilityRole="radiogroup" style={styles.stack}>
+    <View
+      accessibilityRole="radiogroup"
+      accessibilityLabel={translate('appShell.tracking.mode.title')}
+      style={styles.stack}
+    >
       {modes.map((item) => (
         <RadioCard
           key={item.mode}
@@ -58,6 +62,6 @@ export function TrackingModeSelector({
 
 const styles = StyleSheet.create({
   stack: {
-    gap: 12
+    gap: 16
   }
 });
