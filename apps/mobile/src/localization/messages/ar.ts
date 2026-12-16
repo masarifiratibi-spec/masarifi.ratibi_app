@@ -251,11 +251,11 @@ const ar: MessageCatalog = {
   'assistant.operation.state.failed':
     'ما قدرت أكمل هالسؤال. تقدر ترسل سؤال جديد.',
   'assistant.operation.state.unknown':
-    'ما تأكدت نتيجة السؤال. تحقّق من حالته قبل ترسل سؤال ثاني.',
+    'نتيجة سؤالك غير مؤكدة. تحقّق من حالته قبل إعادة المحاولة.',
   'assistant.operation.state.completed': 'اكتمل الرد على سؤالك.',
   'assistant.operation.check': 'التحقق من حالة السؤال',
   'assistant.operation.open': 'فتح هذه المحادثة',
-  'assistant.operation.retrySame': 'إعادة محاولة العملية الأصلية',
+  'assistant.operation.retrySame': 'إعادة محاولة نفس السؤال',
   'assistant.operation.retryExplanation':
     'بنعيد محاولة السؤال الأصلي بنفس العملية، بدون إنشاء سؤال بديل.',
   'assistant.capability.title': 'قدرات المساعد',

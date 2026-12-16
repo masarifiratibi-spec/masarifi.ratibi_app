@@ -1,6 +1,7 @@
 import React from 'react';
 import { View } from 'react-native';
 
+import { UnavailableNotice } from '@/design-system/components/feedback/UnavailableNotice';
 import { StyledText } from '@/components/StyledText';
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
 import { ActionButton } from '@/design-system/components/ActionButton';
@@ -15,16 +16,19 @@ import { PlanningScreen, PlanningState } from './PlanningScaffold';
 
 export function PlanningConflictScreen({ conflictId = '' }: { conflictId?: string }) {
   const theme = useTheme();
-  const query = usePlanningConflict(conflictId);
+  const id = typeof conflictId === 'string' ? conflictId.trim() : '';
+  const query = usePlanningConflict(id);
   const resolve = usePlanningMutation((resolution: 'keep_local' | 'keep_later') =>
-    financialPlanningService.resolveConflict(conflictId, resolution)
+    financialPlanningService.resolveConflict(id, resolution)
   );
+
+  if (!id) {
+    return <UnavailableNotice title={translate('coreFinance.conflict.missing')} />;
+  }
 
   return (
     <PlanningScreen hideHeader titleKey="planning.conflict.title">
-      {!conflictId ? (
-        <PlanningState state="empty" />
-      ) : query.isLoading ? (
+      {query.isLoading ? (
         <PlanningState state="loading" />
       ) : query.isError || !query.data ? (
         <PlanningState state="error" onRetry={() => void query.refetch()} />

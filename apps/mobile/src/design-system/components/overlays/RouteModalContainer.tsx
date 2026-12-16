@@ -1,7 +1,9 @@
 import React, { type ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaInsetsContext, SafeAreaView } from 'react-native-safe-area-context';
 
+import { ActionButton } from '@/design-system/components/ActionButton';
+import { translate } from '@/localization/i18n';
 import { minTouchTarget, spacing } from '@/design-system/tokens';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
@@ -11,12 +13,14 @@ export function RouteModalContainer({
   closeLabel,
   onDismiss,
   fullScreen = false,
+  compact = false,
   children
 }: {
   title: string;
   closeLabel: string;
   onDismiss: () => void;
   fullScreen?: boolean;
+  compact?: boolean;
   children: ReactNode;
 }) {
   const theme = useTheme();
@@ -34,12 +38,13 @@ export function RouteModalContainer({
       <KeyboardAvoidingView
         behavior="padding"
         keyboardVerticalOffset={fullScreen ? (insets?.top ?? 0) : 0}
-        style={styles.flex}
+        style={[styles.flex, compact && styles.centered]}
       >
         <View
           testID="route-modal-container"
           style={[
             styles.container,
+            compact && styles.compact,
             fullScreen && styles.fullScreen,
             insideSafeArea && styles.tightEdges,
             {
@@ -73,7 +78,12 @@ export function RouteModalContainer({
             </Text>
             <View style={styles.close} />
           </View>
-          {children}
+          {compact ? (
+            <ScrollView style={styles.body} contentContainerStyle={styles.compactBody}>
+              {children}
+              <ActionButton emphasized label={translate('common.back')} size="large" onPress={onDismiss} />
+            </ScrollView>
+          ) : children}
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -87,6 +97,17 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1
   },
+  centered: { justifyContent: 'center' },
+  compact: {
+    flex: 0,
+    flexShrink: 1,
+    maxWidth: 480,
+    alignSelf: 'center',
+    width: '90%',
+    marginHorizontal: 0
+  },
+  body: { flexGrow: 0, flexShrink: 1 },
+  compactBody: { gap: spacing.xl, paddingBottom: spacing.xs },
   container: {
     borderRadius: 16,
     borderWidth: 1,

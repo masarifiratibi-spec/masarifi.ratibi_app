@@ -15,6 +15,7 @@ import { translate } from '@/localization/i18n';
 interface OnboardingScaffoldProps {
   title: string;
   plainBody?: boolean;
+  groupActions?: boolean;
   centerContent?: boolean;
   children?: ReactNode;
   currentStep?: number;
@@ -29,6 +30,7 @@ interface OnboardingScaffoldProps {
 export function OnboardingScaffold({
   title,
   plainBody = false,
+  groupActions = false,
   centerContent = false,
   children,
   currentStep,
@@ -39,6 +41,28 @@ export function OnboardingScaffold({
   primaryLoading = false,
   onSkip
 }: OnboardingScaffoldProps) {
+  const actions = onPrimary || onSkip ? (
+    <View style={groupActions ? styles.inlineActions : styles.actions}>
+      {onPrimary ? (
+        <ActionButton
+          size="large"
+          emphasized={groupActions}
+          label={primaryLabel}
+          onPress={onPrimary}
+          disabled={primaryDisabled}
+          loading={primaryLoading}
+        />
+      ) : null}
+      {onSkip ? (
+        <ActionButton
+          label={translate('appShell.onboarding.skip')}
+          onPress={onSkip}
+          variant="secondary"
+        />
+      ) : null}
+    </View>
+  ) : null;
+
   return (
     <View style={styles.root}>
       <KeyboardAvoidingView
@@ -46,7 +70,7 @@ export function OnboardingScaffold({
         style={styles.root}
       >
         <ScrollView
-          contentContainerStyle={[styles.content, centerContent && styles.intro]}
+          contentContainerStyle={[styles.content, centerContent && styles.intro, groupActions && styles.grouped]}
           keyboardShouldPersistTaps="handled"
         >
           {currentStep && totalSteps ? (
@@ -60,32 +84,13 @@ export function OnboardingScaffold({
           {plainBody ? children : children ? (
             <SurfaceCard style={styles.body}>{children}</SurfaceCard>
           ) : null}
+          {groupActions ? actions : null}
         </ScrollView>
-        {onPrimary || onSkip ? (
-          <View style={styles.actions}>
-            {onPrimary ? (
-              <ActionButton
-                size="large"
-                label={primaryLabel}
-                onPress={onPrimary}
-                disabled={primaryDisabled}
-                loading={primaryLoading}
-              />
-            ) : null}
-            {onSkip ? (
-              <ActionButton
-                label={translate('appShell.onboarding.skip')}
-                onPress={onSkip}
-                variant="secondary"
-              />
-            ) : null}
-          </View>
-        ) : null}
+        {!groupActions ? actions : null}
       </KeyboardAvoidingView>
     </View>
   );
 }
-
 const styles = StyleSheet.create({
   root: {
     flex: 1
@@ -95,6 +100,8 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     padding: 16
   },
+  grouped: { justifyContent: 'center', gap: 16 },
+  inlineActions: { gap: 10, marginTop: 8 },
   intro: { paddingTop: 40, gap: 16 },
   actions: { paddingHorizontal: 16, paddingBottom: 16, paddingTop: 8, gap: 8 },
   body: {

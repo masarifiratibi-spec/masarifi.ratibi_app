@@ -11,7 +11,7 @@ import {
 
 import { useTheme } from '@/state/theme-context';
 import { StyledText } from '@/components/StyledText';
-import { minTouchTarget, radius } from '@/design-system/tokens';
+import { colorTokens, minTouchTarget, radius } from '@/design-system/tokens';
 import { translateDynamic } from '@/localization/i18n';
 
 export type ActionButtonVariant =
@@ -25,6 +25,7 @@ export interface ActionButtonProps extends Omit<
   variant?: ActionButtonVariant;
   size?: 'regular' | 'large';
   loading?: boolean;
+  emphasized?: boolean;
   style?: StyleProp<ViewStyle>;
   labelStyle?: StyleProp<TextStyle>;
   icon?: React.ReactNode;
@@ -35,6 +36,7 @@ export function ActionButton({
   variant = 'primary',
   size = 'regular',
   loading = false,
+  emphasized = false,
   disabled,
   style,
   labelStyle,
@@ -44,6 +46,9 @@ export function ActionButton({
   const theme = useTheme();
   const isDisabled = disabled || loading;
   const colors = variantColors(theme.colors, variant);
+  const fill = emphasized && !isDisabled && variant === 'primary' && theme.mode === 'dark'
+    ? colorTokens.dark.primaryEmphasis
+    : undefined;
   const localizedLabel = translateDynamic(label);
 
   return (
@@ -57,8 +62,8 @@ export function ActionButton({
         {
           minHeight: size === 'large' ? 56 : minTouchTarget,
           minWidth: minTouchTarget,
-          backgroundColor: colors.background,
-          borderColor: colors.border
+          backgroundColor: fill ?? colors.background,
+          borderColor: fill ?? colors.border
         },
         pressed && !isDisabled && { backgroundColor: colors.pressed },
         isDisabled && styles.disabled,

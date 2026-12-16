@@ -36,16 +36,21 @@ describe('PlanningConflictRoute', () => {
 
     expect(screen.getByText(translate('planning.conflict.title'))).toBeTruthy();
     expect(screen.getByText('conflict conflict-budget-jan')).toBeTruthy();
+    expect(screen.queryByText(translate('common.back'))).toBeNull();
     expect(mockPlanningConflictScreen).toHaveBeenCalledWith({
       conflictId: 'conflict-budget-jan'
     });
   });
 
-  it('keeps missing conflict ids feature-owned and only dismisses on close', () => {
+  it('keeps missing conflict ids feature-owned and offers a compact dismissal', () => {
     mockParams = {};
     const screen = renderWithProviders(<PlanningConflictRoute />);
 
     expect(screen.getByText('missing conflict')).toBeTruthy();
+    expect(screen.getByTestId('route-modal-container')).toHaveStyle({ flex: 0, flexShrink: 1 });
+    fireEvent.press(screen.getByRole('button', { name: translate('common.back') }));
+    expect(router.back).toHaveBeenCalledTimes(1);
+    jest.mocked(router.back).mockClear();
     fireEvent.press(screen.getByLabelText(translate('appShell.navigation.close')));
     expect(router.back).toHaveBeenCalledTimes(1);
     expect(mockPlanningConflictScreen).toHaveBeenCalledWith({
