@@ -23,6 +23,9 @@ export function UserMessageBubble({
   testID = 'user-message-bubble'
 }: UserMessageBubbleProps) {
   const { colors } = useTheme();
+  const statusColors = status === 'failed' || status === 'cancelled'
+    ? colors.iconBadges.danger
+    : colors.iconBadges.warning;
   const direction = usePreferenceStore((state) => state.direction);
   const isRtl = direction === 'rtl';
   const { hidden, reveal } = useAssistantFinancialVisibility(
@@ -84,14 +87,16 @@ export function UserMessageBubble({
               ✓✓
             </Text>
           ) : status === 'queued' || status === 'processing' ? null : (
-            <StyledText
-              accessibilityLiveRegion="polite"
-              style={[styles.timestamp, { color: colors.content.primary, fontWeight: '600' }]}
-            >
-              {t(
-                `assistant.messageStatus.${status === 'failed' || status === 'cancelled' ? 'failed' : 'unknown'}`
-              )}
-            </StyledText>
+            <View style={[styles.status, { backgroundColor: statusColors.background }]}>
+              <StyledText
+                accessibilityLiveRegion="polite"
+                style={[styles.timestamp, { color: statusColors.foreground, fontWeight: '600' }]}
+              >
+                {t(
+                  `assistant.messageStatus.${status === 'failed' || status === 'cancelled' ? 'failed' : 'unknown'}`
+                )}
+              </StyledText>
+            </View>
           )}
         </View>
       </View>
@@ -137,6 +142,12 @@ const styles = StyleSheet.create({
     ...layoutDirectionStyle('ltr'),
     gap: spacing.sm,
     marginTop: spacing.xs
+  },
+  status: {
+    maxWidth: '100%',
+    borderRadius: 8,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2
   },
   timestamp: {
     fontSize: 14,

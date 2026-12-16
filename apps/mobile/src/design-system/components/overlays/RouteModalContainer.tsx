@@ -2,6 +2,7 @@ import React, { type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaInsetsContext, SafeAreaView } from 'react-native-safe-area-context';
 
+import { AppIcon } from '@/design-system/icons';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { translate } from '@/localization/i18n';
 import { minTouchTarget, spacing } from '@/design-system/tokens';
@@ -48,7 +49,7 @@ export function RouteModalContainer({
             fullScreen && styles.fullScreen,
             insideSafeArea && styles.tightEdges,
             {
-              backgroundColor: theme.colors.surfaces.overlay,
+              backgroundColor: compact ? theme.colors.surfaces.card : theme.colors.surfaces.overlay,
               borderColor: theme.colors.borders.subtle
             }
           ]}
@@ -81,7 +82,13 @@ export function RouteModalContainer({
           {compact ? (
             <ScrollView style={styles.body} contentContainerStyle={styles.compactBody}>
               {children}
-              <ActionButton emphasized label={translate('common.back')} size="large" onPress={onDismiss} />
+              <ActionButton
+                emphasized
+                icon={<AppIcon name="back" direction={direction} decorative color={theme.colors.textInverse} />}
+                label={translate('common.back')}
+                size="large"
+                onPress={onDismiss}
+              />
             </ScrollView>
           ) : children}
         </View>
@@ -104,6 +111,7 @@ const styles = StyleSheet.create({
     maxWidth: 480,
     alignSelf: 'center',
     width: '90%',
+    paddingHorizontal: spacing.xl,
     marginHorizontal: 0
   },
   body: { flexGrow: 0, flexShrink: 1 },
