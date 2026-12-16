@@ -74,17 +74,19 @@ export function SourceCurrencyReviewFields({
           }}
         />
       ) : null}
-      <PickerField
-        label={translate('coreFinance.transaction.account')}
-        value={selected ? accountLabel(selected) : undefined}
-        placeholder={translate(
-          currency
-            ? 'tracking.review.sourceCurrency.chooseAccount'
-            : 'tracking.review.sourceCurrency.chooseCurrencyFirst'
-        )}
-        disabled={disabled || !matching.length}
-        onPress={() => setOpen(open === 'account' ? null : 'account')}
-      />
+      {!noAccounts && (
+        <PickerField
+          label={translate('coreFinance.transaction.account')}
+          value={selected ? accountLabel(selected) : undefined}
+          placeholder={translate(
+            currency
+              ? 'tracking.review.sourceCurrency.chooseAccount'
+              : 'tracking.review.sourceCurrency.chooseCurrencyFirst'
+          )}
+          disabled={disabled || !matching.length}
+          onPress={() => setOpen(open === 'account' ? null : 'account')}
+        />
+      )}
       {!disabled && open === 'account' ? (
         <SelectionList
           direction={direction}
@@ -99,13 +101,6 @@ export function SourceCurrencyReviewFields({
             setOpen(null);
           }}
         />
-      ) : null}
-      {!disabled && !noAccounts && !selected ? (
-        <StyledText variant="caption" testID="source-currency-next-step">
-          {translate(currency
-            ? 'tracking.review.sourceCurrency.chooseAccount'
-            : 'tracking.review.sourceCurrency.chooseCurrencyFirst')}
-        </StyledText>
       ) : null}
       {!disabled && noAccounts ? (
         <>

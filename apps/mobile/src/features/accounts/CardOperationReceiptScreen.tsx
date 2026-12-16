@@ -109,6 +109,10 @@ export function CardOperationReceiptScreen({
       <StyledText style={[leadingTextStyle(direction), { color: theme.colors.content.secondary }]}>{label}</StyledText>
       {typeof value === 'string' ? (
         <StyledText variant="subtitle" style={[leadingTextStyle(direction), { flexShrink: 1 }]}>{value}</StyledText>
+      ) : stacked ? (
+        <View style={[layoutDirectionStyle('ltr'), { alignItems: direction === 'rtl' ? 'flex-end' : 'flex-start' }]}>
+          {value}
+        </View>
       ) : (
         value
       )}
@@ -142,6 +146,7 @@ export function CardOperationReceiptScreen({
           {row(
             translate('coreFinance.form.amount'),
             <CardAmount
+              detail
               amount={operation.amountMinor}
               currencyCode={card.currencyCode}
               hidden={hidden}
@@ -151,6 +156,7 @@ export function CardOperationReceiptScreen({
             ? row(
                 translate('coreFinance.accounts.statement.availableCredit'),
                 <CardAmount
+                  detail
                   amount={available}
                   currencyCode={card.currencyCode}
                   hidden={hidden}

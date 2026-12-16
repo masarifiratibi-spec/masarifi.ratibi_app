@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import * as AppleAuthentication from 'expo-apple-authentication';
+import { useTheme } from '@/state/theme-context';
 import { StyledText } from '@/components/StyledText';
 import { translate } from '@/localization/i18n';
 import type { MessageKey } from '@/localization/messages/en';
@@ -15,6 +16,7 @@ export function AppleAccountSelector({
   onResult: (result: AuthResult) => void | Promise<void>;
   disabled?: boolean;
 }) {
+  const theme = useTheme();
   const identity = useLiveIdentityStatus();
   const [available, setAvailable] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -79,7 +81,9 @@ export function AppleAccountSelector({
               AppleAuthentication.AppleAuthenticationButtonType.CONTINUE
             }
             buttonStyle={
-              AppleAuthentication.AppleAuthenticationButtonStyle.BLACK
+              theme.mode === 'dark'
+                ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE
+                : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK
             }
             cornerRadius={16}
             style={styles.button}

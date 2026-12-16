@@ -3205,7 +3205,7 @@ const ar: MessageCatalog = {
   'settings.profile.planDesc':
     'تمتع بكافة ميزات مصاريفي وراتبي: التتبع التلقائي والتحليل المالي الذكي',
   'settings.profile.goPro': 'ترقية للباقة المميزة 💎',
-  'settings.profile.activity': 'تتبع مصاريفك بذكاء مع مصاريفي وراتبي ✨',
+  'settings.profile.activity': 'تابع مصاريفك مع مصاريفي وراتبي',
   'settings.application.language': 'اللغة',
   'settings.application.title': 'إعدادات التطبيق',
   'settings.application.theme': 'المظهر',

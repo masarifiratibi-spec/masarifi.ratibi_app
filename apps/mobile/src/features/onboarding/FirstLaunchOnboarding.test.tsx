@@ -84,10 +84,8 @@ it.each([
       fontSize: 30,
       alignSelf: 'stretch'
     });
-    expect(title.props).toMatchObject({
-      adjustsFontSizeToFit: true,
-      numberOfLines: 1
-    });
+    expect(title.props.numberOfLines).toBeUndefined();
+    expect(title.props.adjustsFontSizeToFit).not.toBe(true);
     expect(description).toHaveStyle({
       textAlign,
       fontSize: locale === 'ar' ? 22 : 19

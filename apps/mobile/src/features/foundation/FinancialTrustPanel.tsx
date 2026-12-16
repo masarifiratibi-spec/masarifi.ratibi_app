@@ -62,7 +62,9 @@ export function FinancialTrustPanel({ scenario }: FinancialTrustPanelProps) {
           value={sourceDisplay(change.source)}
         />
         {change.sourceReference && shouldShowReference(change) && (
-          <StyledText variant="caption">{change.sourceReference}</StyledText>
+          <StyledText style={{ color: theme.colors.content.secondary, writingDirection: 'ltr', fontSize: 15, lineHeight: 22 }}>
+            {change.sourceReference}
+          </StyledText>
         )}
 
         <StatusLine
@@ -283,7 +285,9 @@ const styles = StyleSheet.create({
   block: { gap: 6, marginTop: 4 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
   action: {
-    paddingHorizontal: 16,
+    flexGrow: 1,
+    alignItems: 'center',
+    paddingHorizontal: 12,
     paddingVertical: 10,
     borderRadius: 8,
     borderWidth: StyleSheet.hairlineWidth

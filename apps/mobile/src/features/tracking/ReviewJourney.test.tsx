@@ -151,18 +151,14 @@ describe('ReviewJourney', () => {
       expect(screen.getByTestId('source-currency-not-recorded')).toHaveTextContent(
         translate('tracking.review.sourceCurrency.notRecorded')
       );
-      expect(screen.getByTestId('source-currency-next-step')).toHaveTextContent(
-        translate('tracking.review.sourceCurrency.chooseCurrencyFirst')
-      );
+      expect(screen.getByText(translate('tracking.review.sourceCurrency.chooseCurrencyFirst'))).toBeOnTheScreen();
       expect(confirm()).toBeDisabled();
       fireEvent.press(screen.getByRole('button', {
         name: `${translate('coreFinance.accounts.currency')} ${translate('tracking.review.sourceCurrency.chooseCurrency')}`
       }));
       fireEvent.press(screen.getByRole('button', { name: 'EUR' }));
       expect(confirm()).toBeDisabled();
-      expect(screen.getByTestId('source-currency-next-step')).toHaveTextContent(
-        translate('tracking.review.sourceCurrency.chooseAccount')
-      );
+      expect(screen.getByText(translate('tracking.review.sourceCurrency.chooseAccount'))).toBeOnTheScreen();
       fireEvent.press(screen.getByRole('button', {
         name: `${translate('coreFinance.transaction.account')} ${translate('tracking.review.sourceCurrency.chooseAccount')}`
       }));
@@ -170,7 +166,7 @@ describe('ReviewJourney', () => {
       expect(screen.queryByRole('button', { name: 'Tracking disabled' })).toBeNull();
       expect(screen.queryByRole('button', { name: 'Matching USD account' })).toBeNull();
       fireEvent.press(screen.getByRole('button', { name: new RegExp(account.name) }));
-      expect(screen.queryByTestId('source-currency-next-step')).toBeNull();
+      expect(screen.queryByText(translate('tracking.review.sourceCurrency.chooseAccount'))).toBeNull();
       expect(resolve).not.toHaveBeenCalled();
       fireEvent.press(confirm());
       await waitFor(() => expect(resolve).toHaveBeenCalledWith(item.id, {
@@ -261,7 +257,7 @@ describe('ReviewJourney', () => {
       [coreFinanceKeys.categories(true), []]
     ]);
     expect(screen.getByText(translate('tracking.review.sourceCurrency.noAccounts'))).toBeOnTheScreen();
-    expect(screen.queryByTestId('source-currency-next-step')).toBeNull();
+    expect(screen.queryByText(translate('tracking.review.sourceCurrency.chooseAccount'))).toBeNull();
     expect(screen.getByLabelText(translate('tracking.review.sourceCurrency.confirm'))).toBeDisabled();
     fireEvent.press(screen.getByText(translate('tracking.review.sourceCurrency.openAccounts')));
     expect(router.push).toHaveBeenCalledWith('/accounts');
@@ -382,7 +378,13 @@ describe('ReviewJourney', () => {
     expect(screen.getByText(/125/)).toBeOnTheScreen();
     expect(screen.queryByText('duplicate')).toBeNull();
 
-    renderWithQueryData(<DuplicateComparison id="duplicate-1" />, [
+    const comparison = renderWithQueryData(<DuplicateComparison id="duplicate-1" />, [
+      [automaticTrackingKeys.review({ status: 'pending', pageScope: 'all' }), {
+        items: [{
+          detectedEventId: 'event-1', status: 'pending', reasonCodes: ['duplicate'],
+          proposedValues: { kind: 'expense', amountMinor: 12500, currencyCode: 'SAR', merchant: 'Proposed market' }
+        }]
+      }],
       [
         automaticTrackingKeys.duplicate('duplicate-1'),
         {
@@ -396,9 +398,13 @@ describe('ReviewJourney', () => {
           resolvedAt: null
         }
       ],
-      [coreFinanceKeys.transaction('transaction-1'), fixtureTransactions[1]]
+      [coreFinanceKeys.transaction('transaction-1'), { ...fixtureTransactions[1], amountMinor: 12500, currencyCode: 'SAR', type: 'expense' }]
     ]);
 
+    const amounts = comparison.getAllByText(/125/);
+    expect(amounts).toHaveLength(2);
+    expect(amounts[0].props.children).toEqual(amounts[1].props.children);
+    expect(screen.getByText('Proposed market')).toBeOnTheScreen();
     expect(
       screen.getByLabelText(translate('tracking.duplicate.keepExisting'))
     ).toBeOnTheScreen();
@@ -406,6 +412,33 @@ describe('ReviewJourney', () => {
       screen.getByLabelText(translate('tracking.duplicate.merge'))
     ).toBeOnTheScreen();
     expect(screen.queryByText('transaction-1')).toBeNull();
+  });
+
+  it('masks both amounts and excludes unrelated pending events in duplicate comparison', () => {
+    const previous = usePreferenceStore.getState().hideBalances;
+    usePreferenceStore.setState({ hideBalances: true });
+    try {
+      renderWithQueryData(<DuplicateComparison id="candidate" />, [
+        [automaticTrackingKeys.duplicate('candidate'), {
+          id: 'candidate', detectedEventId: 'match', existingTransactionId: 'existing',
+          status: 'pending', reasonCodes: ['amount']
+        }],
+        [coreFinanceKeys.transaction('existing'), { ...fixtureTransactions[1], amountMinor: 72500 }],
+        [automaticTrackingKeys.review(), {
+          items: ['other', 'match'].map(detectedEventId => ({
+            detectedEventId, status: 'pending', reasonCodes: ['duplicate'],
+            proposedValues: { amountMinor: 72600, currencyCode: 'SAR', merchant: detectedEventId }
+          }))
+        }]
+      ]);
+      expect(screen.getByText('match')).toBeOnTheScreen();
+      expect(screen.queryByText('other')).toBeNull();
+      expect(screen.getByLabelText(translate('designSystem.privacy.hidden'))).toBeOnTheScreen();
+      expect(screen.getByText(translate('planning.state.hidden'))).toBeOnTheScreen();
+      expect(screen.queryByText(/725|726/)).toBeNull();
+    } finally {
+      usePreferenceStore.setState({ hideBalances: previous });
+    }
   });
 
   it('shows the localized direction and date in the source-currency review queue', () => {

@@ -165,11 +165,7 @@ export default function CaptureHarness() {
       </ScrollView>
 
       {platform === 'android' && (
-        <ScrollView
-          horizontal
-          contentContainerStyle={styles.permissionBar}
-          showsHorizontalScrollIndicator={false}
-        >
+        <View style={styles.permissionBar} accessibilityRole="radiogroup">
           {PERMISSION_STATES.map((status) => (
             <Pressable
               key={status}
@@ -179,6 +175,7 @@ export default function CaptureHarness() {
               accessibilityState={{ selected: permission === status }}
               style={[
                 styles.platformButton,
+                styles.permissionOption,
                 {
                   borderColor: theme.colors.border,
                   backgroundColor:
@@ -190,8 +187,10 @@ export default function CaptureHarness() {
               ]}
             >
               <StyledText
-                variant="caption"
+                variant="body"
                 style={{
+                  textAlign: 'center',
+                  fontSize: 14, lineHeight: 21,
                   color:
                     permission === status
                       ? theme.colors.textInverse
@@ -202,7 +201,7 @@ export default function CaptureHarness() {
               </StyledText>
             </Pressable>
           ))}
-        </ScrollView>
+        </View>
       )}
 
       {actionFailed && (
@@ -229,7 +228,8 @@ export default function CaptureHarness() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   platformBar: { flexDirection: 'row', gap: 8, padding: 16 },
-  permissionBar: { flexDirection: 'row', gap: 8, paddingHorizontal: 16 },
+  permissionBar: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16 },
+  permissionOption: { flexBasis: '46%', flexGrow: 1, justifyContent: 'center' },
   error: { paddingHorizontal: 16 },
   platformButton: {
     paddingHorizontal: 12,

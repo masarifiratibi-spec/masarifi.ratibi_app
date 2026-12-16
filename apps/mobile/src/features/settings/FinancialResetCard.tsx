@@ -1,8 +1,10 @@
 import React, { useCallback, useState } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { Pressable, View, StyleSheet } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { MenuLink } from '@/components/MenuLink';
+import { StyledText } from '@/components/StyledText';
+import { leadingTextStyle, layoutDirectionStyle } from '@/design-system/direction';
+import { DesignIcon } from '@/design-system/icons';
 import { translate } from '@/localization/i18n';
 import { financialResetRuntimeAvailable } from '@/services/financial-reset';
 import { useTheme } from '@/state/theme-context';
@@ -24,6 +26,9 @@ export function FinancialResetCard({ ownerId }: { ownerId: string }) {
   );
 
   if (!financialResetRuntimeAvailable()) return null;
+  const direction = locale === 'ar' ? 'rtl' : 'ltr';
+  const label = translate('financialReset.title', locale);
+  const subtitle = translate('financialReset.subtitle', locale);
   return (
     <View
       style={[
@@ -34,15 +39,30 @@ export function FinancialResetCard({ ownerId }: { ownerId: string }) {
         }
       ]}
     >
-      <MenuLink
-        label={translate('financialReset.title', locale)}
-        subtitle={translate('financialReset.subtitle', locale)}
-        icon="warning"
-        iconColor={theme.colors.status.danger}
-        showChevron
-        hideBorder
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel={`${label}, ${subtitle}`}
         onPress={() => setConfirming(true)}
-      />
+        style={({ pressed }) => [
+          layoutDirectionStyle(direction),
+          {
+            flexDirection: 'row',
+            alignItems: 'center',
+            padding: theme.spacing.lg,
+            gap: theme.spacing.md,
+            backgroundColor: pressed ? theme.colors.surfaceMuted : theme.colors.surface
+          }
+        ]}
+      >
+        <DesignIcon name="warning" label={label} color={theme.colors.status.danger} decorative />
+        <View style={{ flex: 1, gap: theme.spacing.xs }}>
+          <StyledText variant="subtitle" style={leadingTextStyle(direction)}>{label}</StyledText>
+          <StyledText style={[leadingTextStyle(direction), { color: theme.colors.content.secondary }]}>
+            {subtitle}
+          </StyledText>
+        </View>
+        <DesignIcon name="chevronEnd" label={label} direction={direction} color={theme.colors.textSecondary} decorative />
+      </Pressable>
       {confirming ? (
         <FinancialResetDialog
           ownerId={ownerId}

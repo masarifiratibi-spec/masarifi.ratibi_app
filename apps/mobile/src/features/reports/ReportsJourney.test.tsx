@@ -100,13 +100,12 @@ test.each(['ar', 'en'] as const)(
       expect(within(scroll).queryByTestId('reports-pdf-fab')).toBeNull();
       expect(view.getByTestId('reports-pdf-overlay')).toHaveStyle({ position: 'absolute', bottom: 16 });
       expect(button).toHaveStyle({ width: 56, height: 56 });
-      const area = view.getByTestId('reports-export-area');
-      expect(within(scroll).queryByTestId('reports-export-area')).toBeNull();
-      expect(within(area).getByText(translate('reports.pdf.emailLabel'))).toBeOnTheScreen();
-      expect(within(area).getByText(translate('reports.pdf.reviewHint'))).toBeOnTheScreen();
-      expect(within(area).getByTestId('reports-pdf-fab')).toBe(button);
-      expect(StyleSheet.flatten(area.props.style).minHeight).toBeGreaterThanOrEqual(16 + 56 + 8);
-      expect(StyleSheet.flatten(scroll.props.contentContainerStyle).paddingBottom).toBeLessThan(56);
+      expect(view.queryByTestId('reports-export-area')).toBeNull();
+      expect(view.queryByText(translate('reports.pdf.emailLabel'))).toBeNull();
+      expect(view.queryByText(translate('reports.pdf.reviewHint'))).toBeNull();
+      expect(view.getByTestId('reports-pdf-overlay').props.pointerEvents).toBe('box-none');
+      expect(within(scroll).queryByTestId('reports-pdf-overlay')).toBeNull();
+      expect(StyleSheet.flatten(scroll.props.contentContainerStyle).paddingBottom).toBe(80);
       expect(view.queryByTestId('reports-pdf-dock')).toBeNull();
       expect(view.queryByText(translate('reports.pdf.download'))).toBeNull();
       expect(

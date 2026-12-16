@@ -52,10 +52,12 @@ export function SubscriptionScreen() {
       {state.data.status === 'expired' ? <StyledText>subscriptions.limit.reached</StyledText> : null}
       {offers.map((offer) => (
         <SurfaceCard key={offer.offerId} style={styles.offer}>
-          <StyledText variant="subtitle">{planLabel(offer.plan)}</StyledText>
-          <StyledText style={styles.price}>{priceFor(offer)}</StyledText>
-          {offer.features.map((feature) => <StyledText key={feature}>{feature.startsWith('subscriptions.') ? feature : `subscriptions.feature.${feature}`}</StyledText>)}
-          {Object.entries(offer.limits).map(([key, value]) => <StyledText key={key}>{translateDynamic(`subscriptions.limit.${key}`, { count: value })}</StyledText>)}
+          <View style={[styles.heading, { borderColor: theme.colors.borders.default }]}>
+            <StyledText variant="subtitle" accessibilityRole="header">{planLabel(offer.plan)}</StyledText>
+            <StyledText style={styles.price}>{priceFor(offer)}</StyledText>
+          </View>
+          {offer.features.map((feature) => <StyledText key={feature} style={styles.term}>{feature.startsWith('subscriptions.') ? feature : `subscriptions.feature.${feature}`}</StyledText>)}
+          {Object.entries(offer.limits).map(([key, value]) => <StyledText key={key} style={{ color: theme.colors.content.secondary, lineHeight: 24 }}>{translateDynamic(`subscriptions.limit.${key}`, { count: value })}</StyledText>)}
           {offer.trial.eligible ? <StyledText>{translateDynamic('subscriptions.trial.eligible', { days: offer.trial.durationDays })}</StyledText> : null}
           <View style={[styles.terms, { borderColor: theme.colors.borders.default }]}>
             <StyledText style={styles.term}>{offer.renewalTermsKey}</StyledText>
@@ -83,6 +85,10 @@ const styles = StyleSheet.create({
     gap: 16,
     padding: 16,
     paddingBottom: 32
+  },
+  heading: {
+    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between',
+    columnGap: 12, rowGap: 4, borderBottomWidth: 1, paddingBottom: 12, marginBottom: 4
   },
   terms: { gap: 6, paddingTop: 12, marginVertical: 4, borderTopWidth: 1 },
   term: { lineHeight: 25 },

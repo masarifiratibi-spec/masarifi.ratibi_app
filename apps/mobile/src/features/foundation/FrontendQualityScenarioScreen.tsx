@@ -101,8 +101,9 @@ export function FrontendQualityScenarioScreen({
                 {translate(`frontendQuality.scenarios.${scenario.id}.name`)}
               </StyledText>
               <StyledText
-                variant="caption"
+                variant="body"
                 style={{
+                  fontSize: 15, lineHeight: 23,
                   color: active
                     ? theme.colors.textInverse
                     : theme.colors.textSecondary
@@ -209,12 +210,12 @@ export function FrontendQualityScenarioUnavailableScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { gap: 16, padding: 16 },
+  content: { gap: 16, padding: 16, paddingBottom: 32 },
   grid: { gap: 8 },
   option: {
     borderRadius: 10,
-    borderWidth: StyleSheet.hairlineWidth,
-    gap: 4,
+    borderWidth: 1,
+    gap: 6,
     padding: 12
   },
   confirm: {

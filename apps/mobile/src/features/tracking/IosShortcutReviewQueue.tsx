@@ -32,7 +32,6 @@ export function IosShortcutReviewQueue() {
       <StyledText variant="title">
         {translate('tracking.review.title')}
       </StyledText>
-      <StyledText>{translate('tracking.shortcut.reviewScope')}</StyledText>
       {reviews.isLoading ? (
         <StyledText>{translate('tracking.state.loading')}</StyledText>
       ) : null}
@@ -85,6 +84,9 @@ export function IosShortcutReviewQueue() {
             );
           })
         : null}
+      <StyledText style={{ fontSize: 15, lineHeight: 24, marginTop: 4 }}>
+        {translate('tracking.shortcut.reviewScope')}
+      </StyledText>
       <ActionButton
         label={translate('tracking.shortcut.title')}
         onPress={() => router.replace('/capture/ios')}

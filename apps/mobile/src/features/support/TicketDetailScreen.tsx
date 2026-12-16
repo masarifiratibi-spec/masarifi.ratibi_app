@@ -85,6 +85,7 @@ export function TicketDetailScreen({ ticketId }: { ticketId: string }) {
       ]}
     >
       <AppBar
+        variant="leading"
         title={translateDynamic('support.ticket.detailTitle', {
           reference: ticket.data.reference
         })}

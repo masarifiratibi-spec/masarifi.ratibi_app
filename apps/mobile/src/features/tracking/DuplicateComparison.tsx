@@ -16,10 +16,14 @@ import { useTransaction } from '@/features/core-finance/core-finance-queries';
 import { translate } from '@/localization/i18n';
 import { automaticTrackingService } from '@/services/automatic-tracking-service';
 import type { DuplicateResolution } from '@/services/contracts/automatic-tracking-service';
-import { trackingReasonSummary } from './tracking-display';
+import { usePreferenceStore } from '@/state/preferences';
+import { useSensitiveVisibility } from '@/state/SensitiveVisibilityProvider';
+import { isSourceCurrencyReviewReason } from '@/domain/automatic-tracking';
+import { trackingReasonSummary, trackingReviewAmount } from './tracking-display';
 import { TrackingDemoNotice } from './components/TrackingDemoNotice';
 import {
   invalidateTrackingScopes,
+  useCachedDuplicateReview,
   useDuplicateCandidate
 } from './useAutomaticTracking';
 
@@ -32,6 +36,14 @@ function DuplicateComparisonContent({ id }: { id: string }) {
   const theme = useTheme();
   const client = useQueryClient();
   const query = useDuplicateCandidate(id);
+  const review = useCachedDuplicateReview(query.data?.status === 'pending' ? query.data.detectedEventId : undefined);
+  const proposed = review?.proposedValues;
+  const currency = proposed?.currencyCode ?? proposed?.currency;
+  const kind = proposed?.kind;
+  const sourceCurrencyReview = review?.reasonCodes.some(isSourceCurrencyReviewReason) ?? false;
+  const hideBalances = usePreferenceStore(state => state.hideBalances);
+  const { revealed } = useSensitiveVisibility();
+  const masked = hideBalances && !revealed;
   const existing = useTransaction(query.data?.existingTransactionId ?? '');
   const [resolving, setResolving] = useState(false);
   const [resolutionError, setResolutionError] = useState(false);
@@ -81,6 +93,7 @@ function DuplicateComparisonContent({ id }: { id: string }) {
             <>
               <StyledText variant="subtitle">{existing.data.title}</StyledText>
               <AmountText
+                masked={masked}
                 minorUnits={existing.data.amountMinor}
                 currency={existing.data.currencyCode}
                 meaning={
@@ -99,6 +112,27 @@ function DuplicateComparisonContent({ id }: { id: string }) {
               {translate('tracking.duplicate.transactionUnavailable')}
             </StyledText>
           )}
+          {review ? (
+            <View style={[styles.comparison, { borderTopWidth: 1, borderColor: theme.colors.borders.default, paddingTop: 12 }]}>
+              <StyledText accessibilityRole="header" style={{ color: theme.colors.content.secondary }}>
+                {translate('tracking.review.detail')}
+              </StyledText>
+              {typeof review.proposedValues.merchant === 'string' && review.proposedValues.merchant ? (
+                <StyledText variant="subtitle">{review.proposedValues.merchant}</StyledText>
+              ) : null}
+              {!masked && !sourceCurrencyReview &&
+              typeof proposed?.amountMinor === 'number' && typeof currency === 'string' &&
+              (kind === 'expense' || kind === 'income' || kind === 'transfer' || kind === 'refund') ? (
+                <AmountText minorUnits={proposed.amountMinor} currency={currency} meaning={kind} />
+              ) : (
+                <StyledText variant="subtitle" style={{ fontVariant: ['tabular-nums'] }}>
+                  {masked ? translate('planning.state.hidden') : trackingReviewAmount(
+                    review.proposedValues, sourceCurrencyReview
+                  )}
+                </StyledText>
+              )}
+            </View>
+          ) : null}
           <StyledText style={{ borderTopWidth: 1, borderColor: theme.colors.borders.default, paddingTop: 12, lineHeight: 25 }}>
             {trackingReasonSummary(duplicate.reasonCodes)}
           </StyledText>

@@ -1,7 +1,7 @@
 import { isFixtureModeEnabled } from '@/config/demo-mode';
 import { useReportAnchorDate } from './useReportAnchorDate';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Linking, Platform, Share, ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, Share, ScrollView, StyleSheet, View } from 'react-native';
 
 import { DesignIcon } from '@/design-system/icons';
 import { useTheme } from '@/state/theme-context';
@@ -30,7 +30,7 @@ import {
   useReportSchedule
 } from './report-queries';
 import { outputStateTitle, reportStateTitle } from './report-state';
-import { pdfClearance, ReportPdfCaption, ReportPdfExport } from './ReportPdfExport';
+import { pdfClearance, ReportPdfExport } from './ReportPdfExport';
 import { reportBreakdownItemLabel } from './report-labels';
 
 type OutputRequest = Parameters<typeof reportsService.requestOutput>[0];
@@ -187,7 +187,7 @@ export function ReportPreviewScreen() {
       <ScrollView
         testID="report-preview-scroll"
         style={{ flex: 1 }}
-        contentContainerStyle={styles.stack}
+        contentContainerStyle={[styles.stack, !fixtureMode && styles.withExport]}
       >
         {snapshot ? (
           <View style={styles.details}>
@@ -376,17 +376,7 @@ export function ReportPreviewScreen() {
         ) : null}
       </ScrollView>
       {!fixtureMode && (
-        <View
-          testID="report-preview-export"
-          style={[
-            styles.exportArea,
-            Platform.OS === 'ios' && direction === 'rtl' && styles.iosRtlExportArea,
-            { borderTopColor: colors.border }
-          ]}
-        >
-          <ReportPdfCaption />
-          <ReportPdfExport input={input} offline={!preview.data && preview.isError} />
-        </View>
+        <ReportPdfExport input={input} offline={!preview.data && preview.isError} />
       )}
     </View>
   );
@@ -394,16 +384,7 @@ export function ReportPreviewScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  exportArea: {
-    direction: 'ltr',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    minHeight: pdfClearance,
-    paddingLeft: 16,
-    paddingRight: pdfClearance + 8,
-    paddingVertical: 12,
-    justifyContent: 'center'
-  },
-  iosRtlExportArea: { paddingLeft: pdfClearance + 8, paddingRight: 16 },
+  withExport: { paddingBottom: pdfClearance },
   stack: { gap: 12, padding: 16, paddingBottom: 28 },
   panel: { gap: 8, padding: 14, borderRadius: 16, borderWidth: 1 },
   lineLabel: { flexGrow: 1, flexBasis: 136 },

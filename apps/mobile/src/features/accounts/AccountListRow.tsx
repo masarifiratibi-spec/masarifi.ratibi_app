@@ -53,6 +53,7 @@ export function AccountListRow({
   const maskedNumber = account.lastFour
     ? `•••• ${account.lastFour}`
     : undefined;
+  const emphasizeNumber = account.status === 'archived' || account.status === 'closed';
   const defaultLabel = account.isDefault
     ? translate('coreFinance.accounts.default', locale)
     : undefined;
@@ -132,9 +133,9 @@ export function AccountListRow({
                   style={{
                     writingDirection:
                       label === maskedNumber ? 'ltr' : direction,
-                    color: palette.secondary,
-                    fontSize: 14,
-                    lineHeight: 21,
+                    ...(emphasizeNumber && label === maskedNumber
+                      ? { color: palette.ink, fontSize: 16, lineHeight: 24 }
+                      : { color: palette.secondary, fontSize: 14, lineHeight: 21 }),
                     includeFontPadding: false,
                     fontFamily: editorialFontFamilyForLocale(locale, 400)
                   }}

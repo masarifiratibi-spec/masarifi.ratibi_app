@@ -89,7 +89,7 @@ export function AccessibilityStateGallery() {
               styles.stateCard,
               {
                 backgroundColor: theme.colors.surface,
-                borderColor: theme.colors.border
+                borderColor: state.kind === 'error' ? theme.colors.status.danger : theme.colors.borders.default
               }
             ]}
           >
@@ -143,7 +143,7 @@ export function AccessibilityStateGallery() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { padding: 16, gap: 16 },
-  gallery: { gap: 8 },
+  gallery: { gap: 12 },
   stateCard: {
     padding: 12,
     borderRadius: 10,
@@ -156,7 +156,8 @@ const styles = StyleSheet.create({
     gap: 8
   },
   retry: {
-    alignSelf: 'flex-start',
+    alignSelf: 'stretch',
+    alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 12,
     borderRadius: 8,

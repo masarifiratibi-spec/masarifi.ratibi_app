@@ -82,7 +82,19 @@ export function UnlockScreen({ biometricService, onUnlock, sessionExpired = fals
           {translate(sessionExpired ? 'appShell.navigation.authRequired' : 'appShell.security.nativeUnlock')}
         </StyledText>
         {!sessionExpired ? (
-          <StyledText accessibilityRole={status ? 'alert' : undefined} style={[styles.center, { color: status ? theme.colors.status.danger : theme.colors.textSecondary, lineHeight: 26 }]}>
+          <StyledText
+            accessibilityRole={status ? 'alert' : undefined}
+            variant={status ? 'subtitle' : 'body'}
+            style={[
+              styles.center,
+              { color: status ? theme.colors.textPrimary : theme.colors.textSecondary, lineHeight: 26 },
+              status && {
+                backgroundColor: theme.colors.iconBadges.danger.background,
+                padding: theme.spacing.md,
+                borderRadius: theme.radius.control
+              }
+            ]}
+          >
             {status ?? translate('appShell.security.unlockHint')}
           </StyledText>
         ) : null}

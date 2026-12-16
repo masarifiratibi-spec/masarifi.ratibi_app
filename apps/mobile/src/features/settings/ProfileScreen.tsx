@@ -190,7 +190,7 @@ export function ProfileScreen() {
         <ProfilePhotoEditor initial={initial} />
 
         <View style={[styles.activityPill, { backgroundColor: theme.colors.surfaces.brandSubtle }]}>
-          <StyledText style={[styles.activityPillText, { color: theme.colors.content.link }]}>
+          <StyledText style={[styles.activityPillText, { color: theme.colors.content.primary }]}>
             {translateDynamic('settings.profile.activity')}
           </StyledText>
         </View>
@@ -531,8 +531,9 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs
   },
   activityPillText: {
-    fontSize: 14,
-    lineHeight: 21,
+    fontSize: 16,
+    lineHeight: 24,
+    textAlign: 'center',
     fontWeight: '600'
   },
   cardGroup: {

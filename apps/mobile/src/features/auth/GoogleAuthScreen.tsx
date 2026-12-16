@@ -26,6 +26,7 @@ import { LogoutRecoveryPanel } from './LogoutRecoveryPanel';
 import { RegistrationLegalPreview } from '@/features/legal/RegistrationLegalPreview';
 import { getLegalDocument } from '@/features/legal/legal-documents';
 import { editorialFontFamilyForLocale } from '@/design-system/typography';
+import { useTheme } from '@/state/theme-context';
 import { colorTokens } from '@/design-system/tokens';
 import { layoutDirectionStyle } from '@/design-system/direction';
 import type { AuthResult } from '@/services/contracts/app-shell-service';
@@ -33,6 +34,10 @@ import type { AuthResult } from '@/services/contracts/app-shell-service';
 export function GoogleAuthScreen({
   mode = 'welcome'
 }: { mode?: 'welcome' | 'sign-in' } = {}) {
+  const theme = useTheme();
+  const dark = theme.mode === 'dark';
+  const foreground = dark ? theme.colors.content.primary : colorTokens.auth.content;
+  const secondary = dark ? theme.colors.content.secondary : colorTokens.auth.secondary;
   const identity = useLiveIdentityStatus();
   const sessionKey = useLiveClerkSessionKey();
   const expired = useAppShellStore((state) => state.session?.status === 'expired');
@@ -63,7 +68,7 @@ export function GoogleAuthScreen({
   return (
     <SafeAreaView
       edges={['left', 'right', 'bottom']}
-      style={[styles.fill, { backgroundColor: colorTokens.auth.surface }]}
+      style={[styles.fill, { backgroundColor: dark ? theme.colors.surfaces.page : colorTokens.auth.surface }]}
     >
       <ScrollView
         style={styles.fill}
@@ -79,7 +84,7 @@ export function GoogleAuthScreen({
           resizeMode="cover"
           style={[styles.hero, { height: Math.min(480, height * (compact ? 0.36 : 0.52)) }]}
         />
-        <View style={styles.body}>
+        <View style={[styles.body, dark && { marginTop: theme.spacing.lg }]}>
           <View style={styles.intro}>
             <StyledText
               accessibilityRole="header"
@@ -94,7 +99,7 @@ export function GoogleAuthScreen({
                   writingDirection: direction,
                   textAlign: 'auto',
                   fontFamily: editorialFontFamilyForLocale(locale, 600),
-                  color: colorTokens.auth.content
+                  color: foreground
                 }
               ]}
             >
@@ -106,7 +111,7 @@ export function GoogleAuthScreen({
                 {
                   writingDirection: direction,
                   textAlign: 'auto',
-                  color: colorTokens.auth.secondary,
+                  color: secondary,
                   fontFamily: editorialFontFamilyForLocale(locale, 400)
                 }
               ]}
@@ -149,7 +154,7 @@ export function GoogleAuthScreen({
                   fontSize: 16
                 }}
                 messageStyle={{
-                  color: colorTokens.auth.content,
+                  color: foreground,
                   writingDirection: direction,
                   textAlign: 'auto'
                 }}
@@ -179,7 +184,7 @@ export function GoogleAuthScreen({
               <StyledText
                 accessibilityLiveRegion="polite"
                 style={{
-                  color: colorTokens.auth.secondary,
+                  color: secondary,
                   writingDirection: direction,
                   textAlign: 'auto'
                 }}
@@ -191,7 +196,7 @@ export function GoogleAuthScreen({
               <ActionButton
                 label={translate('profileSetup.retry')}
                 variant="quiet"
-                labelStyle={{ color: colorTokens.auth.content }}
+                labelStyle={{ color: foreground }}
                 onPress={identity.retry}
               />
             ) : null}
@@ -213,7 +218,7 @@ export function GoogleAuthScreen({
                     style={[
                       styles.legalText,
                       {
-                        color: colorTokens.auth.content,
+                        color: foreground,
                         writingDirection: direction,
                         fontFamily: editorialFontFamilyForLocale(locale, 400),
                         textDecorationLine: 'underline'
@@ -256,5 +261,5 @@ const styles = StyleSheet.create({
     columnGap: 24
   },
   documentLink: { minHeight: 48, minWidth: 48, justifyContent: 'center' },
-  legalText: { fontSize: 14, lineHeight: 24, textAlign: 'center' }
+  legalText: { fontSize: 16, lineHeight: 26, textAlign: 'center' }
 });

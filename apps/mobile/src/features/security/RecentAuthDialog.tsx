@@ -216,7 +216,10 @@ export function RecentAuthDialog({
             {translate('recentAuth.title')}
           </StyledText>
           {strategy ? (
-            <StyledText accessible={strategy === 'passkey'}>
+            <StyledText
+              accessible={strategy === 'passkey'}
+              style={{ fontSize: 17, lineHeight: 26 }}
+            >
               {translate(
                 strategy === 'password'
                   ? 'recentAuth.password'

@@ -96,6 +96,12 @@ function AccountPickerRows({
 
   const hasEligibleAccounts = eligible.length > 0;
 
+  const emptyHint = !grouped && !hasEligibleAccounts && accounts.data
+    ? accounts.data.every((account) => account.status !== 'active')
+      ? `${translate('coreFinance.accounts.activeSection')}: 0`
+      : currencyCode ? translate('coreFinance.manual.account') : undefined
+    : undefined;
+
   const loading = accounts.isLoading || balances.isLoading;
 
   if (
@@ -144,6 +150,7 @@ function AccountPickerRows({
       ListEmptyComponent={
         <StateView
           state={loading ? 'loading' : 'empty'}
+          message={loading ? undefined : emptyHint}
           title={
             loading
               ? translate('coreFinance.state.loading')

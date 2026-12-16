@@ -73,6 +73,7 @@ export function SubscriptionCheckoutScreen({ offerId }: { offerId?: string }) {
         visible={confirmVisible}
         title="subscriptions.checkout.confirm.title"
         message="subscriptions.checkout.confirm.message"
+        messageStyle={{ fontSize: 16, lineHeight: 26, color: theme.colors.content.primary }}
         confirmLabel="subscriptions.checkout.confirmNow"
         onCancel={() => setConfirmVisible(false)}
         onConfirm={() => {

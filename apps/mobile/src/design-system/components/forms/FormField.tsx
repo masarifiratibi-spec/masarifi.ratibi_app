@@ -145,7 +145,11 @@ export function FormField({
       {localizedError ? (
         <Text
           accessibilityRole="alert"
-          style={[directionalText, { color: theme.colors.status.danger }]}
+          style={[
+            directionalText,
+            { color: theme.colors.status.danger },
+            variant === 'phone' && styles.phoneError
+          ]}
         >
           {localizedError}
         </Text>
@@ -155,6 +159,11 @@ export function FormField({
 }
 
 const styles = StyleSheet.create({
+  phoneError: {
+    fontSize: 16,
+    lineHeight: 25,
+    fontWeight: '600'
+  },
   stack: {
     gap: 8
   },

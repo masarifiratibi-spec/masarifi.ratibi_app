@@ -60,24 +60,30 @@ export function DesignSystemGallery() {
         <View style={styles.controls}>
           <ActionButton
             testID="design-system-theme-light"
+            style={styles.control}
             label={translate('common.light')}
             variant="secondary"
             onPress={() => setTheme('light')}
           />
           <ActionButton
             testID="design-system-theme-dark"
+            style={styles.control}
             label={translate('common.dark')}
             variant="secondary"
             onPress={() => setTheme('dark')}
           />
+        </View>
+        <View style={styles.controls}>
           <ActionButton
             testID="design-system-locale-ar"
+            style={styles.control}
             label={translate('common.arabic')}
             variant="secondary"
             onPress={() => setLocale('ar')}
           />
           <ActionButton
             testID="design-system-locale-en"
+            style={styles.control}
             label={translate('common.english')}
             variant="secondary"
             onPress={() => setLocale('en')}
@@ -119,6 +125,7 @@ const styles = StyleSheet.create({
     gap: 14,
     padding: 16
   },
+  control: { flexBasis: '45%', flexGrow: 1 },
   controls: {
     flexDirection: 'row',
     flexWrap: 'wrap',

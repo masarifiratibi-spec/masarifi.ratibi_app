@@ -8,7 +8,7 @@
  */
 
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { StyledText } from '@/components/StyledText';
 import { useTheme } from '@/state/theme-context';
@@ -128,18 +128,25 @@ function AmountRow({
   estimated
 }: AmountRowProps) {
   const theme = useTheme();
+  const { width, fontScale } = useWindowDimensions();
   const formatted = formatAmount(amount, currencyCode, currentLocale());
   const label = translate(labelKey);
   const display = estimated
     ? `${formatted} (${translate('position.estimated')})`
     : formatted;
+  const stacked = width / fontScale < 400 || display.length > 14;
+  const color = labelKey === 'position.spending' || amount < 0
+    ? theme.colors.financial.expense
+    : labelKey === 'position.balance'
+      ? theme.colors.content.primary
+      : theme.colors.content.secondary;
   return (
-    <View style={[styles.row, { borderColor: theme.colors.border }]}>
+    <View style={[styles.row, stacked && styles.stacked, { borderColor: theme.colors.border }]}>
       <StyledText variant="body">{label}</StyledText>
       <StyledText
         variant="amount"
         accessibilityLabel={`${label} ${display}`}
-        style={{ color: theme.colors.financialNegative }}
+        style={{ color, writingDirection: 'ltr', fontVariant: ['tabular-nums'] }}
       >
         {display}
       </StyledText>
@@ -160,6 +167,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderBottomWidth: StyleSheet.hairlineWidth
   },
+  stacked: { flexDirection: 'column', alignItems: 'stretch', gap: 4 },
   notice: {
     gap: 4,
     marginTop: 4

@@ -182,6 +182,8 @@ export function ProfileSetupScreen({
                 <StyledText
                   style={{
                     ...directionalText,
+                    fontSize: 16,
+                    lineHeight: 26,
                     color: theme.colors.content.secondary
                   }}
                 >
@@ -294,8 +296,8 @@ export function ProfileSetupScreen({
                     variant="caption"
                     style={{
                       ...directionalText,
-                      fontSize: 15,
-                      lineHeight: 23,
+                      fontSize: 16,
+                      lineHeight: 26,
                       color: theme.colors.content.secondary
                     }}
                   >

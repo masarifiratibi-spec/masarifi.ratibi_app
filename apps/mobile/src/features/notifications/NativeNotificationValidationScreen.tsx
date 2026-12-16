@@ -1,12 +1,14 @@
 import React from 'react';
 import { ScrollView } from 'react-native';
 
+import { useTheme } from '@/state/theme-context';
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import type { NotificationActionKind } from '@/domain/notifications';
 import { phoneNotificationService } from '@/services/platform/phone-notification-service';
 
 export function NativeNotificationValidationScreen() {
+  const theme = useTheme();
   const [status, setStatus] = React.useState('notifications.validation.ready');
 
   async function present(action: NotificationActionKind, expired = false) {
@@ -28,13 +30,13 @@ export function NativeNotificationValidationScreen() {
   }
 
   return (
-    <ScrollView contentContainerStyle={{ gap: 12, padding: 16 }}>
-      <StyledText variant="title">notifications.validation.title</StyledText>
-      <StyledText>{status}</StyledText>
+    <ScrollView style={{ backgroundColor: theme.colors.surfaces.page }} contentContainerStyle={{ gap: 16, padding: 16, paddingBottom: 32 }}>
+      <StyledText variant="title" accessibilityRole="header">notifications.validation.title</StyledText>
+      <StyledText accessibilityLiveRegion="polite" style={{ lineHeight: 24 }}>{status}</StyledText>
       <ActionButton label="notifications.validation.view" onPress={() => void present('view')} />
-      <ActionButton label="notifications.validation.edit" onPress={() => void present('edit')} />
-      <ActionButton label="notifications.validation.undo" onPress={() => void present('undo')} />
-      <ActionButton label="notifications.validation.expired" onPress={() => void present('undo', true)} />
+      <ActionButton variant="secondary" label="notifications.validation.edit" onPress={() => void present('edit')} />
+      <ActionButton variant="secondary" label="notifications.validation.undo" onPress={() => void present('undo')} />
+      <ActionButton variant="quiet" label="notifications.validation.expired" onPress={() => void present('undo', true)} />
     </ScrollView>
   );
 }
