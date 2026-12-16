@@ -127,8 +127,17 @@ export function SalaryOverviewScreen({ details = false }: { details?: boolean } 
       if (latest.data?.startReceiptId !== query.data?.startReceiptId) {
         const updated = await readMonthlyPlan(profile, today, timeZone, undefined, latest.data?.startReceiptId);
         if (updated.received) return;
+        if (updated.ambiguous || updated.posted?.id !== fresh.data.posted?.id) {
+          router.push('/salary/receipt/select');
+          return;
+        }
       }
       const existing = fresh.data.posted;
+      if ((useAppShellStore.getState().session?.userId ?? null) !== owner) return;
+      if (existing && existing.amountMinor !== profile.expectedAmountMinor) {
+        openReceipt(existing.id);
+        return;
+      }
       const result = existing ? undefined : await postMonthlyIncome(profile, today, timeZone);
       const income = existing ?? result?.value;
       if ((useAppShellStore.getState().session?.userId ?? null) !== owner) return;
