@@ -87,7 +87,7 @@ export function QuickSaveCard({
 
   const goalAccount = accounts.find((item) => item.id === goal.linkedAccountId);
   const plain = { color: theme.colors.content.primary };
-  const quiet = { color: theme.colors.content.secondary, fontSize: 14, lineHeight: 22 };
+  const quiet = { color: theme.colors.content.secondary, fontSize: 15, lineHeight: 23 };
 
   return (
     <SurfaceCard style={[styles.card, local.card]} testID="quick-save-card">
@@ -123,7 +123,8 @@ export function QuickSaveCard({
                     onPress={() => setSourceId(item.id)}
                     style={({ pressed }) => [
                       local.chip,
-                      { flexBasis: 144 * Math.max(fontScale, 1) },
+                      // Let each name claim its natural width before wrapping the next choice.
+                      { minWidth: fontScale > 1.2 ? '100%' : '46%' },
                       {
                         borderColor: selected
                           ? theme.colors.borders.selected
@@ -193,7 +194,7 @@ export function QuickSaveCard({
               />
             </View>
           ) : null}
-          <StyledText style={quiet}>
+          <StyledText style={[local.hint, plain]}>
             {translate('planning.savings.quick.hint')}
           </StyledText>
         </>
@@ -253,6 +254,7 @@ function AmountChip({
 const local = StyleSheet.create({
   card: { gap: spacing.md },
   heading: { gap: spacing.xs },
+  hint: { fontSize: 15, lineHeight: 24 },
   group: { gap: spacing.sm },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: {

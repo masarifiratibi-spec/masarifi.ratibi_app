@@ -497,7 +497,7 @@ export function SavingsMovementForm({
             {recent.hasNextPage ? (
               <ActionButton
                 label={translate('planning.savings.link.more')}
-                variant="secondary"
+                variant={candidates.length ? 'quiet' : 'primary'}
                 loading={recent.isFetchingNextPage}
                 onPress={() => void recent.fetchNextPage({ cancelRefetch: false })}
               />

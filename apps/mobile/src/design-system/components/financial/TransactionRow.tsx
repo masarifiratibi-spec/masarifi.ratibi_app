@@ -284,10 +284,10 @@ const styles = StyleSheet.create({
   },
   main: {
     flex: 1,
-    gap: 2,
+    gap: 4,
     minWidth: 0
   },
-  amount: { flexShrink: 1, gap: 2 },
+  amount: { flexShrink: 1, gap: 4 },
   accountLine: {
     alignItems: 'center',
     flexDirection: 'row',
@@ -300,8 +300,8 @@ const styles = StyleSheet.create({
     lineHeight: 19
   },
   title: {
-    fontSize: 14.5,
-    lineHeight: 20
+    fontSize: 15,
+    lineHeight: 22
   },
   date: { fontSize: 13, lineHeight: 19 }
 });

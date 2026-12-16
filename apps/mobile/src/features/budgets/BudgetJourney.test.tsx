@@ -886,7 +886,12 @@ it('cancels a delete prompt when the featured budget changes', async () => {
     const message = 'This budget and its category allocations will be deleted.';
     expect(await view.findByText(message)).toBeTruthy();
     act(() => client.setQueryData(financialPlanningKeys.budgetList('2041-04'), [rows[1]]));
-    await waitFor(() => expect(view.queryByText('Budget A', { includeHiddenElements: true })).toBeNull());
+    // A failed toBeNull on a mounted test instance serializes its entire React
+    // tree, blocking the queued query notification. Poll only the match count.
+    await waitFor(() =>
+      expect(view.queryAllByText('Budget A', { includeHiddenElements: true }).length).toBe(0)
+    );
+    expect(view.queryByText('Budget A', { includeHiddenElements: true })).toBeNull();
     expect(view.getByText('Budget B', { includeHiddenElements: true })).toBeTruthy();
     expect(view.queryByText(message)).toBeNull();
     expect(del).not.toHaveBeenCalled();

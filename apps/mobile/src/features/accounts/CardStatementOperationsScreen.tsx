@@ -175,13 +175,13 @@ export function CardStatementOperationsScreen({
                 {
                   backgroundColor:
                     scope === value
-                      ? theme.colors.surfaces.card
+                      ? theme.colors.primary
                       : pressed
                         ? theme.colors.interactions.quietPressed
                         : 'transparent',
                   borderColor:
                     scope === value
-                      ? theme.colors.borders.default
+                      ? theme.colors.primary
                       : 'transparent'
                 }
               ]}
@@ -195,7 +195,7 @@ export function CardStatementOperationsScreen({
                   writingDirection: direction,
                   color:
                     scope === value
-                      ? theme.colors.content.link
+                      ? theme.colors.textInverse
                       : theme.colors.content.secondary
                 }}
               >

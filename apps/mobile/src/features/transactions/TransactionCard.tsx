@@ -59,6 +59,7 @@ export function TransactionCard({
     ? transaction.adjustmentSign === 1 ? 'positive' : 'negative'
     : undefined);
   const accountActivity = testIDPrefix === 'account';
+  const statementRow = accountActivity && contained;
   const activityDate = accountActivity && groupedPosition
     ? formatDateTime(transaction.occurredAt, locale, timeZone)
     : presentation.dateLabel;
@@ -156,12 +157,13 @@ export function TransactionCard({
             {presentation.title}
           </Text>
           <Text
-            numberOfLines={largeText && !fixedHomeCard ? undefined : 1}
+            numberOfLines={largeText && !fixedHomeCard ? undefined : statementRow ? 2 : 1}
             style={[
               styles.meta,
               fixedHomeCard && styles.compactHomeMeta,
               groupedPosition && styles.groupedMeta,
               accountActivity && styles.accountMeta,
+              statementRow && styles.statementMeta,
               {
                 color: theme.colors.content.secondary,
                 fontFamily: groupedPosition
@@ -235,6 +237,7 @@ export function TransactionCard({
               styles.date,
               fixedHomeCard && styles.compactHomeDate,
               accountActivity && styles.accountMeta,
+              statementRow && styles.statementMeta,
               {
                 color: accountActivity ? theme.colors.content.secondary : theme.colors.content.muted,
                 textAlign: direction === 'rtl' ? 'left' : 'right',
@@ -287,6 +290,7 @@ const styles = StyleSheet.create({
   meta: { fontSize: 12, lineHeight: 17 },
   compactHomeMeta: { fontSize: 11, lineHeight: 15 },
   accountMeta: { fontSize: 13, lineHeight: 19 },
+  statementMeta: { fontSize: 14, lineHeight: 21 },
   groupedMeta: {
     fontSize: 11,
     lineHeight: 15
