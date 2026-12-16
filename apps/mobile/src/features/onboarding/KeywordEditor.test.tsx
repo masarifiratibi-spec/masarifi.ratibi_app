@@ -8,6 +8,17 @@ import * as keywordRules from './keyword-rules';
 import { KeywordEditor } from './KeywordEditor';
 
 describe('KeywordEditor', () => {
+  it('explains empty searches and ignores surrounding spaces', () => {
+    renderWithProviders(<KeywordEditor onChange={jest.fn()} rules={defaultKeywordRules} />);
+    fireEvent.press(screen.getByText('English'));
+    const search = screen.getByLabelText('بحث في الكلمات');
+    fireEvent.changeText(search, 'xyzxyz');
+    expect(screen.getByText(/لا توجد كلمات مطابقة/)).toBeOnTheScreen();
+    fireEvent.changeText(search, ' Grocery ');
+    expect(screen.getByText('Grocery')).toBeOnTheScreen();
+    expect(screen.queryByText(/لا توجد كلمات مطابقة/)).toBeNull();
+  });
+
   it('allows a disabled keyword to be enabled again', () => {
     const rule = { ...defaultKeywordRules[0], language: 'ar' as const, origin: 'custom' as const, enabled: false };
     const onChange = jest.fn();

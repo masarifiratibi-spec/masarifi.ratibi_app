@@ -1827,6 +1827,7 @@ const en = {
     'Keywords filter transactions; they do not change system permissions.',
   'tracking.senders.title': 'Sender rules',
   'tracking.senders.search': 'Search senders',
+  'tracking.keywords.noMatches': 'No matching keywords. Try another word or switch languages.',
   'tracking.senders.noMatches': 'No senders match your search',
   'tracking.senders.empty': 'No senders found',
   'tracking.senders.enabled': 'Enabled',
