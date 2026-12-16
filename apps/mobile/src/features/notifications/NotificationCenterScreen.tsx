@@ -1,7 +1,7 @@
 import { formatDateTime } from '@/utils/format-financial-value';
 import React, { useState } from 'react';
 import { routeForTarget as notificationDestination } from './notification-response-controller';
-import { AppState, FlatList, PixelRatio, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, FlatList, PixelRatio, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 
 import type {
@@ -13,7 +13,8 @@ import { ActionButton } from '@/design-system/components/ActionButton';
 import { ChipSelector } from '@/design-system/components/forms/ChipControls';
 import { IconButton } from '@/design-system/components/IconButton';
 import { AppSheet } from '@/design-system/components/overlays/AppSheet';
-import { DesignIcon } from '@/design-system/icons';
+import { leadingTextStyle } from '@/design-system/direction';
+import { DesignIcon, type DesignIconName } from '@/design-system/icons';
 import { radius, spacing } from '@/design-system/tokens';
 import { SensitiveValue } from '@/design-system/components/SensitiveValue';
 import { StatusBadge } from '@/design-system/components/StatusBadge';
@@ -41,7 +42,7 @@ type NotificationListRow =
   | { kind: 'group'; id: string; label: string }
   | { kind: 'notification'; id: string; item: NotificationEvent };
 
-const views: readonly { labelKey: string; query: NotificationListQuery }[] = [
+const views: readonly { labelKey: string; icon?: DesignIconName; query: NotificationListQuery }[] = [
   { labelKey: 'notifications.center.filter.all', query: {} },
   {
     labelKey: 'notifications.center.filter.unread',
@@ -49,32 +50,39 @@ const views: readonly { labelKey: string; query: NotificationListQuery }[] = [
   },
   {
     labelKey: 'notifications.center.filter.transactions',
+    icon: 'transactions',
     query: { category: 'transaction' }
   },
   {
     labelKey: 'notifications.center.filter.obligations',
+    icon: 'calendar',
     query: { category: 'obligation' }
   },
   {
     labelKey: 'notifications.center.filter.budgets',
+    icon: 'budget',
     query: { category: 'budget' }
   },
   {
     labelKey: 'notifications.center.filter.reports',
+    icon: 'reports',
     query: { category: 'report' }
   },
   {
     labelKey: 'notifications.center.filter.assistant',
+    icon: 'assistant',
     query: { category: 'assistant' }
   },
   {
     labelKey: 'notifications.center.filter.security',
+    icon: 'security',
     query: { category: 'security' }
   }
 ];
 
 export function NotificationCenterScreen() {
   const theme = useTheme();
+  const direction = usePreferenceStore((state) => state.direction);
   const largeText = PixelRatio.getFontScale() >= 1.5;
   const [choosingType, setChoosingType] = useState(false);
   const [viewIndex, setViewIndex] = useState(0);
@@ -245,19 +253,44 @@ export function NotificationCenterScreen() {
     <View style={styles.container}>
       {choosingType ? (
         <AppSheet visible title={t('notifications.center.categories')} onDismiss={() => setChoosingType(false)}>
-          <ScrollView>
-            {viewLabels.slice(2).map((label, index) => (
-              <ActionButton
-                key={label}
-                label={label}
-                accessibilityState={{ selected: viewIndex === index + 2 }}
-                variant={viewIndex === index + 2 ? 'secondary' : 'quiet'}
-                onPress={() => {
-                  selectView(index + 2);
-                  setChoosingType(false);
-                }}
-              />
-            ))}
+          <ScrollView contentContainerStyle={styles.typeList}>
+            {viewLabels.slice(2).map((label, index) => {
+              const position = index + 2;
+              const selected = viewIndex === position;
+              const { colors } = theme;
+              return (
+                <Pressable
+                  key={views[position].labelKey}
+                  testID={`notification-category-${views[position].query.category}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={label}
+                  accessibilityState={{ selected }}
+                  style={({ pressed }) => [
+                    styles.typeRow,
+                    {
+                      direction,
+                      backgroundColor: selected ? colors.surfaces.brandSubtle : colors.surfaceMuted,
+                      borderColor: selected ? colors.primary : colors.borders.default,
+                      opacity: pressed ? 0.75 : 1
+                    }
+                  ]}
+                  onPress={() => {
+                    selectView(position);
+                    setChoosingType(false);
+                  }}
+                >
+                  <DesignIcon name={views[position].icon ?? 'notifications'} decorative color={colors.primary} />
+                  <Text style={[
+                    styles.typeLabel,
+                    leadingTextStyle(direction),
+                    { color: colors.content.primary }
+                  ]}>
+                    {label}
+                  </Text>
+                  {selected ? <DesignIcon name="check" decorative color={colors.primary} /> : null}
+                </Pressable>
+              );
+            })}
           </ScrollView>
         </AppSheet>
       ) : null}
@@ -595,6 +628,18 @@ function localDayStart(): number {
 }
 
 const styles = StyleSheet.create({
+  typeList: { gap: spacing.sm, paddingBottom: spacing.sm },
+  typeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 54,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    gap: spacing.md,
+    borderWidth: 1,
+    borderRadius: radius.control
+  },
+  typeLabel: { flex: 1, fontSize: 16, lineHeight: 24, fontWeight: '600' },
   container: {
     flex: 1,
     padding: 16

@@ -7,6 +7,8 @@ import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { FormField } from '@/design-system/components/forms/FormField';
 import { AppBar } from '@/design-system/components/navigation/AppNavigation';
+import { AppSheet } from '@/design-system/components/overlays/AppSheet';
+import { CategoryFilterPicker } from '@/features/transactions/CategoryFilterPicker';
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
 import { leadingTextStyle } from '@/design-system/direction';
 import { DesignIcon } from '@/design-system/icons';
@@ -70,9 +72,7 @@ export function CanAffordScreen() {
       (categories.data ?? [])
         .filter(
           (item) => item.status === 'active' && item.financialType === 'expense'
-        )
-        .sort((a, b) => Number(b.isFavorite) - Number(a.isFavorite))
-        .slice(0, 8),
+        ),
     [categories.data]
   );
   const selectedCategory = expenseCategories.find((item) => item.id === categoryId);
@@ -97,7 +97,7 @@ export function CanAffordScreen() {
         type: 'expense',
         amount: minorToMajorAmountText(minor, affordCheck.currencyCode),
         ...(description.trim() ? { title: description.trim() } : {}),
-        ...(categoryId ? { categoryId } : {})
+        ...(selectedCategory ? { categoryId: selectedCategory.id } : {})
       }
     });
   };
@@ -181,39 +181,6 @@ export function CanAffordScreen() {
                     <DesignIcon name="chevronDown" decorative color={theme.colors.primary} />
                   </View>
                 </Pressable>
-                {showCategories && (
-                  <View style={styles.chips}>
-                    {expenseCategories.map((item) => {
-                      const selected = item.id === categoryId;
-                      const label = locale === 'ar' ? item.labelAr : item.labelEn;
-                      return (
-                        <Pressable
-                          key={item.id}
-                          accessibilityRole="button"
-                          accessibilityState={{ selected }}
-                          accessibilityLabel={label}
-                          onPress={() => {
-                            setCategoryId(selected ? '' : item.id);
-                            setShowCategories(false);
-                          }}
-                          style={[
-                            styles.chip,
-                            {
-                              borderColor: selected
-                                ? theme.colors.primary
-                                : theme.colors.borders.default,
-                              backgroundColor: selected
-                                ? theme.colors.surfaces.brandSubtle
-                                : theme.colors.surfaces.card
-                            }
-                          ]}
-                        >
-                          <StyledText variant="body" style={{textAlign: 'center', width:'100%'}}>{label}</StyledText>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                )}
               </View>
             ) : null}
             {!amountText.trim() && (
@@ -315,6 +282,33 @@ export function CanAffordScreen() {
           </SurfaceCard>
         ) : null}
       </ScrollView>
+      {showCategories ? (
+        <AppSheet
+          appearance="picker"
+          title={translate('planning.canAfford.category')}
+          visible
+          onDismiss={() => setShowCategories(false)}
+        >
+          <CategoryFilterPicker
+            financialType="expense"
+            selectedId={categoryId}
+            onSelect={(item) => {
+              setCategoryId(item.id === categoryId ? '' : item.id);
+              setShowCategories(false);
+            }}
+          />
+          {selectedCategory ? (
+            <ActionButton
+              variant="secondary"
+              label={translate('coreFinance.ledger.uncategorized')}
+              onPress={() => {
+                setCategoryId('');
+                setShowCategories(false);
+              }}
+            />
+          ) : null}
+        </AppSheet>
+      ) : null}
     </View>
   );
 }
@@ -356,19 +350,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm
-  },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  chip: {
-    flexBasis: '46%', flexGrow: 1,
-    minHeight: 48,
-    minWidth: 48,
-    maxWidth: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.xs,
-    paddingVertical: spacing.xs
   },
   row: {
     flexDirection: 'row',

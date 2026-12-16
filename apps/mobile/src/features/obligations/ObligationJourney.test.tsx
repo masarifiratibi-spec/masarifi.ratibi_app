@@ -208,6 +208,9 @@ it('renders obligation overview, form, and detail states', async () => {
     (await detail.findAllByText(/Contracted total/)).length
   ).toBeGreaterThan(0);
   fireEvent.press(detail.getByRole('button', { name: 'More actions' }));
+  fireEvent.press(detail.getByRole('button', { name: 'Cancel' }));
+  expect(detail.queryByText('Pause obligation')).toBeNull();
+  fireEvent.press(detail.getByRole('button', { name: 'More actions' }));
   fireEvent.press(detail.getByText('Pause obligation'));
   expect(await detail.findByText('Resume obligation')).toBeTruthy();
   detail.unmount();

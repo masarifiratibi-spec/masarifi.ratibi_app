@@ -1,8 +1,8 @@
-jest.mock('expo-crypto', () => ({ randomUUID: jest.requireActual('node:crypto').randomUUID }));
 import React from 'react';
 import { fireEvent, screen, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
+import type { Category } from '@/domain/core-finance';
 import type { SalaryCycle } from '@/domain/financial-planning';
 import { changeLocale, translate } from '@/localization/i18n';
 import { coreFinanceService } from '@/services/mocks/core-finance-service';
@@ -11,6 +11,8 @@ import { usePreferenceStore } from '@/state/preferences';
 import { renderWithProviders } from '@/test-utils/render';
 
 import { CanAffordScreen } from './CanAffordScreen';
+
+jest.mock('expo-crypto', () => ({ randomUUID: jest.requireActual('node:crypto').randomUUID }));
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn() }
@@ -104,4 +106,36 @@ it('masks salary amounts in the result and postponement suggestion when balances
   const result = within(screen.getByTestId('can-afford-result'));
   expect(result.getByText(translate('planning.state.hidden'))).toBeTruthy();
   expect(result.queryByText(/AED/)).toBeNull();
+});
+
+
+it('finds expenses beyond the first eight and clears a selection without saving', async () => {
+  const categories: Category[] = Array.from({ length: 11 }, (_, index) => ({
+    id: String(index),
+    labelEn: index === 8 ? 'Weekend travel' : 'Option ' + index,
+    labelAr: 'تصنيف ' + index,
+    financialType: index === 9 ? 'income' : 'expense',
+    status: index === 10 ? 'archived' : 'active',
+    kind: 'custom',
+    isFavorite: false,
+    parentId: null,
+    iconKey: null,
+    colorKey: null,
+    mergedIntoId: null,
+    createdAt: 0,
+    updatedAt: 0
+  }));
+  jest.spyOn(coreFinanceService, 'listCategories').mockResolvedValue(categories);
+  renderWithProviders(<CanAffordScreen />);
+  fireEvent.press(await screen.findByText('Category (optional)'));
+  expect(screen.queryByText('Option 9')).toBeNull();
+  expect(screen.queryByText('Option 10')).toBeNull();
+  fireEvent.changeText(screen.getByLabelText('Search categories'), 'travel');
+  expect(screen.queryByText('Option 1')).toBeNull();
+  fireEvent.press(await screen.findByText('Weekend travel'));
+  expect(screen.queryByLabelText('Search categories')).toBeNull();
+  expect(screen.getByText('Weekend travel')).toBeTruthy();
+  fireEvent.press(screen.getByText('Category (optional)'));
+  fireEvent.press(screen.getByText('Uncategorized'));
+  expect(screen.queryByText('Weekend travel')).toBeNull();
 });

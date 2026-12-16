@@ -311,6 +311,11 @@ it('shows all eight views, unread count, date groups, and dense notification con
     'Security'
   ].forEach((view) => expect(screen.getByText(view)).toBeTruthy());
   fireEvent.press(screen.getByText('Security'));
+  fireEvent.press(screen.getByTestId('notification-type-picker'));
+  expect(screen.getByTestId('notification-category-security')).toHaveAccessibilityState({ selected: true });
+  expect(screen.getByLabelText('Budgets')).toHaveAccessibilityState({ selected: false });
+  fireEvent.press(screen.getByLabelText('Budgets'));
+  expect(mockUseNotifications).toHaveBeenLastCalledWith({ category: 'budget' });
   expect(screen.getByLabelText('Unread notifications')).toBeTruthy();
   expect(screen.getByText('3')).toBeTruthy();
   expect(screen.getByText('2 notifications')).toBeTruthy();

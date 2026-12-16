@@ -121,6 +121,7 @@ function ObligationFormContent({
 }: ObligationFormProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const direction = usePreferenceStore((state) => state.direction);
   const currencyCode = usePreferenceStore((state) => state.baseCurrencyCode);
   const existing = useObligation(obligationId);
   const accounts = useAccounts();
@@ -667,6 +668,7 @@ function ObligationFormContent({
                       style={[
                         styles.typeChip,
                         {
+                          direction,
                           backgroundColor: selected
                             ? theme.colors.surfaces.brandSubtle
                             : theme.colors.surfaces.card,
@@ -685,6 +687,9 @@ function ObligationFormContent({
                       <StyledText
                         variant="body"
                         style={{
+                          flex: 1,
+                          fontSize: 16,
+                          lineHeight: 24,
                           color: selected
                             ? theme.colors.primary
                             : theme.colors.content.primary,
@@ -695,6 +700,9 @@ function ObligationFormContent({
                           `planning.obligation.type.${value}` as MessageKey
                         )}
                       </StyledText>
+                      {selected ? (
+                        <DesignIcon name="check" decorative size="sm" color={theme.colors.primary} />
+                      ) : null}
                     </Pressable>
                   );
                 })}
@@ -1059,7 +1067,7 @@ const styles = StyleSheet.create({
   headerWrap: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg },
   section: { gap: spacing.sm, paddingVertical: spacing.md },
   fieldLabel: { fontWeight: '600' },
-  typeChips: { gap: spacing.sm },
+  typeChips: { gap: spacing.sm, paddingBottom: spacing.md },
   typeChip: {
     alignItems: 'center',
     borderRadius: radius.control,
@@ -1067,7 +1075,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.md,
     minHeight: 48,
-    paddingHorizontal: spacing.md
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm
   },
   planNote: { borderRadius: radius.control, overflow: 'hidden', padding: spacing.sm },
   optionalCopy: { flex: 1, gap: 2 },
