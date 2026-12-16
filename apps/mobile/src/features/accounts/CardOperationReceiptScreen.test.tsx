@@ -16,11 +16,11 @@ import { renderWithQueryData } from '@/test-utils/render';
 import { CardOperationReceiptScreen } from './CardOperationReceiptScreen';
 
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), dismissTo: jest.fn() }
+  router: { push: jest.fn(), dismissTo: jest.fn(), back: jest.fn(), canGoBack: jest.fn() }
 }));
 const previousSession = useAppShellStore.getState().session;
 const card = fixtureAccounts[3];
-function renderReceipt(options: Parameters<typeof makeTransaction>[1] = {}) {
+function renderReceipt(options: Parameters<typeof makeTransaction>[1] = {}, fromStatement = false) {
   const operation = makeTransaction(20, {
     type: 'expense',
     accountId: card.id,
@@ -43,7 +43,7 @@ function renderReceipt(options: Parameters<typeof makeTransaction>[1] = {}) {
       estimatedAvailableMinor: 324567
     });
   renderWithQueryData(
-    <CardOperationReceiptScreen id={card.id} transactionId={operation.id} />,
+    <CardOperationReceiptScreen id={card.id} transactionId={operation.id} fromStatement={fromStatement} />,
     [
       [coreFinanceKeys.account(card.id), card],
       [coreFinanceKeys.transaction(operation.id), operation]
@@ -102,4 +102,15 @@ it('rejects a receipt deep link for a transaction belonging to another card', ()
   expect(screen.queryByTestId('card-operation-receipt')).toBeNull();
   expect(screen.queryByLabelText(/45\.99\s+SAR/)).toBeNull();
   expect(readStatement).not.toHaveBeenCalled();
+});
+
+
+it('opens a historical receipt without implying a new payment or duplicating the detail screen', async () => {
+  jest.mocked(router.canGoBack).mockReturnValueOnce(true);
+  renderReceipt({}, true);
+  expect(await screen.findByText(translate('coreFinance.receipt.purchase'))).toBeOnTheScreen();
+  expect(await screen.findByText(translate('coreFinance.receipt.currentAvailable'))).toBeOnTheScreen();
+  expect(screen.getByText(translate('coreFinance.transaction.date'))).toBeOnTheScreen();
+  fireEvent.press(screen.getByText(translate('coreFinance.accounts.journey.viewOperation')));
+  expect(router.back).toHaveBeenCalled();
 });

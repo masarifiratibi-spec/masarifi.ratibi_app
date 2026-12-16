@@ -7,12 +7,14 @@ import { StateView } from '@/design-system/components/feedback/StateView';
 import { AppBar } from '@/design-system/components/navigation/AppNavigation';
 import { layoutDirectionStyle, leadingTextStyle } from '@/design-system/direction';
 import { radius, spacing } from '@/design-system/tokens';
+import { receiptCardId } from '@/domain/card-receipt';
 import { isConfirmedTransaction } from '@/domain/core-finance';
 import {
   useAccount,
   useCreditCardStatement,
   useTransaction
 } from '@/features/core-finance/core-finance-queries';
+import { formatDate } from '@/utils/format-financial-value';
 import { translate } from '@/localization/i18n';
 import { hasReadableSnapshot, offlineSnapshot } from '@/services/read-snapshot';
 import { usePreferenceStore } from '@/state/preferences';
@@ -23,10 +25,12 @@ import { CardActionRow } from './CreditCardStatementSection';
 
 export function CardOperationReceiptScreen({
   id,
-  transactionId
+  transactionId,
+  fromStatement = false
 }: {
   id: string;
   transactionId: string;
+  fromStatement?: boolean;
 }) {
   const account = useAccount(id);
   const transaction = useTransaction(transactionId);
@@ -40,15 +44,9 @@ export function CardOperationReceiptScreen({
     hasReadableSnapshot(transaction) && transaction.data?.id === transactionId
       ? transaction.data
       : undefined;
-  const purchase = operation?.type === 'expense' && operation.accountId === id;
-  const repayment =
-    operation?.type === 'transfer' &&
-    operation.destinationAccountId === id &&
-    operation.accountId !== id;
+  const purchase = operation?.type === 'expense';
   const belongsToCard = Boolean(
-    card &&
-    operation?.currencyCode === card.currencyCode &&
-    (purchase || repayment)
+    card && operation && operation.currencyCode === card.currencyCode && receiptCardId(operation) === id
   );
   const posted = Boolean(
     belongsToCard &&
@@ -62,8 +60,10 @@ export function CardOperationReceiptScreen({
   const { width, fontScale } = useWindowDimensions();
   const stacked = width / fontScale < 400;
   const direction = usePreferenceStore((s) => s.direction);
+  const locale = usePreferenceStore((s) => s.locale);
   const theme = useTheme();
-  const goBack = () => router.dismissTo(`/accounts/${id}`);
+  const returnToCard = () => router.dismissTo(`/accounts/${id}`);
+  const goBack = () => fromStatement && router.canGoBack() ? router.back() : returnToCard();
   if (!card || !operation || !belongsToCard) {
     if (account.isLoading || transaction.isLoading)
       return (
@@ -77,7 +77,7 @@ export function CardOperationReceiptScreen({
         state="error"
         title={translate('coreFinance.state.error')}
         actionLabel={translate('coreFinance.accounts.journey.returnCard')}
-        onAction={goBack}
+        onAction={returnToCard}
       />
     );
   }
@@ -91,7 +91,9 @@ export function CardOperationReceiptScreen({
       ? statement.data.estimatedAvailableMinor
       : null;
   const title = posted
-    ? translate('coreFinance.accounts.journey.recorded')
+    ? fromStatement
+      ? translate(purchase ? 'coreFinance.receipt.purchase' : 'coreFinance.receipt.repayment')
+      : translate('coreFinance.accounts.journey.recorded')
     : operation.syncStatus === 'pending' ||
         operation.syncStatus === 'syncing' ||
         operation.status === 'pending'
@@ -136,6 +138,18 @@ export function CardOperationReceiptScreen({
             }
           ]}
         >
+          <View style={[styles.summary, { backgroundColor: theme.colors.surfaces.brandSubtle }]}>
+            <StyledText style={{ color: theme.colors.content.secondary }}>
+              {translate('coreFinance.form.amount')}
+            </StyledText>
+            <CardAmount
+              headline
+              amount={operation.amountMinor}
+              currencyCode={card.currencyCode}
+              hidden={hidden}
+            />
+          </View>
+          {row(translate('coreFinance.transaction.date'), formatDate(operation.occurredAt, locale))}
           {row(translate('coreFinance.accountType.credit_card'), card.name)}
           {row(
             translate('coreFinance.accounts.journey.operationStatus'),
@@ -143,18 +157,9 @@ export function CardOperationReceiptScreen({
               ? operation.title || translate('coreFinance.type.expense')
               : translate('coreFinance.accounts.statement.incomingRepayment')
           )}
-          {row(
-            translate('coreFinance.form.amount'),
-            <CardAmount
-              detail
-              amount={operation.amountMinor}
-              currencyCode={card.currencyCode}
-              hidden={hidden}
-            />
-          )}
           {available != null
             ? row(
-                translate('coreFinance.accounts.statement.availableCredit'),
+                translate(fromStatement ? 'coreFinance.receipt.currentAvailable' : 'coreFinance.accounts.statement.availableCredit'),
                 <CardAmount
                   detail
                   amount={available}
@@ -185,17 +190,15 @@ export function CardOperationReceiptScreen({
         <ActionButton
           size="large"
           label={translate('coreFinance.accounts.journey.returnCard')}
-          onPress={goBack}
+          onPress={returnToCard}
         />
         <CardActionRow
           icon="transactions"
           label={translate('coreFinance.accounts.journey.viewOperation')}
-          onPress={() =>
-            router.push({
-              pathname: '/transactions/[id]',
-              params: { id: transactionId }
-            })
-          }
+          onPress={() => {
+            if (fromStatement && router.canGoBack()) router.back();
+            else router.push({ pathname: '/transactions/[id]', params: { id: transactionId } });
+          }}
         />
       </View>
     </ScrollView>
@@ -204,6 +207,7 @@ export function CardOperationReceiptScreen({
 const styles = StyleSheet.create({
   page: { minHeight: '100%' },
   content: { paddingHorizontal: 20, paddingBottom: 32, gap: spacing.md },
+  summary: { alignItems: 'center', gap: spacing.xs, padding: spacing.lg, borderRadius: radius.control },
   box: {
     borderRadius: radius.card,
     borderWidth: 1,

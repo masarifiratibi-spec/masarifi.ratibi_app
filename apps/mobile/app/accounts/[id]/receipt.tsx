@@ -5,7 +5,11 @@ import { CardOperationReceiptScreen } from '@/features/accounts/CardOperationRec
 import { translate } from '@/localization/i18n';
 
 export default function CardReceiptRoute() {
-  const { id, transactionId } = useLocalSearchParams<{ id?: string | string[]; transactionId?: string | string[] }>();
+  const { id, transactionId, origin } = useLocalSearchParams<{
+    id?: string | string[];
+    transactionId?: string | string[];
+    origin?: string;
+  }>();
   if (typeof id !== 'string' || !/^[a-z0-9_-]{1,128}$/i.test(id) ||
       typeof transactionId !== 'string' || !/^[a-z0-9:_-]{1,128}$/i.test(transactionId)) {
     return (
@@ -18,5 +22,11 @@ export default function CardReceiptRoute() {
       />
     );
   }
-  return <CardOperationReceiptScreen id={id} transactionId={transactionId} />;
+  return (
+    <CardOperationReceiptScreen
+      id={id}
+      transactionId={transactionId}
+      fromStatement={origin === 'card-statement'}
+    />
+  );
 }
