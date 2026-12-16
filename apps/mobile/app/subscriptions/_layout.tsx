@@ -8,7 +8,13 @@ import { translate } from '@/localization/i18n';
 
 export default function SubscriptionsLayout() {
   if (!isFixtureModeEnabled())
-    return <BackendUnavailableState title={translate('subscriptions.backendUnavailable')} />;
+    return (
+      <BackendUnavailableState
+        icon="card"
+        title={translate('subscriptions.backendUnavailable')}
+        detail={translate('subscriptions.unavailableDetail')}
+      />
+    );
   return (
     <ProtectedRouteGate>
       <Stack screenOptions={{ headerShown: false }} />

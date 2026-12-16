@@ -151,7 +151,7 @@ it('keeps both recovery actions disabled while the current request is in flight'
   for (const name of [t('assistant.operation.check'), t('assistant.operation.retrySame')]) {
     const button = screen.getByRole('button', { name });
     expect(button).toBeDisabled();
-    expect(button).toHaveStyle({ minHeight: 48 });
+    expect(button).toHaveStyle({ minHeight: 56 });
     fireEvent.press(button);
   }
   expect(check).not.toHaveBeenCalled();

@@ -18,6 +18,7 @@ it.each(['', '  '])('skips the conflict fetch for a missing ID [%s]', (id) => {
     renderWithQueryData(<SyncConflictScreen id={id} />, []);
     expect(screen.getByText(translate('coreFinance.conflict.missing'))).toBeTruthy();
     expect(screen.queryByText(translate('coreFinance.action.retry'))).toBeNull();
+    expect(screen.getByRole('button', { name: translate('common.back') })).toBeEnabled();
     expect(read).not.toHaveBeenCalled();
   } finally {
     read.mockRestore();

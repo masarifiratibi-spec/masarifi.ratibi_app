@@ -43,3 +43,10 @@ it('never calls an incomplete payment match strong or clear', () => {
   expect(view.queryByText('Strong match')).toBeNull();
   expect(view.getByRole('button', { name: 'Match payment' })).toBeDisabled();
 });
+
+it('offers a way back instead of a decision for an incomplete payment match link', () => {
+  const view = renderWithQueryData(<PaymentMatchReviewScreen matchId="" />, []);
+  expect(view.getByText(translate('planning.paymentMatch.missing'))).toBeTruthy();
+  expect(view.getByRole('button', { name: translate('common.back') })).toBeEnabled();
+  expect(view.queryByText(translate('planning.paymentMatch.ignore'))).toBeNull();
+});

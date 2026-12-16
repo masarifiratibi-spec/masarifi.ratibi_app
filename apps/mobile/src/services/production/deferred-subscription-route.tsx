@@ -6,7 +6,9 @@ import { translate } from '@/localization/i18n';
 export default function DeferredSubscriptionRoute() {
   return (
     <BackendUnavailableState
+      icon="card"
       title={translate('subscriptions.backendUnavailable')}
+      detail={translate('subscriptions.unavailableDetail')}
     />
   );
 }

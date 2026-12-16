@@ -1486,6 +1486,11 @@ const ar: MessageCatalog = {
   'coreFinance.conflict.keepLocal': 'الاحتفاظ بنسخة الجهاز',
   'coreFinance.conflict.keepLater': 'الاحتفاظ بالنسخة الأحدث',
   'coreFinance.conflict.keepBoth': 'الاحتفاظ بالمعاملتين',
+  'coreFinance.receipt.incomplete': 'رابط الإيصال غير مكتمل',
+  'planning.paymentMatch.missing': 'مطابقة الدفعة غير متاحة',
+  'planning.conflict.detail': 'ارجع إلى التخطيط لمراجعة آخر التغييرات.',
+  'coreFinance.conflict.detail': 'ارجع إلى المعاملات لمراجعة آخر التغييرات.',
+  'subscriptions.unavailableDetail': 'لا يمكن عرض الخطط أو تغيير الاشتراك الآن.',
   'coreFinance.conflict.missing': 'التعارض غير متاح',
   'coreFinance.draft.leaveTitle': 'مغادرة هذه المعاملة؟',
   'coreFinance.draft.leaveMessage': 'المسودة محفوظة على هذا الجهاز.',
@@ -3031,7 +3036,7 @@ const ar: MessageCatalog = {
   'assistant.actionPreview.state.completed': 'اكتمل الإجراء.',
   'assistant.actionPreview.state.cancelled': 'انلغى الاقتراح.',
   'assistant.actionPreview.action.checkStatus':
-    'التحقّق من الحالة / تحديث المعاينة',
+    'تحديث حالة الإجراء',
   'assistant.actionPreview.action.revealEffects':
     'إظهار أثر هذا الإجراء لمراجعته بأمان',
   'assistant.actionPreview.scope.unavailable':

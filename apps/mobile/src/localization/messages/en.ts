@@ -1536,6 +1536,11 @@ const en = {
   'coreFinance.conflict.keepLocal': 'Keep this device version',
   'coreFinance.conflict.keepLater': 'Keep later version',
   'coreFinance.conflict.keepBoth': 'Keep both transactions',
+  'coreFinance.receipt.incomplete': 'This receipt link is incomplete',
+  'planning.paymentMatch.missing': 'Payment match unavailable',
+  'planning.conflict.detail': 'Return to planning to review recent changes.',
+  'coreFinance.conflict.detail': 'Return to transactions to review recent changes.',
+  'subscriptions.unavailableDetail': 'Plans and subscription changes are unavailable right now.',
   'coreFinance.conflict.missing': 'Conflict is unavailable',
   'coreFinance.draft.leaveTitle': 'Leave this transaction?',
   'coreFinance.draft.leaveMessage': 'Your draft is saved on this device.',
@@ -3150,7 +3155,7 @@ const en = {
   'assistant.actionPreview.state.completed': 'The action is completed.',
   'assistant.actionPreview.state.cancelled': 'The proposal was cancelled.',
   'assistant.actionPreview.action.checkStatus':
-    'Check status / refresh preview',
+    'Refresh action status',
   'assistant.actionPreview.action.revealEffects':
     'Show these effects to review safely',
   'assistant.actionPreview.scope.unavailable':

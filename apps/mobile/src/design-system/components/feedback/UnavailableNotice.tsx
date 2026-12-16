@@ -2,16 +2,18 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { StyledText } from '@/components/StyledText';
-import { AppIcon } from '@/design-system/icons';
+import { AppIcon, type AppIconName } from '@/design-system/icons';
 import { spacing } from '@/design-system/tokens';
 import { useTheme } from '@/state/theme-context';
 
 export function UnavailableNotice({
   title,
+  detail,
   icon = 'info'
 }: {
   title: string;
-  icon?: 'info' | 'calendar';
+  detail?: string;
+  icon?: AppIconName;
 }) {
   const { colors } = useTheme();
   return (
@@ -22,6 +24,11 @@ export function UnavailableNotice({
       <StyledText accessibilityRole="alert" variant="subtitle" style={styles.title}>
         {title}
       </StyledText>
+      {detail ? (
+        <StyledText style={[styles.detail, { color: colors.content.secondary }]}>
+          {detail}
+        </StyledText>
+      ) : null}
     </View>
   );
 }
@@ -35,5 +42,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center'
   },
+  detail: { textAlign: 'center', fontSize: 15, lineHeight: 24 },
   title: { textAlign: 'center', fontSize: 18, lineHeight: 28 }
 });

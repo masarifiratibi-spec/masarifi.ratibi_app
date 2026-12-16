@@ -1,5 +1,6 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
+import { AppIcon } from '@/design-system/icons';
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { leadingTextStyle } from '@/design-system/direction';
@@ -75,6 +76,8 @@ export function AssistantQuestionRecovery({
       </StyledText>
       <ActionButton
         emphasized
+        size="large"
+        icon={<AppIcon name="refreshPhoto" color={colors.textInverse} decorative />}
         label="assistant.operation.check"
         variant="primary"
         disabled={loading}
@@ -84,6 +87,7 @@ export function AssistantQuestionRecovery({
       ['prepared', 'created'].includes(operation.phase) &&
       onRetry ? (
         <ActionButton
+          size="large"
           label="assistant.operation.retrySame"
           variant="secondary"
           disabled={loading}
