@@ -210,7 +210,7 @@ export const usePreferenceStore = create<PreferenceState>((set, get) => ({
   },
 
   setMonthStartDay: (monthStartDay) => {
-    const clamped = Math.max(1, Math.min(28, Math.floor(monthStartDay) || 1));
+    const clamped = Math.max(1, Math.min(31, Math.floor(monthStartDay) || 1));
     const next = { ...get(), monthStartDay: clamped };
     set(next);
     void persist(next);

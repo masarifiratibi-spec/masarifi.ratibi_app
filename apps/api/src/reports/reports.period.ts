@@ -179,9 +179,9 @@ export function resolveReportPeriod(
   if (!(kind in spans)) throw new Error('REPORT_PERIOD_INVALID');
   parseDate(anchorDate);
   formatter(timezone);
-  if (!Number.isInteger(monthStartDay) || monthStartDay < 1 || monthStartDay > 28)
+  if (!Number.isInteger(monthStartDay) || monthStartDay < 1 || monthStartDay > 31)
     throw new Error('REPORT_PERIOD_INVALID');
-  const cycleOffset = Number(anchorDate.slice(8, 10)) < monthStartDay ? -1 : 0;
+  const cycleOffset = anchorDate < shiftMonth(anchorDate, 0, monthStartDay) ? -1 : 0;
   const startDate =
     kind === 'monthly'
       ? shiftMonth(anchorDate, cycleOffset, monthStartDay)

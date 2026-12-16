@@ -2297,6 +2297,7 @@ const en = {
   'planning.salary.expectedDate': 'Expected date',
   'planning.salary.receivedDate': 'Received date',
   'planning.salary.transaction': 'Linked transaction',
+  'planning.salary.amountDifference': 'Expected {{expected}}, difference {{difference}}. Check the deposit before linking it.',
   'planning.salary.confirmReceipt': 'Confirm salary receipt',
   'planning.salary.undoReceipt': 'Undo receipt confirmation',
   'planning.salary.income': 'Cycle income',
@@ -2338,6 +2339,7 @@ const en = {
   'planning.budget.expenseLimit': 'Expense limit',
   'planning.budget.incomeTarget': 'Income target',
   'planning.budget.savingsTarget': 'Savings target',
+  'planning.budget.applyCycle': 'Change this budget to the dates shown',
   'planning.budget.rollover': 'Carry unused budget into the next month',
   'planning.budget.copyPrevious': 'Copy previous month',
   'planning.budget.noPrevious':

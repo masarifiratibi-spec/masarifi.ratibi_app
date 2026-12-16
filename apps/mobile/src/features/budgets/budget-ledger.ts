@@ -1,17 +1,19 @@
 import { emptyTransactionFilters, type Transaction } from '@/domain/core-finance';
-import { addLocalDays, buildFinancialPeriod, localDateTimeInstant } from '@/domain/financial-period';
-import type { Budget, LocalDate } from '@/domain/financial-planning';
+import { addLocalDays, budgetCycleDates, localDateTimeInstant } from '@/domain/financial-period';
+import type { Budget } from '@/domain/financial-planning';
 import type { CoreFinanceService } from '@/services/contracts/core-finance-service';
 import { assertReadActive } from '@/services/live/read-context';
 
-export function budgetLedgerPeriod(budget: Budget, timeZone: string) {
+export function budgetLedgerPeriod(budget: Budget, timeZone: string, monthStartDay = 1) {
   if (budget.periodStart && budget.periodEnd) return {
     periodStart: localDateTimeInstant(budget.periodStart, timeZone),
     periodEnd: localDateTimeInstant(addLocalDays(budget.periodEnd, 1), timeZone) - 1
   };
-  const period = buildFinancialPeriod({ preset: 'calendar_month',
-    anchorDate: `${budget.periodKey}-01` as LocalDate, monthStartDay: 1, timeZone });
-  return { periodStart: period.startInstant, periodEnd: period.endInstant };
+  const cycle = budgetCycleDates(budget.periodKey, monthStartDay);
+  return {
+    periodStart: localDateTimeInstant(cycle.periodStart, timeZone),
+    periodEnd: localDateTimeInstant(addLocalDays(cycle.periodEnd, 1), timeZone) - 1
+  };
 }
 
 export async function readBudgetLedger(

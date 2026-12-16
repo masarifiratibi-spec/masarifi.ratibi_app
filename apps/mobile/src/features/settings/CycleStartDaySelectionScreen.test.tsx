@@ -47,7 +47,7 @@ describe('CycleStartDaySelectionScreen', () => {
     expect(screen.getByTestId('cycle-start-range-1').props.numberOfLines).toBeUndefined();
   });
 
-  it('renders days 1st through 28th in a grid', () => {
+  it('renders days 1st through 31st in a grid', () => {
     renderWithProviders(<CycleStartDaySelectionScreen />);
 
     expect(screen.getByText('Month starts on')).toBeTruthy();
@@ -55,7 +55,7 @@ describe('CycleStartDaySelectionScreen', () => {
     expect(screen.getByText('2nd')).toBeTruthy();
     expect(screen.getByText('15th')).toBeTruthy();
     expect(screen.getByText('28th')).toBeTruthy();
-    expect(screen.queryByText('29th')).toBeNull();
+    expect(screen.getByText('31st')).toBeTruthy();
     expect(screen.getByTestId('cycle-start-day-1')).toHaveStyle({
       shadowOpacity: elevation.card.shadowOpacity
     });

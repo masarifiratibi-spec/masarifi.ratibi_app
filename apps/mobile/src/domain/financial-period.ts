@@ -88,10 +88,10 @@ function currentCycle(
   anchorDate: LocalDate,
   monthStartDay: number
 ): [LocalDate, LocalDate] {
-  if (monthStartDay < 1 || monthStartDay > 28) {
-    throw new RangeError('monthStartDay must be between 1 and 28');
+  if (!Number.isInteger(monthStartDay) || monthStartDay < 1 || monthStartDay > 31) {
+    throw new RangeError('monthStartDay must be between 1 and 31');
   }
-  const monthOffset = Number(anchorDate.slice(8, 10)) < monthStartDay ? -1 : 0;
+  const monthOffset = anchorDate < monthDate(anchorDate, 0, monthStartDay) ? -1 : 0;
   const start = monthDate(anchorDate, monthOffset, monthStartDay);
   return [
     start,
@@ -109,6 +109,18 @@ function previousWeek(anchorDate: LocalDate): [LocalDate, LocalDate] {
   return [addLocalDays(currentStart, -7), addLocalDays(currentStart, -1)];
 }
 
+export function budgetCycleDates(key: string, day: number) {
+  const anchor = (key + '-01') as LocalDate;
+  return {
+    periodStart: monthDate(anchor, 0, day),
+    periodEnd: addLocalDays(monthDate(anchor, 1, day), -1)
+  };
+}
+
+export function activeBudgetKey(now: number, context: FinancialPeriodContext) {
+  return currentCycle(localDateInTimeZone(now, context.timeZone), context.monthStartDay)[0].slice(0, 7);
+}
+
 function monthDate(
   anchorDate: LocalDate,
   monthOffset: number,
@@ -118,7 +130,7 @@ function monthDate(
   return utcLocalDate(
     anchor.getUTCFullYear(),
     anchor.getUTCMonth() + monthOffset,
-    day
+    Math.min(day, new Date(Date.UTC(anchor.getUTCFullYear(), anchor.getUTCMonth() + monthOffset + 1, 0)).getUTCDate())
   );
 }
 

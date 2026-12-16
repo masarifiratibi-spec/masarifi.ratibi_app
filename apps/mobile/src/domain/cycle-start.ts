@@ -1,12 +1,8 @@
 import type { Locale } from './foundation';
 
-/**
- * Supported cycle start days: 1 to 28.
- * Constrained to 28 so every calendar month (including Feb in non-leap years)
- * contains the start day.
- */
+// Short months use their last day without changing the preference.
 export const MIN_CYCLE_START_DAY = 1;
-export const MAX_CYCLE_START_DAY = 28;
+export const MAX_CYCLE_START_DAY = 31;
 
 export const SUPPORTED_CYCLE_START_DAYS: readonly number[] = Array.from(
   { length: MAX_CYCLE_START_DAY - MIN_CYCLE_START_DAY + 1 },
@@ -45,7 +41,7 @@ export interface CycleDateRange {
 }
 
 /**
- * Calculates the cycle date range for a given start day (1-28)
+ * Calculates the cycle date range for a given start day (1-31)
  * containing the reference date.
  *
  * For startDay = 1: Entire anchor month (e.g. Aug 1 - Aug 31).
@@ -62,20 +58,13 @@ export function calculateCycleDateRange(
   );
 
   const year = referenceDate.getFullYear();
-  const month =
-    referenceDate.getMonth() -
-    (referenceDate.getDate() < clampedDay ? 1 : 0);
-
-  const startDate = new Date(year, month, clampedDay);
-
-  let endDate: Date;
-  if (clampedDay === 1) {
-    // End date is last day of the current month
-    endDate = new Date(year, month + 1, 0);
-  } else {
-    // End date is (clampedDay - 1) of the next month
-    endDate = new Date(year, month + 1, clampedDay - 1);
-  }
+  const boundary = (month: number) =>
+    new Date(year, month, Math.min(clampedDay, new Date(year, month + 1, 0).getDate()));
+  const current = referenceDate.getMonth();
+  const month = referenceDate < boundary(current) ? current - 1 : current;
+  const startDate = boundary(month);
+  const endDate = boundary(month + 1);
+  endDate.setDate(endDate.getDate() - 1);
 
   const tag = locale === 'ar' ? 'ar-u-nu-latn' : 'en-US-u-nu-latn';
   const monthFormatter = new Intl.DateTimeFormat(tag, { month: 'short' });
