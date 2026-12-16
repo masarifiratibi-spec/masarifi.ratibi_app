@@ -56,7 +56,8 @@ export function PhoneCountryPicker({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('appShell.auth.phone.countryCode')}
-        accessibilityValue={{ text: label(country) }}
+        accessibilityValue={{ text: '+' + getCountryCallingCode(country) }}
+        accessibilityHint={countryName(country)}
         onPress={() => {
           setSearch('');
           setOpen(true);

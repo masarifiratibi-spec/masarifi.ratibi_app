@@ -118,7 +118,7 @@ export function VoiceProcessingConsentDialog({
               {translate('voice.processingConsent.title')}
             </StyledText>
             {Platform.OS === 'ios' ? (
-              <StyledText style={[styles.disclosure, { color: colors.content.primary, textAlign: direction === 'rtl' ? 'right' : 'left' }]}>
+              <StyledText style={[styles.disclosure, { color: colors.content.primary }]}>
                 {translate('voice.processingConsent.summary')}
               </StyledText>
             ) : null}
@@ -190,7 +190,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center'
   },
   title: { textAlign: 'center', fontSize: 20, lineHeight: 30 },
-  disclosure: { alignSelf: 'stretch', lineHeight: 26 },
+  disclosure: { alignSelf: 'stretch', textAlign: 'center', lineHeight: 26 },
   actions: { alignSelf: 'stretch', gap: 8, marginTop: 4 },
   action: { borderRadius: 16 }
 });

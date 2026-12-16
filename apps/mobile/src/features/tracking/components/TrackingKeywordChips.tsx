@@ -134,7 +134,7 @@ export const TrackingKeywordChips = React.memo(function TrackingKeywordChips({
         <StyledText
           variant="subtitle"
           accessibilityRole="header"
-          style={[styles.titleText, { textAlign: isRtl ? 'right' : 'left' }]}
+          style={[styles.titleText, leadingTextStyle(direction)]}
         >
           {translate('tracking.keywords.sectionTitle')} ({activeCount})
         </StyledText>
