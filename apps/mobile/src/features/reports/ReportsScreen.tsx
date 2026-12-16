@@ -10,7 +10,6 @@ import {
   offlineSnapshot
 } from '@/services/read-snapshot';
 import {
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -71,7 +70,7 @@ import {
   useReportInput
 } from './report-queries';
 import { reportBreakdownItemLabel } from './report-labels';
-import { pdfClearance, ReportPdfCaption, ReportPdfExport } from './ReportPdfExport';
+import { pdfClearance, ReportPdfExport } from './ReportPdfExport';
 import { ReportLocalStatus } from './ReportLocalStatus';
 
 const timeframeOptions: readonly ReportTimeframe[] = [
@@ -326,19 +325,10 @@ export function ReportsScreen({ onBack }: { onBack?: () => void } = {}) {
           onDismiss={() => setDateSheetOpen(false)}
         />
       </ScrollView>
-      <View
-        testID="reports-export-area"
-        style={[
-          styles.exportArea,
-          Platform.OS === 'ios' && direction === 'rtl' && styles.iosRtlExportArea
-        ]}
-      >
-        <ReportPdfCaption />
-        <ReportPdfExport
-          input={reportInput}
-          offline={reportQuery.data?.dataState === 'offline'}
-        />
-      </View>
+      <ReportPdfExport
+        input={reportInput}
+        offline={reportQuery.data?.dataState === 'offline'}
+      />
     </View>
   );
 }
@@ -1411,19 +1401,9 @@ function moneyInline(value: number, currency: string) {
 }
 
 const styles = StyleSheet.create({
-  // Keep the floating control over its own hint area, clear of every scroll position.
-  exportArea: {
-    direction: 'ltr',
-    minHeight: pdfClearance,
-    paddingLeft: spacing.lg,
-    paddingRight: pdfClearance + spacing.sm,
-    paddingVertical: spacing.md,
-    justifyContent: 'center'
-  },
-  iosRtlExportArea: { paddingLeft: pdfClearance + spacing.sm, paddingRight: spacing.lg },
   page: {
     flexGrow: 1,
-    paddingBottom: spacing.sm,
+    paddingBottom: pdfClearance,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg
   },

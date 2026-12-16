@@ -12,7 +12,7 @@ import { randomUUID } from 'expo-crypto';
 
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
-import { layoutDirectionStyle, leadingTextStyle } from '@/design-system/direction';
+import { layoutDirectionStyle } from '@/design-system/direction';
 import { AppIcon } from '@/design-system/icons';
 import { elevation, spacing } from '@/design-system/tokens';
 import { resolveReportPeriod } from '@/domain/reports';
@@ -49,25 +49,6 @@ export const pdfClearance = bottom + pdfButtonSize + spacing.sm;
 type Pending = { operationId: string; previewId?: string; attemptId?: string };
 type Feedback =
   'review' | 'requesting' | 'queued' | { error: MessageKey } | null;
-
-export function ReportPdfCaption() {
-  const theme = useTheme();
-  const direction = usePreferenceStore((state) => state.direction);
-  const fileMode = stagingReportFilesEnabled();
-  const leading = leadingTextStyle(direction);
-  return (
-    <View>
-      <StyledText variant="subtitle" style={leading}>
-        {translate(fileMode ? 'reports.pdf.files' : 'reports.pdf.emailLabel')}
-      </StyledText>
-      {!fileMode && (
-        <StyledText style={[leading, { color: theme.colors.content.secondary, fontSize: 14, lineHeight: 21 }]}>
-          {translate('reports.pdf.reviewHint')}
-        </StyledText>
-      )}
-    </View>
-  );
-}
 
 export function ReportPdfExport({
   input,

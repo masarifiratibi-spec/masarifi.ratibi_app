@@ -25,11 +25,12 @@ test('the live preview uses account-email PDF delivery without legacy download o
     const scroll = screen.getByTestId('report-preview-scroll');
     expect(StyleSheet.flatten(scroll.props.style).marginBottom).toBeUndefined();
     expect(screen.getByTestId('reports-pdf-overlay')).toHaveStyle({ position: 'absolute', bottom: 16 });
-    const exportArea = screen.getByTestId('report-preview-export');
-    expect(exportArea).toHaveStyle({ minHeight: 80, paddingRight: 88 });
-    expect(within(exportArea).getByText(translate('reports.pdf.emailLabel'))).toBeOnTheScreen();
-    expect(within(exportArea).getByText(translate('reports.pdf.reviewHint'))).toBeOnTheScreen();
-    expect(within(scroll).queryByText(translate('reports.pdf.reviewHint'))).toBeNull();
+    expect(screen.queryByTestId('report-preview-export')).toBeNull();
+    expect(screen.queryByText(translate('reports.pdf.emailLabel'))).toBeNull();
+    expect(screen.queryByText(translate('reports.pdf.reviewHint'))).toBeNull();
+    expect(screen.getByTestId('reports-pdf-overlay').props.pointerEvents).toBe('box-none');
+    expect(within(scroll).queryByTestId('reports-pdf-overlay')).toBeNull();
+    expect(StyleSheet.flatten(scroll.props.contentContainerStyle).paddingBottom).toBe(80);
     expect(screen.getByTestId('reports-pdf-fab')).toHaveStyle({ width: 56, height: 56 });
     expect(screen.getByLabelText(translate('appShell.navigation.back'))).toBeOnTheScreen();
     expect(screen.queryByText('Simulate download')).toBeNull();
