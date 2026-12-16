@@ -81,6 +81,7 @@ export function SyncConflictScreen({ id, embedded = false }: { id: string; embed
           {translate('coreFinance.conflict.local')}
         </StyledText>
         <BalanceCard
+          titleStyle={embedded ? [styles.modalName, { color: theme.colors.content.primary }] : undefined}
           title={conflict.localSnapshot.title}
           minorUnits={conflict.localSnapshot.amountMinor}
           currency={conflict.localSnapshot.currencyCode}
@@ -92,6 +93,7 @@ export function SyncConflictScreen({ id, embedded = false }: { id: string; embed
           {translate('coreFinance.conflict.later')}
         </StyledText>
         <BalanceCard
+          titleStyle={embedded ? [styles.modalName, { color: theme.colors.content.primary }] : undefined}
           title={conflict.laterSnapshot.title}
           minorUnits={conflict.laterSnapshot.amountMinor}
           currency={conflict.laterSnapshot.currencyCode}
@@ -139,4 +141,8 @@ export function SyncConflictScreen({ id, embedded = false }: { id: string; embed
     </ScrollView>
   );
 }
-const styles = StyleSheet.create({ snapshot: { gap: 6 }, stack: { gap: 16, padding: 16, paddingBottom: 32 } });
+const styles = StyleSheet.create({
+  modalName: { fontSize: 16, lineHeight: 24 },
+  snapshot: { gap: 6 },
+  stack: { gap: 16, padding: 16, paddingBottom: 32 }
+});

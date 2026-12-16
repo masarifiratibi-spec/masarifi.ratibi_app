@@ -35,7 +35,7 @@ export function FinancialResetDialog({
         {confirming ? (
           <>
             <StyledText variant="subtitle" style={{ color: colors.status.danger, lineHeight: 28 }}>financialReset.confirmMessage</StyledText>
-            <StyledText style={{ color: colors.content.secondary, lineHeight: 24 }}>financialReset.external</StyledText>
+            <StyledText style={{ color: colors.content.primary, fontSize: 16, lineHeight: 26 }}>financialReset.external</StyledText>
             {reset.stage === 'retry' ? (
               <StyledText>financialReset.retryNotice</StyledText>
             ) : null}

@@ -30,7 +30,7 @@ export function CardIdentityDetails({
   const theme = useTheme();
   const colors = accountScreenColors(theme.colors, theme.mode);
   const { width, fontScale } = useWindowDimensions();
-  const stacked = width / fontScale < 300;
+  const stacked = width / fontScale < 350;
   const row = direction === 'rtl' ? styles.rtl : styles.ltr;
   const leading = leadingTextStyle(direction);
   const panel = [
@@ -243,8 +243,8 @@ const styles = StyleSheet.create({
   fieldContent: { flex: 1, minWidth: 0 },
   inline: { gap: 8, alignItems: 'center' },
   stacked: { gap: 3 },
-  label: { fontSize: 13, lineHeight: 20 },
-  labelColumn: { width: '36%' },
+  label: { fontSize: 15, lineHeight: 23 },
+  labelColumn: { width: '39%' },
   value: { fontSize: 16, lineHeight: 24 },
   valueColumn: { flex: 1, minWidth: 0 },
   divider: { borderTopWidth: StyleSheet.hairlineWidth },

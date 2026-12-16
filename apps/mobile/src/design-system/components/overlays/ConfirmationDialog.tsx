@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, type StyleProp, type TextStyle, View } from 'react-native';
 
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { useTheme } from '@/state/theme-context';
@@ -9,6 +9,7 @@ export function ConfirmationDialog({
   visible,
   title,
   message,
+  messageStyle,
   confirmLabel,
   cancelLabel,
   destructive = false,
@@ -18,6 +19,7 @@ export function ConfirmationDialog({
   visible: boolean;
   title: string;
   message: string;
+  messageStyle?: StyleProp<TextStyle>;
   confirmLabel: string;
   cancelLabel?: string;
   destructive?: boolean;
@@ -35,7 +37,7 @@ export function ConfirmationDialog({
       <Text style={[styles.title, { color: theme.colors.textPrimary }]}>
         {translateDynamic(title)}
       </Text>
-      <Text style={{ color: theme.colors.textSecondary }}>{translateDynamic(message)}</Text>
+      <Text style={[{ color: theme.colors.textSecondary }, messageStyle]}>{translateDynamic(message)}</Text>
       <View style={styles.actions}>
         <ActionButton
           label={cancelLabel ?? translate('coreFinance.cancel')}

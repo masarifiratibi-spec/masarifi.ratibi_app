@@ -352,23 +352,23 @@ const styles = StyleSheet.create({
   },
   name: {
     color: colorTokens.ink['900'],
-    fontSize: 15.5,
+    fontSize: 16,
     fontWeight: '700',
-    lineHeight: 20
+    lineHeight: 24
   },
   meta: {
     color: colorTokens.ink['500'],
-    fontSize: 13,
-    lineHeight: 19
+    fontSize: 14,
+    lineHeight: 21
   },
   ltrText: {
     writingDirection: 'ltr'
   },
   defaultLabel: {
     color: colorTokens.teal['700'],
-    fontSize: 11.5,
+    fontSize: 13,
     fontWeight: '700',
-    lineHeight: 15
+    lineHeight: 20
   },
   statusLabel: {
     color: colorTokens.status.info,

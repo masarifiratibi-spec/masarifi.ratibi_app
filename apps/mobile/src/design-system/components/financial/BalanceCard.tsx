@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, type StyleProp, type TextStyle, View } from 'react-native';
 
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
@@ -8,6 +8,7 @@ import { AmountText } from './FinancialPrimitives';
 
 export function BalanceCard({
   title,
+  titleStyle,
   value,
   minorUnits,
   currency,
@@ -17,6 +18,7 @@ export function BalanceCard({
   onAction
 }: {
   title: string;
+  titleStyle?: StyleProp<TextStyle>;
   value?: number;
   minorUnits?: number;
   currency: string;
@@ -30,7 +32,7 @@ export function BalanceCard({
   return (
     <SurfaceCard>
       <View style={styles.stack}>
-        <Text style={[styles.title, { color: theme.colors.textSecondary }]}>
+        <Text style={[styles.title, { color: theme.colors.textSecondary }, titleStyle]}>
           {title}
         </Text>
         <AmountText

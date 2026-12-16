@@ -119,7 +119,7 @@ export function StartupLoading({
               />
             </View>
             <Text
-              style={[styles.message, textStyle, { color: colors.message }]}
+              style={[styles.message, textStyle, { color: colors.text }]}
             >
               {message}
             </Text>
@@ -155,5 +155,5 @@ const styles = StyleSheet.create({
     borderWidth: startupLoading.indicatorWidth,
     borderColor: 'transparent'
   },
-  message: { ...typography.body, textAlign: 'center', marginTop: spacing.xl }
+  message: { ...typography.subtitle, textAlign: 'center', marginTop: spacing.xl }
 });

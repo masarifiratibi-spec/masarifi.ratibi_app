@@ -165,12 +165,30 @@ export function useIosPendingReviewItems() {
   );
 }
 
+// Only compare against a pending event already loaded by this owner's queue.
+export function useCachedDuplicateReview(eventId?: string) {
+  const queue = usePendingReviews(automaticTrackingKeys.review(), { allowPartial: true, enabled: false });
+  const ios = usePendingReviews(
+    automaticTrackingKeys.review({ status: 'pending', pageScope: 'all' }),
+    { enabled: false }
+  );
+  if (!eventId) return undefined;
+  const sources = [queue, ios].sort((a, b) => b.dataUpdatedAt - a.dataUpdatedAt);
+  for (const source of sources) {
+    if (source.isError) continue;
+    const match = source.data?.items.find(item => item.detectedEventId === eventId);
+    if (match) return match.status === 'pending' ? match : undefined;
+  }
+  return undefined;
+}
+
 function usePendingReviews(
   queryKey: readonly unknown[],
-  { allowPartial, refetchOnMount }: { allowPartial?: boolean; refetchOnMount?: 'always' }
+  { allowPartial, refetchOnMount, enabled }: { allowPartial?: boolean; refetchOnMount?: 'always'; enabled?: boolean }
 ) {
   return useTrackingRead({
     queryKey,
+    enabled,
     refetchOnMount,
     queryFn: () => {
       const owner = useAppShellStore.getState().session?.userId ?? null;

@@ -1,10 +1,12 @@
 import React from 'react';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { Platform } from 'react-native';
 import AuthPendingRoute from '@app/(public)/auth-pending';
 import WelcomeRoute from '@app/(public)/welcome';
 import { renderWithProviders } from '@/test-utils/render';
+import { usePreferenceStore } from '@/state/preferences';
+import { resolveTheme } from '@/design-system/theme';
 import { useAppShellStore } from '@/state/app-shell';
 import { LiveClerkSessionContext } from '@/services/live/clerk-context';
 import { changeLocale } from '@/localization/i18n';
@@ -20,13 +22,31 @@ jest.mock('expo-router', () => ({
 jest.mock('expo-apple-authentication', () => ({
   isAvailableAsync: () => mockAppleAvailability(),
   AppleAuthenticationButtonType: { CONTINUE: 1 },
-  AppleAuthenticationButtonStyle: { BLACK: 2 },
+  AppleAuthenticationButtonStyle: { BLACK: 2, WHITE: 0 },
   AppleAuthenticationButton: (props: Record<string, unknown>) => {
     const React = jest.requireActual('react');
     const { Pressable } = jest.requireActual('react-native');
     return React.createElement(Pressable, { ...props, accessibilityRole: 'button' });
   }
 }));
+
+test('sign-in keeps text and the Apple button legible on dark surfaces', async () => {
+  const previousTheme = usePreferenceStore.getState().theme;
+  const platform = jest.replaceProperty(Platform, 'OS', 'ios');
+  try {
+    mockAppleAvailability.mockResolvedValue(true);
+    changeLocale('en');
+    usePreferenceStore.setState({ theme: 'dark' });
+    renderWithProviders(<AuthPendingRoute />);
+    expect(screen.getByRole('header', { name: 'Welcome to Masarifi & Ratibi' }))
+      .toHaveStyle({ color: resolveTheme('dark').colors.content.primary });
+    expect(await screen.findByRole('button', { name: 'Continue with Apple' }))
+      .toHaveProp('buttonStyle', 0);
+  } finally {
+    platform.restore();
+    act(() => { usePreferenceStore.setState({ theme: previousTheme }); });
+  }
+});
 
 test.each([
   ['ios', 'ar', 'المتابعة باستخدام Apple'],

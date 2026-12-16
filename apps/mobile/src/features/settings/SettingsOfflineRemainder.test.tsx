@@ -140,7 +140,8 @@ it.each(['ar', 'en'] as const)(
   (locale) => {
     changeLocale(locale);
     const view = renderWithProviders(<ProfilePhoneScreen />);
-    expect(view.getByText(profile.phone)).toBeTruthy();
+    const displayPhone = locale === 'ar' ? `\u2066${profile.phone}\u2069` : profile.phone;
+    expect(view.getByText(displayPhone)).toHaveProp('accessibilityLabel', profile.phone);
     expect(
       view.getByText(t('coreFinance.state.refreshFailedSnapshot'))
     ).toBeTruthy();

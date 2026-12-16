@@ -392,6 +392,7 @@ const BudgetCard = React.memo(function BudgetCard({ detail, featured = false }: 
         visible={confirmDelete}
         title={translate('planning.budget.delete')}
         message={translate('planning.budget.deleteConfirm')}
+        messageStyle={[text, styles.deleteExplanation, { color: theme.colors.content.primary }]}
         confirmLabel={translate('planning.budget.delete')}
         destructive
         onCancel={() => setConfirmDelete(false)}
@@ -433,6 +434,7 @@ const styles = StyleSheet.create({
     width: minTouchTarget
   },
   divider: { borderTopWidth: StyleSheet.hairlineWidth * 2, marginTop: 2 },
+  deleteExplanation: { fontSize: 16, lineHeight: 25, marginBottom: spacing.sm },
   menu: { gap: 2, paddingBottom: spacing.sm },
   menuItem: {
     alignItems: 'center',

@@ -154,6 +154,7 @@ function ProfilePhoneContent() {
           {translateDynamic('settings.profile.phone.current')}
         </StyledText>
         <StyledText
+          accessibilityLabel={profile.data.phone ?? undefined}
           style={[
             styles.currentPhoneValue,
             profile.data.phone != null
@@ -162,8 +163,11 @@ function ProfilePhoneContent() {
             { color: theme.colors.textPrimary }
           ]}
         >
-          {profile.data.phone ??
-            translateDynamic('settings.profile.phone.notSet')}
+          {profile.data.phone == null
+            ? translateDynamic('settings.profile.phone.notSet')
+            : direction === 'rtl'
+              ? `\u2066${profile.data.phone}\u2069`
+              : profile.data.phone}
         </StyledText>
       </View>
 

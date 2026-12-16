@@ -54,6 +54,7 @@ it('distinguishes no eligible accounts from no search matches', () => {
     [coreFinanceKeys.categories(true), fixtureCategories]
   ]);
   expect(screen.getByText(translate('coreFinance.accounts.noEligible'))).toBeTruthy();
+  expect(screen.getByText(`${translate('coreFinance.accounts.activeSection')}: 0`)).toBeTruthy();
   first.unmount();
 
   renderWithQueryData(<AccountPicker />, [
@@ -66,6 +67,7 @@ it('distinguishes no eligible accounts from no search matches', () => {
     'missing'
   );
   expect(screen.getByText(translate('coreFinance.accounts.noSearchResults'))).toBeTruthy();
+  expect(screen.queryByText(`${translate('coreFinance.accounts.activeSection')}: 0`)).toBeNull();
   fireEvent.press(screen.getByLabelText(translate('common.clearSearch')));
   expect(screen.queryByText(translate('coreFinance.accounts.noSearchResults'))).toBeNull();
   expect(screen.getByTestId('account-row')).toBeTruthy();

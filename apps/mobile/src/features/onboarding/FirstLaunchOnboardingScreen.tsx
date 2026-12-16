@@ -82,7 +82,6 @@ const iosExamples: readonly TransactionExample[] = [
 ];
 
 const localeOptions = ['ar', 'en'] as const;
-const savedStatusColor = colorTokens.raw['007A3D'];
 
 export function FirstLaunchOnboardingScreen({
   onStart
@@ -92,9 +91,9 @@ export function FirstLaunchOnboardingScreen({
   const theme = useTheme();
   const isIos = Platform.OS === 'ios';
   const { width, fontScale } = useWindowDimensions();
-  // At larger text sizes or on narrow phones the title can grow onto more lines.
+  const savedStatusColor =
+    theme.mode === 'dark' ? theme.colors.status.success : colorTokens.raw['007A3D'];
   const wrapExample = width < 360 * fontScale;
-  const fitIosHeadline = isIos && width >= 390 && fontScale <= 1;
   const visibleExamples = isIos ? iosExamples : examples;
   const savedLabel = translate(
     isIos ? 'firstLaunch.ios.example' : 'firstLaunch.savedAutomatically'
@@ -321,9 +320,6 @@ export function FirstLaunchOnboardingScreen({
         <StyledText
           accessibilityRole="header"
           variant="headline"
-          numberOfLines={fitIosHeadline ? 1 : undefined}
-          adjustsFontSizeToFit={fitIosHeadline || undefined}
-          minimumFontScale={fitIosHeadline ? 0.62 : undefined}
           style={[
             { textAlign, writingDirection: direction },
             isIos && styles.iosHeadline,
