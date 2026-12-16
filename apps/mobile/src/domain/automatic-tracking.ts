@@ -494,3 +494,17 @@ function safetyReason(
   }
   return null;
 }
+
+export interface BankBalanceObservation {
+  deviceId: string;
+  accountId: string;
+  provider: string;
+  sender: string;
+  suffix: string;
+  currency: string;
+  balanceMinor: number;
+  observedAt: string;
+  receivedAt: string;
+  sourceItemKey: string;
+  hasMovement: boolean;
+}
