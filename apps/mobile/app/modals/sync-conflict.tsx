@@ -10,6 +10,7 @@ export default function SyncConflictRoute() {
   return (
     <RouteModalContainer
       compact={typeof id !== 'string' || !id.trim()}
+      backLabel={translate('common.returnPrevious')}
       title={translate('coreFinance.conflict.title')}
       closeLabel={translate('appShell.navigation.close')}
       onDismiss={() => router.back()}

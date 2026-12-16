@@ -15,6 +15,7 @@ export function RouteModalContainer({
   onDismiss,
   fullScreen = false,
   compact = false,
+  backLabel,
   children
 }: {
   title: string;
@@ -22,6 +23,7 @@ export function RouteModalContainer({
   onDismiss: () => void;
   fullScreen?: boolean;
   compact?: boolean;
+  backLabel?: string;
   children: ReactNode;
 }) {
   const theme = useTheme();
@@ -86,7 +88,7 @@ export function RouteModalContainer({
               <ActionButton
                 emphasized
                 icon={<AppIcon name="back" direction={direction} decorative color={theme.colors.textInverse} />}
-                label={translate('common.back')}
+                label={backLabel ?? translate('common.back')}
                 size="large"
                 onPress={onDismiss}
               />

@@ -341,6 +341,7 @@ const ar: MessageCatalog = {
   'app.foundationTitle': 'شاشة التحقق من الأساس',
   'app.foundationIntro':
     'شاشة تحقق مؤقتة. الشاشات الإنتاجية تُبنى في مواصفات لاحقة.',
+  'common.returnPrevious': 'العودة إلى الشاشة السابقة',
   'common.back': 'رجوع',
   'common.close': 'إغلاق',
   'common.tip': 'نصيحة',

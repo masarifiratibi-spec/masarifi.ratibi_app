@@ -379,6 +379,7 @@ const en = {
   'app.foundationTitle': 'Foundation Validation Harness',
   'app.foundationIntro':
     'Temporary validation screen. Production screens are built in later specs.',
+  'common.returnPrevious': 'Return to previous screen',
   'common.back': 'Back',
   'common.close': 'Close',
   'common.tip': 'Tip',
