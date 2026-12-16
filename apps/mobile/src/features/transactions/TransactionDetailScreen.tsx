@@ -18,6 +18,7 @@ import {
   GroupedList,
   NavigationRow
 } from '@/design-system/components/navigation/GroupedList';
+import { statementReceiptCard } from '@/domain/card-receipt';
 import { type Account, type Category } from '@/domain/core-finance';
 import {
   useAccounts,
@@ -72,6 +73,9 @@ export function TransactionDetailScreen({
       />
     );
   const item = query.data;
+  const receiptCard = fromCardStatement && item.id === id
+    ? statementReceiptCard(item, accounts.data ?? [])
+    : undefined;
   const locale = currentLocale();
   const accountName = accounts.data?.find(
     (account: Account) => account.id === item.accountId
@@ -198,6 +202,17 @@ export function TransactionDetailScreen({
           />
         ) : null}
       </GroupedList>
+      {receiptCard ? (
+        <ActionButton
+          size="large"
+          variant="secondary"
+          label="coreFinance.receipt.open"
+          onPress={() => router.push({
+            pathname: '/accounts/[id]/receipt',
+            params: { id: receiptCard.id, transactionId: item.id, origin: 'card-statement' }
+          })}
+        />
+      ) : null}
       <ActionButton
         label={translate('coreFinance.transaction.edit')}
         variant="primary"
