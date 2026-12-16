@@ -31,6 +31,7 @@ import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 import { formatDate, formatMinorAmount } from '@/utils/format-financial-value';
 import { useObligationDetail, usePlanningMutation } from './obligation-queries';
+import { PlanningConfirmationActions } from '@/features/financial-planning/PlanningConfirmationActions';
 import { PlanningArchiveAction } from '@/features/financial-planning/PlanningArchiveAction';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { AppSheet } from '@/design-system/components/overlays/AppSheet';
@@ -351,84 +352,96 @@ export function ObligationDetailScreen({
             onDismiss={() => setMoreOpen(false)}
           >
             <ScrollView contentContainerStyle={styles.actionPanel}>
-              {lifecycle.isError ? (
-                <StyledText
-                  testID="obligation-lifecycle-error"
-                  accessibilityRole="alert"
-                  style={{ color: theme.colors.status.danger }}
-                >
-                  {translate('planning.state.error')}
-                </StyledText>
-              ) : null}
-              {item.status === 'active' ? (
-                <MenuRow
-                  icon="pending"
-                  label={translate('planning.obligation.pause')}
-                  loading={lifecycle.isPending}
-                  onPress={() => lifecycle.mutate('paused')}
-                />
-              ) : null}
-              {item.status === 'paused' ? (
-                <MenuRow
-                  icon="sync"
-                  label={translate('planning.obligation.resume')}
-                  loading={lifecycle.isPending}
-                  onPress={() => lifecycle.mutate('active')}
-                />
-              ) : null}
-              {!['completed', 'closed', 'archived'].includes(item.status) ? (
-                <MenuRow
-                  icon="checkCircle"
-                  label={translate('planning.obligation.complete')}
-                  loading={lifecycle.isPending}
-                  onPress={() => lifecycle.mutate('completed')}
-                />
-              ) : null}
-              {item.status !== 'archived' && !query.isError ? (
-                <PlanningArchiveAction
-                  appearance="row"
-                  kind="obligation"
-                  id={item.id}
-                  version={item.version}
-                  name={item.title}
-                  onArchived={() => {
-                    setMoreOpen(false);
-                    router.replace('/obligations');
-                  }}
-                />
-              ) : null}
-              <ActionButton
-                label="coreFinance.cancel"
-                variant="secondary"
-                size="large"
-                style={[styles.menuCancel, { borderColor: theme.colors.borders.default }]}
-                onPress={() => setMoreOpen(false)}
+              <PlanningArchiveAction
+                appearance="row"
+                kind="obligation"
+                id={item.id}
+                version={item.version}
+                name={item.title}
+                unavailable={item.status === 'archived' || query.isError}
+                onArchived={() => {
+                  setMoreOpen(false);
+                  router.replace('/obligations');
+                }}
+                renderMenu={(archiveRow) => (
+                  <>
+                    {lifecycle.isError ? (
+                      <StyledText
+                        testID="obligation-lifecycle-error"
+                        accessibilityRole="alert"
+                        style={{ color: theme.colors.status.danger }}
+                      >
+                        {translate('planning.state.error')}
+                      </StyledText>
+                    ) : null}
+                    {item.status === 'active' ? (
+                      <MenuRow
+                        icon="pending"
+                        label={translate('planning.obligation.pause')}
+                        loading={lifecycle.isPending}
+                        onPress={() => lifecycle.mutate('paused')}
+                      />
+                    ) : null}
+                    {item.status === 'paused' ? (
+                      <MenuRow
+                        icon="sync"
+                        label={translate('planning.obligation.resume')}
+                        loading={lifecycle.isPending}
+                        onPress={() => lifecycle.mutate('active')}
+                      />
+                    ) : null}
+                    {!['completed', 'closed', 'archived'].includes(item.status) ? (
+                      <MenuRow
+                        icon="checkCircle"
+                        label={translate('planning.obligation.complete')}
+                        loading={lifecycle.isPending}
+                        onPress={() => lifecycle.mutate('completed')}
+                      />
+                    ) : null}
+                    {archiveRow}
+                    <ActionButton
+                      label="coreFinance.cancel"
+                      variant="secondary"
+                      size="large"
+                      style={[styles.menuCancel, { borderColor: theme.colors.borders.default }]}
+                      onPress={() => setMoreOpen(false)}
+                    />
+                  </>
+                )}
               />
             </ScrollView>
           </AppSheet>
           <AppSheet
+            appearance="menu"
             visible={Boolean(postedPayment)}
-            title={translate('planning.obligation.reversePayment')}
+            title={translate('planning.obligation.reversePaymentTitle')}
             onDismiss={() => setPaymentToReverse(null)}
           >
-            <View style={{ gap: spacing.md }}>
-              <StyledText>{translate('planning.obligation.reversePaymentConfirm')}</StyledText>
-              <ActionButton
+            <ScrollView contentContainerStyle={styles.actionPanel}>
+              {postedPayment ? (
+                <View style={[styles.paymentReview, { backgroundColor: theme.colors.surfaceMuted }]}>
+                  <StyledText variant="subtitle">{money(postedPayment.amountMinor)}</StyledText>
+                  <StyledText>{formatLocalDate(postedPayment.paidDate)}</StyledText>
+                </View>
+              ) : null}
+              <View style={styles.reversalWarning}>
+                <DesignIcon name="warning" decorative color={theme.colors.status.danger} size="md" />
+                <StyledText style={{ flex: 1 }}>
+                  {translate('planning.obligation.reversePaymentConfirm')}
+                </StyledText>
+              </View>
+              {postedPayment ? <PlanningConfirmationActions
+                key={postedPayment.id}
                 testID="obligation-confirm-reverse"
                 label="planning.obligation.reversePayment"
-                variant="destructive"
-                onPress={() => {
+                onCancel={() => setPaymentToReverse(null)}
+                onConfirm={() => {
                   if (!postedPayment || reverse.isPending) return;
                   setPaymentToReverse(null);
                   reverse.mutate(postedPayment.id);
                 }}
-              />
-              <ActionButton
-                label="coreFinance.cancel"
-                variant="secondary"
-                onPress={() => setPaymentToReverse(null)}
-              />
-            </View>
+              /> : null}
+            </ScrollView>
           </AppSheet>
           {/* The menu shows its own lifecycle failure while it is open. */}
           {(lifecycle.isError && !moreOpen) || reverse.isError ? (
@@ -1043,6 +1056,16 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.md
+  },
+  reversalWarning: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, marginBottom: spacing.sm },
+  paymentReview: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+    borderRadius: spacing.md
   },
   actionPanel: { paddingBottom: spacing.sm },
   menuCancel: { marginTop: spacing.md },

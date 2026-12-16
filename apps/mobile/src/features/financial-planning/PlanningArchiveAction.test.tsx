@@ -27,12 +27,15 @@ it.each(['salary', 'obligation'] as const)('confirms the named %s and sends only
   const view = renderWithProviders(<PlanningArchiveAction kind={kind} id="item" version={7} name="Example" />);
   const label = translate(`planning.${kind}.archive`);
   fireEvent.press(view.getByRole('button', { name: label }));
-  expect(view.getByText(/Archive Example\?/)).toBeTruthy();
+  expect(view.getByText('Example')).toBeTruthy();
+  expect(view.getByRole('button', { name: label })).toBeDisabled();
+  fireEvent.press(view.getByRole('button', { name: label }));
   fireEvent.press(view.getByRole('button', { name: translate('coreFinance.cancel') }));
   expect(salary).not.toHaveBeenCalled();
   expect(obligation).not.toHaveBeenCalled();
   fireEvent.press(view.getByRole('button', { name: label }));
-  fireEvent.press(view.getAllByRole('button', { name: label }).at(-1)!);
+  await waitFor(() => expect(view.getByRole('button', { name: label })).toBeEnabled());
+  fireEvent.press(view.getByRole('button', { name: label }));
   await waitFor(() => kind === 'salary'
     ? expect(salary).toHaveBeenCalledWith('item', 7, 'archive:salary:item:7')
     : expect(obligation).toHaveBeenCalledWith('item', 7, 'archived', 'archive:obligation:item:7'));
@@ -44,11 +47,29 @@ it('does not submit a previous owner’s confirmation or queue an offline archiv
   const label = translate('planning.salary.archive');
   fireEvent.press(view.getByRole('button', { name: label }));
   act(() => useAppShellStore.setState({ session: { ...authenticatedSession, userId: 'another-owner' } }));
-  expect(view.queryByText(/Archive Example\?/)).toBeNull();
+  expect(view.queryByText('Example')).toBeNull();
   act(() => onlineManager.setOnline(false));
   fireEvent.press(view.getByRole('button', { name: label }));
-  fireEvent.press(view.getAllByRole('button', { name: label }).at(-1)!);
+  await waitFor(() => expect(view.getByRole('button', { name: label })).toBeEnabled());
+  fireEvent.press(view.getByRole('button', { name: label }));
   expect(await view.findByText(translate('planning.archiveFailed'))).toBeTruthy();
   act(() => onlineManager.setOnline(true));
+  expect(archive).not.toHaveBeenCalled();
+});
+
+it('replaces the obligation menu with one confirmation and restores it on cancel', () => {
+  const archive = jest.spyOn(financialPlanningService, 'setObligationStatus');
+  const menu = jest.fn((row: React.ReactNode) => <>{row}</>);
+  const view = renderWithProviders(
+    <PlanningArchiveAction kind="obligation" id="item" version={1} name="Example"
+      appearance="row" renderMenu={menu} />
+  );
+  const label = translate('planning.obligation.archive');
+  fireEvent.press(view.getByRole('button', { name: label }));
+  expect(view.getByText(translate('planning.obligation.archiveKept'))).toBeTruthy();
+  expect(view.getAllByRole('button')).toHaveLength(2);
+  fireEvent.press(view.getByRole('button', { name: translate('coreFinance.cancel') }));
+  expect(view.queryByText(translate('planning.obligation.archiveKept'))).toBeNull();
+  expect(view.getByRole('button', { name: label })).toBeTruthy();
   expect(archive).not.toHaveBeenCalled();
 });

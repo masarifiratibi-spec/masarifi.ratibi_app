@@ -551,6 +551,7 @@ it('only reverses a posted payment after confirming the financial effect', async
     fireEvent.press(detail.getByRole('button', { name: 'Cancel' }));
     expect(reverse).not.toHaveBeenCalled();
     fireEvent.press(detail.getByRole('button', { name: 'Reverse payment' }));
+    await waitFor(() => expect(detail.getByTestId('obligation-confirm-reverse')).toBeEnabled());
     fireEvent.press(detail.getByTestId('obligation-confirm-reverse'));
     await waitFor(() => expect(reverse).toHaveBeenCalledTimes(1));
     expect(reverse.mock.calls[0][0]).toBe(fixturePayment.id);
