@@ -1537,6 +1537,13 @@ const en = {
   'coreFinance.conflict.keepLocal': 'Keep this device version',
   'coreFinance.conflict.keepLater': 'Keep later version',
   'coreFinance.conflict.keepBoth': 'Keep both transactions',
+  'planning.paymentMatch.guidance': 'Check the payment in your transaction history before matching it.',
+  'coreFinance.receipt.guidance': 'Open your card account to review the transaction.',
+  'coreFinance.receipt.accounts': 'Return to accounts',
+  'tracking.review.guidance': 'Check pending transactions to see what still needs confirmation.',
+  'tracking.duplicate.guidance': 'Check your transaction history before adding this transaction again.',
+  'support.ticket.guidance': 'Refresh the ticket to see the latest replies.',
+  'assistant.actionPreview.guidance': 'Check the action status before trying again.',
   'coreFinance.receipt.incomplete': 'This receipt link is incomplete',
   'planning.paymentMatch.missing': 'Payment match unavailable',
   'planning.conflict.detail': 'Return to planning to review recent changes.',
@@ -3132,6 +3139,7 @@ const en = {
   'assistant.actionPreview.state.loading': 'Loading action preview',
   'assistant.actionPreview.state.offline':
     'Action preview is unavailable offline.',
+  'assistant.actionPreview.detailError': 'Unable to show action details',
   'assistant.actionPreview.state.error': 'Action preview is unavailable.',
   'assistant.actionPreview.state.stale':
     'This preview changed. Review a new preview.',
@@ -3546,6 +3554,7 @@ const en = {
   'support.ticket.listTitle': 'Support tickets',
   'support.ticket.detailTitle': 'Ticket {{reference}}',
   'support.ticket.error': 'Tickets are unavailable. Try again.',
+  'support.ticket.detailError': 'Unable to load this ticket',
   'support.backendUnavailable':
     'Support tickets are currently unavailable.',
   'support.ticket.empty': 'No support tickets yet.',

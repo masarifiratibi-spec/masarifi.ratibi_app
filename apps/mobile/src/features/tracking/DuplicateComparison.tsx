@@ -57,6 +57,7 @@ function DuplicateComparisonContent({ id }: { id: string }) {
       <UnavailablePage
         icon="transactions"
         title={translate('tracking.duplicate.missing')}
+        detail={translate('tracking.duplicate.guidance')}
         onBack={() => router.canGoBack() ? router.back() : router.replace('/tracking/review')}
       />
     );

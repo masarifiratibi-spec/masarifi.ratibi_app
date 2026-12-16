@@ -35,9 +35,6 @@ export default function IosCaptureOptionsRoute() {
       onSkip={() => next('skipped')}
       title={translate('tracking.ios.title')}
     >
-      <StyledText style={{ fontSize: 17, lineHeight: 29 }}>
-        {translate('tracking.ios.limitation')}
-      </StyledText>
       <View style={[styles.choices, { direction }]}>
         <ActionButton
           size="large"
@@ -74,6 +71,9 @@ export default function IosCaptureOptionsRoute() {
           variant="secondary"
         />
       </View>
+      <StyledText style={{ fontSize: 16, lineHeight: 26 }}>
+        {translate('tracking.ios.limitation')}
+      </StyledText>
     </OnboardingScaffold>
   );
 }

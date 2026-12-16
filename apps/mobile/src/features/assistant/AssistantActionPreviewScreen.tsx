@@ -107,7 +107,7 @@ export function AssistantActionPreviewScreen({ previewId, inline = false, fallba
     const title = translateDynamic(
       queryError?.code === 'offline'
         ? 'assistant.actionPreview.state.offline'
-        : 'assistant.actionPreview.state.error'
+        : inline ? 'assistant.actionPreview.state.error' : 'assistant.actionPreview.detailError'
     );
     const refresh = (
       <ActionButton
@@ -124,6 +124,7 @@ export function AssistantActionPreviewScreen({ previewId, inline = false, fallba
       <UnavailablePage
         icon="assistant"
         title={title}
+        detail={queryError?.code === 'offline' ? undefined : translateDynamic('assistant.actionPreview.guidance')}
         onBack={() => router.canGoBack() ? router.back() : router.replace('/assistant')}
       >
         {refresh}

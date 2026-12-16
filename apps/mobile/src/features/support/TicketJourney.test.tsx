@@ -160,7 +160,8 @@ test('a confirmed detail permission denial hides the old cached record', () => {
   });
   renderWithProviders(<TicketDetailScreen ticketId="private" />);
   expect(screen.queryByText('SUP-private')).toBeNull();
-  expect(screen.getByText(t('support.ticket.error'))).toBeTruthy();
+  expect(screen.getByText(t('support.ticket.detailError'))).toBeTruthy();
+  expect(screen.getByText(t('support.ticket.guidance'))).toBeTruthy();
 });
 
 test('accumulated support pages cannot cross owners after account switching', async () => {

@@ -72,6 +72,7 @@ export function PaymentMatchReviewScreen({ matchId = '' }: { matchId?: string })
       <UnavailablePage
         icon="transfer"
         title={translate('planning.paymentMatch.missing')}
+        detail={translate('planning.paymentMatch.guidance')}
         onBack={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/home')}
       />
     );

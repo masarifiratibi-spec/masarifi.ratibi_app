@@ -11,11 +11,12 @@ import { useTheme } from '@/state/theme-context';
 import { UnavailableNotice } from './UnavailableNotice';
 
 type Props = React.ComponentProps<typeof UnavailableNotice> & {
+  backLabel?: string;
   onBack: () => void;
   children?: React.ReactNode;
 };
 
-export function UnavailablePage({ title, icon, detail, onBack, children }: Props) {
+export function UnavailablePage({ title, icon, detail, backLabel, onBack, children }: Props) {
   const { colors } = useTheme();
   const direction = usePreferenceStore(state => state.direction);
   return (
@@ -37,7 +38,7 @@ export function UnavailablePage({ title, icon, detail, onBack, children }: Props
               color={children ? colors.primary : colors.textInverse}
             />
           }
-          label={translate('common.back')}
+          label={backLabel ?? translate('common.back')}
           size="large"
           onPress={onBack}
         />

@@ -47,6 +47,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center'
   },
-  detail: { textAlign: 'center', fontSize: 15, lineHeight: 24 },
+  detail: { textAlign: 'center', fontSize: 16, lineHeight: 26 },
   title: { textAlign: 'center', fontSize: 18, lineHeight: 28 }
 });

@@ -64,7 +64,10 @@ export function TicketDetailScreen({ ticketId }: { ticketId: string }) {
             />
           ) : (
             <View style={{ gap: 20, paddingVertical: 8 }}>
-              <UnavailableNotice title={translateDynamic('support.ticket.error')} />
+              <UnavailableNotice
+                title={translateDynamic('support.ticket.detailError')}
+                detail={translateDynamic('support.ticket.guidance')}
+              />
               <ActionButton
                 emphasized
                 size="large"

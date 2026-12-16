@@ -77,6 +77,7 @@ function ReviewDetailContent({ id }: { id: string }) {
       <UnavailablePage
         icon="search"
         title={translate('tracking.review.missing')}
+        detail={translate('tracking.review.guidance')}
         onBack={() => router.canGoBack() ? router.back() : router.replace('/tracking/review')}
       />
     );
