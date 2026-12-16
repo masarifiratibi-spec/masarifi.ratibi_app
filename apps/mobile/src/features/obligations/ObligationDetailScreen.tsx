@@ -351,58 +351,62 @@ export function ObligationDetailScreen({
             onDismiss={() => setMoreOpen(false)}
           >
             <ScrollView contentContainerStyle={styles.actionPanel}>
-              {lifecycle.isError ? (
-                <StyledText
-                  testID="obligation-lifecycle-error"
-                  accessibilityRole="alert"
-                  style={{ color: theme.colors.status.danger }}
-                >
-                  {translate('planning.state.error')}
-                </StyledText>
-              ) : null}
-              {item.status === 'active' ? (
-                <MenuRow
-                  icon="pending"
-                  label={translate('planning.obligation.pause')}
-                  loading={lifecycle.isPending}
-                  onPress={() => lifecycle.mutate('paused')}
-                />
-              ) : null}
-              {item.status === 'paused' ? (
-                <MenuRow
-                  icon="sync"
-                  label={translate('planning.obligation.resume')}
-                  loading={lifecycle.isPending}
-                  onPress={() => lifecycle.mutate('active')}
-                />
-              ) : null}
-              {!['completed', 'closed', 'archived'].includes(item.status) ? (
-                <MenuRow
-                  icon="checkCircle"
-                  label={translate('planning.obligation.complete')}
-                  loading={lifecycle.isPending}
-                  onPress={() => lifecycle.mutate('completed')}
-                />
-              ) : null}
-              {item.status !== 'archived' && !query.isError ? (
-                <PlanningArchiveAction
-                  appearance="row"
-                  kind="obligation"
-                  id={item.id}
-                  version={item.version}
-                  name={item.title}
-                  onArchived={() => {
-                    setMoreOpen(false);
-                    router.replace('/obligations');
-                  }}
-                />
-              ) : null}
-              <ActionButton
-                label="coreFinance.cancel"
-                variant="secondary"
-                size="large"
-                style={[styles.menuCancel, { borderColor: theme.colors.borders.default }]}
-                onPress={() => setMoreOpen(false)}
+              <PlanningArchiveAction
+                appearance="row"
+                kind="obligation"
+                id={item.id}
+                version={item.version}
+                name={item.title}
+                unavailable={item.status === 'archived' || query.isError}
+                onArchived={() => {
+                  setMoreOpen(false);
+                  router.replace('/obligations');
+                }}
+                renderMenu={(archiveRow) => (
+                  <>
+                    {lifecycle.isError ? (
+                      <StyledText
+                        testID="obligation-lifecycle-error"
+                        accessibilityRole="alert"
+                        style={{ color: theme.colors.status.danger }}
+                      >
+                        {translate('planning.state.error')}
+                      </StyledText>
+                    ) : null}
+                    {item.status === 'active' ? (
+                      <MenuRow
+                        icon="pending"
+                        label={translate('planning.obligation.pause')}
+                        loading={lifecycle.isPending}
+                        onPress={() => lifecycle.mutate('paused')}
+                      />
+                    ) : null}
+                    {item.status === 'paused' ? (
+                      <MenuRow
+                        icon="sync"
+                        label={translate('planning.obligation.resume')}
+                        loading={lifecycle.isPending}
+                        onPress={() => lifecycle.mutate('active')}
+                      />
+                    ) : null}
+                    {!['completed', 'closed', 'archived'].includes(item.status) ? (
+                      <MenuRow
+                        icon="checkCircle"
+                        label={translate('planning.obligation.complete')}
+                        loading={lifecycle.isPending}
+                        onPress={() => lifecycle.mutate('completed')}
+                      />
+                    ) : null}
+                    {archiveRow}
+                    <ActionButton
+                      label="coreFinance.cancel"
+                      variant="secondary"
+                      size="large"
+                      style={[styles.menuCancel, { borderColor: theme.colors.borders.default }]}
+                      onPress={() => setMoreOpen(false)}
+                    />
+                  </>
+                )}
               />
             </ScrollView>
           </AppSheet>
