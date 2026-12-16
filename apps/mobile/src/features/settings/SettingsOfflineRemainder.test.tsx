@@ -1,4 +1,5 @@
 import React from 'react';
+import { Platform } from 'react-native';
 import { act, fireEvent, render } from '@testing-library/react-native';
 import { QueryClient } from '@tanstack/react-query';
 import { FoundationProviders } from '@/state/FoundationProviders';
@@ -135,23 +136,33 @@ it('clears unsent phone text when an existing screen is reused for another owner
   view.unmount();
 });
 
-it.each(['ar', 'en'] as const)(
-  'shows the saved phone offline without attempting a remote save in %s',
-  (locale) => {
-    changeLocale(locale);
-    const view = renderWithProviders(<ProfilePhoneScreen />);
-    const displayPhone = locale === 'ar' ? `\u2066${profile.phone}\u2069` : profile.phone;
-    expect(view.getByText(displayPhone)).toHaveProp('accessibilityLabel', profile.phone);
-    expect(
-      view.getByText(t('coreFinance.state.refreshFailedSnapshot'))
-    ).toBeTruthy();
-    const save = view.getByRole('button', {
-      name: t('settings.profile.phone.save')
-    });
-    expect(save).toBeDisabled();
-    fireEvent.press(save);
-    expect(mutate).not.toHaveBeenCalled();
-    view.unmount();
+it.each([
+  ['android', 'ar', `\u2066${profile.phone}\u2069`],
+  ['android', 'en', profile.phone],
+  ['ios', 'ar', profile.phone],
+  ['ios', 'en', profile.phone]
+] as const)(
+  'shows the saved phone offline without attempting a remote save on %s in %s',
+  (platform, locale, displayPhone) => {
+    const original = Platform.OS;
+    try {
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: platform });
+      changeLocale(locale);
+      const view = renderWithProviders(<ProfilePhoneScreen />);
+      expect(view.getByText(displayPhone)).toHaveProp('accessibilityLabel', profile.phone);
+      expect(
+        view.getByText(t('coreFinance.state.refreshFailedSnapshot'))
+      ).toBeTruthy();
+      const save = view.getByRole('button', {
+        name: t('settings.profile.phone.save')
+      });
+      expect(save).toBeDisabled();
+      fireEvent.press(save);
+      expect(mutate).not.toHaveBeenCalled();
+      view.unmount();
+    } finally {
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: original });
+    }
   }
 );
 
