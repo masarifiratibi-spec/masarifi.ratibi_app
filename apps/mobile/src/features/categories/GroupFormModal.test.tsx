@@ -16,6 +16,9 @@ it('persists the selected income meaning and returns it after save', async () =>
     <GroupFormModal visible onClose={() => undefined} onCreated={onCreated} />
   );
 
+  expect(screen.getByLabelText('Dark teal')).toHaveAccessibilityState({ selected: true });
+  fireEvent.press(screen.getByLabelText('Amber'));
+  expect(screen.getByLabelText('Amber')).toHaveAccessibilityState({ selected: true });
   expect(screen.getByLabelText(/Expense selected/i)).toHaveAccessibilityState({
     selected: true
   });

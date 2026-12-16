@@ -1573,9 +1573,9 @@ const styles = StyleSheet.create({
     padding: spacing.xl
   },
   miniBars: { gap: spacing.sm, minHeight: 58, marginTop: spacing.lg },
-  miniBarRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  miniBarLabel: { width: '42%', fontSize: 14, lineHeight: 21 },
-  miniBarTrack: { flex: 1, height: 8, borderRadius: radius.sm },
+  miniBarRow: { gap: spacing.xs },
+  miniBarLabel: { fontSize: 14, lineHeight: 21 },
+  miniBarTrack: { width: '100%', height: 8, borderRadius: radius.sm },
   miniBar: { height: 8, borderRadius: radius.sm },
   metricPair: {
     gap: spacing.md

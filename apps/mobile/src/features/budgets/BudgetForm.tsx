@@ -465,7 +465,7 @@ export function BudgetForm({
           ...elevation.card,
           borderRadius: radius.card,
           borderWidth: 1,
-          gap: spacing.md
+          gap: spacing.sm
         }}
       >
         <FormField
@@ -511,7 +511,7 @@ export function BudgetForm({
           ...elevation.card,
           borderRadius: radius.card,
           borderWidth: 1,
-          gap: spacing.md
+          gap: spacing.sm
         }}
       >
         <StyledText variant="subtitle">

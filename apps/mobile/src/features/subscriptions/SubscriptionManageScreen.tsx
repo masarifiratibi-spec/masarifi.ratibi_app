@@ -72,6 +72,34 @@ export function SubscriptionManageScreen({
   return (
     <ScrollView style={{ backgroundColor: theme.colors.surfaces.page }} contentContainerStyle={{ gap: 16, padding: 16, paddingBottom: 32 }}>
       <StyledText variant="title" accessibilityRole="header">subscriptions.manage.title</StyledText>
+      {visibleOperation ? (
+        <SurfaceCard style={{ gap: 12, borderColor: visibleOperation.status === 'failed' ? theme.colors.status.danger : theme.colors.borders.selected }}>
+          <StyledText variant="subtitle" accessibilityLiveRegion="polite">
+            {`subscriptions.operation.${visibleOperation.status}`}
+          </StyledText>
+          {visibleOperation.status === 'review' ||
+          visibleOperation.status === 'pending' ? (
+            <ActionButton
+              size="large"
+              label="subscriptions.operation.continue"
+              loading={complete.isPending}
+              disabled={busy && !complete.isPending}
+              onPress={() =>
+                complete.mutate(
+                  {
+                    operationId: visibleOperation.operationId,
+                    outcome: 'success'
+                  },
+                  {
+                    onSuccess: (result: { value: SubscriptionOperation }) =>
+                      setActiveOperation(result.value)
+                  }
+                )
+              }
+            />
+          ) : null}
+        </SurfaceCard>
+      ) : null}
       <GroupedList label={translateDynamic('subscriptions.manage.title')}>
         <NavigationRow
           label={translateDynamic('subscriptions.manage.current', {
@@ -99,32 +127,6 @@ export function SubscriptionManageScreen({
         />
       </GroupedList>
       <StyledText style={{ lineHeight: 25 }}>subscriptions.representative.notice</StyledText>
-      {visibleOperation ? (
-        <SurfaceCard style={{ gap: 12 }}>
-          <StyledText variant="subtitle">{`subscriptions.operation.${visibleOperation.status}`}</StyledText>
-          {visibleOperation.status === 'review' ||
-          visibleOperation.status === 'pending' ? (
-            <ActionButton
-              size="large"
-              label="subscriptions.operation.continue"
-              loading={complete.isPending}
-              disabled={busy && !complete.isPending}
-              onPress={() =>
-                complete.mutate(
-                  {
-                    operationId: visibleOperation.operationId,
-                    outcome: 'success'
-                  },
-                  {
-                    onSuccess: (result: { value: SubscriptionOperation }) =>
-                      setActiveOperation(result.value)
-                  }
-                )
-              }
-            />
-          ) : null}
-        </SurfaceCard>
-      ) : null}
       <ActionButton
         size="large"
         label="subscriptions.manage.renew"

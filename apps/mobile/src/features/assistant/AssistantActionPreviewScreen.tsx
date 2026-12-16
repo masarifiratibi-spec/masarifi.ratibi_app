@@ -9,13 +9,20 @@ import { GroupedList, NavigationRow } from '@/design-system/components/navigatio
 import { ConfirmationDialog } from '@/design-system/components/overlays/ConfirmationDialog';
 import type { AssistantActionPreview } from '@/domain/assistant';
 import { StyledText } from '@/components/StyledText';
+import { usePreferenceStore } from '@/state/preferences';
+import { useTheme } from '@/state/theme-context';
+import { leadingTextStyle } from '@/design-system/direction';
 import { currentLocale, translateDynamic } from '@/localization/i18n';
+import { getDateFormatter } from '@/utils/intl-formatters';
 import { formatMinorAmount } from '@/utils/format-financial-value';
 import { useAssistantFinancialVisibility } from './useAssistantFinancialVisibility';
 
 type AssistantQueries = typeof import('./assistant-queries');
 
 export function AssistantActionPreviewScreen({ previewId, inline = false, fallback, onReviewAction }: { conversationId: string; previewId: string; inline?: boolean; fallback?: React.ReactNode; onReviewAction?: (id: string) => void }) {
+  const theme = useTheme();
+  const timeZone = usePreferenceStore(state => state.timeZone);
+  const direction = usePreferenceStore(state => state.direction);
   const queries = require('./assistant-queries') as AssistantQueries;
   const previewQuery = queries.useAssistantActionPreview(previewId);
   const confirm = queries.useConfirmAssistantAction();
@@ -33,7 +40,17 @@ export function AssistantActionPreviewScreen({ previewId, inline = false, fallba
   const moneyInput = isMoneyInput(preview?.input) ? preview.input : null;
   const amountMinor = moneyInput?.amountMinor ?? 0;
   const currency = moneyInput?.currency ?? 'SAR';
-  const formattedAmount = effectsHidden ? `•••• ${currency}` : formatMinorAmount(amountMinor, currency, currentLocale());
+  // The proposal payload encodes income as negative. Match the disclosed
+  // transaction kind and unsigned amount in both review layouts.
+  const transactionKind = preview?.kind === 'create_transaction' && moneyInput && !effectsHidden
+    ? translateDynamic(`assistant.actionPreview.value.${amountMinor < 0 ? 'income' : 'expense'}`)
+    : null;
+  const formattedAmount = effectsHidden
+    ? `•••• ${currency}`
+    : formatMinorAmount(transactionKind ? Math.abs(amountMinor) : amountMinor, currency, currentLocale());
+  const scope = preview
+    ? [translateDynamic(`assistant.actionPreview.destination.${preview.affectedDestination.kind}`), transactionKind].filter(Boolean).join(' · ')
+    : '';
   const queryError = previewQuery.error as { code?: string } | null;
   const confirmationError = confirm.error as {code?: string} | null;
   const outcomeUnknown = ['outcome_unknown', 'confirmation_result_pending'].includes(confirmationError?.code ?? '');
@@ -74,7 +91,7 @@ export function AssistantActionPreviewScreen({ previewId, inline = false, fallba
   function statusPanel(children: React.ReactNode) {
     if (inline) return <View style={{ gap: 8 }}>{children}</View>;
     return (
-      <ScrollView contentContainerStyle={{ gap: 16, padding: 16 }}>
+      <ScrollView style={{ backgroundColor: theme.colors.surfaces.page }} contentContainerStyle={{ gap: 16, padding: 16, paddingBottom: 32 }}>
         {children}
         <ActionButton
           label="assistant.actionPreview.action.back"
@@ -89,8 +106,8 @@ export function AssistantActionPreviewScreen({ previewId, inline = false, fallba
   if (!preview) return statusPanel(<StyledText>assistant.actionPreview.state.loading</StyledText>);
   if (inline && !compact) return <>{fallback}<ActionButton label="assistant.proposal.review" onPress={() => onReviewAction?.(previewId)} /></>;
   if (compact && moneyInput) {
-    const kind = translateDynamic(`assistant.actionPreview.value.${amountMinor < 0 ? 'income' : 'expense'}`);
-    const amount = effectsHidden ? `•••• ${currency}` : formatMinorAmount(Math.abs(amountMinor), currency, currentLocale());
+    const kind = transactionKind ?? translateDynamic('assistant.actionPreview.destination.transactions');
+    const amount = formattedAmount;
     const terminal = preview.status === 'succeeded' && Boolean(preview.resultReference);
     const cancellable = ['ready', 'draft'].includes(preview.status) && !confirm.isPending && !submitted && !outcomeUnknown && !cancel.isPending && !checking;
     return <View style={{gap: 8}}>
@@ -98,10 +115,21 @@ export function AssistantActionPreviewScreen({ previewId, inline = false, fallba
         <StyledText>{kind}</StyledText>
         <StyledText variant="subtitle">{amount}</StyledText>
         <StyledText>{effectsHidden ? '••••' : accountName ?? translateDynamic('assistant.transactionReview.accountUnavailable')}</StyledText>
-        {!effectsHidden ? <StyledText>{[preview.effect?.date, preview.effect?.merchant, preview.effect?.note].filter(value => typeof value === 'string' && value.length > 0).join(' · ')}</StyledText> : null}
+        {!effectsHidden && (['date', 'merchant', 'note'] as const).map(key => {
+          const value = preview.effect?.[key];
+          if (typeof value !== 'string' || !value.trim()) return null;
+          return (
+            <View key={key} style={{ gap: 2 }}>
+              <StyledText style={[leadingTextStyle(direction), { color: theme.colors.content.secondary, fontSize: 14, lineHeight: 21 }]}>
+                {translateDynamic(`assistant.actionPreview.field.${key}`)}
+              </StyledText>
+              <StyledText style={leadingTextStyle(direction)}>{displayValue(value, key)}</StyledText>
+            </View>
+          );
+        })}
         {effectsHidden ? <ActionButton label="assistant.actionPreview.action.revealEffects" variant="secondary" onPress={revealEffects} /> : null}
         {preview.status !== 'ready' || preview.confirmationAllowed === false || !disclosure?.complete || !accountName ? <StyledText>{`assistant.actionPreview.state.${['expired','stale','failed'].includes(preview.status) ? preview.status : 'incomplete'}`}</StyledText> : null}
-        <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 12}}>
+        <View style={{direction, flexDirection: 'row', flexWrap: 'wrap', gap: 12}}>
           <ActionButton label="assistant.transactionReview.confirm" style={{flexGrow: 1, flexBasis: 148, flexShrink: 1}} disabled={!canConfirm || !accountName || cancel.isPending} loading={confirm.isPending} onPress={() => submitConfirmation(signature)} />
           <ActionButton label="assistant.transactionReview.cancel" style={{flexGrow: 1, flexBasis: 148, flexShrink: 1}} variant="secondary" disabled={!cancellable} loading={cancel.isPending} onPress={() => cancel.mutate({previewId, expectedVersion: preview.version, operationId: `preview-cancel-${previewId}-${preview.version}`}, {onSuccess: (result: {value: AssistantActionPreview}) => setDecisionResult(result.value)})} />
         </View>
@@ -115,11 +143,11 @@ export function AssistantActionPreviewScreen({ previewId, inline = false, fallba
   if (preview.status === 'failed') return statusPanel(<StyledText>{preview.safeFailure === 'review_required' ? 'assistant.actionPreview.failure.reviewRequired' : 'assistant.actionPreview.state.failed'}</StyledText>);
 
   return (
-    <ScrollView contentContainerStyle={{ gap: 12, padding: 16 }}>
+    <ScrollView style={{ backgroundColor: theme.colors.surfaces.page }} contentContainerStyle={{ gap: 12, padding: 16, paddingBottom: 32 }}>
       {moneyInput ? (
         <FinancialPulse
-          accessibilityLabel={`${translateDynamic(`assistant.actionPreview.destination.${preview.affectedDestination.kind}`)}, ${formattedAmount}`}
-          scope={translateDynamic(`assistant.actionPreview.destination.${preview.affectedDestination.kind}`)}
+          accessibilityLabel={`${scope}, ${formattedAmount}`}
+          scope={scope}
           statement={formattedAmount}
         />
       ) : <StyledText>{`assistant.actionPreview.destination.${preview.affectedDestination.kind}`}</StyledText>}
@@ -130,30 +158,39 @@ export function AssistantActionPreviewScreen({ previewId, inline = false, fallba
       ) : null}
       {preview.effect ? <GroupedList label={translateDynamic('assistant.actionPreview.field.scope')}>
         <NavigationRow label={translateDynamic('assistant.actionPreview.field.scope')} description={translateDynamic(disclosure?.scopeKey ?? 'assistant.actionPreview.scope.unavailable')} />
-        {disclosure?.fields.map(field => <NavigationRow key={field.key} label={translateDynamic(field.labelKey)} description={effectsHidden ? '••••' : field.before !== undefined ? `${translateDynamic('assistant.actionPreview.field.before')}: ${displayValue(field.before, field.key)}\n${translateDynamic('assistant.actionPreview.field.after')}: ${displayValue(field.value, field.key)}` : displayValue(field.value, field.key)} />)}
+        {disclosure && reviewFields(disclosure.fields).map(field => {
+          const display = (value: string | null) => field.key === 'expiresAt' && value
+            ? displayExpiry(value, timeZone)
+            : displayValue(value, field.key);
+          return (
+            <NavigationRow
+              key={field.key}
+              label={translateDynamic(field.key === 'accountName' ? 'coreFinance.accounts.name' : field.labelKey)}
+              description={effectsHidden
+                ? '••••'
+                : field.before !== undefined
+                  ? `${translateDynamic('assistant.actionPreview.field.before')}: ${display(field.before)}\n${translateDynamic('assistant.actionPreview.field.after')}: ${display(field.value)}`
+                  : display(field.value)}
+            />
+          );
+        })}
       </GroupedList> : null}
       {effectsHidden ? <ActionButton label="assistant.actionPreview.action.revealEffects" variant="secondary" onPress={revealEffects} /> : null}
       {preview.effect && preview.status === 'ready' && !disclosure?.complete ? <StyledText>{disclosure?.reason === 'stale' ? 'assistant.actionPreview.state.stale' : 'assistant.actionPreview.state.incomplete'}</StyledText> : null}
       {preview.status === 'succeeded' ? <StyledText>assistant.actionPreview.state.completed</StyledText> : null}
       {preview.status === 'cancelled' ? <StyledText>assistant.actionPreview.state.cancelled</StyledText> : null}
       {confirm.isPending || preview.status === 'confirming' || confirm.isError || cancel.isError || confirmationBlocked || checkFailed ? <StyledText>{outcomeUnknown ? 'assistant.actionPreview.state.unknown' : confirm.isError || cancel.isError || confirmationBlocked || checkFailed ? 'assistant.actionPreview.state.error' : 'assistant.actionPreview.state.pending'}</StyledText> : null}
-      <ActionButton
-        label="assistant.actionPreview.action.confirm"
-        disabled={!canConfirm}
-        onPress={() => {
-          if (!canConfirm) return;
-          setReviewedSignature(signature);
-          setConfirmVisible(true);
-        }}
-      />
-      <ActionButton
-        label="assistant.actionPreview.action.cancel"
-        variant="secondary"
-        disabled={!['ready', 'draft'].includes(preview.status) || confirm.isPending || submitted || outcomeUnknown || cancel.isPending || checking}
-        onPress={() => cancel.mutate({ previewId, expectedVersion: preview.version, operationId: `preview-cancel-${previewId}-${preview.version}` })}
-      />
-      {preview.effect || outcomeUnknown || checkFailed ? <ActionButton label="assistant.actionPreview.action.checkStatus" variant="secondary" loading={checking} onPress={checkStatus} /> : null}
-      <ActionButton label="assistant.actionPreview.action.back" variant="secondary" onPress={() => router.back()} />
+      {!confirmVisible && (
+        <ActionButton
+          label="assistant.actionPreview.action.confirm"
+          disabled={!canConfirm}
+          onPress={() => {
+            if (!canConfirm) return;
+            setReviewedSignature(signature);
+            setConfirmVisible(true);
+          }}
+        />
+      )}
       <ConfirmationDialog
         visible={confirmVisible}
         title="assistant.actionPreview.confirm.title"
@@ -162,8 +199,48 @@ export function AssistantActionPreviewScreen({ previewId, inline = false, fallba
         onCancel={() => setConfirmVisible(false)}
         onConfirm={() => submitConfirmation(reviewedSignature)}
       />
+      <ActionButton
+        label="assistant.actionPreview.action.cancel"
+        variant="secondary"
+        disabled={!['ready', 'draft'].includes(preview.status) || confirm.isPending || submitted || outcomeUnknown || cancel.isPending || checking}
+        onPress={() => cancel.mutate({ previewId, expectedVersion: preview.version, operationId: `preview-cancel-${previewId}-${preview.version}` })}
+      />
+      {preview.effect || outcomeUnknown || checkFailed ? <ActionButton label="assistant.actionPreview.action.checkStatus" variant="secondary" loading={checking} onPress={checkStatus} /> : null}
+      <ActionButton label="assistant.actionPreview.action.back" variant="quiet" onPress={() => router.back()} />
     </ScrollView>
   );
+}
+
+// Keep the complete account record alongside its verified name. Never mutate
+// the disclosure used by the confirmation signature or infer a name from an ID.
+function reviewFields(fields: NonNullable<AssistantActionPreview['disclosure']>['fields']) {
+  const name = fields.find(field => field.key === 'accountName');
+  if (!name || !fields.some(field => field.key === 'accountId')) return fields;
+  const ordered = fields.filter(field => field !== name);
+  ordered.splice(ordered.findIndex(field => field.key === 'accountId'), 0, name);
+  return ordered;
+}
+
+function displayExpiry(value: string, timeZone: string) {
+  const instant = Date.parse(value);
+  if (!Number.isFinite(instant) || new Date(instant).toISOString() !== value) {
+    return displayValue(value, 'expiresAt');
+  }
+  try {
+    const formatter = getDateFormatter(currentLocale() === 'ar' ? 'ar-u-nu-latn' : 'en-US', {
+      year: 'numeric', month: 'short', day: 'numeric',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+      ...(instant % 1000 ? { fractionalSecondDigits: 3 as const } : {}),
+      timeZone, timeZoneName: 'short'
+    });
+    // Older native formatters can silently ignore fractional seconds.
+    if (instant % 1000 && !('fractionalSecondDigits' in formatter.resolvedOptions())) {
+      return displayValue(value, 'expiresAt');
+    }
+    return formatter.format(instant);
+  } catch {
+    return displayValue(value, 'expiresAt');
+  }
 }
 
 function displayValue(value: string | null, key: string) {

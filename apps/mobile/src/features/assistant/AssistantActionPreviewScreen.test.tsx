@@ -68,6 +68,38 @@ test.each([['ar', 1250, 'مصروف'], ['ar', -1250, 'دخل'], ['en', 1250, 'Ex
   }
 );
 
+test('keeps the complete account record beside its name and localizes only the expiry instant', () => {
+  changeLocale('en');
+  const previous = usePreferenceStore.getState().timeZone;
+  usePreferenceStore.setState({timeZone: 'Asia/Riyadh'});
+  const value = { ...livePreview(samples[0]), expiresAt: Date.UTC(2027, 0, 1, 22, 15, 7) };
+  const disclosure = buildAssistantActionDisclosure(value, samples[0].context, 'en');
+  disclosure.fields.push({key: 'accountName', labelKey: 'assistant.actionPreview.field.accountId', value: 'Sample cash'});
+  const signature = JSON.stringify(disclosure);
+  mockAssistantQueries.useAssistantActionPreview.mockReturnValue({ data: { ...value, disclosure } });
+  const view = renderWithProviders(<AssistantActionPreviewScreen conversationId="demo" previewId={value.id} />);
+  try {
+    expect(screen.getByLabelText(/Account name.*Sample cash/)).toBeTruthy();
+    expect(screen.getByLabelText(new RegExp('Account record.*' + samples[0].effect.accountId))).toBeTruthy();
+    expect(screen.getByText(/Jan 2, 2027.*01:15:07.*GMT\+3/)).toBeTruthy();
+    expect(screen.getByText(/2026-10-07/)).toBeTruthy();
+    expect(JSON.stringify(disclosure)).toBe(signature);
+  } finally {
+    view.unmount();
+    usePreferenceStore.setState({timeZone: previous});
+  }
+});
+
+test('the full transaction review shows income as an unsigned amount with its kind', () => {
+  changeLocale('en');
+  const value = livePreview(samples[0]);
+  const disclosure = buildAssistantActionDisclosure(value, samples[0].context, 'en');
+  mockAssistantQueries.useAssistantActionPreview.mockReturnValue({ data: { ...value, disclosure } });
+  renderWithProviders(<AssistantActionPreviewScreen conversationId="demo" previewId={value.id} />);
+  const amount = formatMinorAmount(1250, 'SAR', 'en');
+  expect(screen.getByLabelText(`${t('assistant.actionPreview.destination.transactions')} · ${t('assistant.actionPreview.value.income')}, ${amount}`)).toBeTruthy();
+});
+
 test('cancels a compact transaction review without confirming it', () => {
   const value=livePreview(samples[0]);
   const cancel=jest.fn((_input,options)=>options?.onSuccess?.({value:{...value,status:'cancelled'}}));

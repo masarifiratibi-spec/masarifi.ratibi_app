@@ -33,6 +33,16 @@ export function SubscriptionCheckoutScreen({ offerId }: { offerId?: string }) {
     );
   }
 
+  const terms = [offer.renewalTermsKey, offer.cancellationTermsKey]
+    .filter(Boolean)
+    .map(key => translateDynamic(key))
+    .filter((text) => text !== offer.renewalTermsKey && text !== offer.cancellationTermsKey);
+  const limits = Object.entries(offer.limits).flatMap(([name, count]) => {
+    const key = `subscriptions.limit.${name}`;
+    const text = translateDynamic(key, { count });
+    return text === key ? [] : [text];
+  });
+
   return (
     <ScrollView style={{ backgroundColor: theme.colors.surfaces.page }} contentContainerStyle={{ gap: 16, padding: 16, paddingBottom: 32 }}>
       <StyledText variant="title" accessibilityRole="header">subscriptions.checkout.title</StyledText>
@@ -43,9 +53,22 @@ export function SubscriptionCheckoutScreen({ offerId }: { offerId?: string }) {
           {translateDynamic('subscriptions.checkout.catalogVersion', { version: catalog.data.version })}
         </StyledText>
       </SurfaceCard>
+      {offer.trial.eligible || limits.length || terms.length ? (
+        <SurfaceCard style={{ gap: 10 }}>
+          {offer.trial.eligible && (
+            <StyledText variant="subtitle">
+              {translateDynamic('subscriptions.trial.eligible', { days: offer.trial.durationDays })}
+            </StyledText>
+          )}
+          {limits.map(text => <StyledText key={text}>{text}</StyledText>)}
+          {terms.map(text => <StyledText key={text} style={{ lineHeight: 25 }}>{text}</StyledText>)}
+        </SurfaceCard>
+      ) : null}
       <StyledText style={{ lineHeight: 25 }}>subscriptions.representative.notice</StyledText>
       {failed ? <StyledText accessibilityRole="alert">subscriptions.checkout.failed</StyledText> : null}
-      <ActionButton size="large" label="subscriptions.checkout.confirm" loading={start.isPending} onPress={() => setConfirmVisible(true)} />
+      {!confirmVisible && (
+        <ActionButton size="large" label="subscriptions.checkout.confirm" loading={start.isPending} onPress={() => setConfirmVisible(true)} />
+      )}
       <ConfirmationDialog
         visible={confirmVisible}
         title="subscriptions.checkout.confirm.title"

@@ -240,11 +240,10 @@ function SalaryReceiptDetails({ receiptId }: { receiptId: string }) {
           transaction.data.currencyCode,
           currentLocale()
         )
-    : receipt.data
-      ? translate(
-          `planning.receipt.status.${receipt.data.status}` as MessageKey
-        )
-      : translate('reports.state.unavailable');
+    : translate('reports.state.unavailable');
+  const receiptStatus = receipt.data
+    ? translate(`planning.receipt.status.${receipt.data.status}` as MessageKey)
+    : undefined;
   const receiptSource =
     transaction.data?.merchant ??
     transaction.data?.title ??
@@ -275,7 +274,14 @@ function SalaryReceiptDetails({ receiptId }: { receiptId: string }) {
               detailKey="planning.salary.unlinkDetail"
             />
             <GroupedList label={translate('planning.salary.details')}>
+              <NavigationRow label={translate('planning.salary.depositAmount')} value={receiptAmount} />
               <NavigationRow label={translate('planning.salary.transaction')} value={receiptSource} />
+              {receipt.data.receivedDate ? (
+                <NavigationRow
+                  label={translate('planning.salary.receivedDate')}
+                  value={formatDate(Date.parse(`${receipt.data.receivedDate}T00:00:00Z`), currentLocale(), 'UTC')}
+                />
+              ) : null}
               {accountName ? (
                 <NavigationRow label={translate('planning.salary.account')} value={accountName} />
               ) : null}
@@ -312,7 +318,7 @@ function SalaryReceiptDetails({ receiptId }: { receiptId: string }) {
             <ReceiptFigure confirmed={receipt.data.status !== 'undone'} />
             <GroupedList label={translate('planning.salary.details')}>
               <NavigationRow label={translate('planning.salary.depositAmount')} value={receiptAmount} />
-              <View accessible accessibilityLabel={`${translate('planning.salary.transaction')}, ${receiptAmount}, ${receiptSource}`}>
+              <View accessible accessibilityLabel={`${translate('planning.salary.transaction')}, ${receiptStatus}, ${receiptSource}`}>
                 <NavigationRow label={translate('planning.salary.transaction')} value={receiptSource} />
               </View>
               {accountName ? (
@@ -334,7 +340,7 @@ function SalaryReceiptDetails({ receiptId }: { receiptId: string }) {
               />
               <NavigationRow
                 label={translate('planning.field.status')}
-                value={translate(`planning.receipt.status.${receipt.data.status}` as MessageKey)}
+                value={receiptStatus}
               />
             </GroupedList>
             {receipt.data.status === 'undone' ? (

@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AppState, type AppStateStatus, Image, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, AppState, type AppStateStatus, Image, ScrollView, StyleSheet, View } from 'react-native';
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { translate } from '@/localization/i18n';
@@ -76,7 +76,7 @@ export function UnlockScreen({ biometricService, onUnlock, sessionExpired = fals
 
   return (
     <ScrollView style={{ backgroundColor: theme.colors.surfaces.page }} contentContainerStyle={styles.cover}>
-      <View style={styles.recovery}>
+      <View style={styles.recovery} accessibilityState={{ busy: pending && !sessionExpired }}>
         <Image source={require('../../../assets/brand-mark.png')} accessible={false} style={styles.logo} />
         <StyledText accessibilityRole="header" variant="headline" style={styles.center}>
           {translate(sessionExpired ? 'appShell.navigation.authRequired' : 'appShell.security.nativeUnlock')}
@@ -86,6 +86,7 @@ export function UnlockScreen({ biometricService, onUnlock, sessionExpired = fals
             {status ?? translate('appShell.security.unlockHint')}
           </StyledText>
         ) : null}
+        {pending && !sessionExpired ? <ActivityIndicator accessible={false} color={theme.colors.primary} /> : null}
         {!sessionExpired && !pending ? (
           <ActionButton size="large" label="appShell.security.biometricUnlock" onPress={() => void unlockWithDevice()} style={styles.retry} />
         ) : null}

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Modal, TextInput, View } from 'react-native';
+import { KeyboardAwareScrollView } from '@/design-system/components/KeyboardAwareScrollView';
 import { getClerkInstance } from '@clerk/expo';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { StyledText } from '@/components/StyledText';
@@ -194,23 +195,24 @@ export function RecentAuthDialog({
 
   return (
     <Modal visible={visible} transparent onRequestClose={() => finish(null)}>
-      <View
-        style={{
-          flex: 1,
-          justifyContent: 'center',
-          padding: 24,
-          backgroundColor: 'rgba(0,0,0,0.5)'
-        }}
+      <KeyboardAwareScrollView
+        keyboardShouldPersistTaps="handled"
+        style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}
+        contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 16 }}
       >
         <View
+          accessibilityViewIsModal
           style={{
-            padding: 24,
+            alignSelf: 'center',
+            width: '100%',
+            maxWidth: 440,
+            padding: 20,
             gap: 16,
             borderRadius: 16,
             backgroundColor: theme.colors.surface
           }}
         >
-          <StyledText variant="title">
+          <StyledText variant="title" accessibilityRole="header">
             {translate('recentAuth.title')}
           </StyledText>
           {strategy ? (
@@ -241,6 +243,9 @@ export function RecentAuthDialog({
               editable={!busy}
               style={{
                 color: theme.colors.content.primary,
+                minHeight: 48,
+                fontSize: 16,
+                writingDirection: strategy === 'password' ? 'auto' : 'ltr',
                 borderWidth: 1,
                 borderColor: theme.colors.border,
                 borderRadius: 8,
@@ -268,7 +273,7 @@ export function RecentAuthDialog({
             <StyledText>{translate('recentAuth.signInAgain')}</StyledText>
           ) : null}
           {failed ? (
-            <StyledText accessibilityRole="alert">
+            <StyledText accessibilityRole="alert" style={{ color: theme.colors.status.danger, lineHeight: 24 }}>
               {translate('recentAuth.failed')}
             </StyledText>
           ) : null}
@@ -297,7 +302,7 @@ export function RecentAuthDialog({
             onPress={() => finish(null)}
           />
         </View>
-      </View>
+      </KeyboardAwareScrollView>
     </Modal>
   );
 }

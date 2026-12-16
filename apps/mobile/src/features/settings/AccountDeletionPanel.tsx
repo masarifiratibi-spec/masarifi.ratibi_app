@@ -27,6 +27,8 @@ import {
   resolveClientRuntime
 } from '@/config/client-runtime';
 import { DevAccountDeletionPanel } from './DevAccountDeletionPanel';
+import { usePreferenceStore } from '@/state/preferences';
+import { formatDateTime } from '@/utils/format-financial-value';
 import { useTheme } from '@/state/theme-context';
 
 export function AccountDeletionPanel({
@@ -61,6 +63,8 @@ function OwnedAccountDeletionPanel({
   presentation: 'default' | 'link';
 }) {
   const theme = useTheme();
+  const locale = usePreferenceStore((state) => state.locale);
+  const timeZone = usePreferenceStore((state) => state.timeZone);
   const [request, setRequest] = React.useState<PrivacyRequest | null>(null);
   const [pending, setPending] = React.useState(true);
   const [restored, setRestored] = React.useState(false);
@@ -234,25 +238,25 @@ function OwnedAccountDeletionPanel({
         </StyledText>
       ) : null}
       {status ? (
-        <StyledText accessibilityLiveRegion="polite">{`settings.deletion.status.${status}`}</StyledText>
+        <StyledText accessibilityLiveRegion="polite" variant="subtitle">{`settings.deletion.status.${status}`}</StyledText>
       ) : null}
       {request?.coolingOffEndsAt !== undefined &&
       ['requested', 'verified'].includes(status ?? '') ? (
         <StyledText>
           {t('settings.deletion.deadline', {
-            date: new Date(request.coolingOffEndsAt).toLocaleString()
+            date: formatDateTime(request.coolingOffEndsAt, locale, timeZone)
           })}
         </StyledText>
       ) : null}
       {request?.retainedCategories?.length ? (
         <StyledText>
           {t('settings.deletion.retained', {
-            categories: request.retainedCategories.join(', ')
+            categories: request.retainedCategories.join(locale === 'ar' ? '، ' : ', ')
           })}
         </StyledText>
       ) : null}
       {error ? (
-        <StyledText accessibilityRole="alert">{error}</StyledText>
+        <StyledText accessibilityRole="alert" style={{ color: theme.colors.status.danger, lineHeight: 24 }}>{error}</StyledText>
       ) : null}
       {error === 'settings.deletion.verificationUnavailable' ? (
         <ActionButton
@@ -284,7 +288,7 @@ function OwnedAccountDeletionPanel({
         <>
           <StyledText>
             {t('settings.deletion.codeSent', {
-              destination: verification.safeIdentifier
+              destination: '\u2066' + verification.safeIdentifier + '\u2069'
             })}
           </StyledText>
           <FormField

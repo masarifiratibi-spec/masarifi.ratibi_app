@@ -22,6 +22,7 @@ import { usePaymentMatch, usePlanningMutation } from './payment-queries';
 export function PaymentMatchReviewScreen({ matchId = '' }: { matchId?: string }) {
   const { width, fontScale } = useWindowDimensions();
   const direction = usePreferenceStore((state) => state.direction);
+  const timeZone = usePreferenceStore((state) => state.timeZone);
   const compact = width / fontScale < 420;
   const query = usePaymentMatch(matchId);
   const theme = useTheme();
@@ -37,10 +38,15 @@ export function PaymentMatchReviewScreen({ matchId = '' }: { matchId?: string })
   const money = (minor: number | null, currency = match?.candidate?.currencyCode ?? 'SAR') =>
     minor === null ? translate('reports.state.unavailable') : hideBalances && !revealed ? translate('planning.state.hidden') : formatMinorAmount(minor, currency, currentLocale());
 
-  const strong = match?.advisoryConfidence !== null && match?.advisoryConfidence !== undefined && match.advisoryConfidence >= 0.8;
+  const strong = canConfirm && match?.status === 'clear' && (match.advisoryConfidence ?? 0) >= 0.8;
   const ready = Boolean(matchId && match && !query.isLoading && !query.isError);
   const footer = ready && !terminal ? (
     <>
+      {resolve.isError && (
+        <StyledText accessibilityRole="alert" style={{ color: theme.colors.status.danger }}>
+          {translate('planning.state.error')}
+        </StyledText>
+      )}
       {!canConfirm ? (
         <StyledText accessibilityRole="alert" style={{ color: theme.colors.status.danger }}>
           {translate('planning.paymentMatch.refreshRequired')}
@@ -69,7 +75,9 @@ export function PaymentMatchReviewScreen({ matchId = '' }: { matchId?: string })
           <ObligationHeroHeader
             variant="compact"
             title={translate('planning.obligations.match')}
-            eyebrow={translate(`planning.paymentMatch.status.${match.status}` as MessageKey)}
+            eyebrow={translate(!terminal && !canConfirm
+              ? 'planning.paymentMatch.status.review_required'
+              : `planning.paymentMatch.status.${match.status}` as MessageKey)}
             onBack={() => router.back()}
           />
           <SurfaceCard style={styles.pair}>
@@ -80,7 +88,7 @@ export function PaymentMatchReviewScreen({ matchId = '' }: { matchId?: string })
               <View style={styles.cardCopy}>
                 <StyledText variant="body" style={{ color: theme.colors.content.secondary }}>{translate('planning.paymentMatch.transaction')}</StyledText>
                 <StyledText variant="subtitle">{match.transaction?.merchant ?? match.transaction?.title ?? translate('reports.state.unavailable')}</StyledText>
-                {match.transaction ? <StyledText variant="body" style={{ color: theme.colors.content.secondary }}>{formatDate(match.transaction.occurredAt, currentLocale())} · {match.transaction.sourceAccountName ?? translate('reports.state.unavailable')}</StyledText> : null}
+                {match.transaction ? <StyledText variant="body" style={{ color: theme.colors.content.secondary }}>{formatDate(match.transaction.occurredAt, currentLocale(), timeZone)} · {match.transaction.sourceAccountName ?? translate('reports.state.unavailable')}</StyledText> : null}
               </View>
               <StyledText variant="subtitle" style={[styles.amount, compact && styles.stackedAmount]}>{match.transaction ? money(match.transaction.amountMinor, match.transaction.currencyCode) : translate('reports.state.unavailable')}</StyledText>
             </View>
@@ -107,18 +115,18 @@ export function PaymentMatchReviewScreen({ matchId = '' }: { matchId?: string })
               <StyledText variant="subtitle" style={[styles.amount, compact && styles.stackedAmount]}>{match.suggestedAllocation ? money(match.suggestedAllocation.amountMinor) : translate('reports.state.unavailable')}</StyledText>
             </View>
           </SurfaceCard>
-          <SurfaceCard style={[styles.card, { backgroundColor: theme.colors.surfaces.brandSubtle }]}>
+          {!terminal && <SurfaceCard style={[styles.card, { backgroundColor: theme.colors.surfaces.brandSubtle }]}>
             <View style={[styles.confidence, { direction }]}>
               <View style={[styles.badge, { backgroundColor: (strong ? theme.colors.iconBadges.success : theme.colors.iconBadges.warning).background }]}>
                 <DesignIcon name={strong ? 'checkCircle' : 'warning'} decorative size="sm" color={(strong ? theme.colors.iconBadges.success : theme.colors.iconBadges.warning).foreground} />
-                <StyledText variant="caption" style={{ flexShrink: 1, color: (strong ? theme.colors.iconBadges.success : theme.colors.iconBadges.warning).foreground, fontWeight: '700' }}>
+                <StyledText variant="body" style={{ flexShrink: 1, color: (strong ? theme.colors.iconBadges.success : theme.colors.iconBadges.warning).foreground, fontWeight: '700' }}>
                   {translate(strong ? 'planning.paymentMatch.confidenceStrong' : 'planning.paymentMatch.confidenceReview')}
                 </StyledText>
               </View>
             </View>
             {match.reasonCodes.map((reason) => <StyledText key={reason} variant="body" style={{ color: theme.colors.content.secondary }}>• {translate(`planning.paymentMatch.reason.${reason}` as MessageKey)}</StyledText>)}
-          </SurfaceCard>
-          <FinancialTransition beforeLabel={translate('planning.paymentMatch.remainingBefore')} before={money(match.candidate?.remainingMinor ?? null)} afterLabel={translate('planning.paymentMatch.remainingAfter')} after={money(after)} />
+          </SurfaceCard>}
+          {!terminal && <FinancialTransition beforeLabel={translate('planning.paymentMatch.remainingBefore')} before={money(match.candidate?.remainingMinor ?? null)} afterLabel={translate('planning.paymentMatch.remainingAfter')} after={money(after)} />}
         </>
       )}
     </PlanningScreen>
@@ -133,7 +141,7 @@ const styles = StyleSheet.create({
   iconTile: { alignItems: 'center', borderRadius: 14, height: 48, justifyContent: 'center', width: 48 },
   wrap: { flexWrap: 'wrap' },
   stackedAmount: { width: '100%' },
-  amount: { fontVariant: ['tabular-nums'], fontWeight: '700' },
+  amount: { maxWidth: '100%', flexShrink: 1, fontVariant: ['tabular-nums'], fontWeight: '700' },
   link: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, paddingStart: 14 },
   linkLine: { flex: 1, height: StyleSheet.hairlineWidth },
   linkArrow: { transform: [{ rotate: '180deg' }] },

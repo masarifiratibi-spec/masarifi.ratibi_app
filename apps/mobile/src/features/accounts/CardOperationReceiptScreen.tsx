@@ -108,7 +108,7 @@ export function CardOperationReceiptScreen({
     >
       <StyledText style={[leadingTextStyle(direction), { color: theme.colors.content.secondary }]}>{label}</StyledText>
       {typeof value === 'string' ? (
-        <StyledText variant="subtitle" style={leadingTextStyle(direction)}>{value}</StyledText>
+        <StyledText variant="subtitle" style={[leadingTextStyle(direction), { flexShrink: 1 }]}>{value}</StyledText>
       ) : (
         value
       )}
@@ -158,7 +158,18 @@ export function CardOperationReceiptScreen({
               )
             : null}
           {!posted ? (
-            <StyledText variant="caption" accessibilityLiveRegion="polite">
+            <StyledText
+              variant="body"
+              accessibilityLiveRegion="polite"
+              style={[
+                leadingTextStyle(direction),
+                styles.status,
+                {
+                  color: theme.colors.content.primary,
+                  backgroundColor: theme.colors.surfaces.inset
+                }
+              ]}
+            >
               {operation.syncStatus !== 'synced'
                 ? translate(`coreFinance.sync.${operation.syncStatus}` as never)
                 : translate(`coreFinance.status.${operation.status}` as never)}
@@ -193,6 +204,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.lg
   },
+  status: { padding: spacing.md, borderRadius: radius.control },
   stacked: { alignItems: 'stretch', gap: spacing.xs, flexWrap: 'nowrap' },
   row: {
     alignItems: 'baseline',

@@ -107,7 +107,13 @@ export function TicketDetailScreen({ ticketId }: { ticketId: string }) {
       </SurfaceCard>
       {ticket.data.messages.map(
         (message: SupportTicket['messages'][number]) => (
-          <SurfaceCard key={message.id} style={styles.card}>
+          <SurfaceCard
+            key={message.id}
+            style={[styles.card, message.author === 'support' && {
+              backgroundColor: theme.colors.surfaces.brandSubtle,
+              borderColor: theme.colors.iconBadges.primary.border
+            }]}
+          >
             <View style={[styles.meta, layoutDirectionStyle(direction)]}>
               <StyledText
                 variant="subtitle"
@@ -118,7 +124,7 @@ export function TicketDetailScreen({ ticketId }: { ticketId: string }) {
                 {translateDynamic(`support.ticket.author.${message.author}`)}
               </StyledText>
               {Number.isFinite(new Date(message.createdAt).getTime()) ? (
-                <StyledText variant="caption" style={{ color: theme.colors.content.secondary }}>
+                <StyledText variant="caption" style={[styles.time, leadingTextStyle(direction), { color: theme.colors.content.secondary }]}>
                   {formatDateTime(message.createdAt, locale, timeZone)}
                 </StyledText>
               ) : null}
@@ -129,6 +135,14 @@ export function TicketDetailScreen({ ticketId }: { ticketId: string }) {
           </SurfaceCard>
         )
       )}
+      {reply.isError ? (
+        <StyledText
+          accessibilityRole="alert"
+          style={[styles.body, leadingTextStyle(direction), { color: theme.colors.status.danger }]}
+        >
+          {translateDynamic('support.ticket.replyFailed')}
+        </StyledText>
+      ) : null}
       {canReply ? (
         <>
           <FormField
@@ -157,17 +171,12 @@ export function TicketDetailScreen({ ticketId }: { ticketId: string }) {
           />
         </>
       ) : (
-        <StyledText>
+        <StyledText style={[styles.body, leadingTextStyle(direction), { color: theme.colors.content.secondary }]}>
           {translateDynamic('support.ticket.replyUnavailable')}
         </StyledText>
       )}
       {reply.isError || ticket.isError ? (
         <>
-          {reply.isError ? (
-            <StyledText>
-              {translateDynamic('support.ticket.replyFailed')}
-            </StyledText>
-          ) : null}
           <ActionButton
             label="support.ticket.refresh"
             variant="secondary"
@@ -211,6 +220,7 @@ const styles = StyleSheet.create({
     gap: 8
   },
   reference: { writingDirection: 'ltr', flexShrink: 1, fontSize: 14, lineHeight: 22 },
+  time: { fontSize: 14, lineHeight: 22, flexShrink: 1 },
   body: { lineHeight: 26 },
   reply: { minHeight: 104, maxHeight: 208, paddingVertical: 12, lineHeight: 24 },
   card: {

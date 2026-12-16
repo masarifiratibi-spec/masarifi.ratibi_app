@@ -636,14 +636,14 @@ const styles = StyleSheet.create({
     minWidth: 0
   },
   optionTitle: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '700',
-    lineHeight: 20
+    lineHeight: 24
   },
   optionSubtitle: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '500',
-    lineHeight: 16
+    lineHeight: 22
   },
   radioOuter: {
     alignItems: 'center',

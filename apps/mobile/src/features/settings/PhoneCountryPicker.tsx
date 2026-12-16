@@ -56,12 +56,12 @@ export function PhoneCountryPicker({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('appShell.auth.phone.countryCode')}
-        accessibilityValue={{ text: '+' + getCountryCallingCode(country) }}
+        accessibilityValue={{ text: label(country) }}
         onPress={() => {
           setSearch('');
           setOpen(true);
         }}
-        style={[styles.row, { direction, borderColor: theme.colors.border }]}
+        style={[styles.row, styles.selector, { direction, borderColor: theme.colors.border, backgroundColor: theme.colors.surfaces.inset }]}
       >
         <StyledText style={styles.label}>{label(country)}</StyledText>
         <DesignIcon
@@ -99,6 +99,7 @@ export function PhoneCountryPicker({
               ListEmptyComponent={<NoSearchMatches />}
               keyExtractor={(code) => code}
               keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
               renderItem={({ item }) => (
                 <Pressable
                   accessibilityRole="button"
@@ -140,7 +141,8 @@ export function PhoneCountryPicker({
 
 const styles = StyleSheet.create({
   panel: { flex: 1, padding: 16, gap: 12 },
-  label: { flex: 1 },
+  selector: { borderWidth: 1, borderBottomWidth: 1, borderRadius: 12 },
+  label: { flex: 1, lineHeight: 24, fontVariant: ['tabular-nums'] },
   row: {
     minHeight: 48,
     flexDirection: 'row',

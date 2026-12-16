@@ -4,12 +4,17 @@ import { View } from 'react-native';
 import { StyledText } from '@/components/StyledText';
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
 import { ActionButton } from '@/design-system/components/ActionButton';
-import { translate, type MessageKey } from '@/localization/i18n';
+import { usePreferenceStore } from '@/state/preferences';
+import { useSensitiveVisibility } from '@/state/SensitiveVisibilityProvider';
+import { useTheme } from '@/state/theme-context';
+import { formatMinorAmount } from '@/utils/format-financial-value';
+import { currentLocale, translate, type MessageKey } from '@/localization/i18n';
 import { financialPlanningService } from '@/services/financial-planning-service';
 import { usePlanningConflict, usePlanningMutation } from './financial-planning-queries';
-import { PlanningMetric, PlanningScreen, PlanningState } from './PlanningScaffold';
+import { PlanningScreen, PlanningState } from './PlanningScaffold';
 
 export function PlanningConflictScreen({ conflictId = '' }: { conflictId?: string }) {
+  const theme = useTheme();
   const query = usePlanningConflict(conflictId);
   const resolve = usePlanningMutation((resolution: 'keep_local' | 'keep_later') =>
     financialPlanningService.resolveConflict(conflictId, resolution)
@@ -33,12 +38,19 @@ export function PlanningConflictScreen({ conflictId = '' }: { conflictId?: strin
             <View style={{ gap: 4 }}>
               <StyledText>{translate('planning.conflict.record')}</StyledText>
               <StyledText selectable style={{ writingDirection: 'ltr' }}>
-                {`${query.data.entityKind}: ${query.data.entityId}`}
+                {query.data.entityKind === 'budget'
+                  ? query.data.entityId
+                  : `${query.data.entityKind}: ${query.data.entityId}`}
               </StyledText>
             </View>
           </SurfaceCard>
-          <PlanningMetric labelKey="planning.conflict.local" value={safeConflictValue(query.data.localSnapshot)} />
-          <PlanningMetric labelKey="planning.conflict.later" value={safeConflictValue(query.data.laterSnapshot)} />
+          <ConflictVersion label="planning.conflict.local" snapshot={query.data.localSnapshot} />
+          <ConflictVersion label="planning.conflict.later" snapshot={query.data.laterSnapshot} />
+          {resolve.isError ? (
+            <StyledText accessibilityRole="alert" style={{ color: theme.colors.status.danger }}>
+              {translate('planning.conflict.status.failed')}
+            </StyledText>
+          ) : null}
           {query.data.status !== 'resolved' ? (
             <View style={{ gap: 12 }}>
               <ActionButton label={translate('planning.action.keepLocal')} loading={resolve.isPending} onPress={() => resolve.mutate('keep_local')} variant="secondary" />
@@ -51,9 +63,37 @@ export function PlanningConflictScreen({ conflictId = '' }: { conflictId?: strin
   );
 }
 
-function safeConflictValue(value: unknown): string {
-  if (value && typeof value === 'object' && 'id' in value) {
-    return String((value as { id: unknown }).id);
-  }
-  return translate('planning.conflict.valueUnavailable');
+function ConflictVersion({ label, snapshot }: { label: MessageKey; snapshot: unknown }) {
+  const theme = useTheme();
+  const hideBalances = usePreferenceStore((state) => state.hideBalances);
+  const { revealed } = useSensitiveVisibility();
+  const data = snapshot && typeof snapshot === 'object' ? snapshot as Record<string, unknown> : {};
+  const { version, configuredExpenseLimitMinor: limit, currencyCode, id } = data;
+  const validVersion = typeof version === 'number' && Number.isSafeInteger(version);
+  const hasLimit = typeof limit === 'number' && Number.isSafeInteger(limit) &&
+    typeof currencyCode === 'string' && /^[A-Z]{3}$/.test(currencyCode);
+  return (
+    <SurfaceCard style={{ gap: 8 }}>
+      <StyledText accessibilityRole="header" variant="subtitle">{translate(label)}</StyledText>
+      {validVersion && (
+        <StyledText style={{ color: theme.colors.content.secondary }}>
+          {translate('assistant.evidence.version')} {version}
+        </StyledText>
+      )}
+      {hasLimit ? (
+        <>
+          <StyledText>{translate('planning.budget.expenseLimit')}</StyledText>
+          <StyledText variant="subtitle">
+            {hideBalances && !revealed
+              ? translate('planning.state.hidden')
+              : formatMinorAmount(limit, currencyCode, currentLocale())}
+          </StyledText>
+        </>
+      ) : !validVersion ? (
+        <StyledText selectable>
+          {typeof id === 'string' ? id : translate('planning.conflict.valueUnavailable')}
+        </StyledText>
+      ) : null}
+    </SurfaceCard>
+  );
 }

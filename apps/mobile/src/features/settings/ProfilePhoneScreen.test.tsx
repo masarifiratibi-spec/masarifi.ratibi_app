@@ -41,6 +41,19 @@ beforeEach(() => {
   });
 });
 
+test('clears an invalid phone error when the user edits without saving', () => {
+  const save = jest.fn();
+  mockQueries.useSaveSettingsProfile.mockReturnValue({ mutate: save, isPending: false });
+  renderWithProviders(<ProfilePhoneScreen />);
+  const input = screen.getByLabelText(t('appShell.auth.phone.number'));
+  fireEvent.changeText(input, '12');
+  fireEvent.press(screen.getByText(t('settings.profile.phone.save')));
+  expect(screen.getByText(t('appShell.auth.phone.invalid'))).toBeTruthy();
+  fireEvent.changeText(input, '555123456');
+  expect(screen.queryByText(t('appShell.auth.phone.invalid'))).toBeNull();
+  expect(save).not.toHaveBeenCalled();
+});
+
 test('ProfilePhoneScreen displays current phone and saves updated phone number', () => {
   const save = jest.fn();
   mockQueries.useSaveSettingsProfile.mockReturnValue({
