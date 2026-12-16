@@ -37,7 +37,7 @@ export function SyncConflictScreen({ id, embedded = false }: { id: string; embed
     const title = translate('coreFinance.conflict.missing');
     const detail = translate('coreFinance.conflict.detail');
     return embedded ? (
-      <UnavailableNotice title={title} detail={detail} />
+      <UnavailableNotice title={translate('coreFinance.conflict.incomplete')} detail={detail} />
     ) : (
       <UnavailablePage
         title={title}

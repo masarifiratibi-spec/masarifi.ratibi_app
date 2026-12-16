@@ -58,6 +58,7 @@ export function RouteModalContainer({
             testID="route-modal-header"
             style={[
               styles.header,
+              compact && [styles.compactHeader, { borderBottomColor: theme.colors.borders.default }],
               {
                 direction: 'ltr',
                 flexDirection: direction === 'rtl' ? 'row-reverse' : 'row'
@@ -68,7 +69,7 @@ export function RouteModalContainer({
               accessibilityLabel={closeLabel}
               accessibilityRole="button"
               onPress={onDismiss}
-              style={styles.close}
+              style={[styles.close, compact && { borderRadius: minTouchTarget / 2, backgroundColor: theme.colors.surfaceMuted }]}
             >
               <Text style={[styles.closeText, { color: theme.colors.content.link }]}>×</Text>
             </Pressable>
@@ -115,7 +116,12 @@ const styles = StyleSheet.create({
     marginHorizontal: 0
   },
   body: { flexGrow: 0, flexShrink: 1 },
-  compactBody: { gap: spacing.xl, paddingBottom: spacing.xs },
+  compactHeader: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingBottom: spacing.md,
+    marginBottom: spacing.xl
+  },
+  compactBody: { gap: spacing.xl, paddingBottom: spacing.sm },
   container: {
     borderRadius: 16,
     borderWidth: 1,

@@ -26,7 +26,7 @@ export function PlanningConflictScreen({ conflictId = '' }: { conflictId?: strin
     return (
       <UnavailableNotice
         icon="calendar"
-        title={translate('coreFinance.conflict.missing')}
+        title={translate('coreFinance.conflict.incomplete')}
         detail={translate('planning.conflict.detail')}
       />
     );
