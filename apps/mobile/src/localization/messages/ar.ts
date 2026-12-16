@@ -1796,7 +1796,7 @@ const ar: MessageCatalog = {
   'tracking.notice.payment': 'دفع',
   'tracking.notice.deposit': 'إيداع',
   'tracking.ios.title': 'كيف تحب تسجّل عملياتك؟',
-  'tracking.ios.limitation': 'مصاريفي ما يقرأ رسائلك مباشرة. تقدر تستخدم «الاختصارات» لتمرير رسائل البنك اللي تختارها.',
+  'tracking.ios.limitation': 'سجّل يدويًا أو بصوتك. مصاريفي لا يقرأ رسائلك مباشرة، ويمكنك مشاركة رسائل محددة عبر «الاختصارات».',
   'tracking.ios.alternatives':
     'استخدم الإضافة اليدوية أو الصوتية وخيارات أتمتة iOS المدعومة.',
   'tracking.ios.skip': 'تخطي الأتمتة الاختيارية',
