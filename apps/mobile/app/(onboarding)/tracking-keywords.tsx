@@ -75,7 +75,7 @@ function TrackingKeywordsContent() {
           {translate('appShell.error.persistenceFailed')}
         </StyledText>
       ) : null}
-      <StyledText>tracking.keywords.explanation</StyledText>
+      <StyledText>{translate('tracking.keywords.explanation')}</StyledText>
       <KeywordEditor onChange={setRules} rules={rules} />
     </OnboardingScaffold>
   );
