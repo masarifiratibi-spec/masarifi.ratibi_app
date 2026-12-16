@@ -604,8 +604,8 @@ const styles = StyleSheet.create({
     marginTop: 20
   },
   sectionTitle: { fontSize: 14, fontWeight: '700', lineHeight: 20 },
-  sectionLink: { fontSize: 11, fontWeight: '700', lineHeight: 16 },
-  viewAll: { justifyContent: 'center', minHeight: 44 },
+  sectionLink: { fontSize: 14, fontWeight: '700', lineHeight: 22 },
+  viewAll: { justifyContent: 'center', minHeight: 48 },
   activityCard: { borderRadius: 16, borderWidth: 1, overflow: 'hidden' },
   emptyActivity: {
     minHeight: 60,

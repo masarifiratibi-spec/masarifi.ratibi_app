@@ -289,7 +289,7 @@ const styles = StyleSheet.create({
   groupedTitle: { fontSize: 14, lineHeight: 18 },
   meta: { fontSize: 12, lineHeight: 17 },
   compactHomeMeta: { fontSize: 11, lineHeight: 15 },
-  accountMeta: { fontSize: 13, lineHeight: 19 },
+  accountMeta: { fontSize: 14, lineHeight: 21 },
   statementMeta: { fontSize: 14, lineHeight: 21 },
   groupedMeta: {
     fontSize: 11,

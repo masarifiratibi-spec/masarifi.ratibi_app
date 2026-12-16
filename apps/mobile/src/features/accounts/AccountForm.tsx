@@ -749,7 +749,7 @@ export function AccountForm({
 }
 
 const styles = StyleSheet.create({
-  billingDays: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
+  billingDays: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg },
   reminderGroup: { gap: spacing.sm, marginTop: spacing.xs },
   reminderHeading: { gap: spacing.xs },
   reminderHelp: { fontSize: 14, lineHeight: 21 },

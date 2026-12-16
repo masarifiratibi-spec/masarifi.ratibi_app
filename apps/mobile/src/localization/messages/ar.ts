@@ -1227,7 +1227,7 @@ const ar: MessageCatalog = {
   'coreFinance.accounts.setup.cardBasics': 'بيانات البطاقة',
   'coreFinance.accounts.setup.creditDetails': 'تفاصيل الائتمان',
   'coreFinance.accounts.setup.creditLimit': 'الحد الائتماني',
-  'coreFinance.accounts.setup.statementDay': 'يوم كشف الحساب الشهري',
+  'coreFinance.accounts.setup.statementDay': 'يوم إصدار الكشف',
   'coreFinance.accounts.setup.monthlyInterestBasisPoints':
     'الفائدة الشهرية (نقاط أساس)',
   'coreFinance.accounts.setup.minimumPayment': 'الحد الأدنى للسداد الشهري',
@@ -1252,7 +1252,7 @@ const ar: MessageCatalog = {
   'coreFinance.accounts.setup.reminderFive': 'قبل الاستحقاق بخمسة أيام',
   'coreFinance.accounts.setup.reminderThree': 'قبل الاستحقاق بثلاثة أيام',
   'coreFinance.accounts.setup.reminderDue': 'يوم الاستحقاق',
-  'coreFinance.accounts.setup.dueDay': 'يوم الاستحقاق الشهري',
+  'coreFinance.accounts.setup.dueDay': 'يوم استحقاق السداد',
   'coreFinance.accounts.statement.headerSettings': 'إعدادات',
   'coreFinance.accounts.statement.riyal': 'ر.س',
   'coreFinance.accounts.statement.monthTitle': 'كشف {{month}}',

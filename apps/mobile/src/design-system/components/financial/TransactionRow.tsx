@@ -155,7 +155,7 @@ export function TransactionRow({
         <View style={styles.accountLine}>
           <StyledText
             numberOfLines={largeText ? undefined : 1}
-            style={{ color: theme.colors.textSecondary, flexShrink: 1 }}
+            style={[styles.category, { color: theme.colors.textSecondary, flexShrink: 1 }]}
           >
             {account}
           </StyledText>
@@ -236,7 +236,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     gap: spacing.sm,
-    minHeight: 75,
+    minHeight: 80,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm
   },
@@ -300,8 +300,8 @@ const styles = StyleSheet.create({
     lineHeight: 19
   },
   title: {
-    fontSize: 15,
-    lineHeight: 22
+    fontSize: 16,
+    lineHeight: 24
   },
   date: { fontSize: 13, lineHeight: 19 }
 });

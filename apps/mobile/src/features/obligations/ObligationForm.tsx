@@ -1057,7 +1057,7 @@ const styles = StyleSheet.create({
   page: { flex: 1 },
   scroll: { paddingBottom: spacing.xl },
   headerWrap: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg },
-  section: { gap: spacing.md },
+  section: { gap: spacing.sm, paddingVertical: spacing.md },
   fieldLabel: { fontWeight: '600' },
   typeChips: { gap: spacing.sm },
   typeChip: {
@@ -1076,7 +1076,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md
   },
-  form: { gap: spacing.lg, padding: spacing.lg },
+  form: { gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
   direction: {
     borderRadius: radius.control,
     flexDirection: 'row',
