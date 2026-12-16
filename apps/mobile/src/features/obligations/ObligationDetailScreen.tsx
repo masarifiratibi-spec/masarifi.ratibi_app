@@ -425,7 +425,7 @@ export function ObligationDetailScreen({
                 </View>
               ) : null}
               <View style={styles.reversalWarning}>
-                <DesignIcon name="warning" decorative color={theme.colors.status.danger} size="sm" />
+                <DesignIcon name="warning" decorative color={theme.colors.status.danger} size="md" />
                 <StyledText style={{ flex: 1 }}>
                   {translate('planning.obligation.reversePaymentConfirm')}
                 </StyledText>
@@ -1057,7 +1057,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.md
   },
-  reversalWarning: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.sm },
+  reversalWarning: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, marginBottom: spacing.sm },
   paymentReview: {
     flexDirection: 'row',
     flexWrap: 'wrap',

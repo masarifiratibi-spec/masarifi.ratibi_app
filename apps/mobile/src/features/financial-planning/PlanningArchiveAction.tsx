@@ -95,7 +95,7 @@ function OwnedArchiveAction({ kind, id, version, name, owner, onArchived, render
 
 const styles = StyleSheet.create({
   confirmation: { gap: spacing.lg, paddingBottom: spacing.sm },
-  kept: { padding: spacing.md, borderRadius: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  kept: { marginBottom: spacing.xs, padding: spacing.md, borderRadius: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   keptText: { flex: 1, fontWeight: '600' },
   row: { alignItems: 'center', flexDirection: 'row', gap: spacing.md, minHeight: 52 },
   rowLabel: { flex: 1, fontWeight: '600' },
