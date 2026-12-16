@@ -1798,7 +1798,7 @@ const ar: MessageCatalog = {
   'tracking.notice.payment': 'دفع',
   'tracking.notice.deposit': 'إيداع',
   'tracking.ios.title': 'كيف تفضّل تسجيل عملياتك؟',
-  'tracking.ios.limitation': 'اختر طريقة الإضافة. لا يقرأ مصاريفي رسائلك مباشرة، وتحدّد أنت ما تشاركه عبر «الاختصارات».',
+  'tracking.ios.limitation': 'اختر طريقة الإضافة. لا يقرأ مصاريفي رسائلك مباشرة، وتختار أنت رسائل البنك التي تشاركها عبر «الاختصارات».',
   'tracking.ios.alternatives':
     'استخدم الإضافة اليدوية أو الصوتية وخيارات أتمتة iOS المدعومة.',
   'tracking.ios.skip': 'تخطي الأتمتة الاختيارية',

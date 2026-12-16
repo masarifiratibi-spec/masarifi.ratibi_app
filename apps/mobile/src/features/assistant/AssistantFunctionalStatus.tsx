@@ -101,10 +101,11 @@ export function AssistantQuestionRecovery({
 const styles = StyleSheet.create({
   recovery: {
     marginHorizontal: spacing.md,
+    marginVertical: spacing.sm,
     padding: spacing.lg,
     borderRadius: radius.card,
     borderWidth: 1,
-    gap: spacing.md
+    gap: spacing.lg
   },
-  explanation: { fontSize: 16, lineHeight: 26 }
+  explanation: { fontSize: 17, lineHeight: 28 }
 });
