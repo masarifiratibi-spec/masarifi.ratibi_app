@@ -23,7 +23,13 @@ export function PlanningConflictScreen({ conflictId = '' }: { conflictId?: strin
   );
 
   if (!id) {
-    return <UnavailableNotice title={translate('coreFinance.conflict.missing')} />;
+    return (
+      <UnavailableNotice
+        icon="calendar"
+        title={translate('coreFinance.conflict.incomplete')}
+        detail={translate('planning.conflict.detail')}
+      />
+    );
   }
 
   return (

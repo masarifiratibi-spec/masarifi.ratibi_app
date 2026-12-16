@@ -1,7 +1,9 @@
 import React from 'react';
+import { StyleSheet, View } from 'react-native';
+import { usePreferenceStore } from '@/state/preferences';
 import { router } from 'expo-router';
 
-import { AppIcon } from '@/design-system/icons';
+import { IconBadge } from '@/design-system/icons';
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { OnboardingScaffold } from '@/features/onboarding/OnboardingScaffold';
@@ -10,6 +12,7 @@ import { translate } from '@/localization/i18n';
 import { useAppShellStore } from '@/state/app-shell';
 
 export default function IosCaptureOptionsRoute() {
+  const direction = usePreferenceStore(state => state.direction);
   const advanceOnboarding = useAppShellStore(
     (state) => state.advanceOnboarding
   );
@@ -32,23 +35,50 @@ export default function IosCaptureOptionsRoute() {
       onSkip={() => next('skipped')}
       title={translate('tracking.ios.title')}
     >
-      <StyledText style={{ fontSize: 17, lineHeight: 27 }}>
+      <StyledText style={{ fontSize: 17, lineHeight: 29 }}>
         {translate('tracking.ios.limitation')}
       </StyledText>
-      <ActionButton
-        size="large"
-        icon={<AppIcon name="edit" size="sm" decorative />}
-        label={translate('capture.manual')}
-        onPress={() => router.push('/(tabs)/add')}
-        variant="secondary"
-      />
-      <ActionButton
-        size="large"
-        icon={<AppIcon name="voice" size="sm" decorative />}
-        label={translate('capture.voice')}
-        onPress={() => router.push('/assistant')}
-        variant="secondary"
-      />
+      <View style={[styles.choices, { direction }]}>
+        <ActionButton
+          size="large"
+          style={styles.option}
+          icon={
+            <IconBadge
+              icon="edit"
+              label={translate('capture.manual')}
+              decorative
+              shape="circle"
+              size="lg"
+              tone="primary"
+            />
+          }
+          label={translate('capture.manual')}
+          onPress={() => router.push('/(tabs)/add')}
+          variant="secondary"
+        />
+        <ActionButton
+          size="large"
+          style={styles.option}
+          icon={
+            <IconBadge
+              icon="voice"
+              label={translate('capture.voice')}
+              decorative
+              shape="circle"
+              size="lg"
+              tone="accent"
+            />
+          }
+          label={translate('capture.voice')}
+          onPress={() => router.push('/assistant')}
+          variant="secondary"
+        />
+      </View>
     </OnboardingScaffold>
   );
 }
+
+const styles = StyleSheet.create({
+  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  option: { flexDirection: 'column', flexBasis: 140, flexGrow: 1, paddingVertical: 20 }
+});

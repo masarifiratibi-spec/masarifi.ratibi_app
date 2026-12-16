@@ -341,6 +341,7 @@ const ar: MessageCatalog = {
   'app.foundationTitle': 'شاشة التحقق من الأساس',
   'app.foundationIntro':
     'شاشة تحقق مؤقتة. الشاشات الإنتاجية تُبنى في مواصفات لاحقة.',
+  'common.returnPrevious': 'العودة إلى الشاشة السابقة',
   'common.back': 'رجوع',
   'common.close': 'إغلاق',
   'common.tip': 'نصيحة',
@@ -1486,6 +1487,12 @@ const ar: MessageCatalog = {
   'coreFinance.conflict.keepLocal': 'الاحتفاظ بنسخة الجهاز',
   'coreFinance.conflict.keepLater': 'الاحتفاظ بالنسخة الأحدث',
   'coreFinance.conflict.keepBoth': 'الاحتفاظ بالمعاملتين',
+  'coreFinance.receipt.incomplete': 'رابط الإيصال غير مكتمل',
+  'planning.paymentMatch.missing': 'مطابقة الدفعة غير متاحة',
+  'planning.conflict.detail': 'ارجع إلى التخطيط لمراجعة آخر التغييرات.',
+  'coreFinance.conflict.detail': 'ارجع إلى المعاملات لمراجعة آخر التغييرات.',
+  'subscriptions.unavailableDetail': 'هذه النسخة لا تدعم عرض الخطط أو إدارة الاشتراك.',
+  'coreFinance.conflict.incomplete': 'رابط التعارض غير مكتمل',
   'coreFinance.conflict.missing': 'التعارض غير متاح',
   'coreFinance.draft.leaveTitle': 'مغادرة هذه المعاملة؟',
   'coreFinance.draft.leaveMessage': 'المسودة محفوظة على هذا الجهاز.',
@@ -1790,8 +1797,8 @@ const ar: MessageCatalog = {
   'tracking.saved.income': 'تم تسجيل إيراد',
   'tracking.notice.payment': 'دفع',
   'tracking.notice.deposit': 'إيداع',
-  'tracking.ios.title': 'كيف تحب تسجّل عملياتك؟',
-  'tracking.ios.limitation': 'مصاريفي ما يقرأ رسائلك مباشرة. تقدر تستخدم «الاختصارات» لتمرير رسائل البنك اللي تختارها.',
+  'tracking.ios.title': 'كيف تفضّل تسجيل عملياتك؟',
+  'tracking.ios.limitation': 'اختر طريقة الإضافة. لا يقرأ مصاريفي رسائلك مباشرة، وتختار أنت رسائل البنك التي تشاركها عبر «الاختصارات».',
   'tracking.ios.alternatives':
     'استخدم الإضافة اليدوية أو الصوتية وخيارات أتمتة iOS المدعومة.',
   'tracking.ios.skip': 'تخطي الأتمتة الاختيارية',
@@ -3031,7 +3038,7 @@ const ar: MessageCatalog = {
   'assistant.actionPreview.state.completed': 'اكتمل الإجراء.',
   'assistant.actionPreview.state.cancelled': 'انلغى الاقتراح.',
   'assistant.actionPreview.action.checkStatus':
-    'التحقّق من الحالة / تحديث المعاينة',
+    'تحديث حالة الإجراء',
   'assistant.actionPreview.action.revealEffects':
     'إظهار أثر هذا الإجراء لمراجعته بأمان',
   'assistant.actionPreview.scope.unavailable':

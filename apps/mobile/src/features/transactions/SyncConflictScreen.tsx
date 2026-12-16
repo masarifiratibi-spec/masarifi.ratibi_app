@@ -1,3 +1,4 @@
+import { UnavailablePage } from '@/design-system/components/feedback/UnavailablePage';
 import React, { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { useTheme } from '@/state/theme-context';
@@ -33,7 +34,17 @@ export function SyncConflictScreen({ id, embedded = false }: { id: string; embed
     queryFn: () => coreFinanceService.getConflict(id)
   });
   if (!hasId) {
-    return <UnavailableNotice title={translate('coreFinance.conflict.missing')} />;
+    const title = translate('coreFinance.conflict.missing');
+    const detail = translate('coreFinance.conflict.detail');
+    return embedded ? (
+      <UnavailableNotice title={translate('coreFinance.conflict.incomplete')} detail={detail} />
+    ) : (
+      <UnavailablePage
+        title={title}
+        detail={detail}
+        onBack={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/transactions')}
+      />
+    );
   }
   if (!query.data)
     return (

@@ -1,3 +1,4 @@
+import { UnavailablePage } from '@/design-system/components/feedback/UnavailablePage';
 import React from 'react';
 import { router } from 'expo-router';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -66,9 +67,19 @@ export function PaymentMatchReviewScreen({ matchId = '' }: { matchId?: string })
     </>
   ) : undefined;
 
+  if (!matchId) {
+    return (
+      <UnavailablePage
+        icon="transfer"
+        title={translate('planning.paymentMatch.missing')}
+        onBack={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/home')}
+      />
+    );
+  }
+
   return (
     <PlanningScreen titleKey="planning.obligations.match" hideHeader footer={footer}>
-      {!matchId ? <PlanningState state="empty" /> : query.isLoading ? <PlanningState state="loading" /> : query.isError || !match ? (
+      {query.isLoading ? <PlanningState state="loading" /> : query.isError || !match ? (
         <PlanningState state="error" onRetry={() => void query.refetch()} />
       ) : (
         <>

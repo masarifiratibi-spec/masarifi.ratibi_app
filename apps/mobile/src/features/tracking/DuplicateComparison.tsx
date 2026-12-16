@@ -1,3 +1,4 @@
+import { UnavailablePage } from '@/design-system/components/feedback/UnavailablePage';
 import React, { useState } from 'react';
 import { router } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -53,11 +54,10 @@ function DuplicateComparisonContent({ id }: { id: string }) {
     );
   if (!hasReadableSnapshot(query) || !query.data)
     return (
-      <StateView
-        state="error"
+      <UnavailablePage
+        icon="transactions"
         title={translate('tracking.duplicate.missing')}
-        actionLabel={translate('appShell.navigation.back')}
-        onAction={() => router.back()}
+        onBack={() => router.canGoBack() ? router.back() : router.replace('/tracking/review')}
       />
     );
   const duplicate = query.data;

@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
 import { FormField } from '@/design-system/components/forms/FormField';
+import { UnavailableNotice } from '@/design-system/components/feedback/UnavailableNotice';
 import { StateView } from '@/design-system/components/feedback/StateView';
 import { AppBar } from '@/design-system/components/navigation/AppNavigation';
 import { leadingTextStyle, layoutDirectionStyle } from '@/design-system/direction';
@@ -62,12 +63,15 @@ export function TicketDetailScreen({ ticketId }: { ticketId: string }) {
               title={translateDynamic('support.ticket.loading')}
             />
           ) : (
-            <StateView
-              state="error"
-              title={translateDynamic('support.ticket.error')}
-              actionLabel="support.ticket.refresh"
-              onAction={() => void ticket.refetch({ cancelRefetch: false })}
-            />
+            <View style={{ gap: 20, paddingVertical: 8 }}>
+              <UnavailableNotice title={translateDynamic('support.ticket.error')} />
+              <ActionButton
+                emphasized
+                size="large"
+                label="support.ticket.refresh"
+                onPress={() => void ticket.refetch({ cancelRefetch: false })}
+              />
+            </View>
           )}
         </SurfaceCard>
       </KeyboardAwareScrollView>

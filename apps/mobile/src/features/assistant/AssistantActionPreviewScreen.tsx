@@ -1,3 +1,4 @@
+import { UnavailablePage } from '@/design-system/components/feedback/UnavailablePage';
 /* eslint-disable @typescript-eslint/no-var-requires */
 import React from 'react';
 import { ScrollView, View } from 'react-native';
@@ -102,7 +103,33 @@ export function AssistantActionPreviewScreen({ previewId, inline = false, fallba
     );
   }
 
-  if (previewQuery.isError && !decisionResult) return statusPanel(<><StyledText>{queryError?.code === 'offline' ? 'assistant.actionPreview.state.offline' : 'assistant.actionPreview.state.error'}</StyledText><ActionButton label="assistant.actionPreview.action.checkStatus" variant="secondary" loading={checking} onPress={checkStatus} /></>);
+  if (previewQuery.isError && !decisionResult) {
+    const title = translateDynamic(
+      queryError?.code === 'offline'
+        ? 'assistant.actionPreview.state.offline'
+        : 'assistant.actionPreview.state.error'
+    );
+    const refresh = (
+      <ActionButton
+        emphasized={!inline}
+        label="assistant.actionPreview.action.checkStatus"
+        variant={inline ? 'secondary' : 'primary'}
+        size={inline ? undefined : 'large'}
+        loading={checking}
+        onPress={checkStatus}
+      />
+    );
+    if (inline) return statusPanel(<><StyledText>{title}</StyledText>{refresh}</>);
+    return (
+      <UnavailablePage
+        icon="assistant"
+        title={title}
+        onBack={() => router.canGoBack() ? router.back() : router.replace('/assistant')}
+      >
+        {refresh}
+      </UnavailablePage>
+    );
+  }
   if (!preview) return statusPanel(<StyledText>assistant.actionPreview.state.loading</StyledText>);
   if (inline && !compact) return <>{fallback}<ActionButton label="assistant.proposal.review" onPress={() => onReviewAction?.(previewId)} /></>;
   if (compact && moneyInput) {
