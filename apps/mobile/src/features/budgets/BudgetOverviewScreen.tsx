@@ -309,7 +309,7 @@ const BudgetCard = React.memo(function BudgetCard({ detail, featured = false }: 
         </Pressable>
       </View>
 
-      {featured ? (
+      {featured && !view.masked ? (
         <View testID="budget-featured-summary" style={styles.hero}>
           <StyledText style={[styles.heroAmount, text]}>{balanceLine}</StyledText>
           <StyledText style={[styles.heroLabel, text]}>

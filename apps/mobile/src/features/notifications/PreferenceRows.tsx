@@ -326,8 +326,8 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.45 },
   rowText: { flex: 1, gap: 4 },
   labelLine: { alignItems: 'center', gap: 6, flexWrap: 'wrap' },
-  label: { fontSize: 15, lineHeight: 22, flexShrink: 1 },
-  description: { fontSize: 14, lineHeight: 22 },
+  label: { fontSize: 16, lineHeight: 24, flexShrink: 1 },
+  description: { fontSize: 15, lineHeight: 24 },
   chevron: { fontSize: 18, lineHeight: 22 },
   errorLine: { alignItems: 'center', gap: 12, paddingBottom: 10, flexWrap: 'wrap' },
   errorText: { fontSize: 14, lineHeight: 22, flexShrink: 1 }

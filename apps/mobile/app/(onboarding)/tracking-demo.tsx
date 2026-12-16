@@ -58,7 +58,7 @@ export default function TrackingDemoRoute() {
       {clearOutcome === 'add' || clearOutcome === 'review' ? (
         <>
           <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap' }}>
-            <ActionButton style={{ flexGrow: 1, flexBasis: 136 }} label={translate('trust.undo')} onPress={() => setDemoResult('undo')} variant="quiet" />
+            <ActionButton style={{ flexGrow: 1, flexBasis: 136 }} label={translate('trust.undo')} onPress={() => setDemoResult('undo')} variant="secondary" />
             <ActionButton style={{ flexGrow: 1, flexBasis: 136 }} label={translate('trust.edit')} onPress={() => setDemoResult('edit')} variant="secondary" />
           </View>
           <ActionButton label={translate('trust.report')} onPress={() => setDemoResult('report')} variant="quiet" />

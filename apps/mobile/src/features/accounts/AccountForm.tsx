@@ -1,6 +1,8 @@
 import { parseUserAmountToMinor as parseAmountToMinor } from '@/domain/user-amount';
 import React, { useEffect, useState } from 'react';
 import {
+  AppState,
+  Keyboard,
   Platform,
   Pressable,
   StyleSheet,
@@ -27,6 +29,7 @@ import {
 import { minorToMajorAmountText } from '@/domain/currencies';
 import { normalizeLocalizedNumber } from '@/domain/localized-number';
 import { translate, translateDynamic } from '@/localization/i18n';
+import { useSensitiveVisibility } from '@/state/SensitiveVisibilityProvider';
 import { usePreferenceStore } from '@/state/preferences';
 import { KeyboardAwareScrollView } from '@/design-system/components/KeyboardAwareScrollView';
 import { useFooterKeyboardLift } from '@/design-system/useFooterKeyboardLift';
@@ -128,6 +131,22 @@ export function AccountForm({
   const isEditing = Boolean(account);
   const isCreditCard = type === 'credit_card';
   const editingCard = isCreditCard && isEditing;
+  const hideBalances = usePreferenceStore((state) => state.hideBalances);
+  const { revealed } = useSensitiveVisibility();
+  const [focusedTerm, setFocusedTerm] = useState<'limit' | 'minimum' | null>(null);
+  const privateTerms = editingCard && hideBalances && !revealed;
+  const maskLimit = privateTerms && focusedTerm !== 'limit' && creditLimit !== '';
+  const maskMinimum = privateTerms && focusedTerm !== 'minimum' && minimumPayment !== '';
+  useEffect(() => {
+    if (!hideBalances || !editingCard || !focusedTerm) return;
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') {
+        Keyboard.dismiss();
+        setFocusedTerm(null);
+      }
+    });
+    return () => subscription.remove();
+  }, [editingCard, focusedTerm, hideBalances]);
   const isCash = type === 'cash';
   const isDebitCard = type === 'debit_card';
 
@@ -549,11 +568,14 @@ export function AccountForm({
               {/* Credit Limit */}
               <FormField
                 label={t('coreFinance.accounts.setup.creditLimit')}
-                value={creditLimit}
+                value={maskLimit ? '' : creditLimit}
+                onFocus={() => setFocusedTerm('limit')}
+                onBlur={() => setFocusedTerm(null)}
+                selectTextOnFocus={privateTerms}
                 onChangeText={setCreditLimit}
                 variant="amount"
                 errorText={errorField === 'creditLimit' ? error : undefined}
-                placeholder={t('common.zeroPlaceholder')}
+                placeholder={maskLimit ? '••••' : t('common.zeroPlaceholder')}
               />
               <View style={[styles.billingDays, layoutDirectionStyle(direction)]}>
                 <View style={dayFieldStyle}>
@@ -624,7 +646,11 @@ export function AccountForm({
                   />
                   <FormField
                     label={t('coreFinance.accounts.setup.minimumPayment')}
-                    value={minimumPayment}
+                    value={maskMinimum ? '' : minimumPayment}
+                    placeholder={maskMinimum ? '••••' : undefined}
+                    onFocus={() => setFocusedTerm('minimum')}
+                    onBlur={() => setFocusedTerm(null)}
+                    selectTextOnFocus={privateTerms}
                     onChangeText={setMinimumPayment}
                     variant="amount"
                     errorText={

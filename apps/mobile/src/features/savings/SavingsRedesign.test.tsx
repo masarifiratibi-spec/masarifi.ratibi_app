@@ -1,4 +1,5 @@
 import React from 'react';
+import { AppState } from 'react-native';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { financialPlanningKeys } from '@/features/financial-planning/financial-planning-queries';
@@ -478,4 +479,43 @@ it('keeps the goal action on the primary dark theme surface', async () => {
     borderColor: theme.colors.primary,
     minHeight: 56
   });
+});
+
+it('protects restored targets and remasks local edits when leaving the app', async () => {
+  const id = 'planning-form-goal:new';
+  await financialPlanningService.saveDraft({
+    id, kind: 'goal', entityId: null, status: 'editing', updatedAt: 1,
+    payload: { title: 'Private restored goal', target: '456.78', opening: '12.34' }
+  });
+  const previous = usePreferenceStore.getState().hideBalances;
+  usePreferenceStore.setState({ hideBalances: true });
+  const listener = jest.spyOn(AppState, 'addEventListener');
+  const form = renderWithProviders(<SavingsGoalForm />);
+  const reveal = translate('coreFinance.accounts.statement.revealAmounts');
+  try {
+    await form.findByDisplayValue('Private restored goal');
+    expect(form.queryByDisplayValue('456.78')).toBeNull();
+    expect(form.getByLabelText(translate('planning.savings.targetAmount'))).toHaveProp('editable', false);
+    fireEvent.press(form.getByText(reveal));
+    fireEvent.changeText(form.getByDisplayValue('456.78'), '654.32');
+    act(() => {
+      for (const [event, callback] of listener.mock.calls) {
+        if (event === 'change') callback('background');
+      }
+    });
+    expect(form.getByTestId('privacy-shield')).toBeTruthy();
+    act(() => {
+      for (const [event, callback] of listener.mock.calls) {
+        if (event === 'change') callback('active');
+      }
+    });
+    expect(form.queryByDisplayValue('654.32')).toBeNull();
+    fireEvent.press(form.getByText(reveal));
+    expect(form.getByDisplayValue('654.32')).toBeTruthy();
+  } finally {
+    form.unmount();
+    listener.mockRestore();
+    usePreferenceStore.setState({ hideBalances: previous });
+    await financialPlanningService.discardDraft(id);
+  }
 });

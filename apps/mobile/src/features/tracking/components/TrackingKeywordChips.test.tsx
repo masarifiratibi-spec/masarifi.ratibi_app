@@ -41,6 +41,14 @@ it('combines search with language filters without changing a keyword or its stat
   expect(onChange).not.toHaveBeenCalled();
 });
 
+it('keeps restore defaults visible as a named action under the heading', () => {
+  const onRestore = jest.fn();
+  renderWithProviders(<TrackingKeywordChips rules={[builtin]} onChange={jest.fn()} onRestore={onRestore} />);
+  expect(screen.getByTestId('tracking-keyword-header')).toHaveStyle({ flexDirection: 'column' });
+  fireEvent.press(screen.getByText(translate('appShell.tracking.keywords.restore')));
+  expect(onRestore).toHaveBeenCalledTimes(1);
+});
+
 it('updates the memoized keyword layout when the phone font scale changes', () => {
   const window = Dimensions.get('window');
   const display = Dimensions.get('screen');

@@ -87,7 +87,8 @@ const en = {
   'reports.pdf.fileDeleted': 'Report file deleted from the server',
   'reports.pdf.refreshFile': 'Refresh report status',
   'reports.pdf.download': 'Email report PDF',
-  'reports.pdf.reviewHint': 'Choose Email report PDF to review the period and verified email before sending.',
+  'reports.pdf.emailLabel': 'Email PDF',
+  'reports.pdf.reviewHint': 'Review the period and verified email before confirming.',
   'reports.pdf.confirmTitle': 'Email this PDF report?',
   'reports.pdf.confirmDetails': 'Financial summary · {{type}} · {{period}}',
   'reports.pdf.confirmRecipient': 'Verified account email',
@@ -772,7 +773,7 @@ const en = {
   'appShell.tracking.demo.edit':
     'You can review and edit every detected field before keeping it.',
   'appShell.tracking.demo.report':
-    'The sender was reported as incorrect for future review.',
+    'This is a demo. No report was sent.',
   'appShell.navigation.home': 'Home',
   'appShell.navigation.transactions': 'Transactions',
   'appShell.navigation.add': 'Add',
@@ -1182,6 +1183,7 @@ const en = {
   'tracking.history.importReviewHint': 'Anything unclear is waiting in review.',
   'tracking.history.importOpenReview': 'Open reviews ({{count}} from this import)',
   'tracking.history.importOpenTransactions': 'View transactions',
+  'tracking.history.allTransactions': 'View all recorded transactions',
   'tracking.history.runList': 'Import history',
   'tracking.history.runUndone': 'This import was previously undone',
   'tracking.history.runLabel': 'Run {{number}} · Months {{months}}\n{{date}}',
@@ -3391,7 +3393,7 @@ const en = {
   'settings.application.monthStart': 'Month starts on',
   'settings.application.monthStartScreenTitle': 'Month starts on',
   'settings.application.monthStartSubtitle':
-    'Choose the day your monthly spending cycle starts',
+    'Choose a start day from 1 to 28. Scroll for more days.',
   'settings.application.defaultAccount': 'Default Account',
   'settings.application.defaultAccount.placeholder': 'Select default account',
   'settings.application.defaultAccount.none': 'No default account',
@@ -3416,8 +3418,8 @@ const en = {
   'settings.privacy.legalExplanation':
     'Export copies your data from the server. Local deletion clears only this device. Deleting your account is a separate action.',
   'settings.privacy.title': 'Privacy',
-  'settings.privacy.tracking': 'Tracking personalization',
-  'settings.privacy.assistantPersonalization': 'Assistant personalization',
+  'settings.privacy.tracking': 'Personalize tracking suggestions',
+  'settings.privacy.assistantPersonalization': 'Use my financial context to personalize the assistant',
   'settings.privacy.analytics': 'Anonymous analytics',
   'settings.privacy.analytics.enabled': 'Anonymous analytics is enabled.',
   'settings.privacy.analytics.disabled': 'Anonymous analytics is disabled.',

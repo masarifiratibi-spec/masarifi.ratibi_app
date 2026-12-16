@@ -70,8 +70,8 @@ import {
   useReport,
   useReportInput
 } from './report-queries';
-import { stagingReportFilesEnabled } from '@/config/staging-report-files';
-import { pdfClearance, ReportPdfExport } from './ReportPdfExport';
+import { reportBreakdownItemLabel } from './report-labels';
+import { pdfClearance, ReportPdfCaption, ReportPdfExport } from './ReportPdfExport';
 import { ReportLocalStatus } from './ReportLocalStatus';
 
 const timeframeOptions: readonly ReportTimeframe[] = [
@@ -333,9 +333,7 @@ export function ReportsScreen({ onBack }: { onBack?: () => void } = {}) {
           Platform.OS === 'ios' && direction === 'rtl' && styles.iosRtlExportArea
         ]}
       >
-        <DirectionalText direction={direction} style={styles.exportHint}>
-          {translate(stagingReportFilesEnabled() ? 'reports.pdf.files' : 'reports.pdf.reviewHint')}
-        </DirectionalText>
+        <ReportPdfCaption />
         <ReportPdfExport
           input={reportInput}
           offline={reportQuery.data?.dataState === 'offline'}
@@ -816,47 +814,51 @@ function ExpenseCard({
       {pending ? (
         <View style={styles.miniBars} />
       ) : (
-        <MiniBars breakdownItems={breakdownItems} />
+        <MiniBars breakdownItems={breakdownItems} direction={direction} />
       )}
     </ReportCard>
   );
 }
 
 function MiniBars({
-  breakdownItems
+  breakdownItems,
+  direction
 }: {
   breakdownItems: readonly ReportBreakdownItem[];
+  direction: 'ltr' | 'rtl';
 }) {
   const theme = useTheme();
-  const categoryValues = breakdownItems
-    .filter(
-      (item) => item.value.status === 'available' && item.value.value !== null
-    )
-    .map((item) => item.value.value!.minorUnits);
-  const max = Math.max(...categoryValues, 1);
-  if (!categoryValues.length)
+  const bars = breakdownItems.flatMap((item) =>
+    item.value.status === 'available' && item.value.value !== null
+      ? [{ item, value: item.value.value.minorUnits }]
+      : []
+  );
+  if (!bars.length)
     return (
-      <Text style={{ color: theme.colors.content.muted }}>
+      <DirectionalText direction={direction} muted>
         {translate('reports.state.empty')}
-      </Text>
+      </DirectionalText>
     );
-  const bars = categoryValues;
+  const max = Math.max(...bars.map(({ value }) => Math.abs(value)), 1);
   return (
-    <View style={styles.miniBars}>
-      {bars.map((value, index) => (
-        <View
-          key={index}
-          style={[
-            styles.miniBar,
-            {
-              backgroundColor:
-                index === 0
-                  ? theme.colors.financial.income
-                  : theme.colors.content.muted,
-              height: 4 + (48 * value) / max
-            }
-          ]}
-        />
+    <View testID="reports-expense-breakdown" style={styles.miniBars}>
+      {bars.map(({ item, value }) => (
+        <View key={item.id} style={[styles.miniBarRow, { direction }]}>
+          <DirectionalText direction={direction} style={styles.miniBarLabel}>
+            {reportBreakdownItemLabel(item)}
+          </DirectionalText>
+          <View style={[styles.miniBarTrack, { backgroundColor: theme.colors.borders.subtle }]}>
+            <View
+              style={[
+                styles.miniBar,
+                {
+                  backgroundColor: theme.colors.primary,
+                  width: `${100 * Math.abs(value) / max}%`
+                }
+              ]}
+            />
+          </View>
+        </View>
       ))}
     </View>
   );
@@ -1419,7 +1421,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center'
   },
   iosRtlExportArea: { paddingLeft: pdfClearance + spacing.sm, paddingRight: spacing.lg },
-  exportHint: { fontSize: 14, lineHeight: 22 },
   page: {
     flexGrow: 1,
     paddingBottom: spacing.sm,
@@ -1571,18 +1572,11 @@ const styles = StyleSheet.create({
     minHeight: 150,
     padding: spacing.xl
   },
-  miniBars: {
-    alignItems: 'flex-end',
-    flexDirection: 'row',
-    gap: spacing.sm,
-    height: 58,
-    marginTop: spacing.lg
-  },
-  miniBar: {
-    borderRadius: radius.sm,
-    flex: 1,
-    minHeight: 4
-  },
+  miniBars: { gap: spacing.sm, minHeight: 58, marginTop: spacing.lg },
+  miniBarRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  miniBarLabel: { width: '42%', fontSize: 14, lineHeight: 21 },
+  miniBarTrack: { flex: 1, height: 8, borderRadius: radius.sm },
+  miniBar: { height: 8, borderRadius: radius.sm },
   metricPair: {
     gap: spacing.md
   },

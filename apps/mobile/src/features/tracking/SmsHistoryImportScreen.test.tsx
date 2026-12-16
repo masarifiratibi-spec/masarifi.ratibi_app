@@ -65,8 +65,8 @@ it('identifies an already undone run without requesting another undo', async () 
     const label = translateDynamic('tracking.history.runLabel', {
       number: 1, date: formatDateTime(done.startedAt, currentLocale()), months: done.months
     });
-    expect(screen.getAllByText(label)).toHaveLength(2);
-    fireEvent.press(screen.getByRole('button', { name: label }));
+    expect(screen.getAllByText(label)).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: label })).toBeNull();
     expect(undo).not.toHaveBeenCalled();
     expect(screen.queryByText(translate('tracking.history.importUndo'))).toBeNull();
   } finally {
@@ -102,6 +102,10 @@ it('lets the owner choose an older run after an empty scan and start another sca
       number: 1, date: formatDateTime(done.startedAt, currentLocale()), months: done.months
     }) }));
     await screen.findByText(translateDynamic('tracking.history.importDone', { count: 4 }));
+    expect(screen.getByText(translate('tracking.history.importOpenTransactions'))).toBeTruthy();
+    expect(screen.getByRole('button', { name: translateDynamic('tracking.history.runLabel', {
+      number: 2, date: formatDateTime(empty.startedAt, currentLocale()), months: empty.months
+    }) })).toBeTruthy();
     fireEvent.press(screen.getByText(translate('tracking.history.importUndo')));
     await waitFor(() => expect(undo).toHaveBeenCalledWith(done.ownerId, done.runId));
     expect(screen.getByText(translate('tracking.history.importStart'))).toBeTruthy();
@@ -122,7 +126,13 @@ it('keeps an empty import concise without hiding the transactions link', async (
     expect(screen.queryByText(translateDynamic('tracking.history.importCounts', {
       posted: 0, review: 0, pending: 0
     }))).toBeNull();
-    expect(screen.getByText(translate('tracking.history.importOpenTransactions'))).toBeTruthy();
+    expect(screen.queryByText(translate('tracking.history.importOpenTransactions'))).toBeNull();
+    const run = translateDynamic('tracking.history.runLabel', {
+      number: 1, date: formatDateTime(done.startedAt, currentLocale()), months: done.months
+    });
+    expect(screen.getAllByText(run)).toHaveLength(1);
+    fireEvent.press(screen.getByRole('button', { name: translate('tracking.history.allTransactions') }));
+    expect(router.push).toHaveBeenCalledWith('/(tabs)/transactions');
   } finally {
     history.mockRestore();
     Object.assign(mockProgress, previous);

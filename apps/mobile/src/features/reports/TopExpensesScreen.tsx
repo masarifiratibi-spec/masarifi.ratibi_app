@@ -191,10 +191,10 @@ export function TopExpensesScreen({ now = Date.now() }: { now?: number }) {
                   </View>
                   <View style={[styles.detail, !stackAmounts && styles.horizontal]}>
                     <View style={[styles.copy, !stackAmounts && styles.grow]}>
-                      <StyledText variant="subtitle" style={text} numberOfLines={fontScale > 1.2 ? undefined : 2}>
+                      <StyledText variant="subtitle" style={text}>
                         {transaction.merchant || transaction.title}
                       </StyledText>
-                      <StyledText style={[text, secondary]}>
+                      <StyledText style={[text, secondary, styles.date]}>
                         {dateFormatter.format(transaction.occurredAt)}
                       </StyledText>
                     </View>
@@ -254,6 +254,7 @@ const styles = StyleSheet.create({
   horizontal: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
   grow: { flexGrow: 1, flexBasis: 140 },
   copy: { gap: spacing.xs },
+  date: { fontSize: 14, lineHeight: 21 },
   amount: { fontVariant: ['tabular-nums'] },
   trailingAmount: { maxWidth: '100%', fontVariant: ['tabular-nums'] }
 });

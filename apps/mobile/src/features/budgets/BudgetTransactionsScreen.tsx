@@ -179,6 +179,7 @@ export function BudgetTransactionsScreen({
                     >
                       {categoryNames.get(transaction.categoryId ?? '') ??
                         translate('coreFinance.ledger.uncategorized')}
+                      {' · '}{formatDate(transaction.occurredAt, currentLocale(), timeZone)}
                     </StyledText>
                   </View>
                   <StyledText style={[styles.title, { color: theme.colors.content.primary }]}>

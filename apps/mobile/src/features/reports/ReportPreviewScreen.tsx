@@ -30,7 +30,7 @@ import {
   useReportSchedule
 } from './report-queries';
 import { outputStateTitle, reportStateTitle } from './report-state';
-import { pdfClearance, ReportPdfExport } from './ReportPdfExport';
+import { pdfClearance, ReportPdfCaption, ReportPdfExport } from './ReportPdfExport';
 import { reportBreakdownItemLabel } from './report-labels';
 
 type OutputRequest = Parameters<typeof reportsService.requestOutput>[0];
@@ -384,9 +384,7 @@ export function ReportPreviewScreen() {
             { borderTopColor: colors.border }
           ]}
         >
-          <StyledText style={{ color: colors.textSecondary, fontSize: 14, lineHeight: 22 }}>
-            {translate('reports.pdf.reviewHint')}
-          </StyledText>
+          <ReportPdfCaption />
           <ReportPdfExport input={input} offline={!preview.data && preview.isError} />
         </View>
       )}
@@ -406,7 +404,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center'
   },
   iosRtlExportArea: { paddingLeft: pdfClearance + 8, paddingRight: 16 },
-  stack: { gap: 12, padding: 16 },
+  stack: { gap: 12, padding: 16, paddingBottom: 28 },
   panel: { gap: 8, padding: 14, borderRadius: 16, borderWidth: 1 },
   lineLabel: { flexGrow: 1, flexBasis: 136 },
   line: {

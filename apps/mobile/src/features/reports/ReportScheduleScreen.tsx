@@ -23,6 +23,7 @@ import { formatDate } from '@/utils/format-financial-value';
 import { useReportMutation, useReportSchedule } from './report-queries';
 import { scheduleStateTitle } from './report-state';
 import { makeReportScheduleDraft, reportDraftStore } from './useReportDraft';
+import { useFooterKeyboardLift } from '@/design-system/useFooterKeyboardLift';
 import { KeyboardAwareScrollView } from '@/design-system/components/KeyboardAwareScrollView';
 
 const frequencies = ['monthly', 'three_months', 'half_year', 'annual'] as const;
@@ -117,8 +118,12 @@ function ScheduleForm() {
     translate(`reports.schedule.${detailLevel}`)
   );
 
+  const footerLift = useFooterKeyboardLift(true);
   return (
+    <View style={{ flex: 1, paddingBottom: footerLift }}>
     <KeyboardAwareScrollView
+      pinnedFooter
+      style={{ flex: 1 }}
       contentContainerStyle={styles.stack}
       keyboardShouldPersistTaps="handled"
     >
@@ -128,7 +133,7 @@ function ScheduleForm() {
           ? scheduleStateTitle(schedule.data.status)
           : translate('reports.schedule.empty')}
       </StyledText>
-      <StyledText>{`${translate('reports.schedule.nextDelivery')}: ${schedule.data?.nextDeliveryAt ? formatDate(schedule.data.nextDeliveryAt, currentLocale()) : translate('reports.schedule.noDelivery')}`}</StyledText>
+      {schedule.data && <StyledText>{`${translate('reports.schedule.nextDelivery')}: ${schedule.data?.nextDeliveryAt ? formatDate(schedule.data.nextDeliveryAt, currentLocale()) : translate('reports.schedule.noDelivery')}`}</StyledText>}
       <StyledText>
         {translate(
           isFixtureModeEnabled()
@@ -260,17 +265,6 @@ function ScheduleForm() {
         </>
       ) : null}
       </View>
-      <ActionButton
-        size="large"
-        style={!verified ? inactive : undefined}
-        labelStyle={!verified ? { color: colors.textSecondary } : undefined}
-        variant={!verified ? "secondary" : "primary"}
-        icon={!verified ? <DesignIcon decorative name="lock" color={colors.textSecondary} size="sm" /> : undefined}
-        disabled={!verified}
-        label={translate('reports.action.saveSchedule')}
-        loading={save.isPending}
-        onPress={() => save.mutate(input)}
-      />
       {save.isError || verify.isError || changeStatus.isError ? (
         <StyledText accessibilityRole="alert">
           {translate('reports.state.error')}
@@ -289,6 +283,23 @@ function ScheduleForm() {
       />
 
     </KeyboardAwareScrollView>
+    <View
+      testID="schedule-save-footer"
+      style={[styles.footer, { backgroundColor: colors.surfaces.page, borderTopColor: colors.border }]}
+    >
+      <ActionButton
+        size="large"
+        style={!verified ? inactive : undefined}
+        labelStyle={!verified ? { color: colors.textSecondary } : undefined}
+        variant={!verified ? "secondary" : "primary"}
+        icon={!verified ? <DesignIcon decorative name="lock" color={colors.textSecondary} size="sm" /> : undefined}
+        disabled={!verified}
+        label={translate('reports.action.saveSchedule')}
+        loading={save.isPending}
+        onPress={() => save.mutate(input)}
+      />
+    </View>
+    </View>
   );
 }
 
@@ -373,6 +384,7 @@ function inputFromSchedule(schedule: ReportSchedule): ReportScheduleInput {
 const styles = StyleSheet.create({
   latinInput: { writingDirection: 'ltr' },
   panel: { borderWidth: 1, borderRadius: 16, padding: 16, gap: 12 },
+  footer: { paddingHorizontal: 16, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth },
   stack: { gap: 12, padding: 16 },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }
 });

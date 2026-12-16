@@ -139,6 +139,63 @@ function SmsHistoryImportForOwner({
   const text = leadingTextStyle(direction);
   const secondary = { color: theme.colors.content.secondary, fontSize: 15, lineHeight: 23 };
 
+  const hasResults = phase.kind === 'done' &&
+    (phase.found > 0 || (counts?.posted ?? 0) > 0 || (counts?.review ?? 0) > 0);
+  const resultStyle = selectedRun
+    ? [styles.selectedRun, { backgroundColor: theme.colors.surfaces.brandSubtle, borderStartColor: theme.colors.primary, direction }]
+    : [styles.block, { backgroundColor: theme.colors.surfaces.card, borderColor: theme.colors.border }];
+  const resultCard = phase.kind === 'done' ? (
+    <View style={resultStyle}>
+      {selectedRun ? <StyledText style={[text, secondary]}>{runLabel(selectedRun, selectedIndex)}</StyledText> : null}
+      <StyledText variant="subtitle" style={[text, phase.scanFailed && { color: theme.colors.status.danger }]}>
+        {phase.scanFailed ? translate('tracking.history.importFailed') : phase.found
+          ? translateDynamic('tracking.history.importDone', {
+              count: phase.found
+            })
+          : translate('tracking.history.importNothing')}
+      </StyledText>
+      {phase.found ? (
+        <StyledText variant="caption" style={[text, secondary]}>
+          {translate('tracking.history.importReviewHint')}
+        </StyledText>
+      ) : null}
+      {counts && hasResults ? <StyledText variant="body" style={text}>{translateDynamic('tracking.history.importCounts', {
+        posted: counts.posted, review: counts.review, pending: Math.max(0, phase.found - counts.processed)
+      })}</StyledText> : null}
+      {/* Messages waiting for the owner come first: nothing from them is recorded until reviewed. */}
+      {counts && counts.review > 0 ? (
+        <ActionButton
+          size="large"
+          label={translateDynamic('tracking.history.importOpenReview', { count: counts.review })}
+          onPress={() => router.push('/tracking/review')}
+        />
+      ) : null}
+      {hasResults ? (
+        <ActionButton
+          label={translate('tracking.history.importOpenTransactions')}
+          onPress={() => router.push('/(tabs)/transactions')}
+          variant={!smsReady || (counts && counts.review > 0) ? 'secondary' : 'primary'}
+        />
+      ) : null}
+      {phase.undoFailed ? <StyledText accessibilityRole="alert" variant="body" style={[text, { color: theme.colors.status.danger }]}>{translate('tracking.history.importFailed')}</StyledText> : null}
+      {phase.runId && (phase.found > 0 || phase.scanFailed) ? (
+        <ActionButton
+          variant="secondary"
+          label={translate('tracking.history.importUndo')}
+          onPress={() => void undoRun()}
+        />
+      ) : null}
+    </View>
+  ) : phase.kind === 'undone' ? (
+    <View style={resultStyle}>
+      <StyledText variant="subtitle" style={text}>
+        {phase.removed === undefined ? translate('tracking.history.runUndone') :
+          translateDynamic('tracking.history.importUndone', { count: phase.removed })}
+      </StyledText>
+      {selectedRun ? <StyledText style={text}>{runLabel(selectedRun, selectedIndex)}</StyledText> : null}
+    </View>
+  ) : null;
+
   return (
     <View
       style={[styles.screen, { backgroundColor: theme.colors.surfaces.page }]}
@@ -227,48 +284,6 @@ function SmsHistoryImportForOwner({
           </View>
         ) : null}
 
-        {phase.kind === 'done' ? (
-          <View style={[styles.block, { backgroundColor: theme.colors.surfaces.card, borderColor: theme.colors.border }]}>
-            {selectedRun ? <StyledText style={[text, secondary]}>{runLabel(selectedRun, selectedIndex)}</StyledText> : null}
-            <StyledText variant="subtitle" style={[text, phase.scanFailed && { color: theme.colors.status.danger }]}>
-              {phase.scanFailed ? translate('tracking.history.importFailed') : phase.found
-                ? translateDynamic('tracking.history.importDone', {
-                    count: phase.found
-                  })
-                : translate('tracking.history.importNothing')}
-            </StyledText>
-            {phase.found ? (
-              <StyledText variant="caption" style={[text, secondary]}>
-                {translate('tracking.history.importReviewHint')}
-              </StyledText>
-            ) : null}
-            {counts && (phase.found > 0 || counts.posted > 0 || counts.review > 0) ? <StyledText variant="body" style={text}>{translateDynamic('tracking.history.importCounts', {
-              posted: counts.posted, review: counts.review, pending: Math.max(0, phase.found - counts.processed)
-            })}</StyledText> : null}
-            {/* Messages waiting for the owner come first: nothing from them is recorded until reviewed. */}
-            {counts && counts.review > 0 ? (
-              <ActionButton
-                size="large"
-                label={translateDynamic('tracking.history.importOpenReview', { count: counts.review })}
-                onPress={() => router.push('/tracking/review')}
-              />
-            ) : null}
-            <ActionButton
-              label={translate('tracking.history.importOpenTransactions')}
-              onPress={() => router.push('/(tabs)/transactions')}
-              variant={!smsReady || !phase.found || (counts && counts.review > 0) ? 'secondary' : 'primary'}
-            />
-            {phase.undoFailed ? <StyledText accessibilityRole="alert" variant="body" style={[text, { color: theme.colors.status.danger }]}>{translate('tracking.history.importFailed')}</StyledText> : null}
-            {phase.runId && (phase.found > 0 || phase.scanFailed) ? (
-              <ActionButton
-                variant="secondary"
-                label={translate('tracking.history.importUndo')}
-                onPress={() => void undoRun()}
-              />
-            ) : null}
-          </View>
-        ) : null}
-
         {phase.kind === 'undoing' ? (
           <ActionButton
             label={translate('tracking.history.importUndoing')}
@@ -276,36 +291,31 @@ function SmsHistoryImportForOwner({
           />
         ) : null}
 
-        {phase.kind === 'undone' ? (
-          <View style={[styles.block, { backgroundColor: theme.colors.surfaces.card, borderColor: theme.colors.border }]}>
-            <StyledText variant="subtitle" style={text}>
-              {phase.removed === undefined ? translate('tracking.history.runUndone') :
-                translateDynamic('tracking.history.importUndone', { count: phase.removed })}
-            </StyledText>
-            {selectedRun ? <StyledText style={text}>{runLabel(selectedRun, selectedIndex)}</StyledText> : null}
-          </View>
-        ) : null}
-        {runs.length && phase.kind !== 'running' && phase.kind !== 'undoing' ? (
+        {!selectedRun ? resultCard : null}
+        {runs.length > 0 && phase.kind !== 'running' && phase.kind !== 'undoing' ? (
           <View style={[styles.history, { backgroundColor: theme.colors.surfaces.card, borderColor: theme.colors.border }]}>
-            <StyledText variant="subtitle" style={[styles.historyTitle, text]}>{translate('tracking.history.runList')}</StyledText>
+            <StyledText accessibilityRole="header" variant="subtitle" style={[styles.historyTitle, text]}>
+              {translate('tracking.history.runList')}
+            </StyledText>
             {runs.map((item, index) => (
-              <View
-                key={item.runId ?? 'legacy'}
-                style={index === selectedIndex ? {
-                  backgroundColor: theme.colors.surfaces.brandSubtle,
-                  borderStartColor: theme.colors.primary,
-                  borderStartWidth: 4,
-                  direction
-                } : undefined}
-              >
-                <NavigationRow
-                  disabled={item.status === 'running'}
-                  label={runLabel(item, index)}
-                  onPress={() => selectRun(item)}
-                />
+              <View key={item.runId ?? 'legacy'}>
+                {index === selectedIndex ? resultCard : (
+                  <NavigationRow
+                    disabled={item.status === 'running'}
+                    label={runLabel(item, index)}
+                    onPress={() => selectRun(item)}
+                  />
+                )}
               </View>
             ))}
           </View>
+        ) : null}
+        {phase.kind === 'done' && !hasResults ? (
+          <ActionButton
+            variant="quiet"
+            label={translate('tracking.history.allTransactions')}
+            onPress={() => router.push('/(tabs)/transactions')}
+          />
         ) : null}
       </ScrollView>
     </View>
@@ -316,6 +326,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { padding: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.md },
   history: { borderWidth: 1, borderRadius: 16, overflow: 'hidden' },
+  selectedRun: { gap: spacing.md, padding: spacing.lg, borderStartWidth: 4 },
   historyTitle: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
   block: { gap: spacing.md, padding: spacing.lg, borderWidth: 1, borderRadius: 16 }
 });

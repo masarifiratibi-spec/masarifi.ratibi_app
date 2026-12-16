@@ -281,15 +281,18 @@ test('privacy settings confirms export and local deletion requests', () => {
   expect(screen.getByText(t('settings.privacy.title'))).toBeTruthy();
   expect(screen.getByRole('header', { name: t('settings.privacy.manageData') })).toBeTruthy();
   expect(screen.getByText(t('settings.privacy.legalExplanation'))).toBeTruthy();
-  expect(screen.getByText(t('settings.privacy.tracking.enabled'))).toBeTruthy();
-  expect(
-    screen.getByText(t('settings.privacy.assistantPersonalization.enabled'))
-  ).toBeTruthy();
-  expect(screen.getByLabelText(t('settings.privacy.analytics'))).toBeTruthy();
-  fireEvent.press(screen.getByText(t('settings.privacy.tracking')));
-  expect(
-    screen.getByText(t('settings.privacy.tracking.disabled'))
-  ).toBeTruthy();
+  const tracking = screen.getByRole('switch', { name: t('settings.privacy.tracking') });
+  expect(tracking).toHaveAccessibilityState({ checked: true });
+  expect(screen.getByRole('switch', {
+    name: t('settings.privacy.assistantPersonalization')
+  })).toHaveAccessibilityState({ checked: true });
+  expect(screen.getByRole('switch', { name: t('settings.privacy.analytics') })).toBeTruthy();
+  expect(screen.queryByText(t('settings.privacy.tracking.enabled'))).toBeNull();
+  fireEvent.press(tracking);
+  expect(screen.getByRole('switch', {
+    name: [t('settings.privacy.tracking'), t('settings.privacy.tracking.consequence')].join(', ')
+  })).toHaveAccessibilityState({ checked: false });
+  expect(screen.getByText(t('settings.privacy.tracking.consequence'))).toBeTruthy();
 
   fireEvent.press(screen.getByText(t('settings.privacy.exportReview')));
   expect(request).not.toHaveBeenCalled();

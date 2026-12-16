@@ -3,6 +3,7 @@ import { iosTextLayoutStyle, layoutDirectionStyle, leadingTextStyle } from '@/de
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
+  AppState,
   BackHandler,
   Keyboard,
   Platform,
@@ -283,6 +284,20 @@ function TransactionFormContent({
   const editSaved = Boolean(transaction && savedFields === fields);
   const amountInput = useRef<TextInput>(null);
   const [amountFocused, setAmountFocused] = useState(false);
+  const privateAmounts = hideBalances && !revealed;
+  // Keep stored values out of native inputs and accessibility while idle.
+  // Formatting a mask into the actual amount would also corrupt saved drafts.
+  const maskAmount = privateAmounts && !amountFocused && amount !== '';
+  useEffect(() => {
+    if (!hideBalances) return;
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') {
+        amountInput.current?.blur();
+        setAmountFocused(false);
+      }
+    });
+    return () => subscription.remove();
+  }, [hideBalances]);
   const titleInput = useRef<TextInput>(null);
   const noteInput = useRef<TextInput>(null);
   const pendingDetailFocus = useRef<'title' | 'note' | null>(null);
@@ -1549,7 +1564,7 @@ function TransactionFormContent({
               {newEntry && (
                 <View style={[styles.amountPrompt, { direction }]}>
                   <DesignIcon name="edit" decorative color={theme.colors.content.link} size="sm" />
-                  {amount.length < 6 && (
+                  {(maskAmount || amount.length < 6) && (
                     <StyledText
                       accessible={false}
                       style={[styles.fieldLabel, { color: theme.colors.content.link, flexShrink: 1 }]}
@@ -1576,15 +1591,15 @@ function TransactionFormContent({
                   setAmount(value);
                   setError(undefined);
                 }}
-                placeholder={EMPTY_AMOUNT_PLACEHOLDER}
+                placeholder={maskAmount ? '••••' : EMPTY_AMOUNT_PLACEHOLDER}
                 placeholderTextColor={newEntry ? heroForeground : cardEntryId ? colorTokens.teal[100] : theme.colors.content.muted}
-                secureTextEntry={Boolean((cardEntryId || transaction) && hideBalances && !revealed)}
+                secureTextEntry={Boolean(cardEntryId && privateAmounts)}
                 selectTextOnFocus
                 style={[
                   cardEntryId ? styles.cardAmountInput : styles.amountInput,
                   cardEntryId ? {
                     // Keep the unit next to short amounts. Let the native field scroll for long values.
-                    maxWidth: Math.max(48, 16 + 27 * Math.max(1, amount.length) * fontScale)
+                    maxWidth: maskAmount ? 120 * fontScale : Math.max(48, 16 + 27 * Math.max(1, amount.length) * fontScale)
                   } : null,
                   { color: heroForeground },
                   !cardEntryId && (amount === '' || amount === '0') && {
@@ -1592,10 +1607,10 @@ function TransactionFormContent({
                     textAlignVertical: 'center'
                   },
                   !cardEntryId && Platform.OS !== 'ios' && {
-                    width: transaction && hideBalances && !revealed ? 80 : Math.min(300, Math.max(40, amount.length * 27))
+                    width: maskAmount ? 120 * fontScale : Math.min(300, Math.max(40, amount.length * 27))
                   }
                 ]}
-                value={amount}
+                value={maskAmount ? '' : amount}
               />
               <Text
                 style={[
@@ -1690,11 +1705,13 @@ function TransactionFormContent({
               />
               <NavigationRow
                 label={translate('coreFinance.form.amount')}
-                value={formatMinorAmount(
-                  lockedOriginal.amountMinor,
-                  lockedOriginal.currencyCode,
-                  locale
-                )}
+                value={privateAmounts
+                  ? translate('designSystem.privacy.hidden')
+                  : formatMinorAmount(
+                      lockedOriginal.amountMinor,
+                      lockedOriginal.currencyCode,
+                      locale
+                    )}
               />
             </GroupedList>
           </>

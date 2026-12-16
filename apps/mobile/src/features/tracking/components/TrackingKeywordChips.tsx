@@ -51,7 +51,8 @@ export const TrackingKeywordChips = React.memo(function TrackingKeywordChips({
   const { width } = useWindowDimensions();
   const direction = usePreferenceStore((state) => state.direction);
   const isRtl = direction === 'rtl';
-  const stackHeader = width < 390 * PixelRatio.getFontScale();
+  const scaledWidth = width / PixelRatio.getFontScale();
+  const stackCustomRule = scaledWidth < 390;
 
   const [languageFilter, setLanguageFilter] = useState<'all' | 'ar' | 'en'>(
     'all'
@@ -128,24 +129,17 @@ export const TrackingKeywordChips = React.memo(function TrackingKeywordChips({
 
   return (
     <View style={[styles.container, { direction }]}>
-      {/* Header: START = Title (Count) [Right in RTL, Left in LTR], END = Actions [Left in RTL, Right in LTR] */}
-      <View
-        testID="tracking-keyword-header"
-        style={[
-          styles.headerRow,
-          stackHeader ? { alignItems: 'stretch', flexDirection: 'column' } : null
-        ]}
-      >
+      <View testID="tracking-keyword-header" style={styles.headerRow}>
         {/* START: Title */}
         <StyledText
           variant="subtitle"
+          accessibilityRole="header"
           style={[styles.titleText, { textAlign: isRtl ? 'right' : 'left' }]}
         >
           {translate('tracking.keywords.sectionTitle')} ({activeCount})
         </StyledText>
 
-        {/* END: Actions */}
-        <View style={styles.actionsGroup}>
+        <View style={[styles.actionsGroup, scaledWidth < 380 && styles.stackedActions]}>
           {/* Add keyword toggle button */}
           <Pressable
             testID="tracking-add-keyword-toggle"
@@ -179,7 +173,8 @@ export const TrackingKeywordChips = React.memo(function TrackingKeywordChips({
             onPress={handleRestore}
             disabled={disabled}
             style={({ pressed }) => [
-              styles.iconActionButton,
+              styles.addKeywordButton,
+              styles.restoreButton,
               pressed && styles.buttonPressed
             ]}
             accessibilityLabel={translate('appShell.tracking.keywords.restore')}
@@ -192,6 +187,9 @@ export const TrackingKeywordChips = React.memo(function TrackingKeywordChips({
               direction={direction}
               decorative
             />
+            <StyledText style={styles.addKeywordText}>
+              {translate('appShell.tracking.keywords.restore')}
+            </StyledText>
           </Pressable>
         </View>
       </View>
@@ -401,7 +399,7 @@ export const TrackingKeywordChips = React.memo(function TrackingKeywordChips({
             <View
               key={rule.id}
               testID={`tracking-keyword-chip-${rule.id}`}
-              style={[styles.chip, stackHeader && rule.origin === 'custom' && styles.stackedChip]}
+              style={[styles.chip, stackCustomRule && rule.origin === 'custom' && styles.stackedChip]}
             >
               {editingId === rule.id ? (
                 <TextInput
@@ -422,7 +420,7 @@ export const TrackingKeywordChips = React.memo(function TrackingKeywordChips({
                 <StyledText
                   style={[
                     styles.chipText,
-                    stackHeader && rule.origin === 'custom' && styles.stackedLabel,
+                    stackCustomRule && rule.origin === 'custom' && styles.stackedLabel,
                     {
                       writingDirection: isArabicKeyword ? 'rtl' : 'ltr',
                       textAlign: isArabicKeyword ? 'right' : 'left'
@@ -558,36 +556,19 @@ const createStyles = (colors: ThemeColors) =>
       gap: spacing.md,
       width: '100%'
     },
-    headerRow: {
-      gap: spacing.sm,
-      flexWrap: 'wrap',
-      alignItems: 'center',
-      flexDirection: 'row',
-      justifyContent: 'space-between'
-    },
+    headerRow: { gap: spacing.sm, flexDirection: 'column', alignItems: 'stretch' },
     titleText: {
       flexShrink: 1,
       color: colors.content.primary,
       fontSize: 16,
       fontWeight: '700'
     },
-    actionsGroup: {
-      alignItems: 'center',
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: spacing.sm
-    },
-    iconActionButton: {
-      alignItems: 'center',
-      backgroundColor: colors.surfaces.brandSubtle,
-      borderColor: colors.borders.default,
-      borderRadius: radius.pill,
-      borderWidth: 1,
-      minHeight: 48,
-      justifyContent: 'center',
-      width: 48
-    },
+    actionsGroup: { flexDirection: 'row', gap: spacing.sm },
+    stackedActions: { flexDirection: 'column' },
+    restoreButton: { backgroundColor: colors.surfaces.card },
     addKeywordButton: {
+      flexGrow: 1,
+      flexShrink: 1,
       alignItems: 'center',
       backgroundColor: colors.surfaces.brandSubtle,
       borderColor: colors.borders.default,
@@ -600,6 +581,9 @@ const createStyles = (colors: ThemeColors) =>
       paddingHorizontal: 10
     },
     addKeywordText: {
+      flexShrink: 1,
+      textAlign: 'center',
+      lineHeight: 21,
       color: colors.content.link,
       fontSize: 14,
       fontWeight: '700'

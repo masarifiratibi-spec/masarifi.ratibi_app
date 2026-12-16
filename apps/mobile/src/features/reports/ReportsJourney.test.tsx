@@ -102,6 +102,7 @@ test.each(['ar', 'en'] as const)(
       expect(button).toHaveStyle({ width: 56, height: 56 });
       const area = view.getByTestId('reports-export-area');
       expect(within(scroll).queryByTestId('reports-export-area')).toBeNull();
+      expect(within(area).getByText(translate('reports.pdf.emailLabel'))).toBeOnTheScreen();
       expect(within(area).getByText(translate('reports.pdf.reviewHint'))).toBeOnTheScreen();
       expect(within(area).getByTestId('reports-pdf-fab')).toBe(button);
       expect(StyleSheet.flatten(area.props.style).minHeight).toBeGreaterThanOrEqual(16 + 56 + 8);

@@ -32,6 +32,7 @@ import {
   PlanningScreen,
   PlanningState
 } from '@/features/financial-planning/PlanningScaffold';
+import { usePlanningAmountPrivacy } from '@/features/financial-planning/usePlanningAmountPrivacy';
 import { usePlanningFormDraft } from '@/features/financial-planning/usePlanningDraft';
 import { AccountPicker } from '@/features/transactions/AccountPicker';
 import { TransactionDateField } from '@/features/transactions/TransactionDateField';
@@ -138,6 +139,8 @@ function ObligationFormContent({
   const [title, setTitle] = useState('');
   const generatedTitle = useRef<string | null>(null);
   const [provider, setProvider] = useState('');
+  const [restoredAmounts, setRestoredAmounts] = useState(false);
+  const privacy = usePlanningAmountPrivacy(obligationId || (restoredAmounts ? 'draft' : null));
   const [amount, setAmount] = useState('');
   const [installment, setInstallment] = useState('');
   const [retainedPlan, setRetainedPlan] = useState<RetainedPlan | null>(null);
@@ -263,6 +266,7 @@ function ObligationFormContent({
         setFrequency(draft.frequency as NonNullable<Obligation['frequency']>);
       if (typeof draft.title === 'string') setTitle(draft.title);
       if (typeof draft.provider === 'string') setProvider(draft.provider);
+      setRestoredAmounts(Boolean(draft.amount || draft.total || draft.installment));
       if (typeof draft.amount === 'string') setAmount(draft.amount);
       else if (
         oldSchedule === 'open_ended' &&
@@ -365,7 +369,7 @@ function ObligationFormContent({
     finalPayment > 0
   );
   const money = (minor: number) =>
-    formatMinorAmount(minor, owningCurrencyCode, currentLocale());
+    privacy.masked ? translate('planning.state.hidden') : formatMinorAmount(minor, owningCurrencyCode, currentLocale());
   const clearErrors = () => {
     setErrors({});
     setError(undefined);
@@ -753,15 +757,16 @@ function ObligationFormContent({
                 ))}
               </View>
             </View>
+            {privacy.toggle}
             <FormField
+              key={privacy.masked ? 'masked-amount' : 'amount'}
               label={amountLabel}
               placeholder={translate(
                 'planning.obligation.form.amountPlaceholder'
               )}
               suffix={owningCurrencyCode}
-              value={amount}
+              {...privacy.amountProps(amount, !disabled)}
               variant="amount"
-              editable={!disabled}
               onChangeText={(value) => {
                 setAmount(value);
                 clearErrors();
@@ -777,9 +782,9 @@ function ObligationFormContent({
                       : 'planning.obligation.installment'
                   )}
                   suffix={owningCurrencyCode}
-                  value={installment}
+                  key={privacy.masked ? 'masked-installment' : 'installment'}
+                  {...privacy.amountProps(installment, !disabled)}
                   variant="amount"
-                  editable={!disabled}
                   onChangeText={(value) => {
                     setInstallment(value);
                     clearErrors();
@@ -798,7 +803,7 @@ function ObligationFormContent({
                       : { color: theme.colors.textSecondary }
                   ]}
                 >
-                  {validInstallments
+                  {validInstallments && !privacy.masked
                     ? translateDynamic(
                         'planning.obligation.form.calculatedPlan',
                         { count: installmentCount, amount: money(finalPayment) }

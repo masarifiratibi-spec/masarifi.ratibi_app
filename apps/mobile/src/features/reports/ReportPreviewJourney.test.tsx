@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { fireEvent, waitFor } from '@testing-library/react-native';
+import { fireEvent, waitFor, within } from '@testing-library/react-native';
 
 import { buildSchedule, verifyRecipient } from '@/domain/reports';
 import { changeLocale, translate } from '@/localization/i18n';
@@ -27,8 +27,9 @@ test('the live preview uses account-email PDF delivery without legacy download o
     expect(screen.getByTestId('reports-pdf-overlay')).toHaveStyle({ position: 'absolute', bottom: 16 });
     const exportArea = screen.getByTestId('report-preview-export');
     expect(exportArea).toHaveStyle({ minHeight: 80, paddingRight: 88 });
-    expect(exportArea).toHaveTextContent(translate('reports.pdf.reviewHint'));
-    expect(scroll).not.toHaveTextContent(translate('reports.pdf.reviewHint'));
+    expect(within(exportArea).getByText(translate('reports.pdf.emailLabel'))).toBeOnTheScreen();
+    expect(within(exportArea).getByText(translate('reports.pdf.reviewHint'))).toBeOnTheScreen();
+    expect(within(scroll).queryByText(translate('reports.pdf.reviewHint'))).toBeNull();
     expect(screen.getByTestId('reports-pdf-fab')).toHaveStyle({ width: 56, height: 56 });
     expect(screen.getByLabelText(translate('appShell.navigation.back'))).toBeOnTheScreen();
     expect(screen.queryByText('Simulate download')).toBeNull();

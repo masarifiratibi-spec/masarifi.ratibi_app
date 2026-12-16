@@ -91,6 +91,9 @@ describe('CycleStartDaySelectionScreen', () => {
       changeLocale(locale);
       renderWithProviders(<CycleStartDaySelectionScreen />);
 
+      expect(screen.getByTestId('selection-subtitle')).toHaveTextContent(
+        locale === 'ar' ? /28.*مرّر/ : /28.*Scroll/
+      );
       expect(within(screen.getByTestId('selection-grid-row-0')).getAllByTestId(/^cycle-start-day-/)).toHaveLength(2);
       expect(
         screen.getByTestId('cycle-start-range-1').props.numberOfLines

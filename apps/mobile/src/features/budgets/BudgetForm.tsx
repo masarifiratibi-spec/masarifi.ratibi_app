@@ -2,8 +2,9 @@ import { localDateInTimeZone } from '@/domain/financial-period';
 import { parseUserAmountToMinor as parseAmountToMinor } from '@/domain/user-amount';
 import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { router } from 'expo-router';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { DesignIcon } from '@/design-system/icons';
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
@@ -29,6 +30,7 @@ import {
   PlanningScreen,
   PlanningState
 } from '@/features/financial-planning/PlanningScaffold';
+import { usePlanningAmountPrivacy } from '@/features/financial-planning/usePlanningAmountPrivacy';
 import { usePlanningFormDraft } from '@/features/financial-planning/usePlanningDraft';
 import {
   currentLocale,
@@ -88,10 +90,15 @@ export function BudgetForm({
     {}
   );
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
+  const [expandedMonth, setExpandedMonth] = useState<string | null>(null);
   const [selectedCategoryId, setSelectedCategoryId] = useState('');
   const [rolloverEnabled, setRolloverEnabled] = useState(false);
   const [copiedFromBudgetId, setCopiedFromBudgetId] = useState<string | null>(
     null
+  );
+  const [restoredAmounts, setRestoredAmounts] = useState(false);
+  const privacy = usePlanningAmountPrivacy(
+    budgetId || copiedFromBudgetId || (restoredAmounts ? 'draft' : null)
   );
   const [copySheetOpen, setCopySheetOpen] = useState(false);
   const [error, setError] = useState<string>();
@@ -132,6 +139,7 @@ export function BudgetForm({
       }>;
       if (typeof draft.name === 'string') setName(draft.name);
       if (typeof draft.periodKey === 'string') setPeriodKey(draft.periodKey);
+      setRestoredAmounts(Boolean(draft.expenseLimit || Object.keys(draft.categoryLimits ?? {}).length));
       if (typeof draft.expenseLimit === 'string')
         setExpenseLimit(draft.expenseLimit);
       if (draft.categoryLimits && typeof draft.categoryLimits === 'object')
@@ -218,7 +226,11 @@ export function BudgetForm({
     return [`${label} — ${owner}`];
   });
 
+  const ownersExpanded = expandedMonth === periodKey;
+  const ownersLabel = `${translate('planning.budget.ownedElsewhere')} ${ownerLines.length}`;
+
   const applyCopy = (detail: BudgetDetail) => {
+    privacy.conceal();
     setName(detail.budget.name ?? translate('planning.budget.defaultName'));
     setExpenseLimit(
       minorToMajorAmountText(
@@ -472,14 +484,16 @@ export function BudgetForm({
           onChangeText={setPeriodKey}
           value={periodKey}
         />
+        {privacy.toggle}
         <FormField
+          key={privacy.masked ? 'masked-limit' : 'limit'}
           inputRef={amountInput}
           errorText={errorField === 'amount' ? (error ?? undefined) : undefined}
           label={translate('planning.budget.expenseLimit')}
           suffix={owningCurrencyCode}
           placeholder={translate('common.amountPlaceholder')}
           onChangeText={setExpenseLimit}
-          value={expenseLimit}
+          {...privacy.amountProps(expenseLimit)}
           variant="amount"
         />
         {!budgetId ? (
@@ -503,6 +517,36 @@ export function BudgetForm({
         <StyledText variant="subtitle">
           {translate('planning.budget.categoryLimits')}
         </StyledText>
+        {ownerLines.length ? (
+          <View style={{ backgroundColor: theme.colors.surfaces.inset, borderRadius: radius.control }}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: ownersExpanded }}
+              accessibilityLabel={ownersLabel}
+              onPress={() => setExpandedMonth(ownersExpanded ? null : periodKey)}
+              style={styles.ownerToggle}
+            >
+              <StyledText style={styles.ownerLabel}>{ownersLabel}</StyledText>
+              <View style={ownersExpanded ? styles.up : undefined}>
+                <DesignIcon name="chevronDown" decorative color={theme.colors.content.secondary} size="sm" />
+              </View>
+            </Pressable>
+            {ownersExpanded && ownerLines.map((line) => (
+              <StyledText
+                key={line}
+                style={[
+                  styles.ownerLine,
+                  {
+                    color: theme.colors.content.secondary,
+                    borderTopColor: theme.colors.borders.default
+                  }
+                ]}
+              >
+                {line}
+              </StyledText>
+            ))}
+          </View>
+        ) : null}
         <PickerField
           label={translate('planning.budget.category')}
           value={
@@ -537,9 +581,10 @@ export function BudgetForm({
         />
         {activeCategoryId ? (
           <FormField
+            key={privacy.masked ? 'masked-category' : 'category'}
             label={translate('planning.budget.categoryLimit')}
-          suffix={owningCurrencyCode}
-          placeholder={translate('common.amountPlaceholder')}
+            suffix={owningCurrencyCode}
+            placeholder={translate('common.amountPlaceholder')}
             onChangeText={(value) => {
               setSelectedCategoryIds((current) =>
                 current.includes(activeCategoryId)
@@ -555,39 +600,9 @@ export function BudgetForm({
             errorText={
               errorField === 'category' ? (error ?? undefined) : undefined
             }
-            value={categoryLimits[activeCategoryId] ?? ''}
+            {...privacy.amountProps(categoryLimits[activeCategoryId] ?? '')}
             variant="amount"
           />
-        ) : null}
-        {ownerLines.length ? (
-          <View
-            style={{
-              backgroundColor: theme.colors.surfaces.inset,
-              borderRadius: 12,
-              gap: 8,
-              paddingHorizontal: 12,
-              paddingVertical: 10
-            }}
-          >
-            <StyledText variant="subtitle">
-              {translate('planning.budget.ownedElsewhere')}
-            </StyledText>
-            {ownerLines.map((line, index) => (
-              <StyledText
-                key={line}
-                variant="body"
-                style={{
-                  color: theme.colors.content.secondary,
-                  lineHeight: 24,
-                  paddingTop: index ? 8 : 0,
-                  borderTopWidth: index ? StyleSheet.hairlineWidth : 0,
-                  borderTopColor: theme.colors.borders.default
-                }}
-              >
-                {line}
-              </StyledText>
-            ))}
-          </View>
         ) : null}
         <SwitchRow
           label={translate('planning.budget.rollover')}
@@ -645,3 +660,22 @@ function previousPeriod(periodKey: string): string {
   month.setUTCMonth(month.getUTCMonth() - 1);
   return month.toISOString().slice(0, 7);
 }
+
+const styles = StyleSheet.create({
+  ownerToggle: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm
+  },
+  ownerLabel: { flex: 1, fontWeight: '600' },
+  up: { transform: [{ rotate: '180deg' }] },
+  ownerLine: {
+    marginHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    lineHeight: 24
+  }
+});

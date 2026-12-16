@@ -408,7 +408,7 @@ const NotificationRow = React.memo(function NotificationRow({
           </View>
         ) : null}
       </View>
-      <View style={styles.badgeRow}>
+      <View style={[styles.badgeRow, styles.metadata]}>
         {Number.isFinite(item.occurredAt) && (
           <StyledText variant="caption" style={[styles.timestamp, { color: theme.colors.textSecondary }]}>
             {formatDateTime(item.occurredAt, locale, timeZone)}
@@ -416,18 +416,21 @@ const NotificationRow = React.memo(function NotificationRow({
         )}
         {item.syncStatus === 'pending' ? (
           <StatusBadge
+            size="regular"
             status="sync"
             label={t('notifications.center.syncPending')}
           />
         ) : null}
         {!item.target || item.safeFailure === 'unavailable' ? (
           <StatusBadge
+            size="regular"
             status="warning"
             label={t('notifications.center.unavailable')}
           />
         ) : null}
         {expired ? (
           <StatusBadge
+            size="regular"
             status="warning"
             label={t('notifications.center.actionExpired')}
           />
@@ -611,6 +614,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 8
   },
+  metadata: { columnGap: spacing.lg, justifyContent: 'space-between' },
   filters: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
   filterButton: { paddingHorizontal: spacing.sm, gap: spacing.xs },
   markAction: { paddingHorizontal: spacing.xs, marginStart: 'auto', maxWidth: '100%' },
