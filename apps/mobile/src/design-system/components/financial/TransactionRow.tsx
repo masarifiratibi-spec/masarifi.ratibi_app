@@ -196,11 +196,10 @@ export function TransactionRow({
         />
         <StyledText
           variant="caption"
-          numberOfLines={largeText ? undefined : 1}
           style={[
             styles.date,
             {
-              color: theme.colors.content.muted,
+              color: theme.colors.content.secondary,
               writingDirection: direction
             }
           ]}
@@ -304,5 +303,5 @@ const styles = StyleSheet.create({
     fontSize: 14.5,
     lineHeight: 20
   },
-  date: { fontSize: 11, lineHeight: 15 }
+  date: { fontSize: 13, lineHeight: 19 }
 });

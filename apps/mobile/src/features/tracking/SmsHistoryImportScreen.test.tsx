@@ -12,10 +12,11 @@ import { SmsHistoryImportScreen } from './SmsHistoryImportScreen';
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 
+const mockProgress = { posted: 1, review: 2, processed: 3 };
 const mockStatus = { data: undefined as unknown, isSuccess: true };
 jest.mock('./useAutomaticTracking', () => ({
   useTrackingStatus: () => mockStatus,
-  useSmsHistoryProgress: () => ({ data: { posted: 1, review: 2, processed: 3 } })
+  useSmsHistoryProgress: () => ({ data: mockProgress })
 }));
 
 const done: SmsHistoryImportState = {
@@ -106,6 +107,25 @@ it('lets the owner choose an older run after an empty scan and start another sca
     expect(screen.getByText(translate('tracking.history.importStart'))).toBeTruthy();
   } finally {
     await smsHistoryImportStore.clear(done.ownerId);
+  }
+});
+
+it('keeps an empty import concise without hiding the transactions link', async () => {
+  mockStatus.data = { smsTrackingEnabled: true, smsPermissionStatus: 'granted' };
+  const previous = { ...mockProgress };
+  Object.assign(mockProgress, { posted: 0, review: 0, processed: 0 });
+  const history = jest.spyOn(smsHistoryImportStore, 'list')
+    .mockResolvedValue([{ ...done, found: 0 }]);
+  try {
+    renderWithProviders(<SmsHistoryImportScreen />);
+    await screen.findByText(translate('tracking.history.importNothing'));
+    expect(screen.queryByText(translateDynamic('tracking.history.importCounts', {
+      posted: 0, review: 0, pending: 0
+    }))).toBeNull();
+    expect(screen.getByText(translate('tracking.history.importOpenTransactions'))).toBeTruthy();
+  } finally {
+    history.mockRestore();
+    Object.assign(mockProgress, previous);
   }
 });
 

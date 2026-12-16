@@ -466,7 +466,7 @@ export function TransactionFilters({
           <ActionButton
             label={translate('coreFinance.filters.clear')}
             variant="secondary"
-            style={styles.reset}
+            style={[styles.reset, !compact && styles.resetWidth]}
             onPress={() => {
               clear();
               setMinimum('');
@@ -601,6 +601,7 @@ const styles = StyleSheet.create({
   row: { gap: 10 },
   cell: { flex: 1, minWidth: 0 },
   reset: { minHeight: 56 },
+  resetWidth: { minWidth: '36%' },
   toggle: { flexDirection: 'row', gap: 8, minHeight: 48, alignItems: 'center' },
   up: { transform: [{ rotate: '180deg' }] },
   screen: { flex: 1 },
@@ -609,13 +610,14 @@ const styles = StyleSheet.create({
   stack: { gap: 22, paddingBottom: 24, paddingHorizontal: 8 },
   amountRow: { marginTop: 8 },
   section: { gap: 10 },
-  sortGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  sortGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   sortOption: {
     flexGrow: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 48,
-    padding: 10,
+    minHeight: 52,
+    paddingHorizontal: 10,
+    paddingVertical: 12,
     gap: 10,
     borderWidth: 1,
     borderRadius: 12
@@ -638,5 +640,5 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     paddingVertical: 8
   },
-  footer: { borderTopWidth: 1, gap: 8, paddingVertical: 8 }
+  footer: { borderTopWidth: 1, gap: 10, paddingTop: 12, paddingBottom: 8 }
 });

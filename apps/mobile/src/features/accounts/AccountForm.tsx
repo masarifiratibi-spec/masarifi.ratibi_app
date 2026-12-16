@@ -404,69 +404,71 @@ export function AccountForm({
               />
             </Pressable>
 
-            <Text
-              style={[styles.stepLabel, { color: theme.colors.textSecondary }]}
-            >
-              {isEditing
-                ? account?.name
-                : t(directCardCreation
-                    ? 'coreFinance.accountType.credit_card'
-                    : 'coreFinance.accounts.step2Of2')}
-            </Text>
+            {directCardCreation && !isEditing ? (
+              <StyledText
+                accessibilityRole="header"
+                variant="subtitle"
+                style={[styles.mainTitle, styles.directTitle, leadingTextStyle(direction)]}
+              >
+                {t('coreFinance.accounts.addCreditCard')}
+              </StyledText>
+            ) : (
+              <Text style={[styles.stepLabel, { color: theme.colors.textSecondary }]}>
+                {isEditing ? account?.name : t('coreFinance.accounts.step2Of2')}
+              </Text>
+            )}
           </View>
         </View>
 
         {/* Intro section */}
-        <View
-          style={[
-            styles.headingSection,
-            styles.physicalLtr,
-            {
-              alignItems: isRtl ? 'flex-end' : 'flex-start',
-              alignSelf: 'stretch',
-              width: '100%'
-            }
-          ]}
-        >
-          <StyledText
+        {!directCardCreation || isEditing ? (
+          <View
             style={[
-              styles.mainTitle,
+              styles.headingSection,
+              styles.physicalLtr,
               {
-                textAlign: isRtl ? 'right' : 'left',
-                writingDirection: direction,
-                alignSelf: isRtl ? 'flex-end' : 'flex-start'
+                alignItems: isRtl ? 'flex-end' : 'flex-start',
+                alignSelf: 'stretch',
+                width: '100%'
               }
             ]}
-            variant="subtitle"
           >
-            {isEditing
-              ? t(
-                  editingCard
-                    ? 'coreFinance.accounts.statement.editCard'
-                    : 'coreFinance.accounts.edit'
-                )
-              : t(
-                  directCardCreation
-                    ? 'coreFinance.accounts.addCreditCard'
-                    : 'coreFinance.accounts.setup.introTitle'
-                )}
-          </StyledText>
-          {!isEditing && !directCardCreation ? (
             <StyledText
               style={[
-                styles.subTitle,
-                { color: theme.colors.content.secondary },
+                styles.mainTitle,
                 {
                   textAlign: isRtl ? 'right' : 'left',
                   writingDirection: direction,
                   alignSelf: isRtl ? 'flex-end' : 'flex-start'
                 }
               ]}
+              variant="subtitle"
             >
-              {t('coreFinance.accounts.setup.introSubtitle')}
+              {isEditing
+                ? t(
+                    editingCard
+                      ? 'coreFinance.accounts.statement.editCard'
+                      : 'coreFinance.accounts.edit'
+                  )
+                : t('coreFinance.accounts.setup.introTitle')}
             </StyledText>
-          ) : null}
-        </View>
+            {!isEditing ? (
+              <StyledText
+                style={[
+                  styles.subTitle,
+                  { color: theme.colors.content.secondary },
+                  {
+                    textAlign: isRtl ? 'right' : 'left',
+                    writingDirection: direction,
+                    alignSelf: isRtl ? 'flex-end' : 'flex-start'
+                  }
+                ]}
+              >
+                {t('coreFinance.accounts.setup.introSubtitle')}
+              </StyledText>
+            ) : null}
+          </View>
+        ) : null}
 
         {/* Selected Account Type Identity Hero */}
         {!editingCard && !directCardCreation ? (
@@ -576,7 +578,7 @@ export function AccountForm({
               <View style={styles.reminderGroup}>
                 <View style={styles.reminderHeading}>
                   <StyledText variant="subtitle" style={leadingTextStyle(direction)}>{t('coreFinance.accounts.setup.reminderTiming')}</StyledText>
-                  <StyledText variant="caption" style={[leadingTextStyle(direction), { color: theme.colors.content.secondary }]}>
+                  <StyledText variant="caption" style={[styles.reminderHelp, leadingTextStyle(direction), { color: theme.colors.content.secondary }]}>
                     {t('coreFinance.accounts.setup.reminderHelp')}
                   </StyledText>
                 </View>
@@ -723,7 +725,8 @@ export function AccountForm({
 const styles = StyleSheet.create({
   billingDays: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   reminderGroup: { gap: spacing.sm, marginTop: spacing.xs },
-  reminderHeading: { gap: 2 },
+  reminderHeading: { gap: spacing.xs },
+  reminderHelp: { fontSize: 14, lineHeight: 21 },
   reminderOptions: { gap: spacing.sm },
   physicalLtr: {
     ...layoutDirectionStyle('ltr'),
@@ -774,6 +777,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     paddingHorizontal: 4
   },
+  directTitle: { flex: 1, marginHorizontal: spacing.sm },
   mainTitle: {
     fontSize: 22,
     lineHeight: 32,

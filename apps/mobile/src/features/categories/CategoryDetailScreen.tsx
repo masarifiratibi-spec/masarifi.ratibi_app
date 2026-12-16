@@ -190,7 +190,9 @@ export function CategoryDetailScreen({ id }: { id: string }) {
     <ScrollView contentContainerStyle={styles.stack}>
       <CategoryRow presentation={presentation} groupedPosition="only" />
       {category.kind === 'system' ? (
-        <StyledText>{translate('coreFinance.categories.systemHelp')}</StyledText>
+        <StyledText style={styles.help}>
+          {translate('coreFinance.categories.systemHelp')}
+        </StyledText>
       ) : null}
       {category.kind === 'custom' ? (
         <ActionButton
@@ -243,4 +245,7 @@ export function CategoryDetailScreen({ id }: { id: string }) {
     </ScrollView>
   );
 }
-const styles = StyleSheet.create({ stack: { gap: 12, padding: 16 } });
+const styles = StyleSheet.create({
+  stack: { gap: 16, padding: 16 },
+  help: { lineHeight: 26, paddingHorizontal: 4 }
+});

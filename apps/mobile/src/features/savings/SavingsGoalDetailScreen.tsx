@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
 import { hasReadableSnapshot } from '@/services/read-snapshot';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
@@ -34,6 +34,9 @@ import {
 
 export function SavingsGoalDetailScreen({ goalId = '' }: { goalId?: string }) {
   const query = useSavingsGoal(goalId);
+  const { fontScale } = useWindowDimensions();
+  const actionStyle = { flexGrow: 1, flexBasis: 150 * Math.max(1, fontScale) };
+  const direction = usePreferenceStore((state) => state.direction);
   const accounts = useAccounts();
   const item = query.data?.goal;
   const theme = useTheme();
@@ -115,30 +118,35 @@ export function SavingsGoalDetailScreen({ goalId = '' }: { goalId?: string }) {
           {moreOpen ? (
             <SurfaceCard style={styles.card}>
               <StyledText variant="subtitle">{translate('planning.savings.moreActions')}</StyledText>
-              {item.status === 'active' ? (
-                <ActionButton
-                  label={translate('planning.savings.pause')}
-                  loading={lifecycle.isPending}
-                  onPress={() => lifecycle.mutate('paused')}
-                  variant="secondary"
-                />
-              ) : null}
-              {item.status === 'paused' ? (
-                <ActionButton
-                  label={translate('planning.savings.resume')}
-                  loading={lifecycle.isPending}
-                  onPress={() => lifecycle.mutate('active')}
-                  variant="secondary"
-                />
-              ) : null}
-              {!['completed', 'archived'].includes(item.status) ? (
-                <ActionButton
-                  label={translate('planning.savings.complete')}
-                  loading={lifecycle.isPending}
-                  onPress={() => lifecycle.mutate('completed')}
-                  variant="secondary"
-                />
-              ) : null}
+              <View style={[local.actionRow, { direction }]}>
+                {item.status === 'active' ? (
+                  <ActionButton
+                    style={actionStyle}
+                    label={translate('planning.savings.pause')}
+                    loading={lifecycle.isPending}
+                    onPress={() => lifecycle.mutate('paused')}
+                    variant="secondary"
+                  />
+                ) : null}
+                {item.status === 'paused' ? (
+                  <ActionButton
+                    style={actionStyle}
+                    label={translate('planning.savings.resume')}
+                    loading={lifecycle.isPending}
+                    onPress={() => lifecycle.mutate('active')}
+                    variant="secondary"
+                  />
+                ) : null}
+                {!['completed', 'archived'].includes(item.status) ? (
+                  <ActionButton
+                    style={actionStyle}
+                    label={translate('planning.savings.complete')}
+                    loading={lifecycle.isPending}
+                    onPress={() => lifecycle.mutate('completed')}
+                    variant="secondary"
+                  />
+                ) : null}
+              </View>
             </SurfaceCard>
           ) : null}
           <QuickSaveCard
@@ -285,6 +293,7 @@ function Detail({ label, value }: { label: string; value: string }) {
 }
 
 const local = StyleSheet.create({
+  actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   compactCard: { gap: spacing.xs },
   // Read-only rows: no touch target to keep, so no tall minimum height.
   detailRow: { minHeight: 0, paddingVertical: spacing.xs },

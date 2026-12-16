@@ -137,7 +137,7 @@ function SmsHistoryImportForOwner({
     : -1;
   const selectedRun = runs[selectedIndex];
   const text = leadingTextStyle(direction);
-  const secondary = { color: theme.colors.content.secondary };
+  const secondary = { color: theme.colors.content.secondary, fontSize: 15, lineHeight: 23 };
 
   return (
     <View
@@ -242,7 +242,7 @@ function SmsHistoryImportForOwner({
                 {translate('tracking.history.importReviewHint')}
               </StyledText>
             ) : null}
-            {counts ? <StyledText variant="body" style={text}>{translateDynamic('tracking.history.importCounts', {
+            {counts && (phase.found > 0 || counts.posted > 0 || counts.review > 0) ? <StyledText variant="body" style={text}>{translateDynamic('tracking.history.importCounts', {
               posted: counts.posted, review: counts.review, pending: Math.max(0, phase.found - counts.processed)
             })}</StyledText> : null}
             {/* Messages waiting for the owner come first: nothing from them is recorded until reviewed. */}
@@ -289,12 +289,21 @@ function SmsHistoryImportForOwner({
           <View style={[styles.history, { backgroundColor: theme.colors.surfaces.card, borderColor: theme.colors.border }]}>
             <StyledText variant="subtitle" style={[styles.historyTitle, text]}>{translate('tracking.history.runList')}</StyledText>
             {runs.map((item, index) => (
-              <NavigationRow
+              <View
                 key={item.runId ?? 'legacy'}
-                disabled={item.status === 'running'}
-                label={runLabel(item, index)}
-                onPress={() => selectRun(item)}
-              />
+                style={index === selectedIndex ? {
+                  backgroundColor: theme.colors.surfaces.brandSubtle,
+                  borderStartColor: theme.colors.primary,
+                  borderStartWidth: 4,
+                  direction
+                } : undefined}
+              >
+                <NavigationRow
+                  disabled={item.status === 'running'}
+                  label={runLabel(item, index)}
+                  onPress={() => selectRun(item)}
+                />
+              </View>
             ))}
           </View>
         ) : null}
@@ -307,6 +316,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { padding: spacing.lg, gap: spacing.md },
   history: { borderWidth: 1, borderRadius: 16, overflow: 'hidden' },
-  historyTitle: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
-  block: { gap: spacing.md, padding: spacing.md, borderWidth: 1, borderRadius: 16 }
+  historyTitle: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+  block: { gap: spacing.md, padding: spacing.lg, borderWidth: 1, borderRadius: 16 }
 });

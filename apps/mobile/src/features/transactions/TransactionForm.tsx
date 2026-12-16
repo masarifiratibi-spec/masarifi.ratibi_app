@@ -1356,6 +1356,7 @@ function TransactionFormContent({
         }}
       />
   );
+  const newEntry = !transaction && !cardEntryId;
   const heroForeground = cardEntryId
     ? colorTokens.surface.white
     : !transaction && amountFocused ? theme.colors.primary : theme.colors.content.primary;
@@ -1365,6 +1366,7 @@ function TransactionFormContent({
       <View
         style={[
           styles.editHeader,
+          newEntry && styles.newEntryHeader,
           {
             backgroundColor: theme.colors.background,
             borderBottomColor: theme.colors.borders.subtle
@@ -1516,7 +1518,7 @@ function TransactionFormContent({
             </View>
           )}
           <View style={styles.amountBlock}>
-            {!cardEntryId && (
+            {transaction && !cardEntryId && (
               <StyledText accessible={false} variant="caption" style={{color: theme.colors.textSecondary}}>
                 {translate('coreFinance.form.amount')}
               </StyledText>
@@ -1535,6 +1537,8 @@ function TransactionFormContent({
                 { borderColor: amountFocused ? colorTokens.surface.white : colorTokens.teal[100] }
               ] : [
                 styles.amountEditor,
+                newEntry && styles.newAmountEditor,
+                newEntry && direction === 'ltr' && { flexDirection: 'row' },
                 transaction && {
                   borderWidth: 1,
                   borderRadius: radius.control,
@@ -1543,6 +1547,19 @@ function TransactionFormContent({
                 }
               ]}
             >
+              {newEntry && (
+                <View style={[styles.amountPrompt, { direction }]}>
+                  <DesignIcon name="edit" decorative color={theme.colors.content.link} size="sm" />
+                  {amount.length < 6 && (
+                    <StyledText
+                      accessible={false}
+                      style={[styles.fieldLabel, { color: theme.colors.content.link, flexShrink: 1 }]}
+                    >
+                      {translate(amount ? 'coreFinance.form.amount' : 'coreFinance.form.enterAmount')}
+                    </StyledText>
+                  )}
+                </View>
+              )}
               <TextInput
                 ref={amountInput}
                 onFocus={() => setAmountFocused(true)}
@@ -1561,7 +1578,7 @@ function TransactionFormContent({
                   setError(undefined);
                 }}
                 placeholder={EMPTY_AMOUNT_PLACEHOLDER}
-                placeholderTextColor={cardEntryId ? colorTokens.teal[100] : theme.colors.content.muted}
+                placeholderTextColor={newEntry ? heroForeground : cardEntryId ? colorTokens.teal[100] : theme.colors.content.muted}
                 secureTextEntry={Boolean((cardEntryId || transaction) && hideBalances && !revealed)}
                 selectTextOnFocus
                 style={[
@@ -1631,6 +1648,7 @@ function TransactionFormContent({
         ) : null}
         {dateField}
         {repaymentCardId ? null : titleField}
+        {transaction && !cardEntryId ? noteField : (
           <View style={[styles.paymentDetails, {
             backgroundColor: theme.colors.surfaces.card,
             borderColor: theme.colors.borders.default
@@ -1645,6 +1663,7 @@ function TransactionFormContent({
               <View style={styles.paymentDetailFields}>{repaymentCardId ? titleField : null}{noteField}</View>
             ) : null}
           </View>
+        )}
         {refundDraft && lockedOriginal ? (
           <>
             <Text
@@ -1981,6 +2000,7 @@ const styles = StyleSheet.create({
     minHeight: 64,
     paddingHorizontal: spacing.md
   },
+  newEntryHeader: { minHeight: 52 },
   headerAction: {
     alignItems: 'center',
     height: minTouchTarget,
@@ -2058,6 +2078,19 @@ const styles = StyleSheet.create({
   cardAmountCurrency: {
     ...typography.subtitle,
     textAlign: 'center'
+  },
+  newAmountEditor: {
+    direction: 'ltr',
+    flexDirection: 'row-reverse',
+    minHeight: 56,
+    paddingHorizontal: spacing.sm
+  },
+  amountPrompt: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    marginHorizontal: spacing.sm,
+    maxWidth: '46%'
   },
   amountEditor: {
     borderWidth: 0,

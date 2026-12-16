@@ -810,7 +810,7 @@ function ScheduleCard({
                   </StyledText>
                   <StyledText
                     variant="caption"
-                    style={{ color: theme.colors.content.secondary }}
+                    style={[styles.installmentDate, { color: theme.colors.content.secondary }]}
                   >
                     {dueDateLabel}
                   </StyledText>
@@ -837,7 +837,7 @@ function ScheduleCard({
                   >
                     <StyledText
                       variant="caption"
-                      style={{ color: status.foreground }}
+                      style={[styles.installmentStatus, { color: status.foreground }]}
                     >
                       {statusLabel}
                     </StyledText>
@@ -1113,10 +1113,12 @@ const styles = StyleSheet.create({
     maxWidth: '48%',
     gap: spacing.xs
   },
+  installmentDate: { fontSize: 14, lineHeight: 21 },
+  installmentStatus: { fontSize: 14, lineHeight: 20, fontWeight: '600' },
   statusChip: {
-    borderRadius: 5,
-    paddingHorizontal: spacing.xs,
-    paddingVertical: 2
+    borderRadius: 8,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs
   },
   pending: {
     alignItems: 'flex-start',

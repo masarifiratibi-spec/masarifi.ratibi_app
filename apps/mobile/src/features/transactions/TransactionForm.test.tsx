@@ -2123,6 +2123,7 @@ it.each(['expense', 'income', 'transfer'] as const)('keeps the new %s amount bor
   );
   const amountUnit = screen.getByTestId('transaction-edit-amount-unit');
 
+  expect(within(amountUnit).getByText(translate('coreFinance.form.enterAmount'))).toBeTruthy();
   expect(amountInput.props.placeholder).toBe('0');
   expect(amountInput.props.autoFocus).toBeUndefined();
   expect(amountInput).toHaveStyle({ outlineWidth: 0 });

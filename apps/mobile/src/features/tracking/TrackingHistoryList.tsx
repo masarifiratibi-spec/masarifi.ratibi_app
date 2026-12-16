@@ -113,7 +113,8 @@ function TrackingHistoryListContent() {
               />
               {count > 1 && (
                 <ActionButton
-                  variant="secondary"
+                  variant={expanded === item.id ? 'secondary' : 'primary'}
+                  accessibilityState={{ expanded: expanded === item.id }}
                   label={translate(expanded === item.id ? 'tracking.guide.less' : 'tracking.guide.more')}
                   onPress={() => setExpanded(expanded === item.id ? null : item.id)}
                   style={{ marginHorizontal: 12, marginBottom: 12 }}
@@ -131,45 +132,49 @@ function TrackingHistoryListContent() {
             </GroupedList>
           );
         }}
-        contentContainerStyle={styles.list}
-      />
-      {clear.isError ? (
-        <StateView state="error" title={translate('tracking.state.error')} />
-      ) : null}
-      <ActionButton
-        label={translate('tracking.action.clearHistory')}
-        onPress={() => {
-          if (
-            !hasReadableSnapshot(query) ||
-            query.isError ||
-            query.isFetching ||
-            clear.isPending
-          )
-            return;
-          Alert.alert(
-            translate('tracking.action.clearHistory'),
-            translate('tracking.history.clearPrompt'),
-            [
-              { text: translate('coreFinance.cancel'), style: 'cancel' },
-              {
-                text: translate('tracking.action.clearHistory'),
-                style: 'destructive',
-                onPress: () => clear.mutate({ ownerId })
+        ListFooterComponent={
+          <View style={styles.actions}>
+            {clear.isError ? (
+              <StateView state="error" title={translate('tracking.state.error')} />
+            ) : null}
+            <ActionButton
+              label={translate('tracking.action.clearHistory')}
+              onPress={() => {
+                if (
+                  !hasReadableSnapshot(query) ||
+                  query.isError ||
+                  query.isFetching ||
+                  clear.isPending
+                )
+                  return;
+                Alert.alert(
+                  translate('tracking.action.clearHistory'),
+                  translate('tracking.history.clearPrompt'),
+                  [
+                    { text: translate('coreFinance.cancel'), style: 'cancel' },
+                    {
+                      text: translate('tracking.action.clearHistory'),
+                      style: 'destructive',
+                      onPress: () => clear.mutate({ ownerId })
+                    }
+                  ],
+                  { cancelable: true }
+                );
+              }}
+              loading={clear.isPending}
+              disabled={
+                !hasReadableSnapshot(query) ||
+                query.isError ||
+                query.isFetching ||
+                clear.isPending
               }
-            ],
-            { cancelable: true }
-          );
-        }}
-        loading={clear.isPending}
-        disabled={
-          !hasReadableSnapshot(query) ||
-          query.isError ||
-          query.isFetching ||
-          clear.isPending
+              variant="quiet"
+              style={{ alignSelf: 'center' }}
+              labelStyle={{ color: colors.status.danger }}
+            />
+          </View>
         }
-        variant="quiet"
-        style={{ alignSelf: 'center' }}
-        labelStyle={{ color: colors.status.danger }}
+        contentContainerStyle={styles.list}
       />
     </View>
   );
@@ -177,5 +182,6 @@ function TrackingHistoryListContent() {
 
 const styles = StyleSheet.create({
   stack: { flex: 1, gap: 12, padding: 16 },
-  list: { gap: 10, paddingHorizontal: 2, paddingBottom: 12 }
+  actions: { gap: 8, paddingTop: 8 },
+  list: { gap: 14, paddingHorizontal: 2, paddingBottom: 12 }
 });
