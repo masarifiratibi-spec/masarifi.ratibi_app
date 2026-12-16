@@ -48,10 +48,10 @@ export const TrackingKeywordChips = React.memo(function TrackingKeywordChips({
   const { colors, mode: themeMode } = useTheme();
   const styles = themedStyles[themeMode];
   // Memoization must still respond to native font and layout changes.
-  useWindowDimensions();
+  const { width } = useWindowDimensions();
   const direction = usePreferenceStore((state) => state.direction);
   const isRtl = direction === 'rtl';
-  const largeText = PixelRatio.getFontScale() >= 1.5;
+  const stackHeader = width < 390 * PixelRatio.getFontScale();
 
   const [languageFilter, setLanguageFilter] = useState<'all' | 'ar' | 'en'>(
     'all'
@@ -133,7 +133,7 @@ export const TrackingKeywordChips = React.memo(function TrackingKeywordChips({
         testID="tracking-keyword-header"
         style={[
           styles.headerRow,
-          largeText ? { alignItems: 'stretch', flexDirection: 'column' } : null
+          stackHeader ? { alignItems: 'stretch', flexDirection: 'column' } : null
         ]}
       >
         {/* START: Title */}
@@ -540,15 +540,18 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     up: { transform: [{ rotate: '180deg' }] },
     container: {
-      gap: spacing.sm,
+      gap: spacing.md,
       width: '100%'
     },
     headerRow: {
+      gap: spacing.sm,
+      flexWrap: 'wrap',
       alignItems: 'center',
       flexDirection: 'row',
       justifyContent: 'space-between'
     },
     titleText: {
+      flexShrink: 1,
       color: colors.content.primary,
       fontSize: 16,
       fontWeight: '700'
@@ -556,7 +559,8 @@ const createStyles = (colors: ThemeColors) =>
     actionsGroup: {
       alignItems: 'center',
       flexDirection: 'row',
-      gap: spacing.xs
+      flexWrap: 'wrap',
+      gap: spacing.sm
     },
     iconActionButton: {
       alignItems: 'center',
@@ -582,7 +586,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     addKeywordText: {
       color: colors.content.link,
-      fontSize: 12,
+      fontSize: 14,
       fontWeight: '700'
     },
     buttonPressed: {
@@ -590,8 +594,8 @@ const createStyles = (colors: ThemeColors) =>
     },
     explanationText: {
       color: colors.content.secondary,
-      fontSize: 12,
-      lineHeight: 17
+      fontSize: 15,
+      lineHeight: 22
     },
     searchRow: { flexDirection: 'row', alignItems: 'center' },
     search: { minHeight: 48, fontSize: 15 },
@@ -600,7 +604,7 @@ const createStyles = (colors: ThemeColors) =>
       flexWrap: 'wrap',
       alignItems: 'center',
       flexDirection: 'row',
-      gap: 6,
+      gap: spacing.sm,
       marginVertical: 2
     },
     filterPill: {
@@ -619,7 +623,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     filterPillText: {
       color: colors.content.secondary,
-      fontSize: 11.5,
+      fontSize: 14,
       fontWeight: '600'
     },
     filterPillTextActive: {
@@ -647,36 +651,36 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.content.primary,
       flex: 1,
       fontSize: 13,
-      minHeight: 38,
+      minHeight: 48,
       paddingHorizontal: spacing.sm
     },
     langBadge: {
       alignItems: 'center',
       backgroundColor: colors.borders.default,
       borderRadius: radius.sm,
-      height: 38,
+      minHeight: 48,
       justifyContent: 'center',
       paddingHorizontal: 8
     },
     langBadgeText: {
       color: colors.content.link,
-      fontSize: 12,
+      fontSize: 14,
       fontWeight: '700'
     },
     submitAddButton: {
       alignItems: 'center',
       backgroundColor: colors.content.link,
       borderRadius: radius.sm,
-      height: 38,
+      minHeight: 48,
       justifyContent: 'center',
-      width: 38
+      width: 48
     },
     submitAddButtonDisabled: {
       opacity: 0.4
     },
     addErrorText: {
       color: colors.iconBadges.danger.foreground,
-      fontSize: 11
+      fontSize: 14
     },
     chipsContainer: {
       flexDirection: 'row',
@@ -717,7 +721,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     chipActionSymbol: {
       color: colors.content.secondary,
-      fontSize: 12,
+      fontSize: 14,
       lineHeight: 14,
       includeFontPadding: false,
       textAlign: 'center',

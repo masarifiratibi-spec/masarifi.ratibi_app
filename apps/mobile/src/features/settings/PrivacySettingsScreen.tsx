@@ -98,8 +98,15 @@ export function PrivacySettingsScreen() {
       </SurfaceCard>
       <SurfaceCard>
         <LegalDocumentLinks variant="rows" />
-        <StyledText style={styles.explanation}>settings.privacy.legalExplanation</StyledText>
       </SurfaceCard>
+      <View style={styles.dataIntro}>
+        <StyledText variant="subtitle" accessibilityRole="header">
+          settings.privacy.manageData
+        </StyledText>
+        <StyledText style={[styles.explanation, { color: colors.content.secondary }]}>
+          settings.privacy.legalExplanation
+        </StyledText>
+      </View>
       <SurfaceCard style={styles.section}>
         <StyledText variant="subtitle" accessibilityRole="header">reports.export.title</StyledText>
         {isFixtureModeEnabled() ? (
@@ -159,9 +166,10 @@ const styles = StyleSheet.create({
     padding: 16,
     paddingBottom: 32
   },
-  explanation: { marginTop: 8, lineHeight: 26 },
+  dataIntro: { gap: 6, marginTop: 8 },
+  explanation: { fontSize: 15, lineHeight: 24 },
   deleteSection: { marginTop: 8 },
   section: {
-    gap: 8
+    gap: 12
   }
 });

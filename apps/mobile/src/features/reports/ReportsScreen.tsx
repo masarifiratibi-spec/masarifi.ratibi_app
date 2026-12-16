@@ -10,6 +10,7 @@ import {
   offlineSnapshot
 } from '@/services/read-snapshot';
 import {
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -69,6 +70,7 @@ import {
   useReport,
   useReportInput
 } from './report-queries';
+import { stagingReportFilesEnabled } from '@/config/staging-report-files';
 import { pdfClearance, ReportPdfExport } from './ReportPdfExport';
 import { ReportLocalStatus } from './ReportLocalStatus';
 
@@ -324,10 +326,21 @@ export function ReportsScreen({ onBack }: { onBack?: () => void } = {}) {
           onDismiss={() => setDateSheetOpen(false)}
         />
       </ScrollView>
-      <ReportPdfExport
-        input={reportInput}
-        offline={reportQuery.data?.dataState === 'offline'}
-      />
+      <View
+        testID="reports-export-area"
+        style={[
+          styles.exportArea,
+          Platform.OS === 'ios' && direction === 'rtl' && styles.iosRtlExportArea
+        ]}
+      >
+        <DirectionalText direction={direction} style={styles.exportHint}>
+          {translate(stagingReportFilesEnabled() ? 'reports.pdf.files' : 'reports.pdf.reviewHint')}
+        </DirectionalText>
+        <ReportPdfExport
+          input={reportInput}
+          offline={reportQuery.data?.dataState === 'offline'}
+        />
+      </View>
     </View>
   );
 }
@@ -764,7 +777,7 @@ function ChartDateLabels({
       {labels.map((value, index) => (
         <Text
           key={`${value}-${index}`}
-          style={[styles.chartDateText, { color: theme.colors.content.muted }]}
+          style={[styles.chartDateText, { color: theme.colors.content.secondary }]}
         >
           {value ? formatter.format(value) : '—'}
         </Text>
@@ -1396,9 +1409,20 @@ function moneyInline(value: number, currency: string) {
 }
 
 const styles = StyleSheet.create({
+  // Keep the floating control over its own hint area, clear of every scroll position.
+  exportArea: {
+    direction: 'ltr',
+    minHeight: pdfClearance,
+    paddingLeft: spacing.lg,
+    paddingRight: pdfClearance + spacing.sm,
+    paddingVertical: spacing.md,
+    justifyContent: 'center'
+  },
+  iosRtlExportArea: { paddingLeft: pdfClearance + spacing.sm, paddingRight: spacing.lg },
+  exportHint: { fontSize: 14, lineHeight: 22 },
   page: {
     flexGrow: 1,
-    paddingBottom: pdfClearance,
+    paddingBottom: spacing.sm,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg
   },
@@ -1504,7 +1528,7 @@ const styles = StyleSheet.create({
     height: 150
   },
   chartDatesPlaceholder: {
-    height: 18
+    height: 22
   },
   chartDateRow: {
     direction: 'ltr',
@@ -1512,8 +1536,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between'
   },
   chartDateText: {
-    fontSize: 12,
-    lineHeight: 18,
+    flexShrink: 1,
+    fontSize: 14,
+    fontWeight: '600',
+    lineHeight: 22,
     writingDirection: 'ltr'
   },
   timeframeRow: {

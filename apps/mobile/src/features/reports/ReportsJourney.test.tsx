@@ -100,7 +100,12 @@ test.each(['ar', 'en'] as const)(
       expect(within(scroll).queryByTestId('reports-pdf-fab')).toBeNull();
       expect(view.getByTestId('reports-pdf-overlay')).toHaveStyle({ position: 'absolute', bottom: 16 });
       expect(button).toHaveStyle({ width: 56, height: 56 });
-      expect(StyleSheet.flatten(scroll.props.contentContainerStyle).paddingBottom).toBeGreaterThanOrEqual(16 + 56 + 8);
+      const area = view.getByTestId('reports-export-area');
+      expect(within(scroll).queryByTestId('reports-export-area')).toBeNull();
+      expect(within(area).getByText(translate('reports.pdf.reviewHint'))).toBeOnTheScreen();
+      expect(within(area).getByTestId('reports-pdf-fab')).toBe(button);
+      expect(StyleSheet.flatten(area.props.style).minHeight).toBeGreaterThanOrEqual(16 + 56 + 8);
+      expect(StyleSheet.flatten(scroll.props.contentContainerStyle).paddingBottom).toBeLessThan(56);
       expect(view.queryByTestId('reports-pdf-dock')).toBeNull();
       expect(view.queryByText(translate('reports.pdf.download'))).toBeNull();
       expect(
@@ -235,6 +240,9 @@ test.each(['ar', 'en'] as const)(
       format.format(Date.UTC(2026, 7, 9, 12))
     ]);
     expect(axis).toHaveStyle({ direction: 'ltr', flexDirection: 'row' });
+    for (const label of within(axis).getAllByText(/.+/)) {
+      expect(label).toHaveStyle({ fontSize: 14, lineHeight: 22, flexShrink: 1 });
+    }
   }
 );
 

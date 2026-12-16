@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
 
 import { StyledText } from '@/components/StyledText';
@@ -35,6 +35,7 @@ export function QuickSaveCard({
   /** Kept for the goal page; the card shows no balances. */
   hidden?: boolean;
 }) {
+  const { fontScale } = useWindowDimensions();
   const sources = useMemo(
     () => quickSaveSources(goal, accounts),
     [goal, accounts]
@@ -86,7 +87,7 @@ export function QuickSaveCard({
 
   const goalAccount = accounts.find((item) => item.id === goal.linkedAccountId);
   const plain = { color: theme.colors.content.primary };
-  const quiet = { color: theme.colors.content.secondary };
+  const quiet = { color: theme.colors.content.secondary, fontSize: 14, lineHeight: 22 };
 
   return (
     <SurfaceCard style={[styles.card, local.card]} testID="quick-save-card">
@@ -122,6 +123,7 @@ export function QuickSaveCard({
                     onPress={() => setSourceId(item.id)}
                     style={({ pressed }) => [
                       local.chip,
+                      { flexBasis: 144 * Math.max(fontScale, 1) },
                       {
                         borderColor: selected
                           ? theme.colors.borders.selected
@@ -191,7 +193,7 @@ export function QuickSaveCard({
               />
             </View>
           ) : null}
-          <StyledText style={[quiet, { fontSize: 14, lineHeight: 22 }]}>
+          <StyledText style={quiet}>
             {translate('planning.savings.quick.hint')}
           </StyledText>
         </>
@@ -256,8 +258,10 @@ const local = StyleSheet.create({
   chip: {
     minHeight: minTouchTarget,
     maxWidth: '100%',
-    paddingHorizontal: spacing.md,
-    borderRadius: 999,
+    flexGrow: 1,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.sm,
+    borderRadius: 14,
     borderWidth: 1,
     justifyContent: 'center'
   },

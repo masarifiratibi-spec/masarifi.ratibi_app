@@ -279,6 +279,7 @@ test('privacy settings confirms export and local deletion requests', () => {
   renderWithProviders(<PrivacySettingsScreen />);
 
   expect(screen.getByText(t('settings.privacy.title'))).toBeTruthy();
+  expect(screen.getByRole('header', { name: t('settings.privacy.manageData') })).toBeTruthy();
   expect(screen.getByText(t('settings.privacy.legalExplanation'))).toBeTruthy();
   expect(screen.getByText(t('settings.privacy.tracking.enabled'))).toBeTruthy();
   expect(

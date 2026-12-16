@@ -1045,6 +1045,7 @@ const TransactionItem = React.memo(function TransactionItem({
     category,
     timeZone
   );
+  const theme = useTheme();
   const categoryVisualKey =
     category?.iconKey ??
     (presentation.meaning === 'transfer'
@@ -1052,6 +1053,9 @@ const TransactionItem = React.memo(function TransactionItem({
       : item.type === 'income'
         ? 'salary'
         : null);
+  const transfer = categoryVisualKey === 'transfers' || categoryVisualKey === 'transfer';
+  // The transfer image has black arrows. Use the theme-aware glyph on dark surfaces.
+  const themedTransfer = transfer && theme.mode === 'dark';
   return (
     <TransactionRow
       title={presentation.title}
@@ -1059,12 +1063,9 @@ const TransactionItem = React.memo(function TransactionItem({
         presentation.categoryName ??
         translate('coreFinance.ledger.uncategorized')
       }
-      categoryVisualKey={categoryVisualKey}
-      categoryBackground={
-        categoryVisualKey === 'transfers' || categoryVisualKey === 'transfer'
-          ? colorTokens.teal[100]
-          : undefined
-      }
+      categoryIcon={themedTransfer ? 'transactions' : undefined}
+      categoryVisualKey={themedTransfer ? undefined : categoryVisualKey}
+      categoryBackground={transfer && !themedTransfer ? colorTokens.teal[100] : undefined}
       date={formatTransactionTimestamp(item.occurredAt, now, locale, timeZone)}
       account={
         presentation.accountName ?? translate('coreFinance.accounts.missing')

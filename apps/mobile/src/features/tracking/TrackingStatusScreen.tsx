@@ -1123,12 +1123,14 @@ const createStyles = (colors: ThemeColors) =>
       fontWeight: '700'
     },
     sourceDescription: {
+      fontSize: 15,
+      lineHeight: 23,
       color: colors.content.secondary
     },
     toggleWrapper: {
       alignItems: 'center',
       justifyContent: 'center',
-      minHeight: 44,
+      minHeight: 48,
       minWidth: 54
     },
     statusTextGroup: {
@@ -1141,7 +1143,8 @@ const createStyles = (colors: ThemeColors) =>
     },
     statusValue: {
       color: colors.content.secondary,
-      fontSize: 13,
+      fontSize: 14,
+      lineHeight: 21,
       fontWeight: '600'
     },
     errorBanner: {
@@ -1153,7 +1156,8 @@ const createStyles = (colors: ThemeColors) =>
     },
     errorText: {
       color: colors.iconBadges.danger.foreground,
-      fontSize: 13,
+      fontSize: 14,
+      lineHeight: 21,
       textAlign: 'center'
     }
   });

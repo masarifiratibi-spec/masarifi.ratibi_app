@@ -269,7 +269,7 @@ export function ObligationMetricStrip({
 }) {
   const overview = variant === 'overview';
   const { width, fontScale } = useWindowDimensions();
-  const stackMetrics = fontScale >= 1.5 || (width > 0 && width < 350 * fontScale);
+  const stackMetrics = fontScale >= 1.5 || (width > 0 && width < (overview ? 380 : 350) * fontScale);
   return (
     <View
       accessible={Boolean(accessibilityLabel)}
@@ -508,7 +508,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: spacing.xs
   },
-  metricOverview: { gap: 2, paddingHorizontal: 6 },
+  metricOverview: { gap: spacing.xs, paddingHorizontal: spacing.sm, paddingVertical: spacing.md },
   stackedMetric: {
     alignItems: 'center',
     flexDirection: 'row',
@@ -524,7 +524,7 @@ const styles = StyleSheet.create({
   metricValue: { fontSize: 16, lineHeight: 22, textAlign: 'center' },
   metricValueOverview: { fontSize: 14, lineHeight: 19 },
   metricLabel: { fontSize: 12, opacity: 0.78, textAlign: 'center' },
-  metricLabelOverview: { fontSize: 12, lineHeight: 16, opacity: 0.82 },
+  metricLabelOverview: { fontSize: 13, lineHeight: 19, opacity: 0.94 },
   segments: {
     borderRadius: 24,
     flexDirection: 'row',

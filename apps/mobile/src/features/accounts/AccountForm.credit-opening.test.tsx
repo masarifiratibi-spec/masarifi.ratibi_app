@@ -37,6 +37,15 @@ function fill(name: Parameters<typeof translate>[0], value: string) {
   fireEvent.changeText(screen.getByLabelText(translate(name)), value);
 }
 
+it('uses a single new card heading and keeps the reminder explanation', () => {
+  renderWithProviders(<AccountForm initialType="credit_card" directCardCreation />);
+  expect(screen.getByRole('header', {
+    name: translate('coreFinance.accounts.addCreditCard')
+  })).toBeTruthy();
+  expect(screen.queryByText(translate('coreFinance.accountType.credit_card'))).toBeNull();
+  expect(screen.getByText(translate('coreFinance.accounts.setup.reminderHelp'))).toBeTruthy();
+});
+
 it('opens a new card with the used amount entered as debt, independently of its credit limit', async () => {
   const create = jest
     .spyOn(coreFinanceService, 'createAccount')
