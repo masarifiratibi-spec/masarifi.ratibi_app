@@ -2,7 +2,7 @@ import React from 'react';
 import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
 import { hasReadableSnapshot } from '@/services/read-snapshot';
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { StyledText } from '@/components/StyledText';
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
 import { layoutDirectionStyle } from '@/design-system/direction';
@@ -350,7 +350,7 @@ export function ObligationDetailScreen({
             visible={moreOpen}
             onDismiss={() => setMoreOpen(false)}
           >
-            <View style={styles.actionPanel}>
+            <ScrollView contentContainerStyle={styles.actionPanel}>
               {lifecycle.isError ? (
                 <StyledText
                   testID="obligation-lifecycle-error"
@@ -397,7 +397,14 @@ export function ObligationDetailScreen({
                   }}
                 />
               ) : null}
-            </View>
+              <ActionButton
+                label="coreFinance.cancel"
+                variant="secondary"
+                size="large"
+                style={[styles.menuCancel, { borderColor: theme.colors.borders.default }]}
+                onPress={() => setMoreOpen(false)}
+              />
+            </ScrollView>
           </AppSheet>
           <AppSheet
             visible={Boolean(postedPayment)}
@@ -876,7 +883,7 @@ function MenuRow({
       onPress={onPress}
       style={[
         styles.menuRow,
-        { borderBottomColor: theme.colors.borders.subtle },
+        { borderBottomColor: theme.colors.borders.default },
         loading && { opacity: 0.6 }
       ]}
     >
@@ -1037,15 +1044,17 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.md
   },
-  actionPanel: { gap: 0, paddingBottom: spacing.sm },
+  actionPanel: { paddingBottom: spacing.sm },
+  menuCancel: { marginTop: spacing.md },
   menuRow: {
     alignItems: 'center',
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: 1,
     flexDirection: 'row',
     gap: spacing.md,
-    minHeight: 52
+    paddingVertical: spacing.sm,
+    minHeight: 56
   },
-  menuLabel: { flex: 1, fontWeight: '500' },
+  menuLabel: { flex: 1, fontSize: 16, lineHeight: 24, fontWeight: '600' },
   sectionTitle: { flex: 1 },
   nextRow: {
     borderStartWidth: 3,
