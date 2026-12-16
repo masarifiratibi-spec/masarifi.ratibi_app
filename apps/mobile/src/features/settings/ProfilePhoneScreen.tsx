@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import parsePhoneNumber, {
   getCountries,
   getCountryCallingCode,
@@ -165,7 +165,7 @@ function ProfilePhoneContent() {
         >
           {profile.data.phone == null
             ? translateDynamic('settings.profile.phone.notSet')
-            : direction === 'rtl'
+            : Platform.OS === 'android' && direction === 'rtl'
               ? `\u2066${profile.data.phone}\u2069`
               : profile.data.phone}
         </StyledText>
