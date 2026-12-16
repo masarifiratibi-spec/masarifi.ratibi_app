@@ -51,6 +51,7 @@ function formatTxCount(count: number, locale: string): string {
 export function CategoryRow({
   presentation,
   selected = false,
+  compactChoice = false,
   groupedPosition,
   rowIndex = 0,
   txCount,
@@ -60,6 +61,7 @@ export function CategoryRow({
 }: {
   presentation: CategoryPresentation;
   selected?: boolean;
+  compactChoice?: boolean;
   groupedPosition?: 'first' | 'middle' | 'last' | 'only';
   rowIndex?: number;
   txCount?: number;
@@ -82,7 +84,9 @@ export function CategoryRow({
     categoryIconName(category.iconKey)
   );
   const emoji = resolveEmojiForKey(category.iconKey ?? '');
-  const iconBg = iconBgForIndex(rowIndex);
+  const iconBg = compactChoice && theme.mode === 'dark'
+    ? theme.colors.surfaceMuted
+    : iconBgForIndex(rowIndex);
 
   const isGrouped = Boolean(groupedPosition);
 
@@ -92,7 +96,7 @@ export function CategoryRow({
   }
   if (typeof txCount === 'number') {
     subtitleParts.push(formatTxCount(txCount, locale));
-  } else if (!parentLabel) {
+  } else if (!parentLabel && !compactChoice) {
     subtitleParts.push(translate(originLabelKey as never));
   }
   const subtitle = subtitleParts.join('  ·  ');
@@ -102,6 +106,7 @@ export function CategoryRow({
       testID="category-row"
       accessibilityLabel={[label, subtitle, status].filter(Boolean).join(', ')}
       accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityState={compactChoice ? { selected } : undefined}
       disabled={!onPress}
       onPress={onPress}
       style={[
@@ -126,11 +131,12 @@ export function CategoryRow({
       <View
         style={[
           styles.inner,
+          compactChoice && styles.choiceInner,
           { flexDirection: isRtl ? 'row-reverse' : 'row' }
         ]}
       >
         {/* ── Start: Icon Badge ── */}
-        <View style={[styles.iconBadge, { backgroundColor: iconBg }]}>
+        <View style={[styles.iconBadge, compactChoice && styles.choiceIcon, { backgroundColor: iconBg }]}>
           {visual ? (
             <Image
               accessible={false}
@@ -158,19 +164,21 @@ export function CategoryRow({
             {label}
           </Text>
 
-          <Text
-            textBreakStrategy="simple"
-            style={[
-              styles.categoryMeta,
-              {
-                color: theme.colors.content?.secondary ?? theme.colors.textSecondary,
-                ...leading
-              }
-            ]}
-          >
-            {subtitle}
-            {category.isFavorite && !isGrouped ? `  ·  ${translate('coreFinance.categories.favoriteShort')}` : ''}
-          </Text>
+          {subtitle ? (
+            <Text
+              textBreakStrategy="simple"
+              style={[
+                styles.categoryMeta,
+                {
+                  color: theme.colors.content?.secondary ?? theme.colors.textSecondary,
+                  ...leading
+                }
+              ]}
+            >
+              {subtitle}
+              {category.isFavorite && !isGrouped ? `  ·  ${translate('coreFinance.categories.favoriteShort')}` : ''}
+            </Text>
+          ) : null}
 
           {status ? (
             <Text
@@ -251,7 +259,10 @@ export function CategoryRow({
         ) : null}
 
         {/* ── Chevron for selection/detail lists ── */}
-        {onPress && isGrouped ? (
+        {compactChoice && selected ? (
+          <DesignIcon name="check" decorative color={theme.colors.primary} />
+        ) : null}
+        {onPress && isGrouped && !compactChoice ? (
           <View style={styles.chevron}>
             <Text style={[styles.chevronText, { color: theme.colors.textSecondary }]}>
               {isRtl ? '‹' : '›'}
@@ -311,6 +322,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md
   },
+
+  choiceInner: { minHeight: 56, paddingVertical: spacing.sm },
+  choiceIcon: { height: 40, width: 40 },
 
   // Icon badge
   iconBadge: {

@@ -15,19 +15,21 @@ import { currentLocale, translate } from '@/localization/i18n';
 import { hasReadableSnapshot } from '@/services/read-snapshot';
 
 export function CategoryFilterPicker({
+  financialType,
   selectedId,
   selectedIds = [],
   excludedIds = [],
   groupFavorites = false,
   onSelect
 }: {
+  financialType?: 'expense' | 'income';
   selectedId?: string;
   selectedIds?: string[];
   excludedIds?: string[];
   groupFavorites?: boolean;
   onSelect?: (category: Category) => void;
 }) {
-  const categories = useCategories(true);
+  const categories = useCategories(financialType === undefined);
   const [search, setSearch] = useState('');
   const locale = currentLocale();
   const byId = useMemo(
@@ -42,7 +44,9 @@ export function CategoryFilterPicker({
       ((categories.data ?? []) as Category[])
         .filter(
           (category) =>
-            category.status === 'active' && !excludedIds.includes(category.id)
+            category.status === 'active' &&
+            (!financialType || category.financialType === financialType) &&
+            !excludedIds.includes(category.id)
         )
         .map((category) =>
           projectCategory(
@@ -57,7 +61,7 @@ export function CategoryFilterPicker({
             Number(b.category.isFavorite) - Number(a.category.isFavorite) ||
             a.label.localeCompare(b.label)
         ),
-    [byId, categories.data, excludedIds, locale, search]
+    [byId, categories.data, excludedIds, financialType, locale, search]
   );
   if (categories.isError && !hasReadableSnapshot(categories)) {
     return (
@@ -102,6 +106,7 @@ export function CategoryFilterPicker({
               : 'middle'
       }
       presentation={item}
+      compactChoice={financialType !== undefined}
       selected={
         selectedId === item.category.id ||
         selectedIds.includes(item.category.id)
