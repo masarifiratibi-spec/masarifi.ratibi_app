@@ -12,6 +12,8 @@ export default function CardReceiptRoute() {
       <UnavailablePage
         icon="receipt"
         title={translate('coreFinance.receipt.incomplete')}
+        detail={translate('coreFinance.receipt.guidance')}
+        backLabel={translate('coreFinance.receipt.accounts')}
         onBack={() => router.dismissTo('/accounts')}
       />
     );

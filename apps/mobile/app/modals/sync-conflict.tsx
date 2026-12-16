@@ -12,6 +12,10 @@ export default function SyncConflictRoute() {
       compact={typeof id !== 'string' || !id.trim()}
       backLabel={translate('common.returnPrevious')}
       title={translate('coreFinance.conflict.title')}
+      recovery={{
+        label: translate('coreFinance.viewTransactions'),
+        onPress: () => router.replace('/(tabs)/transactions')
+      }}
       closeLabel={translate('appShell.navigation.close')}
       onDismiss={() => router.back()}
     >

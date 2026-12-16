@@ -6,10 +6,11 @@ import { router } from 'expo-router';
 import { iosTextLayoutStyle } from '@/design-system/direction';
 import { AppSheet } from '@/design-system/components/overlays/AppSheet';
 import { DesignIcon } from '@/design-system/icons';
-import { colorTokens, radius, spacing } from '@/design-system/tokens';
+import { radius, spacing } from '@/design-system/tokens';
 import { AccountScopePicker } from '@/features/transactions/AccountPicker';
 import { translate } from '@/localization/i18n';
 import { useCoreFinanceViewState } from '@/state/core-finance-view-state';
+import { useTheme } from '@/state/theme-context';
 import { usePreferenceStore } from '@/state/preferences';
 
 /**
@@ -29,6 +30,7 @@ export function AccountScopeSheet({
   );
   const selectAccount = useCoreFinanceViewState((state) => state.selectAccount);
   const direction = usePreferenceStore((state) => state.direction);
+  const { colors } = useTheme();
   const isRtl = direction === 'rtl';
 
   const close = () => {
@@ -86,11 +88,11 @@ export function AccountScopeSheet({
         >
           {/* START: Settings icon badge & label */}
           <View style={[styles.manageIdentity, { flexDirection: 'row' }]}>
-            <View style={styles.iconBadge}>
+            <View style={[styles.iconBadge, { backgroundColor: colors.iconBadges.primary.background }]}>
               <DesignIcon
                 name="settings"
                 size="sm"
-                color={colorTokens.teal['700']}
+                color={colors.iconBadges.primary.foreground}
                 direction={direction}
                 decorative
               />
@@ -98,6 +100,7 @@ export function AccountScopeSheet({
             <Text
               style={[
                 styles.manageLabel,
+                { color: colors.content.primary },
                 {
                   textAlign: isRtl ? 'right' : 'left',
                   writingDirection: direction
@@ -113,7 +116,7 @@ export function AccountScopeSheet({
           <DesignIcon
             name="chevronEnd"
             size="sm"
-            color={colorTokens.ink['500']}
+            color={colors.content.secondary}
             direction={direction}
             decorative
           />
@@ -130,7 +133,7 @@ export function AccountScopeSheet({
             pressed && styles.cardPressed
           ]}
         >
-          <Text style={styles.cancelText}>
+          <Text style={[styles.cancelText, { color: colors.primary }]}>
             {translate('coreFinance.cancel')}
           </Text>
         </Pressable>
@@ -150,6 +153,7 @@ function AllAccountsOption({
   direction: 'rtl' | 'ltr';
   isRtl: boolean;
 }) {
+  const { colors } = useTheme();
   const label = translate('coreFinance.home.allAccounts');
 
   return (
@@ -162,12 +166,8 @@ function AllAccountsOption({
       style={({ pressed }) => [
         styles.allAccountsCard,
         {
-          backgroundColor: selected
-            ? colorTokens.teal['50']
-            : colorTokens.sand['50'],
-          borderColor: selected
-            ? colorTokens.teal['700']
-            : colorTokens.sand['400'],
+          backgroundColor: selected ? colors.iconBadges.primary.background : colors.surfaces.card,
+          borderColor: selected ? colors.primary : colors.borders.default,
           borderWidth: selected ? 1.5 : 1
         },
         pressed && styles.cardPressed
@@ -175,11 +175,11 @@ function AllAccountsOption({
     >
       {/* START: Icon & Title */}
       <View style={[styles.allAccountsIdentity, { flexDirection: 'row' }]}>
-        <View style={styles.iconBadge}>
+        <View style={[styles.iconBadge, { backgroundColor: colors.iconBadges.primary.background }]}>
           <DesignIcon
             name="accounts"
             size="sm"
-            color={colorTokens.teal['700']}
+            color={colors.iconBadges.primary.foreground}
             direction={direction}
             decorative
           />
@@ -187,6 +187,7 @@ function AllAccountsOption({
         <Text
           style={[
             styles.allAccountsTitle,
+            { color: colors.content.primary },
             {
               textAlign: isRtl ? 'right' : 'left',
               writingDirection: direction
@@ -200,11 +201,11 @@ function AllAccountsOption({
 
       {/* END: Selected Checkmark indicator */}
       {selected ? (
-        <View style={styles.checkCircle}>
+        <View style={[styles.checkCircle, { backgroundColor: colors.primary }]}>
           <DesignIcon
             name="check"
             size="xs"
-            color={colorTokens.surface.white}
+            color={colors.textInverse}
             direction={direction}
             decorative
           />
@@ -234,29 +235,26 @@ const styles = StyleSheet.create({
     gap: spacing.md
   },
   allAccountsTitle: {
-    color: colorTokens.ink['900'],
+    flexShrink: 1,
     fontSize: 16,
     fontWeight: '700'
   },
   iconBadge: {
     alignItems: 'center',
-    backgroundColor: colorTokens.teal['50'],
-    borderColor: colorTokens.teal['100'],
     borderRadius: radius.md,
-    borderWidth: 1,
     height: 42,
     justifyContent: 'center',
     width: 42
   },
   checkCircle: {
     alignItems: 'center',
-    backgroundColor: colorTokens.teal['700'],
     borderRadius: radius.pill,
     height: 24,
     justifyContent: 'center',
     width: 24
   },
   pickerContainer: {
+    flexShrink: 1,
     maxHeight: 440
   },
   manageCard: {
@@ -266,7 +264,7 @@ const styles = StyleSheet.create({
     borderWidth: 0,
     flexDirection: 'row',
     justifyContent: 'space-between',
-    minHeight: 44,
+    minHeight: 48,
     paddingHorizontal: spacing.sm
   },
   manageIdentity: {
@@ -275,18 +273,17 @@ const styles = StyleSheet.create({
     gap: spacing.md
   },
   manageLabel: {
-    color: colorTokens.ink['900'],
-    fontSize: 15.5,
+    flexShrink: 1,
+    fontSize: 16,
     fontWeight: '700'
   },
   cancelButton: {
     alignItems: 'center',
     backgroundColor: 'transparent',
     justifyContent: 'center',
-    minHeight: 44
+    minHeight: 48
   },
   cancelText: {
-    color: colorTokens.teal['700'],
     fontSize: 16,
     fontWeight: '700'
   },

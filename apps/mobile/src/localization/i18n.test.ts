@@ -37,7 +37,7 @@ describe('message catalog parity', () => {
         'المساعد يحتاج اتصال بالإنترنت. تقدر ترجع لمحادثاتك المحفوظة.',
       'assistant.state.limit': 'وصلت لحد استخدام المساعد. جرّب لاحقًا.',
       'assistant.operation.state.unknown':
-        'نتيجة سؤالك غير مؤكدة. تحقّق من حالته قبل إعادة المحاولة.',
+        'لم نتمكّن من تأكيد إرسال سؤالك. تحقّق من حالته قبل إعادة المحاولة.',
       'assistant.actionPreview.state.unknown':
         'النتيجة غير مؤكدة. تحقّق من الحالة قبل إعادة المحاولة.',
       'assistant.actionPreview.field.amountMinor': 'المبلغ',

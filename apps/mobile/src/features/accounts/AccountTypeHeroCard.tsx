@@ -79,11 +79,11 @@ export function AccountTypeHeroCard({ type }: { type: AccountType }) {
         }
       ]}
     >
-      <View style={[styles.iconContainer, { backgroundColor: meta.iconBg }]}>
+      <View style={[styles.iconContainer, { backgroundColor: theme.mode === 'dark' ? theme.colors.iconBadges.primary.background : meta.iconBg }]}>
         <DesignIcon
           name={meta.icon}
           label={title}
-          color={meta.iconFg}
+          color={theme.mode === 'dark' ? theme.colors.iconBadges.primary.foreground : meta.iconFg}
           size="md"
           direction={direction}
           decorative

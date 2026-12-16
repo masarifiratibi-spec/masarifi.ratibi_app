@@ -35,7 +35,7 @@ export default function IosCaptureOptionsRoute() {
       onSkip={() => next('skipped')}
       title={translate('tracking.ios.title')}
     >
-      <StyledText style={{ fontSize: 17, lineHeight: 29 }}>
+      <StyledText style={{ fontSize: 16, lineHeight: 27 }}>
         {translate('tracking.ios.limitation')}
       </StyledText>
       <View style={[styles.choices, { direction }]}>
@@ -80,5 +80,5 @@ export default function IosCaptureOptionsRoute() {
 
 const styles = StyleSheet.create({
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  option: { flexDirection: 'column', flexBasis: 140, flexGrow: 1, paddingVertical: 20 }
+  option: { flexDirection: 'column', flexBasis: 140, flexGrow: 1, paddingVertical: 16 }
 });

@@ -57,8 +57,16 @@ function DuplicateComparisonContent({ id }: { id: string }) {
       <UnavailablePage
         icon="transactions"
         title={translate('tracking.duplicate.missing')}
+        detail={translate('tracking.duplicate.guidance')}
         onBack={() => router.canGoBack() ? router.back() : router.replace('/tracking/review')}
-      />
+      >
+        <ActionButton
+          emphasized
+          size="large"
+          label="coreFinance.viewTransactions"
+          onPress={() => router.replace('/(tabs)/transactions')}
+        />
+      </UnavailablePage>
     );
   const duplicate = query.data;
   async function resolve(resolution: DuplicateResolution) {

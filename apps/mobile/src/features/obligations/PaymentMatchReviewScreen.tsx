@@ -72,8 +72,16 @@ export function PaymentMatchReviewScreen({ matchId = '' }: { matchId?: string })
       <UnavailablePage
         icon="transfer"
         title={translate('planning.paymentMatch.missing')}
+        detail={translate('planning.paymentMatch.guidance')}
         onBack={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/home')}
-      />
+      >
+        <ActionButton
+          emphasized
+          size="large"
+          label="coreFinance.viewTransactions"
+          onPress={() => router.replace('/(tabs)/transactions')}
+        />
+      </UnavailablePage>
     );
   }
 

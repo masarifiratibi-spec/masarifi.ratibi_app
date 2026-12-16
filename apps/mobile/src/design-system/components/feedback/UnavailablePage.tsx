@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
@@ -11,11 +11,12 @@ import { useTheme } from '@/state/theme-context';
 import { UnavailableNotice } from './UnavailableNotice';
 
 type Props = React.ComponentProps<typeof UnavailableNotice> & {
+  backLabel?: string;
   onBack: () => void;
   children?: React.ReactNode;
 };
 
-export function UnavailablePage({ title, icon, detail, onBack, children }: Props) {
+export function UnavailablePage({ title, icon, detail, backLabel, onBack, children }: Props) {
   const { colors } = useTheme();
   const direction = usePreferenceStore(state => state.direction);
   return (
@@ -23,24 +24,28 @@ export function UnavailablePage({ title, icon, detail, onBack, children }: Props
       style={{ backgroundColor: colors.surfaces.page }}
       contentContainerStyle={styles.page}
     >
-      <SurfaceCard style={[styles.card, icon === 'card' && styles.billing]}>
+      <SurfaceCard style={styles.card}>
         <UnavailableNotice title={title} icon={icon} detail={detail} />
-        {children}
-        <ActionButton
-          emphasized={!children}
-          variant={children ? 'secondary' : 'primary'}
-          icon={
-            <AppIcon
-              name="back"
-              direction={direction}
-              decorative
-              color={children ? colors.primary : colors.textInverse}
-            />
-          }
-          label={translate('common.back')}
-          size="large"
-          onPress={onBack}
-        />
+        <View style={styles.actions}>
+          {children}
+          <ActionButton
+            emphasized={!children}
+            variant={children ? 'secondary' : 'primary'}
+            style={children ? { borderColor: colors.primary } : undefined}
+            labelStyle={children ? { color: colors.content.primary } : undefined}
+            icon={
+              <AppIcon
+                name="back"
+                direction={direction}
+                decorative
+                color={children ? colors.content.primary : colors.textInverse}
+              />
+            }
+            label={backLabel ?? translate('common.back')}
+            size="large"
+            onPress={onBack}
+          />
+        </View>
       </SurfaceCard>
     </ScrollView>
   );
@@ -48,10 +53,11 @@ export function UnavailablePage({ title, icon, detail, onBack, children }: Props
 
 const styles = StyleSheet.create({
   page: { flexGrow: 1, justifyContent: 'center', padding: spacing.lg },
-  billing: { paddingVertical: 32, gap: 28 },
+  actions: { gap: spacing.md },
   card: {
-    gap: spacing.xl,
-    padding: spacing.xl,
+    gap: 28,
+    paddingVertical: 32,
+    paddingHorizontal: spacing.xl,
     width: '100%',
     maxWidth: 480,
     alignSelf: 'center'

@@ -16,6 +16,7 @@ export function RouteModalContainer({
   fullScreen = false,
   compact = false,
   backLabel,
+  recovery,
   children
 }: {
   title: string;
@@ -24,6 +25,7 @@ export function RouteModalContainer({
   fullScreen?: boolean;
   compact?: boolean;
   backLabel?: string;
+  recovery?: { label: string; onPress: () => void };
   children: ReactNode;
 }) {
   const theme = useTheme();
@@ -85,13 +87,20 @@ export function RouteModalContainer({
           {compact ? (
             <ScrollView style={styles.body} contentContainerStyle={styles.compactBody}>
               {children}
-              <ActionButton
-                emphasized
-                icon={<AppIcon name="back" direction={direction} decorative color={theme.colors.textInverse} />}
-                label={backLabel ?? translate('common.back')}
-                size="large"
-                onPress={onDismiss}
-              />
+              <View style={{ gap: spacing.md }}>
+                {recovery ? (
+                  <ActionButton emphasized size="large" {...recovery} />
+                ) : null}
+                <ActionButton
+                  emphasized={!recovery}
+                  variant={recovery ? 'secondary' : 'primary'}
+                  style={recovery ? { borderColor: theme.colors.primary } : undefined}
+                  icon={<AppIcon name="back" direction={direction} decorative color={recovery ? theme.colors.primary : theme.colors.textInverse} />}
+                  label={backLabel ?? translate('common.back')}
+                  size="large"
+                  onPress={onDismiss}
+                />
+              </View>
             </ScrollView>
           ) : children}
         </View>

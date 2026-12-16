@@ -6,11 +6,12 @@ import { DesignIcon } from '@/design-system/icons';
 import { radius, spacing } from '@/design-system/tokens';
 import { translateDynamic } from '@/localization/i18n';
 import { usePreferenceStore } from '@/state/preferences';
-import { colorTokens } from '@/design-system/tokens';
+import { useTheme } from '@/state/theme-context';
 
 export function CardEducationCard() {
   const direction = usePreferenceStore((state) => state.direction);
   const locale = usePreferenceStore((state) => state.locale);
+  const { colors } = useTheme();
   const isRtl = direction === 'rtl';
 
   const t = (key: string) => translateDynamic(key, {}, locale);
@@ -21,17 +22,17 @@ export function CardEducationCard() {
         styles.card,
         styles.physicalLtr,
         {
-          backgroundColor: colorTokens.raw["F3F8F5"],
-          borderColor: colorTokens.raw["D2E8DC"],
+          backgroundColor: colors.surfaceMuted,
+          borderColor: colors.borders.default,
           flexDirection: isRtl ? 'row-reverse' : 'row'
         }
       ]}
     >
-      <View style={styles.iconContainer}>
+      <View style={[styles.iconContainer, { backgroundColor: colors.iconBadges.primary.background }]}>
         <DesignIcon
           name="notifications"
           label={t('common.tip')}
-          color={colorTokens.raw["1F7A5A"]}
+          color={colors.iconBadges.primary.foreground}
           size="sm"
           decorative
         />
@@ -47,7 +48,7 @@ export function CardEducationCard() {
           style={[
             styles.title,
             {
-              color: colorTokens.raw["103F37"],
+              color: colors.content.primary,
               textAlign: isRtl ? 'right' : 'left',
               writingDirection: direction
             }
@@ -59,7 +60,7 @@ export function CardEducationCard() {
           style={[
             styles.body,
             {
-              color: colorTokens.raw["2D4B41"],
+              color: colors.content.secondary,
               textAlign: isRtl ? 'right' : 'left',
               writingDirection: direction
             }
@@ -82,28 +83,28 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
     borderWidth: 1,
     padding: spacing.md,
-    gap: spacing.sm,
+    gap: spacing.md,
     alignItems: 'flex-start'
   },
   iconContainer: {
     width: 28,
     height: 28,
     borderRadius: 8,
-    backgroundColor: colorTokens.raw["E2F0E8"],
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 1
   },
   textContainer: {
     flex: 1,
-    gap: 3
+    gap: spacing.xs
   },
   title: {
-    fontSize: 13,
+    fontSize: 16,
+    lineHeight: 24,
     fontWeight: '700'
   },
   body: {
-    fontSize: 12,
-    lineHeight: 17
+    fontSize: 15,
+    lineHeight: 24
   }
 });

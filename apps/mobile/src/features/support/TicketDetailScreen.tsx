@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
 import { FormField } from '@/design-system/components/forms/FormField';
+import { AppIcon } from '@/design-system/icons';
 import { UnavailableNotice } from '@/design-system/components/feedback/UnavailableNotice';
 import { StateView } from '@/design-system/components/feedback/StateView';
 import { AppBar } from '@/design-system/components/navigation/AppNavigation';
@@ -56,24 +57,30 @@ export function TicketDetailScreen({ ticketId }: { ticketId: string }) {
           onBack={goBack}
           direction={direction}
         />
-        <SurfaceCard>
-          {loading ? (
-            <StateView
-              state="loading"
-              title={translateDynamic('support.ticket.loading')}
-            />
-          ) : (
-            <View style={{ gap: 20, paddingVertical: 8 }}>
-              <UnavailableNotice title={translateDynamic('support.ticket.error')} />
-              <ActionButton
-                emphasized
-                size="large"
-                label="support.ticket.refresh"
-                onPress={() => void ticket.refetch({ cancelRefetch: false })}
+        <View style={styles.empty}>
+          <SurfaceCard>
+            {loading ? (
+              <StateView
+                state="loading"
+                title={translateDynamic('support.ticket.loading')}
               />
-            </View>
-          )}
-        </SurfaceCard>
+            ) : (
+              <View style={{ gap: 24, paddingVertical: 12 }}>
+                <UnavailableNotice
+                  title={translateDynamic('support.ticket.detailError')}
+                  detail={translateDynamic('support.ticket.guidance')}
+                />
+                <ActionButton
+                  emphasized
+                  size="large"
+                  icon={<AppIcon name="refreshPhoto" decorative color={theme.colors.textInverse} />}
+                  label="support.ticket.refresh"
+                  onPress={() => void ticket.refetch({ cancelRefetch: false })}
+                />
+              </View>
+            )}
+          </SurfaceCard>
+        </View>
       </KeyboardAwareScrollView>
     );
   }
@@ -211,6 +218,7 @@ export function TicketDetailScreen({ ticketId }: { ticketId: string }) {
 }
 
 const styles = StyleSheet.create({
+  empty: { flexGrow: 1, justifyContent: 'center', paddingBottom: 48 },
   stack: {
     gap: 12,
     padding: 16,
