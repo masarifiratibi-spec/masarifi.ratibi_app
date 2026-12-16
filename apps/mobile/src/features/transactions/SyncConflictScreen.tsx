@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
+import { UnavailableNotice } from '@/design-system/components/feedback/UnavailableNotice';
 import { StateView } from '@/design-system/components/feedback/StateView';
 import { BalanceCard } from '@/design-system/components/financial/BalanceCard';
 import { RadioCard } from '@/design-system/components/forms/SelectionControls';
@@ -32,12 +33,7 @@ export function SyncConflictScreen({ id, embedded = false }: { id: string; embed
     queryFn: () => coreFinanceService.getConflict(id)
   });
   if (!hasId) {
-    return (
-      <StateView
-        state="error"
-        title={translate('coreFinance.conflict.missing')}
-      />
-    );
+    return <UnavailableNotice title={translate('coreFinance.conflict.missing')} />;
   }
   if (!query.data)
     return (

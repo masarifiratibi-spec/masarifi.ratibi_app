@@ -84,6 +84,7 @@ export const colorTokens = {
     textMuted: '#ADA593',
     inverse: '#0F211E',
     primary: '#8DB8A6',
+    primaryEmphasis: '#59DAB5',
     primaryPressed: '#A5CABB',
     accent: '#D0AA7D',
     brandSubtle: '#203B35',

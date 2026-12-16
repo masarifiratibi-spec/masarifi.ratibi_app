@@ -8,6 +8,7 @@ export default function PlanningConflictRoute() {
   const { conflictId } = useLocalSearchParams<{ conflictId: string }>();
   return (
     <RouteModalContainer
+      compact={typeof conflictId !== 'string' || !conflictId.trim()}
       closeLabel={translate('appShell.navigation.close')}
       onDismiss={() => router.back()}
       title={translate('planning.conflict.title')}

@@ -19,7 +19,7 @@ import { FormField } from '@/design-system/components/forms/FormField';
 import { openSelectionSession } from '@/design-system/components/selection/selection-session';
 import { layoutDirectionStyle } from '@/design-system/direction';
 import { DesignIcon } from '@/design-system/icons';
-import { elevation, radius, spacing } from '@/design-system/tokens';
+import { radius, spacing } from '@/design-system/tokens';
 import { getCurrencyDetails, supportedCurrencies } from '@/domain/currencies';
 import type { ProfileSetupSnapshot } from '@/domain/settings';
 import { translate } from '@/localization/i18n';
@@ -210,7 +210,7 @@ export function ProfileSetupScreen({
                   }}
                   maxLength={100}
                   returnKeyType="done"
-                  style={styles.nameInput}
+                  style={[styles.nameInput, Platform.OS === 'android' && isRtl && styles.androidRtlName]}
                   value={name}
                 />
 
@@ -233,7 +233,6 @@ export function ProfileSetupScreen({
                     }
                     style={({ pressed }) => [
                       styles.currencyControl,
-                      elevation.card,
                       {
                         backgroundColor: theme.colors.surfaces.card,
                         borderColor: theme.colors.borders.default,
@@ -329,6 +328,7 @@ export function ProfileSetupScreen({
               <ActionButton
                 size="large"
                 disabled={!snapshot || status === 'loading'}
+                emphasized
                 label={translate('profileSetup.continue')}
                 loading={submitting || (status === 'loading' && !snapshot)}
                 onPress={() => void submit()}
@@ -349,7 +349,7 @@ const styles = StyleSheet.create({
   content: {
     flexGrow: 1,
     gap: spacing.xl,
-    justifyContent: 'space-between',
+    justifyContent: 'center',
     paddingBottom: spacing.lg,
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.md,
@@ -361,10 +361,12 @@ const styles = StyleSheet.create({
     textAlign: 'auto',
     writingDirection: 'auto'
   },
+  androidRtlName: { textAlign: 'right' },
   top: { gap: spacing.xl, width: '100%' },
   form: { gap: spacing.xl, width: '100%' },
   fieldStack: { gap: spacing.sm, width: '100%' },
   currencyControl: {
+    justifyContent: 'space-between',
     alignItems: 'center',
     borderRadius: radius.control,
     borderWidth: StyleSheet.hairlineWidth,

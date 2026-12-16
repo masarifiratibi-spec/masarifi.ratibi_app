@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
-import { StateView } from '@/design-system/components/feedback/StateView';
+import { UnavailableNotice } from '@/design-system/components/feedback/UnavailableNotice';
 import { spacing } from '@/design-system/tokens';
 import { translate } from '@/localization/i18n';
 import { useTheme } from '@/state/theme-context';
@@ -17,8 +17,9 @@ export function BackendUnavailableState({ title }: { title: string }) {
       contentContainerStyle={styles.page}
     >
       <SurfaceCard style={styles.card}>
-        <StateView state="error" title={title} />
+        <UnavailableNotice title={title} />
         <ActionButton
+          emphasized
           label={translate('common.back')}
           size="large"
           onPress={() =>
@@ -31,6 +32,6 @@ export function BackendUnavailableState({ title }: { title: string }) {
 }
 
 const styles = StyleSheet.create({
-  page: { flexGrow: 1, justifyContent: 'center', padding: spacing.md },
-  card: { gap: spacing.md }
+  page: { flexGrow: 1, justifyContent: 'center', padding: spacing.lg },
+  card: { gap: spacing.xl, padding: spacing.xl, width: '100%', maxWidth: 480, alignSelf: 'center' }
 });

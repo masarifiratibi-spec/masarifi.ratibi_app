@@ -86,7 +86,7 @@ export function UserMessageBubble({
           ) : status === 'queued' || status === 'processing' ? null : (
             <StyledText
               accessibilityLiveRegion="polite"
-              style={[styles.timestamp, { color: colors.content.secondary }]}
+              style={[styles.timestamp, { color: colors.content.primary, fontWeight: '600' }]}
             >
               {t(
                 `assistant.messageStatus.${status === 'failed' || status === 'cancelled' ? 'failed' : 'unknown'}`
@@ -135,12 +135,12 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-end',
     flexWrap: 'wrap',
     ...layoutDirectionStyle('ltr'),
-    gap: 4,
-    marginTop: 2
+    gap: spacing.sm,
+    marginTop: spacing.xs
   },
   timestamp: {
-    fontSize: 12,
-    lineHeight: 18
+    fontSize: 14,
+    lineHeight: 22
   },
   checkmarks: {
     fontSize: 11,

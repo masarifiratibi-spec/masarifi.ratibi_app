@@ -9,6 +9,7 @@ export default function SyncConflictRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
   return (
     <RouteModalContainer
+      compact={typeof id !== 'string' || !id.trim()}
       title={translate('coreFinance.conflict.title')}
       closeLabel={translate('appShell.navigation.close')}
       onDismiss={() => router.back()}

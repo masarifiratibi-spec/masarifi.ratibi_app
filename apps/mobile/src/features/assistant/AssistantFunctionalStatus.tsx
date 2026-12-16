@@ -74,6 +74,7 @@ export function AssistantQuestionRecovery({
         )}
       </StyledText>
       <ActionButton
+        emphasized
         label="assistant.operation.check"
         variant="primary"
         disabled={loading}
@@ -101,5 +102,5 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     gap: spacing.md
   },
-  explanation: { lineHeight: 25 }
+  explanation: { fontSize: 16, lineHeight: 26 }
 });

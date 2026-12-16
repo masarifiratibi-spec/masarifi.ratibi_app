@@ -1,6 +1,7 @@
 import React from 'react';
 import { router } from 'expo-router';
 
+import { AppIcon } from '@/design-system/icons';
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { OnboardingScaffold } from '@/features/onboarding/OnboardingScaffold';
@@ -25,6 +26,7 @@ export default function IosCaptureOptionsRoute() {
 
   return (
     <OnboardingScaffold
+      groupActions
       primaryLabel={translate('tracking.ios.explore')}
       onPrimary={() => next('completed')}
       onSkip={() => next('skipped')}
@@ -35,12 +37,14 @@ export default function IosCaptureOptionsRoute() {
       </StyledText>
       <ActionButton
         size="large"
+        icon={<AppIcon name="edit" size="sm" decorative />}
         label={translate('capture.manual')}
         onPress={() => router.push('/(tabs)/add')}
         variant="secondary"
       />
       <ActionButton
         size="large"
+        icon={<AppIcon name="voice" size="sm" decorative />}
         label={translate('capture.voice')}
         onPress={() => router.push('/assistant')}
         variant="secondary"

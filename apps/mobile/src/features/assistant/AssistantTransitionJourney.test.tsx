@@ -640,7 +640,7 @@ describe('Assistant Transition & Chat Journey', () => {
         screen.getByText(
           action === 'check'
             ? 'التحقق من حالة السؤال'
-            : 'إعادة محاولة العملية الأصلية'
+            : 'إعادة محاولة نفس السؤال'
         )
       );
       expect(mutate).toHaveBeenCalledTimes(1);
