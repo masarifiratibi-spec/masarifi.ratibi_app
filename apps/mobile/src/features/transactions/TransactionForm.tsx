@@ -1356,7 +1356,9 @@ function TransactionFormContent({
         }}
       />
   );
-  const heroForeground = cardEntryId ? colorTokens.surface.white : theme.colors.content.primary;
+  const heroForeground = cardEntryId
+    ? colorTokens.surface.white
+    : !transaction && amountFocused ? theme.colors.primary : theme.colors.content.primary;
 
   return (
     <View style={[styles.editRoot, { backgroundColor: theme.colors.background, paddingBottom: keyboardLift }]}>
@@ -1533,7 +1535,9 @@ function TransactionFormContent({
                 { borderColor: amountFocused ? colorTokens.surface.white : colorTokens.teal[100] }
               ] : [
                 styles.amountEditor,
-                {
+                transaction && {
+                  borderWidth: 1,
+                  borderRadius: radius.control,
                   backgroundColor: theme.colors.surfaces.card,
                   borderColor: amountFocused ? theme.colors.primary : theme.colors.borders.strong
                 }
@@ -2054,8 +2058,8 @@ const styles = StyleSheet.create({
     textAlign: 'center'
   },
   amountEditor: {
-    borderWidth: 1,
-    borderRadius: radius.control,
+    borderWidth: 0,
+    minHeight: 50,
     minWidth: '52%',
     paddingHorizontal: spacing.md,
     alignItems: 'center',
