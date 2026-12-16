@@ -107,5 +107,5 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     gap: spacing.lg
   },
-  explanation: { fontSize: 17, lineHeight: 28, fontWeight: '600' }
+  explanation: { fontSize: 17, lineHeight: 28 }
 });
