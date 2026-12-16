@@ -253,6 +253,17 @@ test('anchors Arabic application settings to the physical right edge', () => {
   changeLocale('en');
 });
 
+test('privacy links open the matching Arabic documents in reading order', () => {
+  changeLocale('ar');
+  renderWithProviders(<PrivacySettingsScreen />);
+  const links = screen.getAllByRole('link');
+  expect(links).toHaveLength(2);
+  fireEvent.press(links[0]);
+  expect(router.push).toHaveBeenLastCalledWith('/legal?document=terms');
+  fireEvent.press(links[1]);
+  expect(router.push).toHaveBeenLastCalledWith('/legal?document=privacy');
+});
+
 test('privacy settings confirms export and local deletion requests', () => {
   const request = jest.fn();
   const localDelete = jest.fn();

@@ -24,6 +24,7 @@ import {
 } from './tracking-display';
 import { useDuplicateCandidates, useReviewItems } from './useAutomaticTracking';
 import { TrackingDemoNotice } from './components/TrackingDemoNotice';
+import { TrackingEmptyState } from './components/TrackingEmptyState';
 
 import { TrackingPage } from './TrackingPage';
 
@@ -91,8 +92,8 @@ function ReviewQueueContent() {
         pending ? (
           <View accessibilityState={{ busy: true }} />
         ) : (
-          <StateView
-            state="empty"
+          <TrackingEmptyState
+            icon="success"
             title={translate('tracking.review.empty')}
             message={translate('tracking.guide.review')}
           />

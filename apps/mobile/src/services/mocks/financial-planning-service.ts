@@ -529,7 +529,9 @@ export function createMockFinancialPlanningService(
     async getObligationsOverview(input: ObligationQuery) {
       await ensureReady();
       const items = repository.listObligations(input.status);
+      const nextDueDateByObligationId: Record<string, LocalDate> = {};
       const overview: ObligationsOverview = {
+        nextDueDateByObligationId,
         payablesByCurrency: {},
         receivablesByCurrency: {},
         remainingByObligationId: {},
@@ -563,6 +565,7 @@ export function createMockFinancialPlanningService(
             status.remainingMinor.value
           );
         }
+        if (status.nextDueDate) nextDueDateByObligationId[obligation.id] = status.nextDueDate;
         if (
           status.nextDueDate &&
           (!overview.nextDueDate || status.nextDueDate < overview.nextDueDate)

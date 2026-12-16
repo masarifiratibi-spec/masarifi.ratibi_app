@@ -153,6 +153,7 @@ export interface ObligationsOverview {
   nextDueDate: LocalDate | null;
   nextDueAmountMinor: number | null;
   nextDueObligationId: string | null;
+  nextDueDateByObligationId?: Record<string, LocalDate>;
   items: Obligation[];
 }
 

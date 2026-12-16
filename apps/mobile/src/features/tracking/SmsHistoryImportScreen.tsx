@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
+import { NavigationRow } from '@/design-system/components/navigation/GroupedList';
 import { AppBar } from '@/design-system/components/navigation/AppNavigation';
 import { SegmentedControl } from '@/design-system/components/navigation/NavigationControls';
 import { leadingTextStyle } from '@/design-system/direction';
@@ -285,12 +286,11 @@ function SmsHistoryImportForOwner({
           </View>
         ) : null}
         {runs.length && phase.kind !== 'running' && phase.kind !== 'undoing' ? (
-          <View style={[styles.block, { backgroundColor: theme.colors.surfaces.card, borderColor: theme.colors.border }]}>
-            <StyledText variant="subtitle" style={text}>{translate('tracking.history.runList')}</StyledText>
+          <View style={[styles.history, { backgroundColor: theme.colors.surfaces.card, borderColor: theme.colors.border }]}>
+            <StyledText variant="subtitle" style={[styles.historyTitle, text]}>{translate('tracking.history.runList')}</StyledText>
             {runs.map((item, index) => (
-              <ActionButton
+              <NavigationRow
                 key={item.runId ?? 'legacy'}
-                variant="secondary"
                 disabled={item.status === 'running'}
                 label={runLabel(item, index)}
                 onPress={() => selectRun(item)}
@@ -306,5 +306,7 @@ function SmsHistoryImportForOwner({
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { padding: spacing.lg, gap: spacing.md },
+  history: { borderWidth: 1, borderRadius: 16, overflow: 'hidden' },
+  historyTitle: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
   block: { gap: spacing.md, padding: spacing.md, borderWidth: 1, borderRadius: 16 }
 });

@@ -251,6 +251,7 @@ export function SavingsMovementForm({
                 styles.button,
                 live && !linked && {
                   backgroundColor: theme.colors.borders.disabled,
+                  opacity: 0.84,
                   borderWidth: 0
                 }
               ]}
@@ -413,13 +414,15 @@ export function SavingsMovementForm({
             <StyledText variant="subtitle">
               {translate('planning.savings.link.title')}
             </StyledText>
-            <StyledText style={{ color: theme.colors.content.secondary }}>
-              {translate(
-                kind === 'contribution'
-                  ? 'planning.savings.link.hintContribution'
-                  : 'planning.savings.link.hintWithdrawal'
-              )}
-            </StyledText>
+            {candidates.length || waitingForSync ? (
+              <StyledText style={{ color: theme.colors.content.secondary }}>
+                {translate(
+                  kind === 'contribution'
+                    ? 'planning.savings.link.hintContribution'
+                    : 'planning.savings.link.hintWithdrawal'
+                )}
+              </StyledText>
+            ) : null}
             {waitingForSync ? (
               // Not selectable: linking waits for the server copy, so it happens once.
               <StyledText testID="savings-link-waiting-sync">
@@ -494,7 +497,7 @@ export function SavingsMovementForm({
             {recent.hasNextPage ? (
               <ActionButton
                 label={translate('planning.savings.link.more')}
-                variant={candidates.length ? 'secondary' : 'primary'}
+                variant="secondary"
                 loading={recent.isFetchingNextPage}
                 onPress={() => void recent.fetchNextPage({ cancelRefetch: false })}
               />
@@ -503,7 +506,7 @@ export function SavingsMovementForm({
               <ActionButton
                 testID="savings-link-record"
                 label={translate('planning.savings.link.record')}
-                variant="secondary"
+                variant={candidates.length ? 'secondary' : 'primary'}
                 onPress={() =>
                   router.push(
                     quickSaveRoute({

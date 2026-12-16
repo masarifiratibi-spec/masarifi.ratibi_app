@@ -45,23 +45,6 @@ export function PrivacySettingsScreen() {
         direction={direction}
         onBack={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/more')}
       />
-      <LegalDocumentLinks />
-      {voice.live ? (
-        <>
-          {Platform.OS === 'ios' ? (
-            <>
-              <StyledText>voice.processingConsent.data</StyledText>
-              <StyledText>voice.processingConsent.purpose</StyledText>
-              <StyledText>voice.processingConsent.choice</StyledText>
-            </>
-          ) : null}
-          <ActionButton
-            label="voice.processingConsent.manage"
-            variant="secondary"
-            onPress={voice.reviewProcessingConsent}
-          />
-        </>
-      ) : null}
       <SurfaceCard style={styles.section}>
         <SwitchRow readable
           label="settings.privacy.tracking"
@@ -96,8 +79,27 @@ export function PrivacySettingsScreen() {
           value={analytics}
           onValueChange={(value) => update({ analyticsEnabled: value })}
         />
+        {voice.live ? (
+          <>
+            {Platform.OS === 'ios' ? (
+              <>
+                <StyledText>voice.processingConsent.data</StyledText>
+                <StyledText>voice.processingConsent.purpose</StyledText>
+                <StyledText>voice.processingConsent.choice</StyledText>
+              </>
+            ) : null}
+            <ActionButton
+              label="voice.processingConsent.manage"
+              variant="secondary"
+              onPress={voice.reviewProcessingConsent}
+            />
+          </>
+        ) : null}
       </SurfaceCard>
-      <StyledText style={styles.explanation}>settings.privacy.legalExplanation</StyledText>
+      <SurfaceCard>
+        <LegalDocumentLinks variant="rows" />
+        <StyledText style={styles.explanation}>settings.privacy.legalExplanation</StyledText>
+      </SurfaceCard>
       <SurfaceCard style={styles.section}>
         <StyledText variant="subtitle" accessibilityRole="header">reports.export.title</StyledText>
         {isFixtureModeEnabled() ? (

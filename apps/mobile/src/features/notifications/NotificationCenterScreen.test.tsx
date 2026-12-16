@@ -712,3 +712,15 @@ it('keeps read actions available without offering an unsupported delete', () => 
   expect(screen.queryByLabelText('Delete Transaction created')).toBeNull();
   expect(screen.getByLabelText('Mark as read Transaction created')).toBeEnabled();
 });
+
+it('uses the localized message once for brand-only headings', () => {
+  mockUseNotifications.mockReturnValue({
+    data: {items: [notification({titleKey: 'مصاريفي', bodyKey: 'Update available'})], total: 1},
+    isLoading: false,
+    isError: false,
+    refetch: jest.fn()
+  });
+  const view = renderWithProviders(<NotificationCenterScreen />);
+  expect(view.queryByText('مصاريفي')).toBeNull();
+  expect(view.getAllByText('Update available')).toHaveLength(1);
+});

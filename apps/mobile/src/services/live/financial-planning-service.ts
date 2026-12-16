@@ -1237,7 +1237,9 @@ export function createLiveFinancialPlanningService({
   };
   const localObligations = (status?: Obligation['status']): ObligationsOverview => {
     const items = repository.listObligations(status);
+    const nextDueDateByObligationId: Record<string, LocalDate> = {};
     const result: ObligationsOverview = {
+      nextDueDateByObligationId,
       dataState: 'offline', items,
       payablesByCurrency: {}, receivablesByCurrency: {}, remainingByObligationId: {},
       nextDueDate: null, nextDueAmountMinor: null, nextDueObligationId: null
@@ -1255,6 +1257,7 @@ export function createLiveFinancialPlanningService({
       if (remaining === null) totals[obligation.currencyCode] = null;
       else if (totals[obligation.currencyCode] !== null)
         totals[obligation.currencyCode] = requireSafeMinorSum([totals[obligation.currencyCode] ?? 0, remaining]);
+      if (derived.nextDueDate) nextDueDateByObligationId[obligation.id] = derived.nextDueDate;
       if (derived.nextDueDate && (!result.nextDueDate || derived.nextDueDate < result.nextDueDate)) {
         result.nextDueDate = derived.nextDueDate;
         result.nextDueObligationId = obligation.id;
@@ -2160,6 +2163,7 @@ export function createLiveFinancialPlanningService({
         nextDueDate: null as LocalDate | null,
         nextDueAmountMinor: null as number | null,
         nextDueObligationId: null as string | null,
+        nextDueDateByObligationId: {} as Record<string, LocalDate>,
         items
       };
       const summaries = summary
@@ -2183,18 +2187,14 @@ export function createLiveFinancialPlanningService({
             totals[obligation.currencyCode] ?? 0,
             remaining
           ]);
-        if (
-          detail?.nextDueAt &&
-          (!result.nextDueDate ||
-            localDateInTimeZone(
-              Date.parse(detail.nextDueAt),
-              usePreferenceStore.getState().timeZone
-            ) < result.nextDueDate)
-        ) {
-          result.nextDueDate = localDateInTimeZone(
-            Date.parse(detail.nextDueAt),
-            usePreferenceStore.getState().timeZone
-          );
+        if (!detail?.nextDueAt) continue;
+        const dueDate = localDateInTimeZone(
+          Date.parse(detail.nextDueAt),
+          usePreferenceStore.getState().timeZone
+        );
+        result.nextDueDateByObligationId[obligation.id] = dueDate;
+        if (!result.nextDueDate || dueDate < result.nextDueDate) {
+          result.nextDueDate = dueDate;
           result.nextDueAmountMinor = detail.nextDueAmountMinor
             ? parsePlanningMinor(detail.nextDueAmountMinor)
             : null;
