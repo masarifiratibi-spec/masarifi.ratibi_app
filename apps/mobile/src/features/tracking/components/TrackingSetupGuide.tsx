@@ -110,6 +110,7 @@ export function TrackingSetupGuide({
   };
   const titleStyle = [styles.title, text, { color: colors.content.primary }];
   const bodyStyle = [styles.body, text, { color: colors.content.secondary }];
+  const sheetBody = [styles.sheetBody, leadingTextStyle(direction), { color: colors.content.secondary }];
   const complete = {
     sms: smsEnabled && smsAvailable,
     notification: notificationEnabled && notificationAvailable,
@@ -423,7 +424,7 @@ export function TrackingSetupGuide({
             contentContainerStyle={styles.sheetContent}
           >
             {unavailableMessage ? (
-              <StyledText style={bodyStyle}>
+              <StyledText style={sheetBody}>
                 {translate(unavailableMessage)}
               </StyledText>
             ) : (
@@ -448,6 +449,8 @@ export function TrackingSetupGuide({
                       }
                       style={{
                         opacity: 1,
+                        alignSelf: 'center',
+                        minHeight: 44,
                         backgroundColor: success.background,
                         borderColor: success.border
                       }}
@@ -456,17 +459,17 @@ export function TrackingSetupGuide({
                   </View>
                 ) : reviewedAutostart ? (
                   <View style={styles.copy}>
-                    <StyledText style={titleStyle}>
+                    <StyledText style={[titleStyle, leadingTextStyle(direction)]}>
                       {translate('tracking.setup.autostart.reviewTitle')}
                     </StyledText>
-                    <StyledText style={bodyStyle}>
+                    <StyledText style={sheetBody}>
                       {translate('tracking.setup.autostart.reviewBody')}
                     </StyledText>
                   </View>
                 ) : (
                   <>
                     {selected === 'autostart' ? (
-                      <StyledText style={bodyStyle}>
+                      <StyledText style={sheetBody}>
                         {translate('tracking.setup.autostart.intro')}
                       </StyledText>
                     ) : null}
@@ -482,6 +485,7 @@ export function TrackingSetupGuide({
                           <View
                             style={[
                               styles.number,
+                              styles.stepNumber,
                               {
                                 backgroundColor: colors.surfaces.brandSubtle,
                                 borderColor: colors.borders.default
@@ -491,7 +495,7 @@ export function TrackingSetupGuide({
                             <StyledText
                               accessible={false}
                               style={[
-                                styles.body,
+                                styles.stepIndex,
                                 { color: colors.content.link }
                               ]}
                             >
@@ -512,7 +516,7 @@ export function TrackingSetupGuide({
                       );
                     })}
                     {selected !== 'autostart' ? (
-                      <StyledText style={bodyStyle}>
+                      <StyledText style={sheetBody}>
                         {translate(`tracking.setup.${selected}.note`)}
                       </StyledText>
                     ) : null}
@@ -526,8 +530,8 @@ export function TrackingSetupGuide({
                       >
                         <StyledText
                           style={[
-                            styles.body,
-                            text,
+                            styles.sheetBody,
+                            leadingTextStyle(direction),
                             { color: colors.content.primary }
                           ]}
                         >
@@ -536,7 +540,7 @@ export function TrackingSetupGuide({
                       </View>
                     ) : null}
                     {selected === 'autostart' ? (
-                      <StyledText style={bodyStyle}>
+                      <StyledText style={sheetBody}>
                         {translate('tracking.setup.autostart.note')}
                       </StyledText>
                     ) : null}
@@ -552,20 +556,23 @@ export function TrackingSetupGuide({
                           accessibilityRole="button"
                           accessibilityState={{ expanded: restrictedHelp }}
                           onPress={() => setRestrictedHelp((value) => !value)}
-                          style={styles.helpToggle}
+                          style={[styles.helpToggle, row]}
                         >
                           <StyledText
                             style={[
-                              styles.stepsLink,
-                              text,
+                              styles.helpLabel,
+                              leadingTextStyle(direction),
                               { color: colors.content.link }
                             ]}
                           >
                             {translate('tracking.setup.restricted.title')}
                           </StyledText>
+                          <View style={restrictedHelp ? styles.flipped : undefined}>
+                            <DesignIcon name="chevronDown" decorative color={colors.content.link} size="sm" />
+                          </View>
                         </Pressable>
                         {restrictedHelp ? (
-                          <StyledText style={bodyStyle}>
+                          <StyledText style={sheetBody}>
                             {translate('tracking.setup.restricted.body')}
                           </StyledText>
                         ) : null}
@@ -576,7 +583,7 @@ export function TrackingSetupGuide({
                 {selected === 'autostart' && autostartFallback ? (
                   <StyledText
                     accessibilityLiveRegion="polite"
-                    style={bodyStyle}
+                    style={sheetBody}
                   >
                     {translate('tracking.setup.autostart.fallback')}
                   </StyledText>
@@ -603,6 +610,8 @@ export function TrackingSetupGuide({
                 {(!selectedEnabled || canReview) && (
                   <ActionButton
                     testID="tracking-guide-open-settings"
+                    size="large"
+                    emphasized
                     label={
                       opening && !canReview
                         ? 'tracking.setup.activating'
@@ -613,7 +622,7 @@ export function TrackingSetupGuide({
                             : `tracking.setup.${selected}.enable`
                     }
                     variant={
-                      selectedEnabled || reviewedAutostart
+                      (selectedEnabled && selected !== 'alerts') || reviewedAutostart
                         ? 'secondary'
                         : 'primary'
                     }
@@ -624,11 +633,6 @@ export function TrackingSetupGuide({
                 )}
               </>
             )}
-            <ActionButton
-              label="appShell.navigation.close"
-              variant="quiet"
-              onPress={dismiss}
-            />
           </ScrollView>
         </AppSheet>
       ) : null}
@@ -687,15 +691,19 @@ const styles = StyleSheet.create({
   guideLink: { alignSelf: 'center', flexShrink: 0 },
   sheetScroll: { flexShrink: 1 },
   sheetContent: { gap: spacing.md, paddingBottom: spacing.sm },
-  sheetStep: { gap: spacing.sm, alignItems: 'flex-start' },
-  stepText: { fontSize: 14, lineHeight: 26 },
+  sheetStep: { gap: spacing.md, alignItems: 'flex-start' },
+  stepText: { fontSize: 16, lineHeight: 27 },
+  stepNumber: { width: 28, height: 28, marginTop: 0 },
+  stepIndex: { fontSize: 15, fontWeight: '700', lineHeight: 22 },
+  sheetBody: { fontSize: 15, lineHeight: 25 },
+  helpLabel: { flex: 1, fontSize: 15, fontWeight: '600', lineHeight: 24 },
   restricted: {
     paddingHorizontal: spacing.md,
     paddingBottom: spacing.sm,
     borderRadius: radius.control
   },
   restartNote: { paddingTop: spacing.sm },
-  helpToggle: { minHeight: 48, justifyContent: 'center' },
+  helpToggle: { minHeight: 48, alignItems: 'center', gap: spacing.sm, paddingTop: spacing.sm },
   flipped: { transform: [{ rotate: '180deg' }] },
   pressed: { opacity: 0.7 }
 });
