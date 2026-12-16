@@ -20,7 +20,6 @@ import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 import { useSaveSupportDraft, useSubmitSupportDraft } from './support-queries';
 import { useSupportDraft } from './useSupportDraft';
-import { colorTokens } from '@/design-system/tokens';
 import { KeyboardAwareScrollView } from '@/design-system/components/KeyboardAwareScrollView';
 
 export type SupportFormMode = SupportDraftInput['mode'];
@@ -271,7 +270,7 @@ export function SupportFormScreen({
                             ? theme.colors.primary
                             : theme.colors.border,
                           backgroundColor: isSelected
-                            ? theme.colors.surfaceMuted
+                            ? theme.colors.surfaces.brandSubtle
                             : theme.colors.surface,
                           opacity: pressed ? 0.85 : 1
                         }
@@ -488,8 +487,8 @@ export function SupportFormScreen({
                 style={[
                   styles.warningBanner,
                   {
-                    backgroundColor: colorTokens.raw['FFFBEB'],
-                    borderColor: colorTokens.raw['FDE68A'],
+                    backgroundColor: theme.colors.iconBadges.warning.background,
+                    borderColor: theme.colors.iconBadges.warning.border,
                     flexDirection: isRtl ? 'row-reverse' : 'row'
                   }
                 ]}
@@ -498,13 +497,13 @@ export function SupportFormScreen({
                   name="warning"
                   label=""
                   size="sm"
-                  color={colorTokens.raw['D97706']}
+                  color={theme.colors.iconBadges.warning.foreground}
                   decorative
                 />
                 <StyledText
                   style={[
                     styles.warningText,
-                    { color: colorTokens.raw['92400E'] }
+                    { color: theme.colors.iconBadges.warning.foreground }
                   ]}
                 >
                   {translateDynamic(
@@ -579,7 +578,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg
   },
   sectionGroup: {
-    gap: spacing.xs
+    gap: spacing.sm
   },
   sectionLabel: {
     fontSize: 15,
@@ -621,20 +620,22 @@ const styles = StyleSheet.create({
   input: {
     borderRadius: 12,
     borderWidth: 1,
-    fontSize: 15,
+    fontSize: 16,
     minHeight: 48,
     paddingHorizontal: 14
   },
   textarea: {
     borderRadius: 12,
     borderWidth: 1,
-    fontSize: 15,
+    fontSize: 16,
+    lineHeight: 24,
     minHeight: 120,
     paddingHorizontal: 14,
     paddingVertical: 12
   },
   errorText: {
-    fontSize: 12,
+    lineHeight: 21,
+    fontSize: 14,
     marginTop: 2
   },
   warningBanner: {
@@ -649,7 +650,8 @@ const styles = StyleSheet.create({
   },
   warningText: {
     flex: 1,
-    fontSize: 13,
+    lineHeight: 22,
+    fontSize: 14,
     fontWeight: '500'
   },
   confirmation: {

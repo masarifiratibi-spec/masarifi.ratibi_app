@@ -29,6 +29,7 @@ it('combines search with language filters without changing a keyword or its stat
   const arabic: KeywordRule = { ...builtin, id: 'arabic', value: 'إيداع', language: 'ar' };
   renderWithProviders(<TrackingKeywordChips rules={[builtin, arabic]} onChange={onChange} onRestore={jest.fn()} />);
   const input = screen.getByTestId('tracking-keyword-search');
+  expect(input.props).toMatchObject({ autoComplete: 'off', autoCorrect: false, spellCheck: false, importantForAutofill: 'no' });
   fireEvent.changeText(input, ' PURCH ');
   expect(screen.getByText('purchase')).toBeTruthy();
   expect(screen.queryByText('إيداع')).toBeNull();
@@ -38,6 +39,14 @@ it('combines search with language filters without changing a keyword or its stat
   expect(screen.getByText('إيداع')).toBeTruthy();
   expect(screen.queryByText('purchase')).toBeNull();
   expect(onChange).not.toHaveBeenCalled();
+});
+
+it('keeps restore defaults visible as a named action under the heading', () => {
+  const onRestore = jest.fn();
+  renderWithProviders(<TrackingKeywordChips rules={[builtin]} onChange={jest.fn()} onRestore={onRestore} />);
+  expect(screen.getByTestId('tracking-keyword-header')).toHaveStyle({ flexDirection: 'column' });
+  fireEvent.press(screen.getByText(translate('appShell.tracking.keywords.restore')));
+  expect(onRestore).toHaveBeenCalledTimes(1);
 });
 
 it('updates the memoized keyword layout when the phone font scale changes', () => {
@@ -112,6 +121,7 @@ it('preserves typed keywords while another change is saving', () => {
   const view = render(form(false));
   fireEvent.press(screen.getByTestId('tracking-add-keyword-toggle'));
   const input = screen.getByTestId('tracking-new-keyword-input');
+  expect(input.props).toMatchObject({ autoComplete: 'off', autoCorrect: false, importantForAutofill: 'no' });
   fireEvent.changeText(input, 'MyBank alert');
   view.rerender(form(true));
   expect(screen.getByTestId('tracking-submit-add-keyword')).toBeDisabled();

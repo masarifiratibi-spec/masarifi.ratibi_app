@@ -178,6 +178,6 @@ const styles = StyleSheet.create({
     fontWeight: '700'
   },
   currencyName: {
-    fontSize: 12
+    fontSize: 14, lineHeight: 22
   }
 });

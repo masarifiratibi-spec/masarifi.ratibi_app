@@ -175,13 +175,13 @@ export function CardStatementOperationsScreen({
                 {
                   backgroundColor:
                     scope === value
-                      ? theme.colors.surfaces.card
+                      ? theme.colors.primary
                       : pressed
                         ? theme.colors.interactions.quietPressed
                         : 'transparent',
                   borderColor:
                     scope === value
-                      ? theme.colors.borders.default
+                      ? theme.colors.primary
                       : 'transparent'
                 }
               ]}
@@ -195,7 +195,7 @@ export function CardStatementOperationsScreen({
                   writingDirection: direction,
                   color:
                     scope === value
-                      ? theme.colors.content.link
+                      ? theme.colors.textInverse
                       : theme.colors.content.secondary
                 }}
               >
@@ -284,7 +284,7 @@ export function CardStatementOperationsScreen({
                     style={[
                       styles.dayLabel,
                       leadingTextStyle(direction),
-                      { color: theme.colors.content.secondary }
+                      { color: theme.colors.content.primary }
                     ]}
                   >
                     {date}
@@ -490,7 +490,7 @@ function OperationRow({
     locale,
     true
   );
-  const stacked = fontScale >= 1.4 || width < 350 || amount.text.length > 20;
+  const stacked = width / fontScale < 360 || amount.text.length > 16;
   const kind = translate(
     transaction.type === 'transfer' &&
       transaction.destinationAccountId === accountId
@@ -540,7 +540,7 @@ function OperationRow({
             variant="caption"
             style={[
               leadingTextStyle(direction),
-              { color: theme.colors.content.secondary }
+              { color: theme.colors.content.secondary, fontSize: 14, lineHeight: 21 }
             ]}
           >
             {caption}
@@ -616,7 +616,7 @@ const styles = StyleSheet.create({
   metricLabel: { flexShrink: 1 },
   dayLabel: {
     marginTop: spacing.md,
-    marginBottom: spacing.xs,
+    marginBottom: spacing.sm,
     paddingHorizontal: spacing.xs
   },
   ltrRow: { ...layoutDirectionStyle('ltr'), flexDirection: 'row' },

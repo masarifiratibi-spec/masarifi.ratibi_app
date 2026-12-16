@@ -323,7 +323,7 @@ export function SavingsMovementForm({
             </StyledText>
             <StyledText>{savingsDate(movementDate)}</StyledText>
             {previewLinkTitle ? (
-              <StyledText variant="caption" testID="savings-linked-summary">
+              <StyledText variant="body" testID="savings-linked-summary">
                 {translateDynamic('planning.savings.link.summary', {
                   title: previewLinkTitle
                 })}
@@ -338,7 +338,7 @@ export function SavingsMovementForm({
                 {translate('planning.savings.movementSaved')}
               </StyledText>
               {previewLinkTitle ? (
-                <StyledText variant="caption">
+                <StyledText variant="body">
                   {translate('planning.savings.movementSavedDetail')}
                 </StyledText>
               ) : null}
@@ -470,8 +470,8 @@ export function SavingsMovementForm({
                       ]}
                     >
                       <View style={styles.grow}>
-                        <StyledText numberOfLines={1}>{item.title}</StyledText>
-                        <StyledText variant="caption">
+                        <StyledText numberOfLines={2}>{item.title}</StyledText>
+                        <StyledText variant="body">
                           {savingsDate(linkedDate(item))}
                         </StyledText>
                       </View>
@@ -497,7 +497,7 @@ export function SavingsMovementForm({
             {recent.hasNextPage ? (
               <ActionButton
                 label={translate('planning.savings.link.more')}
-                variant="secondary"
+                variant={candidates.length ? 'quiet' : 'primary'}
                 loading={recent.isFetchingNextPage}
                 onPress={() => void recent.fetchNextPage({ cancelRefetch: false })}
               />

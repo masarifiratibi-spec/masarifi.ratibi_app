@@ -9,12 +9,13 @@ import {
   completeCategorySelection,
   getCategorySelectionSession
 } from '@/features/categories/category-selection-session';
-import { changeLocale } from '@/localization/i18n';
+import { changeLocale, translate } from '@/localization/i18n';
 import { financialPlanningService } from '@/services/mocks/financial-planning-service';
 import { usePreferenceStore } from '@/state/preferences';
 import { renderWithProviders } from '@/test-utils/render';
 import { BudgetAllocationEditor } from './BudgetAllocationEditor';
 import { BudgetForm } from './BudgetForm';
+import { BudgetMoveChanges } from './BudgetMoveChanges';
 import { FoundationProviders } from '@/state/FoundationProviders';
 import * as progress from './BudgetProgressSummary';
 import { financialPlanningKeys } from '@/features/financial-planning/financial-planning-queries';
@@ -96,6 +97,7 @@ it('keeps unchanged cards stable across alert focus changes while respecting pri
     expect(format).not.toHaveBeenCalled();
     act(() => usePreferenceStore.setState({ hideBalances: true }));
     expect(view.getAllByText('Values are hidden')).toHaveLength(rows.length);
+    expect(view.queryByTestId('budget-featured-summary')).toBeNull();
   } finally {
     view.unmount();
     usePreferenceStore.setState({ hideBalances: previous });
@@ -396,7 +398,12 @@ it('identifies and excludes categories owned by another monthly budget', async (
   );
   const form = renderWithProviders(<BudgetForm initialPeriodKey="2042-07" />);
 
-  expect(await form.findByText('Housing — Home')).toBeTruthy();
+  const owners = await form.findByRole('button', { name: 'Already in another budget: 1' });
+  expect(form.queryByText('Housing — Home')).toBeNull();
+  fireEvent.press(owners);
+  expect(form.getByText('Housing — Home')).toBeTruthy();
+  fireEvent.press(owners);
+  expect(form.queryByText('Housing — Home')).toBeNull();
   fireEvent.press(form.getByLabelText(/Category Food/));
   const route = jest.mocked(router.push).mock.calls.at(-1)?.[0] as unknown as {
     params: { requestId: string };
@@ -879,7 +886,12 @@ it('cancels a delete prompt when the featured budget changes', async () => {
     const message = 'This budget and its category allocations will be deleted.';
     expect(await view.findByText(message)).toBeTruthy();
     act(() => client.setQueryData(financialPlanningKeys.budgetList('2041-04'), [rows[1]]));
-    await waitFor(() => expect(view.queryByText('Budget A', { includeHiddenElements: true })).toBeNull());
+    // A failed toBeNull on a mounted test instance serializes its entire React
+    // tree, blocking the queued query notification. Poll only the match count.
+    await waitFor(() =>
+      expect(view.queryAllByText('Budget A', { includeHiddenElements: true }).length).toBe(0)
+    );
+    expect(view.queryByText('Budget A', { includeHiddenElements: true })).toBeNull();
     expect(view.getByText('Budget B', { includeHiddenElements: true })).toBeTruthy();
     expect(view.queryByText(message)).toBeNull();
     expect(del).not.toHaveBeenCalled();
@@ -909,5 +921,76 @@ it('counts alerts, not the number of budgets carrying them', async () => {
     list.mockRestore();
     if (previous) financialPlanningService.getBudgetAlerts = previous;
     else delete financialPlanningService.getBudgetAlerts;
+  }
+});
+
+it('masks both directions of a budget move visually and for screen readers', () => {
+  const money = jest.fn(String);
+  const view = renderWithProviders(
+    <BudgetMoveChanges
+      hidden
+      money={money}
+      rows={[
+        { id: 'a', name: 'Food', beforeMinor: 400, afterMinor: 300 },
+        { id: 'b', name: 'Bills', beforeMinor: 100, afterMinor: 200 }
+      ]}
+    />
+  );
+  expect(view.getAllByText('••••')).toHaveLength(2);
+  expect(view.getByLabelText(`Food: ${translate('planning.state.hidden')}`)).toBeTruthy();
+  expect(view.getByLabelText(`Bills: ${translate('planning.state.hidden')}`)).toBeTruthy();
+  expect(money).not.toHaveBeenCalled();
+});
+
+it('protects stored and copied limits until local reveal without replacing values on save', async () => {
+  changeLocale('en');
+  const { hideBalances, baseCurrencyCode } = usePreferenceStore.getState();
+  usePreferenceStore.setState({ hideBalances: true, baseCurrencyCode: 'SAR' });
+  await financialPlanningService.discardDraft('planning-form-budget:new');
+  const reveal = translate('coreFinance.accounts.statement.revealAmounts');
+  const conceal = translate('coreFinance.accounts.statement.hideAmounts');
+  try {
+    const create = renderWithProviders(<BudgetForm initialPeriodKey="2049-03" />);
+    fireEvent.changeText(await create.findByLabelText('Budget name'), 'Protected limits');
+    fireEvent.changeText(create.getByLabelText('Expense limit'), '1234.56');
+    fireEvent.changeText(create.getByLabelText('Category limit'), '234.56');
+    fireEvent.press(create.getByText('Save'));
+    await create.findByText('Saved');
+    create.unmount();
+    const source = await financialPlanningService.getBudget('2049-03');
+    const edit = renderWithProviders(<BudgetForm budgetId={source!.budget.id} />);
+    await edit.findByDisplayValue('Protected limits');
+    for (const label of ['Expense limit', 'Category limit']) {
+      const input = edit.getByLabelText(label);
+      expect(input).toHaveProp('value', '••••');
+      expect(input).toHaveProp('editable', false);
+      expect(input).toHaveProp('accessibilityValue', { text: translate('planning.state.hidden') });
+    }
+    expect(edit.queryByDisplayValue('1234.56')).toBeNull();
+    expect(edit.queryByDisplayValue('234.56')).toBeNull();
+    fireEvent.press(edit.getByText(reveal));
+    expect(edit.getByDisplayValue('1234.56')).toHaveProp('editable', true);
+    fireEvent.changeText(edit.getByDisplayValue('234.56'), '235.67');
+    fireEvent.press(edit.getByText(conceal));
+    expect(edit.getAllByDisplayValue('••••')).toHaveLength(2);
+    fireEvent.press(edit.getByText('Save'));
+    await edit.findByText('Saved');
+    edit.unmount();
+    const saved = await financialPlanningService.getBudgetById(source!.budget.id);
+    expect(saved.budget.configuredExpenseLimitMinor).toBe(123456);
+    expect(saved.categories[0].limitMinor).toBe(23567);
+
+    const copy = renderWithProviders(<BudgetForm initialPeriodKey="2049-04" />);
+    fireEvent.press(await copy.findByText('Copy previous month'));
+    await copy.findByDisplayValue('Protected limits');
+    expect(copy.getAllByDisplayValue('••••')).toHaveLength(2);
+    fireEvent.press(copy.getByText(reveal));
+    expect(copy.getByDisplayValue('235.67')).toBeTruthy();
+    fireEvent.press(copy.getByText('Copy previous month'));
+    expect(copy.getAllByDisplayValue('••••')).toHaveLength(2);
+    copy.unmount();
+  } finally {
+    act(() => usePreferenceStore.setState({ hideBalances, baseCurrencyCode }));
+    await financialPlanningService.discardDraft('planning-form-budget:new');
   }
 });

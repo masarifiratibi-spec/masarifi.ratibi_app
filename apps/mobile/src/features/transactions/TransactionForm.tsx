@@ -3,6 +3,7 @@ import { iosTextLayoutStyle, layoutDirectionStyle, leadingTextStyle } from '@/de
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
+  AppState,
   BackHandler,
   Keyboard,
   Platform,
@@ -11,6 +12,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View
 } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
@@ -191,6 +193,7 @@ function TransactionFormContent({
   const accounts = useAccounts();
   const client = useQueryClient();
   const theme = useTheme();
+  const { fontScale } = useWindowDimensions();
   const direction = usePreferenceStore((state) => state.direction);
   const hideBalances = usePreferenceStore((state) => state.hideBalances);
   const preferredAccountId = usePreferenceStore((state) => state.defaultAccountId);
@@ -281,6 +284,20 @@ function TransactionFormContent({
   const editSaved = Boolean(transaction && savedFields === fields);
   const amountInput = useRef<TextInput>(null);
   const [amountFocused, setAmountFocused] = useState(false);
+  const privateAmounts = hideBalances && !revealed;
+  // Keep stored values out of native inputs and accessibility while idle.
+  // Formatting a mask into the actual amount would also corrupt saved drafts.
+  const maskAmount = privateAmounts && !amountFocused && amount !== '';
+  useEffect(() => {
+    if (!hideBalances) return;
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') {
+        amountInput.current?.blur();
+        setAmountFocused(false);
+      }
+    });
+    return () => subscription.remove();
+  }, [hideBalances]);
   const titleInput = useRef<TextInput>(null);
   const noteInput = useRef<TextInput>(null);
   const pendingDetailFocus = useRef<'title' | 'note' | null>(null);
@@ -1359,7 +1376,7 @@ function TransactionFormContent({
   const newEntry = !transaction && !cardEntryId;
   const heroForeground = cardEntryId
     ? colorTokens.surface.white
-    : !transaction && amountFocused ? theme.colors.primary : theme.colors.content.primary;
+    : amountFocused ? theme.colors.primary : theme.colors.content.primary;
 
   return (
     <View style={[styles.editRoot, { backgroundColor: theme.colors.background, paddingBottom: keyboardLift }]}>
@@ -1519,9 +1536,12 @@ function TransactionFormContent({
           )}
           <View style={styles.amountBlock}>
             {transaction && !cardEntryId && (
-              <StyledText accessible={false} variant="caption" style={{color: theme.colors.textSecondary}}>
-                {translate('coreFinance.form.amount')}
-              </StyledText>
+              <View style={[styles.amountPrompt, { direction }]}>
+                <DesignIcon name="edit" decorative color={theme.colors.content.link} size="sm" />
+                <StyledText accessible={false} style={[styles.fieldLabel, { color: theme.colors.content.link }]}>
+                  {translate('coreFinance.form.amount')}
+                </StyledText>
+              </View>
             )}
             {cardEntryId ? (
               <StyledText accessible={false} variant="caption" style={styles.onTealMuted}>
@@ -1534,23 +1554,17 @@ function TransactionFormContent({
               onPress={() => amountInput.current?.focus()}
               style={cardEntryId ? [
                 styles.cardAmountEditor,
-                { borderColor: amountFocused ? colorTokens.surface.white : colorTokens.teal[100] }
+                { borderBottomColor: amountFocused ? colorTokens.teal[100] : 'transparent' }
               ] : [
                 styles.amountEditor,
                 newEntry && styles.newAmountEditor,
-                newEntry && direction === 'ltr' && { flexDirection: 'row' },
-                transaction && {
-                  borderWidth: 1,
-                  borderRadius: radius.control,
-                  backgroundColor: theme.colors.surfaces.card,
-                  borderColor: amountFocused ? theme.colors.primary : theme.colors.borders.strong
-                }
+                newEntry && direction === 'ltr' && { flexDirection: 'row' }
               ]}
             >
               {newEntry && (
                 <View style={[styles.amountPrompt, { direction }]}>
                   <DesignIcon name="edit" decorative color={theme.colors.content.link} size="sm" />
-                  {amount.length < 6 && (
+                  {(maskAmount || amount.length < 6) && (
                     <StyledText
                       accessible={false}
                       style={[styles.fieldLabel, { color: theme.colors.content.link, flexShrink: 1 }]}
@@ -1577,22 +1591,26 @@ function TransactionFormContent({
                   setAmount(value);
                   setError(undefined);
                 }}
-                placeholder={EMPTY_AMOUNT_PLACEHOLDER}
+                placeholder={maskAmount ? '••••' : EMPTY_AMOUNT_PLACEHOLDER}
                 placeholderTextColor={newEntry ? heroForeground : cardEntryId ? colorTokens.teal[100] : theme.colors.content.muted}
-                secureTextEntry={Boolean((cardEntryId || transaction) && hideBalances && !revealed)}
+                secureTextEntry={Boolean(cardEntryId && privateAmounts)}
                 selectTextOnFocus
                 style={[
                   cardEntryId ? styles.cardAmountInput : styles.amountInput,
+                  cardEntryId ? {
+                    // Keep the unit next to short amounts. Let the native field scroll for long values.
+                    maxWidth: maskAmount ? 120 * fontScale : Math.max(48, 16 + 27 * Math.max(1, amount.length) * fontScale)
+                  } : null,
                   { color: heroForeground },
                   !cardEntryId && (amount === '' || amount === '0') && {
                     textAlign: 'center',
                     textAlignVertical: 'center'
                   },
                   !cardEntryId && Platform.OS !== 'ios' && {
-                    width: transaction && hideBalances && !revealed ? 80 : Math.min(300, Math.max(40, amount.length * 27))
+                    width: maskAmount ? 120 * fontScale : Math.min(300, Math.max(40, amount.length * 27))
                   }
                 ]}
-                value={amount}
+                value={maskAmount ? '' : amount}
               />
               <Text
                 style={[
@@ -1687,11 +1705,13 @@ function TransactionFormContent({
               />
               <NavigationRow
                 label={translate('coreFinance.form.amount')}
-                value={formatMinorAmount(
-                  lockedOriginal.amountMinor,
-                  lockedOriginal.currencyCode,
-                  locale
-                )}
+                value={privateAmounts
+                  ? translate('designSystem.privacy.hidden')
+                  : formatMinorAmount(
+                      lockedOriginal.amountMinor,
+                      lockedOriginal.currencyCode,
+                      locale
+                    )}
               />
             </GroupedList>
           </>
@@ -2053,15 +2073,15 @@ const styles = StyleSheet.create({
   },
   cardAmountEditor: {
     ...layoutDirectionStyle('ltr'),
-    borderWidth: 1,
-    borderRadius: radius.control,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.md,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    borderBottomWidth: 1,
     marginHorizontal: spacing.sm,
     alignItems: 'center',
     alignSelf: 'stretch'
   },
   cardAmountInput: {
+    flexShrink: 1,
     // Let native text measurement fit the glyphs at larger text sizes.
     fontSize: 40,
     fontWeight: typography.headline.fontWeight,

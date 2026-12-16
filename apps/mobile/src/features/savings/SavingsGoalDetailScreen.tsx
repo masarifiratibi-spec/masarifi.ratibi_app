@@ -213,7 +213,7 @@ export function SavingsGoalDetailScreen({ goalId = '' }: { goalId?: string }) {
                         { borderColor: theme.colors.border }
                       ]}
                     >
-                      <View>
+                      <View style={local.movementCopy}>
                         <StyledText>
                           {translate(
                             `planning.savings.movement.${movement.kind}` as MessageKey
@@ -298,5 +298,6 @@ const local = StyleSheet.create({
   // Read-only rows: no touch target to keep, so no tall minimum height.
   detailRow: { minHeight: 0, paddingVertical: spacing.xs },
   day: { marginTop: spacing.sm, padding: spacing.sm, borderRadius: spacing.sm },
-  movementRow: { paddingVertical: spacing.sm }
+  movementCopy: { flexGrow: 1, flexBasis: 130 },
+  movementRow: { flexWrap: 'wrap', rowGap: spacing.xs, paddingVertical: spacing.md }
 });

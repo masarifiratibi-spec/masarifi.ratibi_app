@@ -1,6 +1,6 @@
 import React from 'react';
 
-import { fireEvent, waitFor } from '@testing-library/react-native';
+import { fireEvent, waitFor, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { changeLocale, translate } from '@/localization/i18n';
 import { renderWithProviders } from '@/test-utils/render';
@@ -16,7 +16,8 @@ test('schedule journey verifies an editable recipient before activation', async 
 
   expect(await screen.findByLabelText(/Monthly selected/)).toBeTruthy();
   expect(screen.getByText(/Verify the recipient first/)).toBeTruthy();
-  expect(screen.getByText('Save schedule')).toBeDisabled();
+  const footer = within(screen.getByTestId('schedule-save-footer'));
+  expect(footer.getByText('Save schedule')).toBeDisabled();
   fireEvent.changeText(await screen.findByLabelText('Recipient email'), 'reports@example.com');
   fireEvent.press(screen.getByText('Verify email'));
   expect(await screen.findByText('Email verified')).toBeTruthy();

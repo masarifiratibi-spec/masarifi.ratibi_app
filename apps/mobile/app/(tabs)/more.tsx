@@ -436,12 +436,13 @@ const styles = StyleSheet.create({
     flex: 1
   },
   profileName: {
-    fontSize: 16,
+    lineHeight: 25,
+    fontSize: 17,
     fontWeight: '700'
   },
   profileSub: {
-    fontSize: 13,
-    lineHeight: 20,
+    fontSize: 14,
+    lineHeight: 22,
     marginTop: spacing.xs
   },
   cardGroup: {
@@ -453,11 +454,12 @@ const styles = StyleSheet.create({
     height: StyleSheet.hairlineWidth
   },
   stateLabel: {
-    fontSize: 12,
+    lineHeight: 21,
+    fontSize: 14,
     marginHorizontal: spacing.sm
   },
   actionsWrapper: {
-    gap: spacing.sm,
+    gap: spacing.md,
     marginTop: spacing.sm
   }
 });

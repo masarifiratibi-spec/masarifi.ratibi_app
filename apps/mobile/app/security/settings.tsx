@@ -144,8 +144,8 @@ export default function SecuritySettingsRoute() {
               accessibilityState={{ disabled: true }}
               style={[styles.inactiveLock, { direction, borderTopColor: theme.colors.border }]}
             >
-              <StyledText>{translate('appShell.security.autoLock.title')}</StyledText>
-              <StyledText style={{ color: theme.colors.textSecondary }}>
+              <StyledText style={styles.lockText}>{translate('appShell.security.autoLock.title')}</StyledText>
+              <StyledText style={[styles.lockText, { color: theme.colors.textSecondary }]}>
                 {translate(`appShell.security.autoLock.${privacyLock?.autoLockDuration ?? 'immediate'}`)}
               </StyledText>
             </View>
@@ -202,9 +202,11 @@ function AmountPrivacyControls() {
 
 const styles = StyleSheet.create({
   stack: {
-    gap: 12,
-    padding: 16
+    gap: 16,
+    padding: 16,
+    paddingBottom: 32
   },
+  lockText: { flexShrink: 1, lineHeight: 24 },
   inactiveLock: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -216,7 +218,7 @@ const styles = StyleSheet.create({
   },
   insetRow: {
     gap: spacing.sm,
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.md,
     paddingHorizontal: spacing.lg
   }
 });

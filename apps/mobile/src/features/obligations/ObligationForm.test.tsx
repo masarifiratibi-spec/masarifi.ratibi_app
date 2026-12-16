@@ -435,3 +435,33 @@ it('adds a payable obligation automatically on its due day once an account is ch
   );
   expect(item).toMatchObject({ autoPost: true, fundingAccountId: account!.id });
 });
+
+it('keeps stored principal, installments and calculated amounts private until explicit reveal', async () => {
+  const previous = usePreferenceStore.getState().hideBalances;
+  const { value } = await financialPlanningService.createObligation({
+    direction: 'payable', type: 'debt', scheduleKind: 'fixed_term',
+    frequency: 'monthly', title: 'Private plan', currencyCode: 'SAR',
+    contractedTotalMinor: 76543, installmentAmountMinor: 23456,
+    installmentCount: 4, startDate: '2026-11-04'
+  }, 'private-plan');
+  usePreferenceStore.setState({ hideBalances: true });
+  const form = renderWithProviders(<ObligationForm obligationId={value.id} />);
+  try {
+    await form.findByDisplayValue('Private plan');
+    expect(form.getAllByDisplayValue('••••')).toHaveLength(2);
+    expect(form.queryByText(/765\.43|234\.56|61\.75/)).toBeNull();
+    expect(form.queryByLabelText(/765\.43|234\.56|61\.75/)).toBeNull();
+    fireEvent.press(form.getByText(translate('coreFinance.accounts.statement.revealAmounts')));
+    expect(form.getByDisplayValue('765.43')).toHaveProp('editable', true);
+    expect(form.getByDisplayValue('234.56')).toHaveProp('editable', true);
+    fireEvent.press(form.getByText(translate('coreFinance.accounts.statement.hideAmounts')));
+    fireEvent.press(form.getByRole('button', { name: 'Save obligation' }));
+    await form.findByText('Saved');
+    expect((await financialPlanningService.getObligation(value.id)).obligation).toMatchObject({
+      contractedTotalMinor: 76543, installmentAmountMinor: 23456
+    });
+  } finally {
+    form.unmount();
+    usePreferenceStore.setState({ hideBalances: previous });
+  }
+});

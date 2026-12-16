@@ -109,9 +109,12 @@ export function CardPayoffCalculator({
         onPress={calculate}
       />
       {result ? (
-        <StyledText accessibilityLiveRegion="polite">{result}</StyledText>
+        <StyledText accessibilityLiveRegion="polite" style={styles.result}>{result}</StyledText>
       ) : null}
     </View>
   );
 }
-const styles = StyleSheet.create({ form: { gap: spacing.md } });
+const styles = StyleSheet.create({
+  form: { gap: spacing.md },
+  result: { lineHeight: 26, marginTop: spacing.xs }
+});

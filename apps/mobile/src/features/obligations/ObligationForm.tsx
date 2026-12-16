@@ -32,6 +32,7 @@ import {
   PlanningScreen,
   PlanningState
 } from '@/features/financial-planning/PlanningScaffold';
+import { usePlanningAmountPrivacy } from '@/features/financial-planning/usePlanningAmountPrivacy';
 import { usePlanningFormDraft } from '@/features/financial-planning/usePlanningDraft';
 import { AccountPicker } from '@/features/transactions/AccountPicker';
 import { TransactionDateField } from '@/features/transactions/TransactionDateField';
@@ -138,6 +139,8 @@ function ObligationFormContent({
   const [title, setTitle] = useState('');
   const generatedTitle = useRef<string | null>(null);
   const [provider, setProvider] = useState('');
+  const [restoredAmounts, setRestoredAmounts] = useState(false);
+  const privacy = usePlanningAmountPrivacy(obligationId || (restoredAmounts ? 'draft' : null));
   const [amount, setAmount] = useState('');
   const [installment, setInstallment] = useState('');
   const [retainedPlan, setRetainedPlan] = useState<RetainedPlan | null>(null);
@@ -263,6 +266,7 @@ function ObligationFormContent({
         setFrequency(draft.frequency as NonNullable<Obligation['frequency']>);
       if (typeof draft.title === 'string') setTitle(draft.title);
       if (typeof draft.provider === 'string') setProvider(draft.provider);
+      setRestoredAmounts(Boolean(draft.amount || draft.total || draft.installment));
       if (typeof draft.amount === 'string') setAmount(draft.amount);
       else if (
         oldSchedule === 'open_ended' &&
@@ -365,7 +369,7 @@ function ObligationFormContent({
     finalPayment > 0
   );
   const money = (minor: number) =>
-    formatMinorAmount(minor, owningCurrencyCode, currentLocale());
+    privacy.masked ? translate('planning.state.hidden') : formatMinorAmount(minor, owningCurrencyCode, currentLocale());
   const clearErrors = () => {
     setErrors({});
     setError(undefined);
@@ -736,8 +740,9 @@ function ObligationFormContent({
                     ]}
                   >
                     <StyledText
-                      variant="caption"
+                      variant="body"
                       style={{
+                        textAlign: 'center',
                         color:
                           paymentKind === kind
                             ? theme.colors.textInverse
@@ -752,15 +757,16 @@ function ObligationFormContent({
                 ))}
               </View>
             </View>
+            {privacy.toggle}
             <FormField
+              key={privacy.masked ? 'masked-amount' : 'amount'}
               label={amountLabel}
               placeholder={translate(
                 'planning.obligation.form.amountPlaceholder'
               )}
               suffix={owningCurrencyCode}
-              value={amount}
+              {...privacy.amountProps(amount, !disabled)}
               variant="amount"
-              editable={!disabled}
               onChangeText={(value) => {
                 setAmount(value);
                 clearErrors();
@@ -776,9 +782,9 @@ function ObligationFormContent({
                       : 'planning.obligation.installment'
                   )}
                   suffix={owningCurrencyCode}
-                  value={installment}
+                  key={privacy.masked ? 'masked-installment' : 'installment'}
+                  {...privacy.amountProps(installment, !disabled)}
                   variant="amount"
-                  editable={!disabled}
                   onChangeText={(value) => {
                     setInstallment(value);
                     clearErrors();
@@ -786,7 +792,7 @@ function ObligationFormContent({
                   errorText={fieldError('installment')}
                 />
                 <StyledText
-                  variant="caption"
+                  variant="body"
                   style={[
                     styles.planNote,
                     validInstallments
@@ -797,7 +803,7 @@ function ObligationFormContent({
                       : { color: theme.colors.textSecondary }
                   ]}
                 >
-                  {validInstallments
+                  {validInstallments && !privacy.masked
                     ? translateDynamic(
                         'planning.obligation.form.calculatedPlan',
                         { count: installmentCount, amount: money(finalPayment) }
@@ -842,7 +848,7 @@ function ObligationFormContent({
                         }
                       ]}
                     >
-                      <StyledText style={{color: frequency === value ? theme.colors.textInverse : theme.colors.textPrimary}}>
+                      <StyledText style={{ textAlign: 'center', color: frequency === value ? theme.colors.textInverse : theme.colors.textPrimary}}>
                         {translate(
                           `planning.obligation.form.frequency.${value}` as MessageKey
                         )}
@@ -873,7 +879,7 @@ function ObligationFormContent({
           <SurfaceCard style={styles.section}>
             <View style={styles.reminderHeading}>
               <StyledText variant="subtitle">{translate('planning.installment.reminder')}</StyledText>
-              <StyledText variant="caption" style={{ color: theme.colors.content.secondary }}>
+              <StyledText variant="body" style={{ color: theme.colors.content.secondary }}>
                 {translate('planning.installment.reminderHelp')}
               </StyledText>
             </View>
@@ -899,7 +905,7 @@ function ObligationFormContent({
                 {translate('planning.obligation.form.optional')}
               </StyledText>
               {!optionalOpen ? (
-                <StyledText variant="caption" style={{ color: theme.colors.content.secondary }}>
+                <StyledText variant="body" style={{ color: theme.colors.content.secondary }}>
                   {translate('planning.obligation.optionalHint')}
                 </StyledText>
               ) : null}
@@ -966,7 +972,7 @@ function ObligationFormContent({
                 { backgroundColor: theme.colors.surfaces.brandSubtle }
               ]}
             >
-              <StyledText variant="caption">
+              <StyledText variant="body">
                 {title.trim()} · {money(amountMinor)} ·{' '}
                 {formatDate(
                   Date.parse(`${startDate}T12:00:00`),
@@ -1051,7 +1057,7 @@ const styles = StyleSheet.create({
   page: { flex: 1 },
   scroll: { paddingBottom: spacing.xl },
   headerWrap: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg },
-  section: { gap: spacing.md },
+  section: { gap: spacing.sm, paddingVertical: spacing.md },
   fieldLabel: { fontWeight: '600' },
   typeChips: { gap: spacing.sm },
   typeChip: {
@@ -1070,7 +1076,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md
   },
-  form: { gap: spacing.lg, padding: spacing.lg },
+  form: { gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
   direction: {
     borderRadius: radius.control,
     flexDirection: 'row',
@@ -1092,8 +1098,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.control,
     borderWidth: 1,
     flex: 1,
-    minHeight: 48,
-    minWidth: 80,
+    minHeight: 52,
+    minWidth: 92,
     padding: spacing.sm
   },
   optionalToggle: {

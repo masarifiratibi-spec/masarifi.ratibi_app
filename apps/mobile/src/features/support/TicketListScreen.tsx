@@ -114,12 +114,18 @@ export function TicketListScreen() {
         }}
         renderItem={({ item: ticket }: { item: SupportTicket }) => (
           <SurfaceCard key={ticket.id} style={styles.ticket}>
-            <StyledText variant="subtitle">{ticket.reference}</StyledText>
-            <StyledText>{ticket.subject}</StyledText>
-            <StyledText>
+            <StyledText variant="subtitle">{ticket.subject}</StyledText>
+            <View style={[styles.meta, { direction }]}>
+              <StyledText style={[styles.reference, { color: theme.colors.content.secondary }]}>
+                {ticket.reference}
+              </StyledText>
+              <StyledText style={[styles.date, { color: theme.colors.content.secondary }]}>
+                {formatDateTime(ticket.updatedAt, locale)}
+              </StyledText>
+            </View>
+            <StyledText style={{ color: theme.colors.content.link, fontWeight: '600' }}>
               {translateDynamic(`support.ticket.status.${ticket.status}`)}
             </StyledText>
-            <StyledText>{formatDateTime(ticket.updatedAt, locale)}</StyledText>
             <ActionButton
               label="support.ticket.open"
               variant="secondary"
@@ -135,10 +141,14 @@ export function TicketListScreen() {
 const styles = StyleSheet.create({
   stack: {
     gap: 12,
-    padding: 16
+    padding: 16,
+    paddingBottom: 32
   },
+  meta: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 4 },
+  reference: { writingDirection: 'ltr', flexShrink: 1, fontSize: 14, lineHeight: 22 },
+  date: { flexShrink: 1, fontSize: 14, lineHeight: 22 },
   ticket: {
-    gap: 8
+    gap: 12
   }
 });
 

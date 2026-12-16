@@ -142,7 +142,7 @@ function ShortcutSetup() {
     current: String(step + 1),
     total: String(steps.length)
   });
-  const muted = { color: colors.textSecondary };
+  const muted = { color: colors.textSecondary, lineHeight: 24 };
   const noticeSettings = [
     'granted',
     'permanently_denied',
@@ -675,6 +675,7 @@ const styles = StyleSheet.create({
   helpStep: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
   stepNumber: {
     minWidth: 32,
+    flexShrink: 0,
     lineHeight: 32,
     textAlign: 'center',
     borderRadius: radius.pill,
@@ -685,13 +686,13 @@ const styles = StyleSheet.create({
   syncNote: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.md, lineHeight: 24 },
   helpText: { gap: spacing.md, paddingVertical: spacing.lg },
   link: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
-  notices: { gap: spacing.xs },
+  notices: { gap: spacing.sm },
   instruction: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md
   },
-  instructionText: { flex: 1 },
+  instructionText: { flex: 1, lineHeight: 28 },
   navigation: {
     gap: spacing.sm,
     borderTopWidth: StyleSheet.hairlineWidth,

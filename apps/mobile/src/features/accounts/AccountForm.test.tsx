@@ -403,6 +403,34 @@ describe('AccountForm', () => {
     expect(router.back).not.toHaveBeenCalled();
   });
 
+  it('keeps stored card amounts private except the term explicitly being edited', () => {
+    const previous = usePreferenceStore.getState().hideBalances;
+    usePreferenceStore.setState({ hideBalances: true });
+    const card = { ...fixtureAccounts[3], creditLimitMinor: 456789, minimumPaymentMinor: 4567 };
+    const view = renderWithProviders(<AccountForm account={card} />);
+    try {
+      const limit = screen.getByLabelText(translate('coreFinance.accounts.setup.creditLimit'));
+      const minimum = screen.getByLabelText(translate('coreFinance.accounts.setup.minimumPayment'));
+      expect(limit).toHaveProp('value', '');
+      expect(minimum).toHaveProp('value', '');
+      expect(limit).toHaveProp('placeholder', '••••');
+      fireEvent(limit, 'focus');
+      expect(limit).toHaveProp('value', '4567.89');
+      expect(minimum).toHaveProp('value', '');
+      fireEvent.changeText(limit, '4700');
+      fireEvent(limit, 'blur');
+      fireEvent(minimum, 'focus');
+      expect(limit).toHaveProp('value', '');
+      expect(minimum).toHaveProp('value', '45.67');
+      fireEvent(minimum, 'blur');
+      fireEvent(limit, 'focus');
+      expect(limit).toHaveProp('value', '4700');
+    } finally {
+      view.unmount();
+      usePreferenceStore.setState({ hideBalances: previous });
+    }
+  });
+
   it('confirms before discarding a credit-limit-only edit', () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());
     renderWithProviders(<AccountForm account={fixtureAccounts[3]} />);

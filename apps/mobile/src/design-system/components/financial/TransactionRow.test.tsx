@@ -51,7 +51,7 @@ describe('transaction row', () => {
       );
       expect(view.getByTestId('transaction-row')).toHaveStyle({
         flexDirection: 'row',
-        minHeight: 75
+        minHeight: 80
       });
     } finally {
       view.unmount();
@@ -95,7 +95,7 @@ describe('transaction row', () => {
       screen.getByTestId('transaction-category-icon-shopping')
     ).toHaveStyle({ height: 41, width: 41 });
     expect(screen.getByTestId('transaction-row')).toHaveStyle({
-      minHeight: 75,
+      minHeight: 80,
       paddingVertical: 8
     });
   });

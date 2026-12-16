@@ -34,8 +34,8 @@ export function FinancialResetDialog({
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
         {confirming ? (
           <>
-            <StyledText variant="subtitle" style={{color: colors.status.danger}}>financialReset.confirmMessage</StyledText>
-            <StyledText style={{marginBottom: spacing.sm}}>financialReset.external</StyledText>
+            <StyledText variant="subtitle" style={{ color: colors.status.danger, lineHeight: 28 }}>financialReset.confirmMessage</StyledText>
+            <StyledText style={{ color: colors.content.secondary, lineHeight: 24 }}>financialReset.external</StyledText>
             {reset.stage === 'retry' ? (
               <StyledText>financialReset.retryNotice</StyledText>
             ) : null}
@@ -104,5 +104,5 @@ export function FinancialResetDialog({
 
 const styles = StyleSheet.create({
   scroll: { flexGrow: 0, flexShrink: 1 },
-  content: { gap: spacing.md, paddingBottom: spacing.md }
+  content: { gap: spacing.lg, paddingBottom: spacing.md }
 });

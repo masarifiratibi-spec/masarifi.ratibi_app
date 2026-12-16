@@ -1,4 +1,5 @@
 import React from 'react';
+import { Dimensions } from 'react-native';
 import { fireEvent } from '@testing-library/react-native';
 
 import { lightThemeColors } from '@/design-system/tokens';
@@ -35,6 +36,18 @@ it('describes installment rows by stable id and expands the bounded timeline', (
   expect(screen.queryByText('Installment 5')).toBeNull();
   fireEvent.press(screen.getByRole('button', { name: 'Show all' }));
   expect(screen.getByText('Installment 6')).toBeTruthy();
+});
+
+it('stacks amounts on a narrow screen without splitting the currency across columns', () => {
+  const size = jest.spyOn(Dimensions, 'get').mockReturnValue({ width: 320, height: 680, scale: 2, fontScale: 1 });
+  try {
+    const screen = renderWithProviders(
+      <FinancialTransition beforeLabel="Before" before="50,000.00 SAR" afterLabel="After" after="48,000.00 SAR" />
+    );
+    expect(screen.getByLabelText(/Before.*After/)).toHaveStyle({ flexDirection: 'column' });
+  } finally {
+    size.mockRestore();
+  }
 });
 
 it('renders one coherent before and after financial transition', () => {

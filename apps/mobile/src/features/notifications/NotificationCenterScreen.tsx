@@ -408,7 +408,7 @@ const NotificationRow = React.memo(function NotificationRow({
           </View>
         ) : null}
       </View>
-      <View style={styles.badgeRow}>
+      <View style={[styles.badgeRow, styles.metadata]}>
         {Number.isFinite(item.occurredAt) && (
           <StyledText variant="caption" style={[styles.timestamp, { color: theme.colors.textSecondary }]}>
             {formatDateTime(item.occurredAt, locale, timeZone)}
@@ -416,18 +416,21 @@ const NotificationRow = React.memo(function NotificationRow({
         )}
         {item.syncStatus === 'pending' ? (
           <StatusBadge
+            size="regular"
             status="sync"
             label={t('notifications.center.syncPending')}
           />
         ) : null}
         {!item.target || item.safeFailure === 'unavailable' ? (
           <StatusBadge
+            size="regular"
             status="warning"
             label={t('notifications.center.unavailable')}
           />
         ) : null}
         {expired ? (
           <StatusBadge
+            size="regular"
             status="warning"
             label={t('notifications.center.actionExpired')}
           />
@@ -611,11 +614,12 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 8
   },
+  metadata: { columnGap: spacing.lg, justifyContent: 'space-between' },
   filters: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
   filterButton: { paddingHorizontal: spacing.sm, gap: spacing.xs },
   markAction: { paddingHorizontal: spacing.xs, marginStart: 'auto', maxWidth: '100%' },
   iconButton: { borderWidth: 0, borderRadius: radius.control },
-  cardTitle: { flexGrow: 1, flexShrink: 1 },
+  cardTitle: { flexGrow: 1, flexShrink: 1, flexBasis: 180, lineHeight: 25 },
   newBadge: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.pill },
   dot: { width: 7, height: 7, borderRadius: radius.pill },
   unread: {
@@ -625,7 +629,7 @@ const styles = StyleSheet.create({
   count: {
     fontWeight: '600'
   },
-  timestamp: { fontSize: 13, lineHeight: 20 },
+  timestamp: { fontSize: 14, lineHeight: 22 },
   group: {
     marginTop: spacing.sm,
     fontSize: 17,
@@ -637,7 +641,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginTop: spacing.sm,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm
+    paddingVertical: spacing.md
   },
   title: {
     fontSize: 16,

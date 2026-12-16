@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { router } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { useTheme } from '@/state/theme-context';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAppShellStore } from '@/state/app-shell';
 
@@ -28,6 +29,7 @@ export function DuplicateComparison({ id }: { id: string }) {
 }
 
 function DuplicateComparisonContent({ id }: { id: string }) {
+  const theme = useTheme();
   const client = useQueryClient();
   const query = useDuplicateCandidate(id);
   const existing = useTransaction(query.data?.existingTransactionId ?? '');
@@ -65,8 +67,8 @@ function DuplicateComparisonContent({ id }: { id: string }) {
     }
   }
   return (
-    <ScrollView contentContainerStyle={styles.stack}>
-      <StyledText variant="title">
+    <ScrollView style={{ backgroundColor: theme.colors.surfaces.page }} contentContainerStyle={styles.stack}>
+      <StyledText variant="title" accessibilityRole="header">
         {translate('tracking.duplicate.title')}
       </StyledText>
       <TrackingDemoNotice />
@@ -74,7 +76,7 @@ function DuplicateComparisonContent({ id }: { id: string }) {
       <FinancialRefreshStatus query={existing} />
       <SurfaceCard>
         <View style={styles.comparison}>
-          <StyledText>{translate('tracking.duplicate.existing')}</StyledText>
+          <StyledText accessibilityRole="header" style={{ color: theme.colors.content.secondary }}>{translate('tracking.duplicate.existing')}</StyledText>
           {hasReadableSnapshot(existing) && existing.data ? (
             <>
               <StyledText variant="subtitle">{existing.data.title}</StyledText>
@@ -97,7 +99,7 @@ function DuplicateComparisonContent({ id }: { id: string }) {
               {translate('tracking.duplicate.transactionUnavailable')}
             </StyledText>
           )}
-          <StyledText>
+          <StyledText style={{ borderTopWidth: 1, borderColor: theme.colors.borders.default, paddingTop: 12, lineHeight: 25 }}>
             {trackingReasonSummary(duplicate.reasonCodes)}
           </StyledText>
         </View>
@@ -138,6 +140,6 @@ function DuplicateComparisonContent({ id }: { id: string }) {
 }
 
 const styles = StyleSheet.create({
-  stack: { gap: 12, padding: 16 },
+  stack: { gap: 16, padding: 16, paddingBottom: 32 },
   comparison: { gap: 10 }
 });

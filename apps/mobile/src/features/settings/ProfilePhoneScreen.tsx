@@ -45,11 +45,15 @@ function ProfilePhoneContent() {
   const saved = splitPhone(profile.data?.phone, profile.data?.country);
   const country = edits.country ?? saved.country;
   const phoneNumber = edits.phoneNumber ?? saved.phoneNumber;
-  const setCountry = (value: CountryCode) =>
-    setEdits((current) => ({ ...saved, ...current, country: value }));
-  const setPhoneNumber = (value: string) =>
-    setEdits((current) => ({ ...saved, ...current, phoneNumber: value }));
   const [errorText, setErrorText] = useState<string | null>(null);
+  const setCountry = (value: CountryCode) => {
+    setErrorText(null);
+    setEdits((current) => ({ ...saved, ...current, country: value }));
+  };
+  const setPhoneNumber = (value: string) => {
+    setErrorText(null);
+    setEdits((current) => ({ ...saved, ...current, phoneNumber: value }));
+  };
   const saveBlocked = save.isPending || profile.isError || profile.isFetching;
 
   if (profile.isLoading && !hasReadableSnapshot(profile)) {
@@ -179,6 +183,7 @@ function ProfilePhoneContent() {
           value={phoneNumber}
           onChangeText={setPhoneNumber}
           variant="phone"
+          style={styles.phoneInput}
           errorText={errorText ? translateDynamic(errorText) : undefined}
         />
         <ActionButton
@@ -238,7 +243,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 24,
     textAlign: 'center',
-    paddingHorizontal: spacing.lg
+    paddingHorizontal: spacing.sm
   },
   card: {
     borderRadius: radius.card,
@@ -247,9 +252,14 @@ const styles = StyleSheet.create({
     gap: spacing.md
   },
   cardLabel: {
+    lineHeight: 22,
+    fontWeight: '600',
     fontSize: 14
   },
+  phoneInput: { fontSize: 18, fontVariant: ['tabular-nums'], minHeight: 52 },
   currentPhoneValue: {
+    lineHeight: 24,
+    fontVariant: ['tabular-nums'],
     fontSize: 16,
     fontWeight: '600'
   }

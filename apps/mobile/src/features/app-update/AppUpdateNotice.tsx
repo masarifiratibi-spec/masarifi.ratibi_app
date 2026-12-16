@@ -168,9 +168,9 @@ export function AppUpdateScreen() {
               color={theme.colors.primary}
               size="lg"
             />
-            <View style={{ flex: 1, gap: theme.spacing.xs }}>
+            <View style={{ flex: 1, gap: theme.spacing.sm }}>
               <StyledText variant="subtitle">{translate('support.home.version', locale)}</StyledText>
-              {installed.version ? <StyledText>{installed.version}</StyledText> : null}
+              {installed.version ? <StyledText style={{ color: theme.colors.primary, fontSize: 20, lineHeight: 28, fontWeight: '600', fontVariant: ['tabular-nums'], writingDirection: 'ltr', textAlign: direction === 'rtl' ? 'right' : 'left' }}>{installed.version}</StyledText> : null}
               {!enabled ? (
                 <StyledText>{text.unsupported}</StyledText>
               ) : availableVersion ? null : (

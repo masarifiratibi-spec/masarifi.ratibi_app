@@ -31,13 +31,8 @@ function SessionListContent() {
   const pending =
     (sessions.isLoading || sessions.isPending) &&
     !hasReadableSnapshot(sessions);
-  if (!pending && (!hasReadableSnapshot(sessions) || !sessions.data))
-    return (
-      <StateView
-        state="error"
-        title={translateDynamic('settings.sessions.error')}
-      />
-    );
+  const readable = hasReadableSnapshot(sessions) && Boolean(sessions.data);
+  const items = readable ? sessions.data : undefined;
 
   return (
     <ScrollView
@@ -50,28 +45,46 @@ function SessionListContent() {
         onBack={() => router.back()}
         title={translateDynamic('settings.sessions.title')}
       />
-      <FinancialRefreshStatus query={sessions} />
-      {revoke.isPending ? (
-        <StyledText>settings.sessions.pending</StyledText>
+      {pending ? (
+        <StateView state="loading" title={translateDynamic('settings.sessions.loading')} />
+      ) : !readable ? (
+        <StateView
+          state="error"
+          title={translateDynamic('settings.sessions.error')}
+          actionLabel={translateDynamic('designSystem.action.retry')}
+          onAction={() => void sessions.refetch()}
+        />
+      ) : (
+        <FinancialRefreshStatus query={sessions} />
+      )}
+      {readable && revoke.isPending ? (
+        <StyledText accessibilityLiveRegion="polite">settings.sessions.pending</StyledText>
       ) : null}
-      {revoke.isError ? (
-        <StyledText accessibilityRole="alert">
+      {readable && revoke.isError ? (
+        <StyledText
+          accessibilityRole="alert"
+          style={[styles.failure, { color: colors.iconBadges.danger.foreground, backgroundColor: colors.iconBadges.danger.background }]}
+        >
           settings.sessions.failure
         </StyledText>
       ) : null}
-      {(revoke.data?.value as RepresentativeSession | undefined)
+      {readable && (revoke.data?.value as RepresentativeSession | undefined)
         ?.isCurrentDevice ? (
         <StyledText>settings.sessions.currentCleared</StyledText>
       ) : null}
-      {sessions.data?.map((session: RepresentativeSession) => (
-        <SurfaceCard key={session.id} style={styles.session}>
+      {items?.map((session: RepresentativeSession) => (
+        <SurfaceCard key={session.id} style={[styles.session, session.isCurrentDevice && { borderColor: colors.primary, borderWidth: 1.5 }]}>
           <StyledText variant="subtitle" style={leadingTextStyle(direction)}>
             {session.deviceLabel}
           </StyledText>
           <StyledText
             style={[
               leadingTextStyle(direction),
-              { color: session.isCurrentDevice ? colors.content.link : colors.content.secondary }
+              {
+                color: session.isCurrentDevice ? colors.content.link : colors.content.secondary,
+                fontWeight: session.isCurrentDevice ? '700' : '500',
+                lineHeight: 24
+              }
             ]}
           >
             {session.isCurrentDevice
@@ -107,8 +120,10 @@ function SessionListContent() {
 const styles = StyleSheet.create({
   stack: {
     gap: 12,
-    padding: 16
+    padding: 16,
+    paddingBottom: 32
   },
+  failure: { padding: 12, borderRadius: 12, lineHeight: 24 },
   session: {
     gap: 12
   }

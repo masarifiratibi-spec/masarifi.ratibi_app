@@ -74,6 +74,17 @@ describe('AssistantConversationView', () => {
     createdAt: Date.now()
   };
 
+  it('identifies each local date once in a multi-day conversation', () => {
+    changeLocale('en');
+    const days = [new Date(2026, 6, 11, 9), new Date(2026, 6, 11, 10), new Date(2026, 6, 12, 9)];
+    const turns = days.map((date, i) => ({
+      id: String(i), content: 'Question ' + i, createdAt: date.getTime(), status: 'completed' as const
+    }));
+    renderWithProviders(<AssistantConversationView conversationId="demo" responses={[]} userTurns={turns} onSendMessage={async () => false} />);
+    expect(screen.getAllByText('July 11, 2026')).toHaveLength(1);
+    expect(screen.getAllByText('July 12, 2026')).toHaveLength(1);
+  });
+
   it('does not repeat native per-message date formatting when only the pending indicator changes', () => {
     changeLocale('en');
     jest.spyOn(ExpoLocalization, 'getCalendars').mockReturnValue([

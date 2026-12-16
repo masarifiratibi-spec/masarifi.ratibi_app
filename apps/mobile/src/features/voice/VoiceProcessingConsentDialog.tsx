@@ -190,7 +190,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center'
   },
   title: { textAlign: 'center', fontSize: 20, lineHeight: 30 },
-  disclosure: { alignSelf: 'stretch', textAlign: 'center' },
+  disclosure: { alignSelf: 'stretch', textAlign: 'center', lineHeight: 26 },
   actions: { alignSelf: 'stretch', gap: 8, marginTop: 4 },
   action: { borderRadius: 16 }
 });

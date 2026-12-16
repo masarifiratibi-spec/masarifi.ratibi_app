@@ -42,6 +42,16 @@ it('shows the sessions header during the first read without exposing revoke acti
   }
 });
 
+it('offers a retry for unavailable sessions while keeping the app bar', () => {
+  const refetch = jest.fn();
+  mockQueries.useSettingsSessions.mockReturnValue({ data: undefined, isError: true, refetch });
+  renderWithProviders(<SessionListScreen />);
+  expect(screen.getByText(t('settings.sessions.title'))).toBeOnTheScreen();
+  fireEvent.press(screen.getByText(t('designSystem.action.retry')));
+  expect(refetch).toHaveBeenCalledTimes(1);
+  expect(mockQueries.useRevokeSession().mutate).not.toHaveBeenCalled();
+});
+
 it('shows the security-events header during the first read without a false empty result', () => {
   mockQueries.useSecurityEvents.mockReturnValue({
     data: undefined,

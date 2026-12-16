@@ -35,17 +35,18 @@ export default function IosAutomationRoute() {
       onSkip={() => next('skipped')}
       title={translate('tracking.bankSms.title')}
     >
-      <StyledText style={{ lineHeight: 26 }}>
+      <StyledText style={{ fontSize: 17, lineHeight: 27 }}>
         {translate('tracking.ios.intro')}
       </StyledText>
       {opened && (
         <ActionButton
-          variant="secondary"
+          variant="quiet"
           label={translate('tracking.shortcut.title')}
           onPress={openSetup}
         />
       )}
       <ActionButton
+        size="large"
         label={translate('capture.manual')}
         onPress={() => router.push('/(tabs)/add')}
         variant="secondary"

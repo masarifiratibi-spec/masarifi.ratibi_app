@@ -104,7 +104,7 @@ export function TopExpensesScreen({ now = Date.now() }: { now?: number }) {
     [query.data, bounds, currencyCode]
   );
   const { width, fontScale } = useWindowDimensions();
-  const stackAmounts = width / fontScale < 345;
+  const stackAmounts = !hidden && width / fontScale < 380;
   const text = leadingTextStyle(direction);
   const secondary = { color: theme.colors.content.secondary };
   const dateFormatter = new Intl.DateTimeFormat(
@@ -185,16 +185,16 @@ export function TopExpensesScreen({ now = Date.now() }: { now?: number }) {
                   ]}
                 >
                   <View style={[styles.rank, { backgroundColor: theme.colors.surfaces.brandSubtle }]}>
-                    <StyledText style={[styles.number, { color: theme.colors.primary }]}>
+                    <StyledText style={[styles.number, { color: theme.colors.content.primary }]}>
                       {String(index + 1)}
                     </StyledText>
                   </View>
                   <View style={[styles.detail, !stackAmounts && styles.horizontal]}>
                     <View style={[styles.copy, !stackAmounts && styles.grow]}>
-                      <StyledText variant="subtitle" style={text} numberOfLines={2}>
+                      <StyledText variant="subtitle" style={text}>
                         {transaction.merchant || transaction.title}
                       </StyledText>
-                      <StyledText style={[text, secondary]}>
+                      <StyledText style={[text, secondary, styles.date]}>
                         {dateFormatter.format(transaction.occurredAt)}
                       </StyledText>
                     </View>
@@ -251,9 +251,10 @@ const styles = StyleSheet.create({
   },
   number: { fontVariant: ['tabular-nums'], fontWeight: '700' },
   detail: { flex: 1, gap: spacing.xs },
-  horizontal: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  grow: { flex: 1 },
+  horizontal: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
+  grow: { flexGrow: 1, flexBasis: 140 },
   copy: { gap: spacing.xs },
+  date: { fontSize: 14, lineHeight: 21 },
   amount: { fontVariant: ['tabular-nums'] },
-  trailingAmount: { maxWidth: '48%', textAlign: 'center' }
+  trailingAmount: { maxWidth: '100%', fontVariant: ['tabular-nums'] }
 });

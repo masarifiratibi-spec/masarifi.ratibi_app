@@ -228,13 +228,13 @@ function DrillDownRow({
           { backgroundColor: theme.colors.surfaceMuted }
         ]}
       >
-        <Text style={[styles.rankText, { color: theme.colors.primary }]}>
+        <Text style={[styles.rankText, { color: theme.colors.content.primary }]}>
           {index + 1}
         </Text>
       </View>
       <View style={styles.rowCopy}>
         <Text
-          numberOfLines={largeText ? undefined : 1}
+          numberOfLines={largeText ? undefined : 2}
           style={[
             styles.rowTitle,
             {
@@ -352,14 +352,14 @@ const styles = StyleSheet.create({
   rankBadge: {
     alignItems: 'center',
     borderRadius: radius.pill,
-    height: 34,
+    minHeight: 34,
     justifyContent: 'center',
-    width: 34
+    minWidth: 34
   },
   rankText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '800',
-    lineHeight: 18
+    lineHeight: 22
   },
   rowCopy: {
     flex: 1,
@@ -372,8 +372,8 @@ const styles = StyleSheet.create({
     lineHeight: 24
   },
   rowMeta: {
-    fontSize: 13,
-    lineHeight: 20
+    fontSize: 14,
+    lineHeight: 22
   },
   amountCopy: {
     alignItems: 'flex-end',

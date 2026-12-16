@@ -1,11 +1,11 @@
 import React from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { StateView } from '@/design-system/components/feedback/StateView';
 import { AppBar } from '@/design-system/components/navigation/AppNavigation';
-import { layoutDirectionStyle } from '@/design-system/direction';
+import { layoutDirectionStyle, leadingTextStyle } from '@/design-system/direction';
 import { radius, spacing } from '@/design-system/tokens';
 import { isConfirmedTransaction } from '@/domain/core-finance';
 import {
@@ -59,6 +59,8 @@ export function CardOperationReceiptScreen({
   const statement = useCreditCardStatement(id, posted);
   const { revealed } = useSensitiveVisibility();
   const hidden = usePreferenceStore((s) => s.hideBalances) && !revealed;
+  const { width, fontScale } = useWindowDimensions();
+  const stacked = width / fontScale < 400;
   const direction = usePreferenceStore((s) => s.direction);
   const theme = useTheme();
   const goBack = () => router.dismissTo(`/accounts/${id}`);
@@ -96,10 +98,17 @@ export function CardOperationReceiptScreen({
       ? translate('coreFinance.accounts.journey.pendingReceipt')
       : translate('coreFinance.accounts.journey.operationStatus');
   const row = (label: string, value: React.ReactNode) => (
-    <View style={[styles.row, direction === 'rtl' ? styles.rtl : styles.ltr]}>
-      <StyledText variant="caption">{label}</StyledText>
+    <View
+      style={[
+        styles.row,
+        stacked
+          ? [layoutDirectionStyle(direction), styles.stacked]
+          : direction === 'rtl' ? styles.rtl : styles.ltr
+      ]}
+    >
+      <StyledText style={[leadingTextStyle(direction), { color: theme.colors.content.secondary }]}>{label}</StyledText>
       {typeof value === 'string' ? (
-        <StyledText variant="subtitle">{value}</StyledText>
+        <StyledText variant="subtitle" style={[leadingTextStyle(direction), { flexShrink: 1 }]}>{value}</StyledText>
       ) : (
         value
       )}
@@ -149,7 +158,18 @@ export function CardOperationReceiptScreen({
               )
             : null}
           {!posted ? (
-            <StyledText variant="caption" accessibilityLiveRegion="polite">
+            <StyledText
+              variant="body"
+              accessibilityLiveRegion="polite"
+              style={[
+                leadingTextStyle(direction),
+                styles.status,
+                {
+                  color: theme.colors.content.primary,
+                  backgroundColor: theme.colors.surfaces.inset
+                }
+              ]}
+            >
               {operation.syncStatus !== 'synced'
                 ? translate(`coreFinance.sync.${operation.syncStatus}` as never)
                 : translate(`coreFinance.status.${operation.status}` as never)}
@@ -177,13 +197,15 @@ export function CardOperationReceiptScreen({
 }
 const styles = StyleSheet.create({
   page: { minHeight: '100%' },
-  content: { paddingHorizontal: 20, gap: spacing.md },
+  content: { paddingHorizontal: 20, paddingBottom: 32, gap: spacing.md },
   box: {
     borderRadius: radius.card,
     borderWidth: 1,
     padding: spacing.lg,
-    gap: spacing.sm
+    gap: spacing.lg
   },
+  status: { padding: spacing.md, borderRadius: radius.control },
+  stacked: { alignItems: 'stretch', gap: spacing.xs, flexWrap: 'nowrap' },
   row: {
     alignItems: 'baseline',
     justifyContent: 'space-between',

@@ -46,7 +46,7 @@ export function OnboardingScaffold({
         style={styles.root}
       >
         <ScrollView
-          contentContainerStyle={[styles.content, centerContent && { justifyContent: 'center' }]}
+          contentContainerStyle={[styles.content, centerContent && styles.intro]}
           keyboardShouldPersistTaps="handled"
         >
           {currentStep && totalSteps ? (
@@ -56,7 +56,7 @@ export function OnboardingScaffold({
                 .replace('{{total}}', String(totalSteps))}
             </StyledText>
           ) : null}
-          <StyledText variant="title">{title}</StyledText>
+          <StyledText accessibilityRole="header" variant="title">{title}</StyledText>
           {plainBody ? children : children ? (
             <SurfaceCard style={styles.body}>{children}</SurfaceCard>
           ) : null}
@@ -95,8 +95,10 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     padding: 16
   },
+  intro: { paddingTop: 40, gap: 16 },
   actions: { paddingHorizontal: 16, paddingBottom: 16, paddingTop: 8, gap: 8 },
   body: {
-    gap: 12
+    gap: 16,
+    paddingVertical: 20
   }
 });

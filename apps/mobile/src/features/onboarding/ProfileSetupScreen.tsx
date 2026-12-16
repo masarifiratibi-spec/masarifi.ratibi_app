@@ -294,6 +294,8 @@ export function ProfileSetupScreen({
                     variant="caption"
                     style={{
                       ...directionalText,
+                      fontSize: 15,
+                      lineHeight: 23,
                       color: theme.colors.content.secondary
                     }}
                   >
@@ -343,9 +345,9 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   scrollContent: { flexGrow: 1 },
   content: {
-    flex: 1,
+    flexGrow: 1,
+    gap: spacing.xl,
     justifyContent: 'space-between',
-    minHeight: 620,
     paddingBottom: spacing.lg,
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.md,

@@ -99,7 +99,7 @@ export function CurrencySelectionScreen({
                 ? theme.colors.surfaceMuted
                 : theme.colors.surfaces.card,
             borderColor: isSelected
-              ? colorTokens.teal[300]
+              ? theme.colors.primary
               : theme.colors.borders.default,
             borderWidth: 1,
             flexDirection: 'row'
@@ -148,9 +148,8 @@ export function CurrencySelectionScreen({
                 {
                   color: isSelected
                     ? theme.colors.primary
-                    : theme.colors.content.muted,
-                  textAlign: isRtl ? 'right' : 'left',
-                  writingDirection: direction
+                    : theme.colors.content.secondary,
+                  textAlign: isRtl ? 'right' : 'left'
                 },
                 iosTextLayoutStyle(direction, { writingDirection: 'ltr' })
               ]}
@@ -253,7 +252,7 @@ const styles = StyleSheet.create({
   },
   textContainer: {
     flex: 1,
-    gap: 2
+    gap: 4
   },
   nameText: {
     fontSize: 16,
@@ -261,9 +260,10 @@ const styles = StyleSheet.create({
     lineHeight: 22
   },
   codeText: {
-    fontSize: 13,
-    fontWeight: '500',
-    lineHeight: 18
+    writingDirection: 'ltr',
+    fontSize: 14,
+    fontWeight: '600',
+    lineHeight: 21
   },
   trailingSection: {
     alignItems: 'center',

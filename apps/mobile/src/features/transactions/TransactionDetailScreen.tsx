@@ -132,13 +132,14 @@ export function TransactionDetailScreen({
       ) : (
         <SurfaceCard>
           <View style={styles.stack}>
-            <Text style={[styles.title, { color: theme.colors.textPrimary }]}>
+            <Text style={[styles.title, leadingTextStyle(direction), { color: theme.colors.textPrimary }]}>
               {item.title}
             </Text>
             <AmountText
               minorUnits={item.amountMinor}
               currency={item.currencyCode}
               meaning={meaning}
+              color={hideBalances && !revealed ? theme.colors.content.secondary : undefined}
               masked={hideBalances && !revealed}
             />
           </View>
@@ -214,5 +215,5 @@ const styles = StyleSheet.create({
   stack: { gap: 12, padding: 16 },
   statementTransaction: { borderRadius: radius.card, padding: spacing.lg },
   principalLabel: { marginTop: spacing.md },
-  title: { fontSize: 20, fontWeight: '700' }
+  title: { fontSize: 20, lineHeight: 30, fontWeight: '700' }
 });

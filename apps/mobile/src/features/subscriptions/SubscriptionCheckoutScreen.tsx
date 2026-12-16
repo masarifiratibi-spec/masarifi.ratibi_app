@@ -1,10 +1,11 @@
 import React from 'react';
 import { ScrollView } from 'react-native';
+import { useTheme } from '@/state/theme-context';
 import { router } from 'expo-router';
 
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { StateView } from '@/design-system/components/feedback/StateView';
-import { GroupedList, NavigationRow } from '@/design-system/components/navigation/GroupedList';
+import { SurfaceCard } from '@/design-system/components/SurfaceCard';
 import { ConfirmationDialog } from '@/design-system/components/overlays/ConfirmationDialog';
 import type { SubscriptionOffer } from '@/domain/subscriptions';
 import { formatMinorAmount } from '@/utils/format-financial-value';
@@ -14,6 +15,7 @@ import { translateDynamic } from '@/localization/i18n';
 
 export function SubscriptionCheckoutScreen({ offerId }: { offerId?: string }) {
   const catalog = useSubscriptionCatalog();
+  const theme = useTheme();
   const state = useSubscriptionState();
   const start = useStartSubscriptionOperation();
   const [confirmVisible, setConfirmVisible] = React.useState(false);
@@ -25,22 +27,48 @@ export function SubscriptionCheckoutScreen({ offerId }: { offerId?: string }) {
   const offer = (catalog.data.offers as SubscriptionOffer[]).find((item) => item.offerId === offerId);
   if (!offer || state.data.catalogVersion !== catalog.data.version) {
     return (
-      <ScrollView contentContainerStyle={{ flexGrow: 1, padding: 24, justifyContent: 'center' }}>
+      <ScrollView style={{ backgroundColor: theme.colors.surfaces.page }} contentContainerStyle={{ flexGrow: 1, padding: 24, justifyContent: 'center' }}>
         <StateView state="stale" title={translateDynamic('subscriptions.checkout.changed')} />
       </ScrollView>
     );
   }
 
+  const terms = [offer.renewalTermsKey, offer.cancellationTermsKey]
+    .filter(Boolean)
+    .map(key => translateDynamic(key))
+    .filter((text) => text !== offer.renewalTermsKey && text !== offer.cancellationTermsKey);
+  const limits = Object.entries(offer.limits).flatMap(([name, count]) => {
+    const key = `subscriptions.limit.${name}`;
+    const text = translateDynamic(key, { count });
+    return text === key ? [] : [text];
+  });
+
   return (
-    <ScrollView contentContainerStyle={{ gap: 12, padding: 16 }}>
-      <StyledText variant="title">subscriptions.checkout.title</StyledText>
-      <GroupedList label={translateDynamic('subscriptions.checkout.title')}>
-        <NavigationRow label={translateDynamic(`subscriptions.plan.${offer.plan}`)} value={priceFor(offer)} />
-        <NavigationRow label={translateDynamic('subscriptions.checkout.catalogVersion', { version: catalog.data.version })} />
-      </GroupedList>
-      <StyledText>subscriptions.representative.notice</StyledText>
+    <ScrollView style={{ backgroundColor: theme.colors.surfaces.page }} contentContainerStyle={{ gap: 16, padding: 16, paddingBottom: 32 }}>
+      <StyledText variant="title" accessibilityRole="header">subscriptions.checkout.title</StyledText>
+      <SurfaceCard style={{ gap: 8 }}>
+        <StyledText variant="subtitle">{translateDynamic(`subscriptions.plan.${offer.plan}`)}</StyledText>
+        <StyledText variant="title" style={{ fontVariant: ['tabular-nums'] }}>{priceFor(offer)}</StyledText>
+        <StyledText style={{ color: theme.colors.content.secondary }}>
+          {translateDynamic('subscriptions.checkout.catalogVersion', { version: catalog.data.version })}
+        </StyledText>
+      </SurfaceCard>
+      {offer.trial.eligible || limits.length || terms.length ? (
+        <SurfaceCard style={{ gap: 10 }}>
+          {offer.trial.eligible && (
+            <StyledText variant="subtitle">
+              {translateDynamic('subscriptions.trial.eligible', { days: offer.trial.durationDays })}
+            </StyledText>
+          )}
+          {limits.map(text => <StyledText key={text}>{text}</StyledText>)}
+          {terms.map(text => <StyledText key={text} style={{ lineHeight: 25 }}>{text}</StyledText>)}
+        </SurfaceCard>
+      ) : null}
+      <StyledText style={{ lineHeight: 25 }}>subscriptions.representative.notice</StyledText>
       {failed ? <StyledText accessibilityRole="alert">subscriptions.checkout.failed</StyledText> : null}
-      <ActionButton size="large" label="subscriptions.checkout.confirm" loading={start.isPending} onPress={() => setConfirmVisible(true)} />
+      {!confirmVisible && (
+        <ActionButton size="large" label="subscriptions.checkout.confirm" loading={start.isPending} onPress={() => setConfirmVisible(true)} />
+      )}
       <ConfirmationDialog
         visible={confirmVisible}
         title="subscriptions.checkout.confirm.title"

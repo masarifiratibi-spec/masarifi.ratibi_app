@@ -45,37 +45,22 @@ export function PrivacySettingsScreen() {
         direction={direction}
         onBack={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/more')}
       />
-      <SurfaceCard style={styles.section}>
+      <SurfaceCard style={styles.preferences}>
         <SwitchRow readable
           label="settings.privacy.tracking"
-          subtext={tracking
-            ? 'settings.privacy.tracking.enabled'
-            : 'settings.privacy.tracking.disabled'}
+          subtext={tracking ? undefined : 'settings.privacy.tracking.consequence'}
           value={tracking}
           onValueChange={(value) => update({ trackingPersonalization: value })}
         />
-        {!tracking ? (
-          <StyledText>settings.privacy.tracking.consequence</StyledText>
-        ) : null}
         <SwitchRow readable
           label="settings.privacy.assistantPersonalization"
-          subtext={assistantPersonalization
-            ? 'settings.privacy.assistantPersonalization.enabled'
-            : 'settings.privacy.assistantPersonalization.disabled'}
+          subtext={assistantPersonalization ? undefined : 'settings.privacy.assistantPersonalization.consequence'}
           value={assistantPersonalization}
           onValueChange={(value) => update({ assistantPersonalization: value })}
         />
-        {!assistantPersonalization ? (
-          <StyledText>
-            settings.privacy.assistantPersonalization.consequence
-          </StyledText>
-        ) : null}
         <SwitchRow readable
           label="settings.privacy.analytics"
           accessibilityLabel={translate('settings.privacy.analytics')}
-          subtext={analytics
-            ? 'settings.privacy.analytics.enabled'
-            : 'settings.privacy.analytics.disabled'}
           value={analytics}
           onValueChange={(value) => update({ analyticsEnabled: value })}
         />
@@ -169,6 +154,7 @@ const styles = StyleSheet.create({
   dataIntro: { gap: 6, marginTop: 8 },
   explanation: { fontSize: 15, lineHeight: 24 },
   deleteSection: { marginTop: 8 },
+  preferences: { gap: 6 },
   section: {
     gap: 12
   }

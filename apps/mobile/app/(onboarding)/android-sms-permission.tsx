@@ -114,7 +114,7 @@ export default function AndroidSmsPermissionRoute() {
           </StyledText>
           <ActionButton
             label="appShell.permission.requestAgain"
-            variant="secondary"
+            variant="quiet"
             onPress={() => void enable()}
           />
         </>

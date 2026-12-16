@@ -351,7 +351,7 @@ function PaymentForm({
             <DesignIcon name="info" color={theme.colors.status.info} decorative />
             <View style={styles.detailCopy}>
               <StyledText variant="subtitle" accessibilityRole="header">{translate('planning.obligation.pendingConfirmation')}</StyledText>
-              <StyledText variant="caption" style={{ color: theme.colors.content.secondary }}>
+              <StyledText variant="body" style={{ color: theme.colors.content.secondary }}>
                 {translate('planning.obligation.pendingConfirmationHelp')}
               </StyledText>
             </View>
@@ -430,13 +430,13 @@ function PaymentForm({
             />
             <View style={styles.balanceTransition}>
               <View style={styles.balanceCell}>
-                <StyledText variant="caption" style={{ color: theme.colors.content.secondary }}>
+                <StyledText variant="body" style={{ color: theme.colors.content.secondary }}>
                   {translate('planning.obligation.balanceBefore')}
                 </StyledText>
                 <StyledText variant="subtitle" style={styles.balanceValue}>{money(previewBalanceBefore)}</StyledText>
               </View>
               <View style={styles.balanceCell}>
-                <StyledText variant="caption" style={{ color: theme.colors.content.secondary }}>
+                <StyledText variant="body" style={{ color: theme.colors.content.secondary }}>
                   {translate('planning.obligation.balanceAfter')}
                 </StyledText>
                 <StyledText variant="subtitle" style={[styles.balanceValue, { color: theme.colors.primary }]}>
@@ -528,7 +528,7 @@ function PaymentDetail({
     <View style={styles.detailRow}>
       <DesignIcon name={icon} decorative color={theme.colors.primary} />
       <View style={styles.detailCopy}>
-        <StyledText variant="caption" style={{ color: theme.colors.content.secondary }}>{label}</StyledText>
+        <StyledText variant="body" style={{ color: theme.colors.content.secondary }}>{label}</StyledText>
         <StyledText variant="subtitle">{value}</StyledText>
       </View>
     </View>

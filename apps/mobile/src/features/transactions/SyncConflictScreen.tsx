@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Alert, ScrollView, StyleSheet } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { useTheme } from '@/state/theme-context';
 import { router } from 'expo-router';
 
 import { StyledText } from '@/components/StyledText';
@@ -17,6 +18,7 @@ import { translate } from '@/localization/i18n';
 import { coreFinanceService } from '@/services/mocks/core-finance-service';
 
 export function SyncConflictScreen({ id, embedded = false }: { id: string; embedded?: boolean }) {
+  const theme = useTheme();
   const client = useQueryClient();
   const [selected, setSelected] = useState<
     'keep_local' | 'keep_later' | null
@@ -68,30 +70,34 @@ export function SyncConflictScreen({ id, embedded = false }: { id: string; embed
     }
   };
   return (
-    <ScrollView contentContainerStyle={styles.stack}>
+    <ScrollView style={{ backgroundColor: theme.colors.surfaces.page }} contentContainerStyle={styles.stack}>
       {!embedded ? (
         <StyledText variant="title" accessibilityRole="header">
           {translate('coreFinance.conflict.title')}
         </StyledText>
       ) : null}
-      <StyledText variant="subtitle">
-        {translate('coreFinance.conflict.local')}
-      </StyledText>
-      <BalanceCard
-        title={conflict.localSnapshot.title}
-        minorUnits={conflict.localSnapshot.amountMinor}
-        currency={conflict.localSnapshot.currencyCode}
-        hidden
-      />
-      <StyledText variant="subtitle">
-        {translate('coreFinance.conflict.later')}
-      </StyledText>
-      <BalanceCard
-        title={conflict.laterSnapshot.title}
-        minorUnits={conflict.laterSnapshot.amountMinor}
-        currency={conflict.laterSnapshot.currencyCode}
-        hidden
-      />
+      <View style={styles.snapshot}>
+        <StyledText variant="subtitle" accessibilityRole="header">
+          {translate('coreFinance.conflict.local')}
+        </StyledText>
+        <BalanceCard
+          title={conflict.localSnapshot.title}
+          minorUnits={conflict.localSnapshot.amountMinor}
+          currency={conflict.localSnapshot.currencyCode}
+          hidden
+        />
+      </View>
+      <View style={styles.snapshot}>
+        <StyledText variant="subtitle" accessibilityRole="header">
+          {translate('coreFinance.conflict.later')}
+        </StyledText>
+        <BalanceCard
+          title={conflict.laterSnapshot.title}
+          minorUnits={conflict.laterSnapshot.amountMinor}
+          currency={conflict.laterSnapshot.currencyCode}
+          hidden
+        />
+      </View>
       <RadioCard
         indicator
         label={translate('coreFinance.conflict.keepLocal')}
@@ -104,6 +110,7 @@ export function SyncConflictScreen({ id, embedded = false }: { id: string; embed
         selected={selected === 'keep_later'}
         onPress={() => setSelected('keep_later')}
       />
+      {error ? <StyledText accessibilityRole="alert">{error}</StyledText> : null}
       <ActionButton
         size="large"
         disabled={!selected || working}
@@ -129,8 +136,7 @@ export function SyncConflictScreen({ id, embedded = false }: { id: string; embed
         variant="quiet"
         onPress={() => router.back()}
       />
-      {error ? <StyledText variant="caption">{error}</StyledText> : null}
     </ScrollView>
   );
 }
-const styles = StyleSheet.create({ stack: { gap: 12, padding: 16 } });
+const styles = StyleSheet.create({ snapshot: { gap: 6 }, stack: { gap: 16, padding: 16, paddingBottom: 32 } });

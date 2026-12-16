@@ -139,7 +139,7 @@ export function MoveToGroupSheet({
             <View
               style={[
                 styles.emptyIconBadge,
-                { backgroundColor: colorTokens.raw["EEF2FF"] }
+                { backgroundColor: theme.colors.surfaces.brandSubtle }
               ]}
             >
               <Text style={styles.emptyIconText}>📁</Text>
@@ -199,7 +199,7 @@ export function MoveToGroupSheet({
                   style={[
                     styles.groupName,
                     {
-                      color: colorTokens.raw["C04B45"],
+                      color: theme.colors.status.danger,
                       flex: 1,
                       textAlign: isRtl ? 'right' : 'left',
                       writingDirection: direction
@@ -219,6 +219,7 @@ export function MoveToGroupSheet({
               return (
                 <Pressable
                   key={group.id ? `group-${group.id}` : `group-idx-${index}`}
+                  accessibilityState={{ selected: isSelected, disabled: pending }}
                   accessibilityRole="button"
                   disabled={pending}
                   onPress={() => {
@@ -232,7 +233,7 @@ export function MoveToGroupSheet({
                         ? theme.colors.surfaces?.brandSubtle ?? colorTokens.raw["EAF5F0"]
                         : theme.colors.surface,
                       borderColor: isSelected
-                        ? colorTokens.teal[600]
+                        ? theme.colors.primary
                         : theme.colors.borders?.subtle ?? colorTokens.raw["E8EFEC"],
                       flexDirection: isRtl ? 'row-reverse' : 'row'
                     }
@@ -253,7 +254,7 @@ export function MoveToGroupSheet({
                     {gName}
                   </Text>
                   {isSelected ? (
-                    <Text style={{ color: colorTokens.teal[700], fontSize: 16 }}>✓</Text>
+                    <Text style={{ color: theme.colors.primary, fontSize: 16 }}>✓</Text>
                   ) : null}
                 </Pressable>
               );
@@ -271,14 +272,14 @@ export function MoveToGroupSheet({
             style={({ pressed }) => [
               styles.newGroupBtn,
               {
-                backgroundColor: pressed ? colorTokens.raw["E0E7FF"] : colorTokens.raw["EEF2FF"]
+                backgroundColor: pressed ? theme.colors.interactions.quietPressed : theme.colors.surfaces.brandSubtle
               }
             ]}
           >
             <Text
               style={[
                 styles.newGroupBtnText,
-                { color: colorTokens.raw["4F46E5"], writingDirection: direction }
+                { color: theme.colors.primary, writingDirection: direction }
               ]}
             >
               ＋ {translate('coreFinance.categories.newGroup')}
@@ -321,13 +322,13 @@ const styles = StyleSheet.create({
     letterSpacing: -0.2
   },
   subtitle: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '500'
   },
   closeBtn: {
     alignItems: 'center',
     borderRadius: 999,
-    height: 48,
+    minHeight: 48,
     justifyContent: 'center',
     position: 'absolute',
     top: 0,
@@ -359,8 +360,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs
   },
   emptyDescription: {
-    fontSize: 13,
-    lineHeight: 20
+    fontSize: 14,
+    lineHeight: 22
   },
   groupsList: {
     gap: spacing.sm,
@@ -389,7 +390,7 @@ const styles = StyleSheet.create({
   newGroupBtn: {
     alignItems: 'center',
     borderRadius: radius.pill,
-    height: 48,
+    minHeight: 48,
     justifyContent: 'center',
     width: '100%'
   },

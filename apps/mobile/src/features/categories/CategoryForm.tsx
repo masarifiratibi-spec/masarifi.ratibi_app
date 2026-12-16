@@ -223,10 +223,10 @@ export function CategoryForm({
               }
             ]}
           >
-            <Text style={styles.heroEmoji}>{emoji}</Text>
+            <Text maxFontSizeMultiplier={1.4} style={styles.heroEmoji}>{emoji}</Text>
             {/* Small smiley overlay badge */}
             <View style={styles.smileyBadge}>
-              <Text style={styles.smileyEmoji}>😊</Text>
+              <Text maxFontSizeMultiplier={1.2} style={styles.smileyEmoji}>😊</Text>
             </View>
           </Pressable>
 
@@ -275,7 +275,7 @@ export function CategoryForm({
               {
                 backgroundColor: theme.colors.surface,
                 borderColor: error
-                  ? colorTokens.raw['C04B45']
+                  ? theme.colors.status.danger
                   : (theme.colors.borders?.subtle ?? colorTokens.raw['E7E9E6']),
                 color: theme.colors.textPrimary,
                 textAlign: isRtl ? 'right' : 'left',
@@ -287,7 +287,7 @@ export function CategoryForm({
           {error ? (
             <Text
               accessibilityRole="alert"
-              style={[styles.errorText, { color: colorTokens.raw['C04B45'] }]}
+              style={[styles.errorText, leadingTextStyle(direction), { color: theme.colors.status.danger }]}
             >
               {error}
             </Text>
@@ -454,24 +454,25 @@ const styles = StyleSheet.create({
 
   // Simple Name Field
   fieldSection: {
-    gap: spacing.xs,
+    gap: spacing.sm,
     marginTop: spacing.sm
   },
   fieldLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    letterSpacing: 0.2
+    fontSize: 15,
+    lineHeight: 23,
+    fontWeight: '600'
   },
   textInput: {
     borderRadius: 12,
     borderWidth: 1,
-    fontSize: 15,
-    minHeight: 48,
+    fontSize: 16,
+    minHeight: 52,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm
   },
   errorText: {
-    fontSize: 12,
+    fontSize: 14,
+    lineHeight: 21,
     fontWeight: '500',
     marginTop: 2
   }

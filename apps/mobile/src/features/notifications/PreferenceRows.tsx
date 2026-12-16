@@ -306,10 +306,10 @@ const styles = StyleSheet.create({
   },
   pillSmall: { paddingHorizontal: 8, paddingVertical: 1 },
   pillText: { fontSize: 12, lineHeight: 18 },
-  pillTextSmall: { fontSize: 11, lineHeight: 17 },
-  sectionHead: { marginTop: 6, marginHorizontal: 4, marginBottom: -4, gap: 2 },
+  pillTextSmall: { fontSize: 13, lineHeight: 19 },
+  sectionHead: { marginTop: 6, marginHorizontal: 4, marginBottom: 0, gap: 2 },
   sectionTitle: { fontSize: 16, lineHeight: 24 },
-  helper: { fontSize: 12.5, lineHeight: 20 },
+  helper: { fontSize: 14, lineHeight: 22 },
   group: {
     borderRadius: 18,
     borderWidth: 1,
@@ -321,14 +321,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     minHeight: Math.max(52, minTouchTarget),
-    paddingVertical: 6
+    paddingVertical: 10
   },
   disabled: { opacity: 0.45 },
-  rowText: { flex: 1, gap: 2 },
+  rowText: { flex: 1, gap: 4 },
   labelLine: { alignItems: 'center', gap: 6, flexWrap: 'wrap' },
-  label: { fontSize: 15, lineHeight: 22, flexShrink: 1 },
-  description: { fontSize: 12.5, lineHeight: 19 },
+  label: { fontSize: 16, lineHeight: 24, flexShrink: 1 },
+  description: { fontSize: 15, lineHeight: 24 },
   chevron: { fontSize: 18, lineHeight: 22 },
   errorLine: { alignItems: 'center', gap: 12, paddingBottom: 10, flexWrap: 'wrap' },
-  errorText: { fontSize: 12.5, lineHeight: 19, flexShrink: 1 }
+  errorText: { fontSize: 14, lineHeight: 22, flexShrink: 1 }
 });

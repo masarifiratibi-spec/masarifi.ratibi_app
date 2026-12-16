@@ -240,11 +240,10 @@ function SalaryReceiptDetails({ receiptId }: { receiptId: string }) {
           transaction.data.currencyCode,
           currentLocale()
         )
-    : receipt.data
-      ? translate(
-          `planning.receipt.status.${receipt.data.status}` as MessageKey
-        )
-      : translate('reports.state.unavailable');
+    : translate('reports.state.unavailable');
+  const receiptStatus = receipt.data
+    ? translate(`planning.receipt.status.${receipt.data.status}` as MessageKey)
+    : undefined;
   const receiptSource =
     transaction.data?.merchant ??
     transaction.data?.title ??
@@ -275,7 +274,14 @@ function SalaryReceiptDetails({ receiptId }: { receiptId: string }) {
               detailKey="planning.salary.unlinkDetail"
             />
             <GroupedList label={translate('planning.salary.details')}>
+              <NavigationRow label={translate('planning.salary.depositAmount')} value={receiptAmount} />
               <NavigationRow label={translate('planning.salary.transaction')} value={receiptSource} />
+              {receipt.data.receivedDate ? (
+                <NavigationRow
+                  label={translate('planning.salary.receivedDate')}
+                  value={formatDate(Date.parse(`${receipt.data.receivedDate}T00:00:00Z`), currentLocale(), 'UTC')}
+                />
+              ) : null}
               {accountName ? (
                 <NavigationRow label={translate('planning.salary.account')} value={accountName} />
               ) : null}
@@ -312,7 +318,7 @@ function SalaryReceiptDetails({ receiptId }: { receiptId: string }) {
             <ReceiptFigure confirmed={receipt.data.status !== 'undone'} />
             <GroupedList label={translate('planning.salary.details')}>
               <NavigationRow label={translate('planning.salary.depositAmount')} value={receiptAmount} />
-              <View accessible accessibilityLabel={`${translate('planning.salary.transaction')}, ${receiptAmount}, ${receiptSource}`}>
+              <View accessible accessibilityLabel={`${translate('planning.salary.transaction')}, ${receiptStatus}, ${receiptSource}`}>
                 <NavigationRow label={translate('planning.salary.transaction')} value={receiptSource} />
               </View>
               {accountName ? (
@@ -334,7 +340,7 @@ function SalaryReceiptDetails({ receiptId }: { receiptId: string }) {
               />
               <NavigationRow
                 label={translate('planning.field.status')}
-                value={translate(`planning.receipt.status.${receipt.data.status}` as MessageKey)}
+                value={receiptStatus}
               />
             </GroupedList>
             {receipt.data.status === 'undone' ? (
@@ -435,7 +441,7 @@ function ReceiptHeading({ scopeKey, titleKey, detailKey, step }: {
   const secondary = { color: theme.colors.content.secondary };
   return (
     <View style={styles.heading}>
-      {scopeKey ? <StyledText style={secondary} variant="caption">{translate(scopeKey)}</StyledText> : null}
+      {scopeKey ? <StyledText style={secondary} variant="body">{translate(scopeKey)}</StyledText> : null}
       <StyledText accessibilityRole="header" variant="headline">{translate(titleKey)}</StyledText>
       {detailKey ? <StyledText style={secondary}>{translate(detailKey)}</StyledText> : null}
       {step ? (
@@ -482,7 +488,7 @@ function ReceiptOption({ label, detail, selected, onPress }: {
       </View>
       <View style={styles.optionCopy}>
         <StyledText variant="subtitle">{label}</StyledText>
-        <StyledText variant="caption" style={{ color: theme.colors.content.secondary }}>{detail}</StyledText>
+        <StyledText variant="body" style={{ color: theme.colors.content.secondary }}>{detail}</StyledText>
       </View>
     </Pressable>
   );
@@ -496,7 +502,7 @@ function ReceiptHero({ amount, source }: { amount: string; source: string }) {
       styles.hero,
       { backgroundColor: theme.colors.surfaces.financialHero }
     ]}>
-      <StyledText variant="caption" style={{ color }}>{translate('planning.salary.depositAmount')}</StyledText>
+      <StyledText variant="body" style={{ color }}>{translate('planning.salary.depositAmount')}</StyledText>
       <StyledText variant="amount" style={{ color }}>{amount}</StyledText>
       <StyledText style={{ color }}>{source}</StyledText>
     </View>
@@ -528,7 +534,7 @@ const styles = StyleSheet.create({
   heading: { gap: spacing.xs },
   steps: { flexDirection: 'row', gap: spacing.xs, marginTop: spacing.sm },
   step: { flex: 1, height: 5, borderRadius: radius.pill },
-  options: { gap: spacing.sm },
+  options: { gap: spacing.md },
   option: {
     alignItems: 'center',
     borderWidth: 1,
@@ -538,7 +544,7 @@ const styles = StyleSheet.create({
     minHeight: minTouchTarget,
     padding: spacing.md
   },
-  optionCopy: { flex: 1, gap: spacing.xs },
+  optionCopy: { flex: 1, gap: spacing.sm },
   radio: {
     alignItems: 'center',
     justifyContent: 'center',

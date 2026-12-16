@@ -73,7 +73,7 @@ function ReviewQueueContent() {
           <FinancialRefreshStatus query={query} />
           <FinancialRefreshStatus query={duplicates} />
           {items.length ? (
-            <StyledText testID="review-queue-summary">
+            <StyledText testID="review-queue-summary" accessibilityRole="header" style={styles.summary}>
               {more
                 ? translateDynamic('tracking.review.queueMore', { count: items.length })
                 : translateDynamic('tracking.review.queueCount', { count: items.length })}
@@ -135,5 +135,6 @@ function ReviewQueueContent() {
 }
 
 const styles = StyleSheet.create({
-  stack: { gap: 12, padding: 16 }
+  summary: { fontWeight: '600', lineHeight: 24 },
+  stack: { gap: 12, padding: 16, paddingBottom: 32 }
 });

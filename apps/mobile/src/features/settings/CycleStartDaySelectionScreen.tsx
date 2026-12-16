@@ -26,7 +26,7 @@ export function CycleStartDaySelectionScreen({
   const locale = currentLocale();
   const { width } = useWindowDimensions();
   const fontScale = PixelRatio.getFontScale();
-  const compact = width > 0 && width < 380 * fontScale;
+  const compact = width > 0 && width < 460 * fontScale;
   const largeText = fontScale >= 1.5;
   const columns = largeText ? 2 : compact ? 3 : 4;
   const globalMonthStartDay = usePreferenceStore((state) => state.monthStartDay);
@@ -73,7 +73,7 @@ export function CycleStartDaySelectionScreen({
     const rangeStyle = [
       styles.dayRange,
       {
-        color: isSelected ? theme.colors.primary : theme.colors.content.secondary,
+        color: isSelected ? theme.colors.primary : theme.colors.content.primary,
         writingDirection: direction
       }
     ];
@@ -95,7 +95,7 @@ export function CycleStartDaySelectionScreen({
                 ? theme.colors.surfaceMuted
                 : theme.colors.surfaces.card,
             borderColor: isSelected
-              ? colorTokens.teal[300]
+              ? theme.colors.primary
               : theme.colors.borders.default,
             borderWidth: isSelected ? 1.5 : 1
           }
@@ -160,7 +160,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     gap: spacing.xs,
     justifyContent: 'center',
-    minHeight: 84,
+    minHeight: 92,
     paddingHorizontal: 4,
     paddingVertical: spacing.sm
   },
@@ -185,9 +185,9 @@ const styles = StyleSheet.create({
   },
   dayRange: {
     maxWidth: '100%',
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '500',
-    lineHeight: 19,
+    lineHeight: 22,
     textAlign: 'center'
   }
 });

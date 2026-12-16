@@ -30,7 +30,7 @@ import {
   useReportSchedule
 } from './report-queries';
 import { outputStateTitle, reportStateTitle } from './report-state';
-import { pdfClearance, ReportPdfExport } from './ReportPdfExport';
+import { pdfClearance, ReportPdfCaption, ReportPdfExport } from './ReportPdfExport';
 import { reportBreakdownItemLabel } from './report-labels';
 
 type OutputRequest = Parameters<typeof reportsService.requestOutput>[0];
@@ -196,18 +196,21 @@ export function ReportPreviewScreen() {
             <StyledText>{`${translate('reports.preview.period')}: ${formatDate(snapshot.period.startInstant, currentLocale(), snapshot.period.timeZone)} – ${formatDate(snapshot.period.endExclusiveInstant - 1, currentLocale(), snapshot.period.timeZone)}`}</StyledText>
             <View style={{flexDirection:'row',direction,gap:8,alignItems:'center'}}>
               <DesignIcon decorative name={snapshot.dataState === 'partial' ? 'warning' : 'info'} color={snapshot.dataState === 'partial' ? colors.status.warning : colors.primary} size="md"/>
-              <StyledText variant="subtitle">{reportStateTitle(snapshot.dataState)}</StyledText>
+              <StyledText variant="subtitle" style={{ flexShrink: 1 }}>{reportStateTitle(snapshot.dataState)}</StyledText>
             </View>
             {snapshot.dataState === 'partial' && (
-              <StyledText variant="caption" style={{color:colors.textSecondary}}>
+              <StyledText variant="body" style={{ color: colors.textSecondary }}>
                 {translate('reports.pdf.partialHint')}
               </StyledText>
             )}
             </View>
             <View style={panel}>
             {(['income', 'expense', 'netCashFlow'] as const).map((metric) => (
-              <View key={metric} style={[styles.line, {direction, borderColor:colors.border}]}><StyledText>
-                {translate(`reports.metric.${metric}`)}</StyledText><StyledText variant="subtitle">
+              <View key={metric} style={[styles.line, {direction, borderColor:colors.border}]}><StyledText style={styles.lineLabel}>
+                {translate(`reports.metric.${metric}`)}</StyledText><StyledText
+                    variant="subtitle"
+                    accessibilityLabel={hideBalances ? translate('designSystem.privacy.hidden') : undefined}
+                  >
                 {hideBalances
                   ? '••••'
                   : snapshot.summary[metric].value
@@ -238,11 +241,14 @@ export function ReportPreviewScreen() {
                 items.map((item) => ({ dimension, item }))
               )
               .map(({ dimension, item }) => (
-                <View key={`${dimension}:${item.id}`} style={[styles.line, {direction,borderColor: colors.border}]}><StyledText>
+                <View key={`${dimension}:${item.id}`} style={[styles.line, {direction,borderColor: colors.border}]}><StyledText style={styles.lineLabel}>
                   {dimension === 'category'
                     ? reportBreakdownItemLabel(item, snapshot.language)
                     : item.label}
-                  </StyledText><StyledText variant="subtitle">
+                  </StyledText><StyledText
+                    variant="subtitle"
+                    accessibilityLabel={hideBalances ? translate('designSystem.privacy.hidden') : undefined}
+                  >
                   {hideBalances
                     ? '••••'
                     : item.value.value
@@ -378,9 +384,7 @@ export function ReportPreviewScreen() {
             { borderTopColor: colors.border }
           ]}
         >
-          <StyledText style={{ color: colors.textSecondary, fontSize: 14, lineHeight: 22 }}>
-            {translate('reports.pdf.reviewHint')}
-          </StyledText>
+          <ReportPdfCaption />
           <ReportPdfExport input={input} offline={!preview.data && preview.isError} />
         </View>
       )}
@@ -400,9 +404,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center'
   },
   iosRtlExportArea: { paddingLeft: pdfClearance + 8, paddingRight: 16 },
-  stack: { gap: 12, padding: 16 },
+  stack: { gap: 12, padding: 16, paddingBottom: 28 },
   panel: { gap: 8, padding: 14, borderRadius: 16, borderWidth: 1 },
-  line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 40, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth },
+  lineLabel: { flexGrow: 1, flexBasis: 136 },
+  line: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    columnGap: 12,
+    rowGap: 4,
+    minHeight: 40,
+    paddingVertical: 6,
+    borderBottomWidth: StyleSheet.hairlineWidth
+  },
   setting: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: 6 },
   settingValue: { fontWeight: '600', flexShrink: 1 },
   details: { gap: 12 },

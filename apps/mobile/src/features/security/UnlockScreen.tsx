@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AppState, type AppStateStatus, Image, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, AppState, type AppStateStatus, Image, ScrollView, StyleSheet, View } from 'react-native';
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { translate } from '@/localization/i18n';
@@ -76,16 +76,17 @@ export function UnlockScreen({ biometricService, onUnlock, sessionExpired = fals
 
   return (
     <ScrollView style={{ backgroundColor: theme.colors.surfaces.page }} contentContainerStyle={styles.cover}>
-      <View style={styles.recovery}>
+      <View style={styles.recovery} accessibilityState={{ busy: pending && !sessionExpired }}>
         <Image source={require('../../../assets/brand-mark.png')} accessible={false} style={styles.logo} />
         <StyledText accessibilityRole="header" variant="headline" style={styles.center}>
           {translate(sessionExpired ? 'appShell.navigation.authRequired' : 'appShell.security.nativeUnlock')}
         </StyledText>
         {!sessionExpired ? (
-          <StyledText accessibilityRole={status ? 'alert' : undefined} style={[styles.center, { color: theme.colors.textSecondary }]}>
+          <StyledText accessibilityRole={status ? 'alert' : undefined} style={[styles.center, { color: status ? theme.colors.status.danger : theme.colors.textSecondary, lineHeight: 26 }]}>
             {status ?? translate('appShell.security.unlockHint')}
           </StyledText>
         ) : null}
+        {pending && !sessionExpired ? <ActivityIndicator accessible={false} color={theme.colors.primary} /> : null}
         {!sessionExpired && !pending ? (
           <ActionButton size="large" label="appShell.security.biometricUnlock" onPress={() => void unlockWithDevice()} style={styles.retry} />
         ) : null}
@@ -95,8 +96,8 @@ export function UnlockScreen({ biometricService, onUnlock, sessionExpired = fals
 }
 
 const styles = StyleSheet.create({
-  cover: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
-  recovery: { width: '100%', maxWidth: 340, alignItems: 'center', gap: 12 },
+  cover: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, paddingVertical: 32 },
+  recovery: { width: '100%', maxWidth: 400, alignItems: 'center', gap: 12 },
   logo: { width: 72, height: 72, marginBottom: 8 },
   center: { textAlign: 'center' },
   retry: { alignSelf: 'stretch', marginTop: 12 }

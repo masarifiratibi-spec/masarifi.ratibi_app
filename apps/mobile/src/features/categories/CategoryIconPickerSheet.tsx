@@ -331,6 +331,7 @@ export function CategoryIconPickerSheet({
           <View key={section.titleEn} style={styles.section}>
             {/* Section title */}
             <Text
+              accessibilityRole="header"
               style={[
                 styles.sectionTitle,
                 {
@@ -373,11 +374,11 @@ export function CategoryIconPickerSheet({
                         borderColor: isSelected
                           ? theme.colors.borders.selected
                           : 'transparent',
-                        borderWidth: isSelected ? 2 : 0
+                        borderWidth: 2
                       }
                     ]}
                   >
-                    <Text style={styles.tileEmoji}>{tile.emoji}</Text>
+                    <Text maxFontSizeMultiplier={1.4} style={styles.tileEmoji}>{tile.emoji}</Text>
                   </Pressable>
                 );
               })}
@@ -398,10 +399,10 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xl
   },
   sectionTitle: {
-    fontSize: 14,
+    fontSize: 15,
+    lineHeight: 23,
     fontWeight: '700',
-    marginBottom: spacing.md,
-    textTransform: 'uppercase'
+    marginBottom: spacing.sm
   },
   grid: {
     ...layoutDirectionStyle('ltr'),

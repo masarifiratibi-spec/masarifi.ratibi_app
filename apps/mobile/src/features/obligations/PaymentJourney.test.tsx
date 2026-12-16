@@ -197,6 +197,8 @@ it('previews and confirms a payment, then resolves a detected match', async () =
   expect(match.getByText('After matching')).toBeTruthy();
   fireEvent.press(match.getByText('Match payment'));
   expect(await match.findByText('Resolved')).toBeTruthy();
+  expect(match.queryByText('Review this match')).toBeNull();
+  expect(match.queryByText('After matching')).toBeNull();
   match.unmount();
 });
 

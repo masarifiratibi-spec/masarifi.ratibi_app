@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { layoutDirectionStyle } from '@/design-system/direction';
 import { StyledText } from '@/components/StyledText';
@@ -27,6 +27,8 @@ export function AccountTypeSelectionScreen({
   onClose?: () => void;
 }) {
   const theme = useTheme();
+  const { width, fontScale } = useWindowDimensions();
+  const compact = width / fontScale < 360;
   const direction = usePreferenceStore((state) => state.direction);
   const locale = usePreferenceStore((state) => state.locale);
   const isRtl = direction === 'rtl';
@@ -83,14 +85,14 @@ export function AccountTypeSelectionScreen({
             <View style={{ width: 48 }} />
           )}
 
-          <Text
+          <StyledText
             style={[
               styles.stepLabel,
               { color: theme.colors.textSecondary }
             ]}
           >
             {t('coreFinance.accounts.step1Of2')}
-          </Text>
+          </StyledText>
         </View>
       </View>
 
@@ -115,6 +117,7 @@ export function AccountTypeSelectionScreen({
               alignSelf: isRtl ? 'flex-end' : 'flex-start'
             }
           ]}
+          accessibilityRole="header"
           variant="subtitle"
         >
           {t('coreFinance.accounts.typeSelect.title')}
@@ -149,6 +152,7 @@ export function AccountTypeSelectionScreen({
               onPress={() => onSelectType(option.type)}
               style={({ pressed }) => [
                 styles.card,
+                compact && styles.compactCard,
                 styles.physicalLtr,
                 {
                   backgroundColor: theme.colors.surfaces.card,
@@ -243,6 +247,7 @@ const styles = StyleSheet.create({
   stack: {
     padding: spacing.lg,
     paddingTop: spacing.sm,
+    paddingBottom: spacing.xl,
     gap: spacing.lg,
     minHeight: '100%'
   },
@@ -287,7 +292,7 @@ const styles = StyleSheet.create({
     fontWeight: '700'
   },
   subTitle: {
-    fontSize: 14,
+    fontSize: 15,
     lineHeight: 23
   },
   cardsContainer: {
@@ -303,6 +308,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     minHeight: 74
   },
+  compactCard: { paddingHorizontal: spacing.sm },
   cardBody: {
     alignItems: 'center',
     gap: spacing.md,
@@ -324,7 +330,7 @@ const styles = StyleSheet.create({
     fontWeight: '700'
   },
   cardDesc: {
-    fontSize: 14,
+    fontSize: 15,
     lineHeight: 23
   }
 });

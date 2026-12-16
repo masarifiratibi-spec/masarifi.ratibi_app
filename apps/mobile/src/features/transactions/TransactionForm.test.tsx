@@ -1834,6 +1834,31 @@ it('keeps the selected category when the add form regains focus', async () => {
   expect(screen.getByDisplayValue('Keep this note')).toBeTruthy();
 });
 
+it('withholds the stored amount until explicit edit and masks changes again on blur', async () => {
+  const previous = usePreferenceStore.getState().hideBalances;
+  usePreferenceStore.setState({ hideBalances: true });
+  const transaction = { ...fixtureTransactions[11], amountMinor: 343_012 };
+  const view = renderWithQueryData(<TransactionForm transaction={transaction} />, [
+    [coreFinanceKeys.accounts(false), fixtureAccounts],
+    [coreFinanceKeys.categories(false), fixtureCategories]
+  ]);
+  try {
+    const input = await screen.findByLabelText(translate('coreFinance.form.amount'));
+    expect(input).toHaveProp('value', '');
+    expect(input).toHaveProp('placeholder', '••••');
+    fireEvent(input, 'focus');
+    expect(input).toHaveProp('value', '3430.12');
+    fireEvent.changeText(input, '79.05');
+    fireEvent(input, 'blur');
+    expect(input).toHaveProp('value', '');
+    fireEvent(input, 'focus');
+    expect(input).toHaveProp('value', '79.05');
+  } finally {
+    view.unmount();
+    usePreferenceStore.setState({ hideBalances: previous });
+  }
+});
+
 it('presents existing transaction data in the complete edit workspace', async () => {
   const transaction = {
     ...fixtureTransactions[11],
@@ -2101,6 +2126,7 @@ it('groups the edit types and hero amount with the selected Masarifi treatment',
     minWidth: 0
   });
   expect(screen.getByTestId('transaction-edit-amount-unit')).toHaveStyle({
+    borderWidth: 0,
     alignSelf: 'center',
     flexDirection: 'row',
     maxWidth: '100%'

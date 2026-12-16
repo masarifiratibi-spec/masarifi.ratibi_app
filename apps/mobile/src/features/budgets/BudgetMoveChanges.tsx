@@ -19,10 +19,12 @@ export interface MoveChangeRow {
  */
 export function BudgetMoveChanges({
   rows,
+  hidden,
   money,
   title
 }: {
   rows: MoveChangeRow[];
+  hidden: boolean;
   money: (minor: number) => string;
   title?: string;
 }) {
@@ -45,12 +47,27 @@ export function BudgetMoveChanges({
       testID="budget-move-changes"
     >
       <StyledText
-        variant="caption"
+        variant="body"
         style={[start, { color: theme.colors.content.secondary }]}
       >
         {title ?? translate('planning.budget.afterMove')}
       </StyledText>
       {rows.map((item) => {
+        // Omit signs and status colors too. Both reveal the direction of a move.
+        if (hidden) {
+          const mask = translate('planning.state.hidden');
+          return (
+            <View
+              key={item.id}
+              accessible
+              accessibilityLabel={`${item.name}: ${mask}`}
+              style={[styles.row, row]}
+            >
+              <StyledText style={[styles.bold, start, styles.hiddenName]}>{item.name}</StyledText>
+              <StyledText style={{ color: theme.colors.content.secondary }}>••••</StyledText>
+            </View>
+          );
+        }
         const delta = item.afterMinor - item.beforeMinor;
         return (
           <View
@@ -59,7 +76,7 @@ export function BudgetMoveChanges({
             accessibilityLabel={`${item.name}: ${money(item.afterMinor)}`}
             style={[styles.row, row]}
           >
-            <StyledText style={[styles.flex, styles.bold, start]} numberOfLines={1}>
+            <StyledText style={[styles.flex, styles.bold, start]} numberOfLines={2}>
               {item.name}
             </StyledText>
             <View style={[styles.figures, row]}>
@@ -92,8 +109,9 @@ export function BudgetMoveChanges({
 const styles = StyleSheet.create({
   box: { borderRadius: 14, gap: 10, paddingHorizontal: 14, paddingVertical: 12 },
   row: { alignItems: 'center', flexWrap: 'wrap', gap: 8 },
-  figures: { alignItems: 'center', gap: 6 },
+  hiddenName: { flex: 1 },
+  figures: { alignItems: 'center', flexWrap: 'wrap', gap: 6 },
   flex: { flexBasis: '100%', flexGrow: 1 },
   bold: { fontWeight: '700' },
-  delta: { fontSize: 13, fontWeight: '700' }
+  delta: { fontSize: 14, lineHeight: 22, fontWeight: '700' }
 });

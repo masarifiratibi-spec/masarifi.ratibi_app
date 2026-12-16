@@ -59,6 +59,8 @@ export function PickerSearch({
           placeholder={placeholder}
           placeholderTextColor={colors.textSecondary}
           autoCorrect={false}
+          autoComplete="off"
+          importantForAutofill="no"
           autoCapitalize="none"
           returnKeyType="search"
           value={value}

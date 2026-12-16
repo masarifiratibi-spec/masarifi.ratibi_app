@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Switch, Text, View } from 'react-native';
+import { StyleSheet, Switch, Text, useWindowDimensions, View } from 'react-native';
 
 import { layoutDirectionStyle } from '@/design-system/direction';
 import { type AppIconName, DesignIcon } from '@/design-system/icons';
@@ -25,6 +25,8 @@ export function AccountSettingCard({
   onValueChange: (val: boolean) => void;
 }) {
   const theme = useTheme();
+  const { width, fontScale } = useWindowDimensions();
+  const compact = width / fontScale < 360;
   const direction = usePreferenceStore((state) => state.direction);
   const isRtl = direction === 'rtl';
 
@@ -40,16 +42,18 @@ export function AccountSettingCard({
         }
       ]}
     >
-      <View style={[styles.iconContainer, { backgroundColor: iconBg }]}>
-        <DesignIcon
-          name={icon}
-          label={title}
-          color={iconFg}
-          size="control"
-          direction={direction}
-          decorative
-        />
-      </View>
+      {!compact ? (
+        <View style={[styles.iconContainer, { backgroundColor: iconBg }]}>
+          <DesignIcon
+            name={icon}
+            label={title}
+            color={iconFg}
+            size="control"
+            direction={direction}
+            decorative
+          />
+        </View>
+      ) : null}
 
       <View
         style={[
@@ -73,7 +77,7 @@ export function AccountSettingCard({
           style={[
             styles.desc,
             {
-              color: theme.colors.textSecondary,
+              color: theme.colors.content.secondary,
               textAlign: isRtl ? 'right' : 'left',
               writingDirection: direction
             }
@@ -111,7 +115,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     minHeight: 68,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm
+    paddingVertical: spacing.md
   },
   iconContainer: {
     width: 38,
@@ -122,14 +126,15 @@ const styles = StyleSheet.create({
   },
   textContainer: {
     flex: 1,
-    gap: 2
+    gap: spacing.xs
   },
   title: {
-    fontSize: 14,
+    fontSize: 15,
+    lineHeight: 22,
     fontWeight: '700'
   },
   desc: {
-    fontSize: 12,
-    lineHeight: 16
+    fontSize: 14,
+    lineHeight: 21
   }
 });

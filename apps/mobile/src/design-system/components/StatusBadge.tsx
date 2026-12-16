@@ -17,11 +17,13 @@ export type StatusBadgeStatus =
 export function StatusBadge({
   status,
   label,
-  textColor
+  textColor,
+  size = 'compact'
 }: {
   status: StatusBadgeStatus;
   label: string;
   textColor?: string;
+  size?: 'compact' | 'regular';
 }) {
   const theme = useTheme();
   const color = theme.colors.status[status];
@@ -31,10 +33,10 @@ export function StatusBadge({
     <View
       accessibilityRole="text"
       accessibilityLabel={text}
-      style={[styles.badge, { borderColor: color }]}
+      style={[styles.badge, size === 'regular' && styles.regular, { borderColor: color }]}
     >
       <Text style={[styles.cue, { color }]}>{cueForStatus(status)}</Text>
-      <Text style={[styles.label, { color: textColor ?? theme.colors.textPrimary }]}>{text}</Text>
+      <Text style={[styles.label, size === 'regular' && styles.regularText, { color: textColor ?? theme.colors.textPrimary }]}>{text}</Text>
     </View>
   );
 }
@@ -57,6 +59,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4
   },
+  regular: { maxWidth: '100%' },
+  regularText: { flexShrink: 1, fontSize: 14, lineHeight: 21 },
   cue: {
     fontWeight: '700'
   },

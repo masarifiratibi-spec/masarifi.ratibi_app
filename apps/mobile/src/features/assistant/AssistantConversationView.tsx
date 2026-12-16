@@ -136,6 +136,23 @@ export function AssistantConversationView({
       (a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id)
     );
   }, [userTurns, responses]);
+  // Keep the device time zone consistent with the per-message clock.
+  const dayLabels = useMemo(() => {
+    const labels = new Map<string, string>();
+    if (orderedTurns.length < 2) return labels;
+    const formatter = new Intl.DateTimeFormat(locale, {
+      day: 'numeric', month: 'long', year: 'numeric'
+    });
+    let previous = '';
+    for (const turn of orderedTurns) {
+      if (!(turn.createdAt > 0)) continue;
+      const day = formatter.format(turn.createdAt);
+      if (day !== previous) labels.set(turn.id, day);
+      previous = day;
+    }
+    if (labels.size < 2) labels.clear();
+    return labels;
+  }, [locale, orderedTurns]);
   const latestTurnId = orderedTurns.at(-1)?.id;
   const waitingForAnswer =
     isSending ||
@@ -173,6 +190,11 @@ export function AssistantConversationView({
     item: AssistantUserTurn & { response?: AssistantResponse };
   }) => (
     <View style={styles.turnGroup}>
+      {dayLabels.has(item.id) && (
+        <StyledText accessibilityRole="header" style={[styles.dayLabel, { color: colors.content.secondary }]}>
+          {dayLabels.get(item.id)}
+        </StyledText>
+      )}
       {/* 1. User Question */}
       {item.content && (
         <UserMessageBubble
@@ -271,6 +293,7 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.md,
     paddingTop: spacing.sm
   },
+  dayLabel: { textAlign: 'center', fontSize: 14, lineHeight: 22, marginVertical: spacing.sm },
   turnGroup: {
     gap: spacing.xs,
     width: '100%'

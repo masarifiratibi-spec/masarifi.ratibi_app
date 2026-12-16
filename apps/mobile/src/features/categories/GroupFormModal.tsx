@@ -31,15 +31,15 @@ import {
 } from './CategoryIconPickerSheet';
 
 const PALETTE_COLORS = [
-  colorTokens.raw['E91E63'], // Pink
-  colorTokens.raw['5C6BC0'], // Indigo
-  colorTokens.raw['FFA726'], // Amber / Orange
-  colorTokens.raw['AB47BC'], // Purple
-  colorTokens.raw['EF5350'], // Red
-  colorTokens.raw['42A5F5'], // Blue
-  colorTokens.raw['FF7043'], // Deep Orange
-  colorTokens.raw['103F37'] // Teal
-];
+  { color: colorTokens.raw['E91E63'], label: 'coreFinance.categories.palette.pink' },
+  { color: colorTokens.raw['5C6BC0'], label: 'coreFinance.categories.palette.indigo' },
+  { color: colorTokens.raw['FFA726'], label: 'coreFinance.categories.palette.amber' },
+  { color: colorTokens.raw['AB47BC'], label: 'coreFinance.categories.palette.purple' },
+  { color: colorTokens.raw['EF5350'], label: 'coreFinance.categories.palette.red' },
+  { color: colorTokens.raw['42A5F5'], label: 'coreFinance.categories.palette.blue' },
+  { color: colorTokens.raw['FF7043'], label: 'coreFinance.categories.palette.orange' },
+  { color: colorTokens.raw['103F37'], label: 'coreFinance.categories.palette.teal' },
+] as const;
 
 export function GroupFormModal({
   visible,
@@ -239,7 +239,7 @@ export function GroupFormModal({
                   }
                 ]}
               >
-                <Text style={styles.heroEmoji}>{emoji}</Text>
+                <Text maxFontSizeMultiplier={1.2} style={styles.heroEmoji}>{emoji}</Text>
                 {/* Tiny smiley overlay badge */}
                 <View style={styles.smileyBadge}>
                   <Text style={styles.smileyEmoji}>😊</Text>
@@ -290,7 +290,7 @@ export function GroupFormModal({
                   {
                     backgroundColor: theme.colors.surface,
                     borderColor: error
-                      ? colorTokens.raw['C04B45']
+                      ? theme.colors.status.danger
                       : (theme.colors.borders?.subtle ??
                         colorTokens.raw['E7E9E6']),
                     color: theme.colors.textPrimary,
@@ -300,7 +300,7 @@ export function GroupFormModal({
                 ]}
               />
 
-              {error ? <Text style={styles.errorText}>{error}</Text> : null}
+              {error ? <Text accessibilityRole="alert" style={[styles.errorText, { color: theme.colors.status.danger, writingDirection: direction, textAlign: isRtl ? 'right' : 'left' }]}>{error}</Text> : null}
 
               <Text
                 style={[
@@ -372,17 +372,19 @@ export function GroupFormModal({
                   { flexDirection: isRtl ? 'row-reverse' : 'row' }
                 ]}
               >
-                {PALETTE_COLORS.map((c) => {
+                {PALETTE_COLORS.map(({ color: c, label }) => {
                   const isSelected = selectedColor === c;
                   return (
                     <Pressable
                       key={c}
+                      accessibilityLabel={translate(label)}
+                      accessibilityState={{ selected: isSelected }}
                       accessibilityRole="button"
                       onPress={() => setSelectedColor(c)}
                       style={[styles.colorDot, { backgroundColor: c }]}
                     >
                       {isSelected ? (
-                        <Text style={styles.checkIcon}>✓</Text>
+                        <Text allowFontScaling={false} style={styles.checkIcon}>✓</Text>
                       ) : null}
                     </Pressable>
                   );
@@ -488,16 +490,16 @@ const styles = StyleSheet.create({
     fontSize: 13
   },
   heroHint: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '500',
     marginTop: spacing.xs,
-    opacity: 0.7
+    lineHeight: 22
   },
   fieldSection: {
     gap: spacing.xs
   },
   fieldLabel: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '600',
     letterSpacing: 0.2
   },
@@ -510,18 +512,20 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm
   },
   helperText: {
-    fontSize: 12,
-    lineHeight: 18,
-    marginTop: 4,
-    opacity: 0.7
+    fontSize: 14,
+    lineHeight: 22,
+    marginTop: 4
   },
   errorText: {
-    color: colorTokens.raw['C04B45'],
-    fontSize: 12,
+    fontSize: 14,
+    lineHeight: 22,
     fontWeight: '500',
     marginTop: 2
   },
   paletteRow: {
+    alignSelf: 'center',
+    maxWidth: 4 * 48 + 3 * spacing.sm,
+    justifyContent: 'center',
     flexWrap: 'wrap',
     gap: spacing.sm,
     marginTop: spacing.xs
@@ -529,11 +533,18 @@ const styles = StyleSheet.create({
   colorDot: {
     alignItems: 'center',
     borderRadius: 999,
-    height: 38,
+    height: 48,
     justifyContent: 'center',
-    width: 38
+    width: 48
   },
   checkIcon: {
+    backgroundColor: colorTokens.teal[900],
+    borderColor: colorTokens.raw['FFFFFF'],
+    borderWidth: 1,
+    borderRadius: 13,
+    lineHeight: 24,
+    width: 26,
+    textAlign: 'center',
     color: colorTokens.raw['FFFFFF'],
     fontSize: 16,
     fontWeight: '700'

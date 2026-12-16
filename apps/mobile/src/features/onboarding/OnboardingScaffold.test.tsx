@@ -22,6 +22,7 @@ describe('OnboardingScaffold', () => {
       </OnboardingScaffold>
     );
 
+    expect(screen.getByRole('header', { name: 'اختبار' })).toBeOnTheScreen();
     expect(screen.getByText('الخطوة 1 من 3')).toBeOnTheScreen();
     fireEvent.press(screen.getByLabelText('متابعة'));
     fireEvent.press(screen.getByLabelText('ليس الآن'));

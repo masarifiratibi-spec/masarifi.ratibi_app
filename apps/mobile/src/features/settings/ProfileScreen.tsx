@@ -24,7 +24,6 @@ import { translateDynamic } from '@/localization/i18n';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 import { useSaveSettingsProfile, useSettingsProfile } from './settings-queries';
-import { colorTokens } from '@/design-system/tokens';
 import { useAppShellStore } from '@/state/app-shell';
 import { hasReadableSnapshot } from '@/services/read-snapshot';
 import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
@@ -190,8 +189,8 @@ export function ProfileScreen() {
       <View style={styles.heroSection}>
         <ProfilePhotoEditor initial={initial} />
 
-        <View style={styles.activityPill}>
-          <StyledText style={styles.activityPillText}>
+        <View style={[styles.activityPill, { backgroundColor: theme.colors.surfaces.brandSubtle }]}>
+          <StyledText style={[styles.activityPillText, { color: theme.colors.content.link }]}>
             {translateDynamic('settings.profile.activity')}
           </StyledText>
         </View>
@@ -259,8 +258,8 @@ export function ProfileScreen() {
             stacked={stacked}
             valueIsPhone={profile.data.phone != null}
             icon="phone"
-            iconBg={colorTokens.raw['EBF5EC']}
-            iconFg={colorTokens.raw['1F7A5A']}
+            iconBg={theme.colors.iconBadges.success.background}
+            iconFg={theme.colors.iconBadges.success.foreground}
             label={translateDynamic('settings.profile.phone')}
             value={
               profile.data.phone ??
@@ -276,8 +275,8 @@ export function ProfileScreen() {
           <ProfileRow
             stacked={stacked}
             icon="gift"
-            iconBg={colorTokens.raw['FFF8E7']}
-            iconFg={colorTokens.raw['D48B17']}
+            iconBg={theme.colors.iconBadges.warning.background}
+            iconFg={theme.colors.iconBadges.warning.foreground}
             label={translateDynamic('settings.profile.birthday')}
             value={
               birthday ?? translateDynamic('settings.profile.birthday.notSet')
@@ -305,13 +304,13 @@ export function ProfileScreen() {
               <View
                 style={[
                   styles.iconBadge,
-                  { backgroundColor: colorTokens.raw['EAF2FB'] }
+                  { backgroundColor: theme.colors.iconBadges.info.background }
                 ]}
               >
                 <DesignIcon
                   name="profile"
                   label={translateDynamic('settings.profile.gender')}
-                  color={colorTokens.raw['2E7087']}
+                  color={theme.colors.iconBadges.info.foreground}
                   size="control"
                   direction={direction}
                   decorative
@@ -526,15 +525,14 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm
   },
   activityPill: {
-    backgroundColor: colorTokens.raw['EBF5EC'],
     paddingHorizontal: spacing.md,
     paddingVertical: 6,
     borderRadius: 20,
     marginTop: spacing.xs
   },
   activityPillText: {
-    color: colorTokens.raw['103F37'],
-    fontSize: 12,
+    fontSize: 14,
+    lineHeight: 21,
     fontWeight: '600'
   },
   cardGroup: {
@@ -580,12 +578,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center'
   },
   rowLabel: {
+    lineHeight: 22,
     fontSize: 14,
     flexShrink: 1,
     fontWeight: '600'
   },
   stackedValue: { flex: 1 },
   rowValue: {
+    lineHeight: 22,
     fontSize: 14,
     flexShrink: 1
   },
@@ -593,6 +593,7 @@ const styles = StyleSheet.create({
     height: StyleSheet.hairlineWidth
   },
   genderPillsGroup: {
+    flexWrap: 'wrap',
     borderRadius: 20,
     padding: 3,
     gap: 4

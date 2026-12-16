@@ -69,6 +69,12 @@ function SenderRuleContent() {
         label={translate('tracking.senders.search')}
         value={search}
         onChangeText={setSearch}
+        variant="search"
+        autoCorrect={false}
+        autoComplete="off"
+        spellCheck={false}
+        importantForAutofill="no"
+        autoCapitalize="none"
       />
       ) : null}
       <FlatList
@@ -137,5 +143,5 @@ function SenderRuleContent() {
 const styles = StyleSheet.create({
   stack: { flex: 1, gap: 12, paddingHorizontal: 16 },
   list: { gap: 12, paddingBottom: 24, paddingHorizontal: 2 },
-  emptyList: { paddingTop: 28, paddingHorizontal: 0 }
+  emptyList: { paddingHorizontal: 0 }
 });

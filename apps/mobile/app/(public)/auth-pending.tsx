@@ -132,12 +132,17 @@ export function AuthPendingScreen({
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
-        <StyledText variant="headline">
+        <StyledText accessibilityRole="header" variant="headline">
           {translate(
             attempt ? 'appShell.auth.otp.title' : 'appShell.auth.signIn.title'
           )}
         </StyledText>
 
+        {messageKey ? (
+          <StyledText accessibilityRole="alert">
+            {translate(messageKey)}
+          </StyledText>
+        ) : null}
         {attempt ? (
           <>
             <FormField
@@ -204,12 +209,6 @@ export function AuthPendingScreen({
             />
           </>
         )}
-
-        {messageKey ? (
-          <StyledText accessibilityRole="alert">
-            {translate(messageKey)}
-          </StyledText>
-        ) : null}
       </KeyboardAwareScrollView>
     </SafeAreaView>
   );
@@ -234,6 +233,9 @@ const styles = StyleSheet.create({
     gap: 16,
     justifyContent: 'center',
     paddingHorizontal: 24,
-    paddingVertical: 32
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: 520,
+    paddingVertical: 24
   }
 });
