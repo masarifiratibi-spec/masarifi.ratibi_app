@@ -51,7 +51,7 @@ export function KeywordEditor({
     [language, locale, recentUseByRuleId, rules]
   );
   const visibleRules = useMemo(() => {
-    const term = query.toLocaleLowerCase(locale);
+    const term = query.trim().toLocaleLowerCase(locale);
     return term
       ? searchIndex.filter(({ text }) => text.includes(term))
       : searchIndex;
@@ -90,28 +90,20 @@ export function KeywordEditor({
 
   return (
     <View style={styles.stack}>
-      <View style={width >= 380 * fontScale ? [styles.addRow, {direction}] : styles.stack}>
-        <View style={width >= 380 * fontScale ? styles.copy : undefined}>
-          <FormField
-            label={translate('appShell.tracking.keywords.search')}
-            onChangeText={setQuery}
-            variant="search"
-            placeholder={translate('tracking.guide.search')}
-            value={query}
-          />
-        </View>
-        <View>
-          <ChipSelector
-            options={[translate('common.arabic'), translate('common.english')]}
-            selected={[
-              translate(language === 'ar' ? 'common.arabic' : 'common.english')
-            ]}
-            onToggle={(label) =>
-              setLanguage(label === translate('common.arabic') ? 'ar' : 'en')
-            }
-          />
-        </View>
-      </View>
+      <ChipSelector
+        options={[translate('common.arabic'), translate('common.english')]}
+        selected={[translate(language === 'ar' ? 'common.arabic' : 'common.english')]}
+        onToggle={(label) =>
+          setLanguage(label === translate('common.arabic') ? 'ar' : 'en')
+        }
+      />
+      <FormField
+        label={translate('appShell.tracking.keywords.search')}
+        onChangeText={setQuery}
+        variant="search"
+        placeholder={translate('tracking.guide.search')}
+        value={query}
+      />
       <View style={stacked ? styles.stack : [styles.addRow, {direction}]}>
         <View style={stacked ? undefined : styles.copy}>
       <FormField
@@ -128,6 +120,11 @@ export function KeywordEditor({
       </View>
       {error ? (
         <StyledText accessibilityRole="alert">{error}</StyledText>
+      ) : null}
+      {query.trim() && !visibleRules.length ? (
+        <StyledText accessibilityLiveRegion="polite">
+          {translate('tracking.keywords.noMatches')}
+        </StyledText>
       ) : null}
       {visibleRules.map(({ rule }) => (
         <KeywordRow
@@ -201,7 +198,7 @@ const KeywordRow = memo(function KeywordRow({
           onPress={() => onDelete(rule.id)}
           style={[styles.remove, { borderStartColor: colors.border }]}
         >
-          <DesignIcon decorative name="trash" color={colors.textSecondary} size="md" />
+          <DesignIcon decorative name="trash" color={colors.textSecondary} size="sm" />
         </Pressable>
       </View>
     </GroupedList>

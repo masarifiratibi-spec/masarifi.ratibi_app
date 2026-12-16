@@ -61,9 +61,8 @@ describe('linking a transaction to a goal movement', () => {
       <SavingsMovementForm goalId="goal-emergency" />
     );
     // Typing is not offered: the amount and date come from the chosen transaction.
-    const amountField = await screen.findByLabelText('Movement amount');
-    expect(amountField.props.editable).toBe(false);
-    expect(screen.getByText('The amount (SAR) and date come from the transaction you choose above.')).toBeTruthy();
+    expect(await screen.findByText('The amount (SAR) and date come from the transaction you choose above.')).toBeTruthy();
+    expect(screen.queryByLabelText('Movement amount')).toBeNull();
     fireEvent.press(screen.getByText('Review movement'));
     expect(
       await screen.findByText('Choose the transaction first.')
@@ -125,7 +124,7 @@ describe('linking a transaction to a goal movement', () => {
     expect(preview).toHaveBeenCalledWith(expect.objectContaining({ amountMinor: 25_000 }));
     fireEvent.press(screen.getByText('Edit'));
     fireEvent.press(screen.getByText('Withdrawal'));
-    expect(screen.getByLabelText('Movement amount').props.value).not.toContain('250');
+    expect(screen.queryByLabelText('Movement amount')).toBeNull();
   });
 
   it('says an offline transfer is waiting for sync instead of reporting no matches', async () => {

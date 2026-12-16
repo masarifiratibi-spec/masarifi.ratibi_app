@@ -1356,7 +1356,9 @@ function TransactionFormContent({
         }}
       />
   );
-  const heroForeground = cardEntryId ? colorTokens.surface.white : theme.colors.content.primary;
+  const heroForeground = cardEntryId
+    ? colorTokens.surface.white
+    : !transaction && amountFocused ? theme.colors.primary : theme.colors.content.primary;
 
   return (
     <View style={[styles.editRoot, { backgroundColor: theme.colors.background, paddingBottom: keyboardLift }]}>
@@ -1420,7 +1422,7 @@ function TransactionFormContent({
       </View>
       <KeyboardAwareScrollView
         pinnedFooter
-        contentContainerStyle={styles.editStack}
+        contentContainerStyle={[styles.editStack, cardEntryId ? styles.cardEntryStack : undefined]}
         keyboardShouldPersistTaps="handled"
       >
         <View testID="transaction-edit-hero" style={[styles.editHero, cardEntryId ? styles.repaymentHero : undefined]}>
@@ -1533,7 +1535,9 @@ function TransactionFormContent({
                 { borderColor: amountFocused ? colorTokens.surface.white : colorTokens.teal[100] }
               ] : [
                 styles.amountEditor,
-                {
+                transaction && {
+                  borderWidth: 1,
+                  borderRadius: radius.control,
                   backgroundColor: theme.colors.surfaces.card,
                   borderColor: amountFocused ? theme.colors.primary : theme.colors.borders.strong
                 }
@@ -1996,6 +2000,7 @@ const styles = StyleSheet.create({
     paddingTop: spacing.md,
     paddingBottom: spacing.xxl
   },
+  cardEntryStack: { gap: spacing.md },
   editHero: {
     gap: spacing.sm
   },
@@ -2030,8 +2035,9 @@ const styles = StyleSheet.create({
     ...layoutDirectionStyle('ltr'),
     borderWidth: 1,
     borderRadius: radius.control,
-    paddingVertical: spacing.xs,
-    marginHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.md,
+    marginHorizontal: spacing.sm,
     alignItems: 'center',
     alignSelf: 'stretch'
   },
@@ -2054,8 +2060,8 @@ const styles = StyleSheet.create({
     textAlign: 'center'
   },
   amountEditor: {
-    borderWidth: 1,
-    borderRadius: radius.control,
+    borderWidth: 0,
+    minHeight: 50,
     minWidth: '52%',
     paddingHorizontal: spacing.md,
     alignItems: 'center',
@@ -2085,8 +2091,8 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
     writingDirection: 'ltr'
   },
-  fieldStack: { gap: spacing.xs },
-  fieldLabel: { fontSize: 13, fontWeight: '600', lineHeight: 18 },
+  fieldStack: { gap: spacing.sm },
+  fieldLabel: { fontSize: 14, fontWeight: '600', lineHeight: 20 },
   pickerCard: {
     ...elevation.card,
     alignItems: 'center',

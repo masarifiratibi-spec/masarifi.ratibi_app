@@ -2112,8 +2112,8 @@ it('groups the edit types and hero amount with the selected Masarifi treatment',
   });
 });
 
-it('shows a zero amount placeholder without a browser focus box', async () => {
-  renderWithQueryData(<TransactionForm />, [
+it.each(['expense', 'income', 'transfer'] as const)('keeps the new %s amount borderless during input', async (initialType) => {
+  renderWithQueryData(<TransactionForm initialType={initialType} />, [
     [coreFinanceKeys.accounts(false), fixtureAccounts],
     [coreFinanceKeys.categories(false), fixtureCategories]
   ]);
@@ -2127,10 +2127,13 @@ it('shows a zero amount placeholder without a browser focus box', async () => {
   expect(amountInput.props.autoFocus).toBeUndefined();
   expect(amountInput).toHaveStyle({ outlineWidth: 0 });
   expect(within(amountUnit).getByText('SAR')).toBeTruthy();
-  expect(amountUnit).toHaveStyle({ borderWidth: 1 });
+  expect(amountUnit).toHaveStyle({ borderWidth: 0 });
   fireEvent(amountInput, 'focus');
-  expect(amountUnit).toHaveStyle({ borderColor: lightThemeColors.primary });
+  expect(amountUnit).toHaveStyle({ borderWidth: 0 });
+  expect(amountInput).toHaveStyle({ color: lightThemeColors.primary });
+  fireEvent.changeText(amountInput, '12');
   fireEvent(amountInput, 'blur');
+  expect(amountUnit).toHaveStyle({ borderWidth: 0 });
 });
 
 it.each(['ar', 'en'] as const)(

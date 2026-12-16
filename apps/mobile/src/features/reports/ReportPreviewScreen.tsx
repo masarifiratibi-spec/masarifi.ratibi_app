@@ -256,13 +256,23 @@ export function ReportPreviewScreen() {
               ))}
             </View>}
             <View style={panel}>
-            <StyledText variant="subtitle">{translate('reports.preview.settingsHeading')}</StyledText>
-            <StyledText>{`${translate('reports.preview.generated')}: ${formatDateTime(snapshot.generatedAt, currentLocale())}`}</StyledText>
-            <StyledText>{`${translate('reports.preview.dataAsOf')}: ${formatDateTime(snapshot.dataAsOf, currentLocale())}`}</StyledText>
-            <StyledText>{`${translate('reports.preview.language')}: ${translate(snapshot.language === 'ar' ? 'common.arabic' : 'common.english')}`}</StyledText>
-            <StyledText>{`${translate('reports.preview.currency')}: ${snapshot.currencyCode}`}</StyledText>
-            <StyledText>{`${translate('reports.preview.sections')}: ${snapshot.breakdowns.map((item: ReportBreakdown) => translate(`reports.dimension.${item.dimension}` as MessageKey)).join(', ')}`}</StyledText>
-            <StyledText>{`${translate('reports.preview.detail')}: ${translate(`reports.schedule.${snapshot.detailLevel}` as MessageKey)}`}</StyledText>
+              <StyledText variant="subtitle">{translate('reports.preview.settingsHeading')}</StyledText>
+              {[
+                [translate('reports.preview.generated'), formatDateTime(snapshot.generatedAt, currentLocale())],
+                [translate('reports.preview.dataAsOf'), formatDateTime(snapshot.dataAsOf, currentLocale())],
+                [translate('reports.preview.language'), translate(snapshot.language === 'ar' ? 'common.arabic' : 'common.english')],
+                [translate('reports.preview.currency'), snapshot.currencyCode],
+                [translate('reports.preview.sections'), snapshot.breakdowns.map((item: ReportBreakdown) =>
+                  translate(`reports.dimension.${item.dimension}` as MessageKey)
+                ).join(snapshot.language === 'ar' ? '، ' : ', ')],
+                [translate('reports.preview.detail'), translate(`reports.schedule.${snapshot.detailLevel}` as MessageKey)]
+              ].map(([label, value]) => (
+                <View accessible key={label} accessibilityLabel={`${label}: ${value}`}
+                  style={[styles.setting, { direction }]}>
+                  <StyledText style={{ color: colors.textSecondary }}>{label}</StyledText>
+                  <StyledText style={styles.settingValue}>{value}</StyledText>
+                </View>
+              ))}
             </View>
           </View>
         ) : (
@@ -393,6 +403,8 @@ const styles = StyleSheet.create({
   stack: { gap: 12, padding: 16 },
   panel: { gap: 8, padding: 14, borderRadius: 16, borderWidth: 1 },
   line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 40, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth },
+  setting: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: 6 },
+  settingValue: { fontWeight: '600', flexShrink: 1 },
   details: { gap: 12 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }
 });
