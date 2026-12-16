@@ -9,6 +9,10 @@ export default function PlanningConflictRoute() {
   return (
     <RouteModalContainer
       compact={typeof conflictId !== 'string' || !conflictId.trim()}
+      recovery={{
+        label: translate('planning.conflict.openMore'),
+        onPress: () => router.replace('/(tabs)/more')
+      }}
       closeLabel={translate('appShell.navigation.close')}
       onDismiss={() => router.back()}
       title={translate('planning.conflict.title')}

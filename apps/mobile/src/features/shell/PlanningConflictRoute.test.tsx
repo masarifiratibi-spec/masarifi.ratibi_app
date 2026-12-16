@@ -14,7 +14,8 @@ const mockPlanningConflictScreen = jest.fn(({ conflictId }: { conflictId?: strin
 
 jest.mock('expo-router', () => ({
   router: {
-    back: jest.fn()
+    back: jest.fn(),
+    replace: jest.fn()
   },
   useLocalSearchParams: () => mockParams
 }));
@@ -47,6 +48,9 @@ describe('PlanningConflictRoute', () => {
     const screen = renderWithProviders(<PlanningConflictRoute />);
 
     expect(screen.getByText('missing conflict')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: translate('planning.conflict.openMore') }));
+    expect(router.replace).toHaveBeenCalledWith('/(tabs)/more');
+    expect(router.back).not.toHaveBeenCalled();
     expect(screen.getByTestId('route-modal-container')).toHaveStyle({ flex: 0, flexShrink: 1 });
     fireEvent.press(screen.getByRole('button', { name: translate('common.back') }));
     expect(router.back).toHaveBeenCalledTimes(1);

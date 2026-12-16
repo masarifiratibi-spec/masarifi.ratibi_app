@@ -1334,10 +1334,10 @@ const ar: MessageCatalog = {
     'يجب أن يكون السداد أكبر من الفائدة الشهرية.',
   'coreFinance.accounts.payoff.monthLimitExceeded':
     'لن يُسدد هذا الرصيد خلال ١٢٠٠ شهر.',
-  'coreFinance.accounts.setup.lastFour': 'آخر 4 أرقام من البطاقة (اختياري)',
+  'coreFinance.accounts.setup.lastFour': 'آخر ٤ أرقام (اختياري)',
   'coreFinance.accounts.setup.educationTitle': `لماذا نحتاج ${glossary.lastFourDigits}؟`,
   'coreFinance.accounts.setup.educationBody':
-    'آخر أربعة أرقام تساعد على مطابقة معاملات البنك بحسابك.',
+    'تساعدنا في ربط معاملات البنك بحسابك.',
   'coreFinance.accounts.setup.nameExample.bank': `مثال: مصرف الراجحي، حساب ${glossary.salary}`,
   'coreFinance.accounts.setup.nameExample.debit_card':
     'مثال: بطاقة الراتب، بطاقة مسبقة الدفع',
@@ -1498,8 +1498,9 @@ const ar: MessageCatalog = {
   'assistant.actionPreview.guidance': 'تأكّد من حالة الإجراء قبل تكراره.',
   'coreFinance.receipt.incomplete': 'رابط الإيصال غير مكتمل',
   'planning.paymentMatch.missing': 'مطابقة الدفعة غير متاحة',
-  'planning.conflict.detail': 'افتح التخطيط لمراجعة آخر التغييرات.',
-  'coreFinance.conflict.detail': 'افتح سجل المعاملات لمراجعة آخر التغييرات.',
+  'planning.conflict.openMore': 'فتح المزيد',
+  'planning.conflict.detail': 'راجع قسم «المال والتخطيط» في «المزيد».',
+  'coreFinance.conflict.detail': 'راجع آخر التغييرات في سجل المعاملات.',
   'subscriptions.unavailableDetail': 'هذه النسخة لا تدعم عرض الخطط أو إدارة الاشتراك.',
   'coreFinance.conflict.incomplete': 'رابط التعارض غير مكتمل',
   'coreFinance.conflict.missing': 'تعذّر عرض تعارض المعاملة',

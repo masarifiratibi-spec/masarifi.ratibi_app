@@ -64,11 +64,11 @@ it('uses a grouped account list without search and with quiet footer actions', (
   expect(screen.getByTestId('account-scope-manage-accounts')).toHaveStyle({
     backgroundColor: 'transparent',
     borderWidth: 0,
-    minHeight: 44
+    minHeight: 48
   });
   expect(screen.getByTestId('account-scope-cancel-button')).toHaveStyle({
     backgroundColor: 'transparent',
-    minHeight: 44
+    minHeight: 48
   });
 });
 
