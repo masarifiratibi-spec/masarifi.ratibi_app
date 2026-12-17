@@ -92,7 +92,9 @@ test('selects Egypt by its calling code and saves Arabic local digits without it
   expect(screen.queryByText(t('common.noSearchMatches'))).toBeNull();
   fireEvent.changeText(screen.getByLabelText(t('common.search')), '+٢٠');
   expect(screen.getByText('+20')).toBeTruthy();
+  expect(screen.getByText('🇪🇬')).toBeTruthy();
   fireEvent.press(screen.getByRole('button', { name: /Egypt.*\+20/ }));
+  expect(screen.getByText('🇪🇬')).toBeTruthy();
   fireEvent.changeText(screen.getByLabelText(t('appShell.auth.phone.number')), '٠١٠٠١٢٣٤٥٦٧');
   fireEvent.press(screen.getByText(t('settings.profile.phone.save')));
   expect(save).toHaveBeenCalledWith(expect.objectContaining({
