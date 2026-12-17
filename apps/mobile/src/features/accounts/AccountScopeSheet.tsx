@@ -1,6 +1,6 @@
 import { beginScreenNavigation } from '@/services/platform/screen-performance';
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 
 import { iosTextLayoutStyle } from '@/design-system/direction';
@@ -51,6 +51,7 @@ export function AccountScopeSheet({
   return (
     <AppSheet
       appearance="menu"
+      animationType={Platform.OS === 'android' ? 'none' : 'slide'}
       title={translate('coreFinance.home.accountScope.title')}
       visible={visible}
       onDismiss={close}

@@ -125,11 +125,13 @@ describe('RootLayout navigation chrome', () => {
       expect.objectContaining({ immediate: true, locked: true })
     );
     const initialRenders = mockShellRender.mock.calls.length;
+    const stacks = mockStack.mock.calls.length;
     act(() => {
       mockPathname = '/security/unlock';
       mockPathListeners.forEach((listener) => listener());
     });
     expect(mockShellRender).toHaveBeenCalledTimes(initialRenders);
+    expect(mockStack).toHaveBeenCalledTimes(stacks);
     expect(mockPrivacyProps).toHaveBeenLastCalledWith(
       expect.objectContaining({ immediate: false, locked: false })
     );

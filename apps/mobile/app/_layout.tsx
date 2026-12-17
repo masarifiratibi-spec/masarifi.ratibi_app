@@ -143,8 +143,14 @@ function RoutePrivacyGate({ children }: { children: React.ReactNode }) {
 }
 
 function RootStack() {
-  const theme = useTheme();
   useOrphanBackToHome(usePathname());
+  return <RootNavigator />;
+}
+
+// The back handler follows every path, but the navigator configuration only
+// depends on the theme. Keep the route gates subscribed independently.
+const RootNavigator = React.memo(function RootNavigator() {
+  const theme = useTheme();
 
   return (
     <Stack
@@ -160,4 +166,4 @@ function RootStack() {
       }}
     />
   );
-}
+});
