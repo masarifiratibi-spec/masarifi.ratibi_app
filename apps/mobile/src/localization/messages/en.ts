@@ -1467,6 +1467,8 @@ const en = {
   'coreFinance.categories.noParent': 'No parent category',
   'coreFinance.categories.parent': 'Parent category',
   'coreFinance.categories.favorite': 'Favorite category',
+  'coreFinance.categories.oneIconResult': '1 result',
+  'coreFinance.categories.iconResults': '{{count}} results',
   'coreFinance.categories.searchIcons': 'Search icons',
   'coreFinance.categories.chooseIcon': 'Category icon',
   'coreFinance.categories.icon.category': 'General category icon',

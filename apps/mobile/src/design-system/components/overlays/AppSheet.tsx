@@ -1,9 +1,11 @@
 import React, { useMemo, useRef, type ReactNode } from 'react';
 import {
   Animated,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   PanResponder,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -46,6 +48,18 @@ export function AppSheet({
   const translateY = useRef(new Animated.Value(0)).current;
   const menu = appearance === 'menu';
   const picker = appearance === 'picker';
+  const androidPicker = picker && Platform.OS === 'android';
+  const [keyboardOpen, setKeyboardOpen] = React.useState(false);
+  React.useEffect(() => {
+    if (!androidPicker || !visible) return;
+    setKeyboardOpen(Keyboard.isVisible());
+    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardOpen(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardOpen(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, [androidPicker, visible]);
   const panResponder = useMemo(
     () =>
       PanResponder.create({
@@ -82,6 +96,8 @@ export function AppSheet({
       <KeyboardAvoidingView
         accessibilityLabel={title}
         accessibilityViewIsModal
+        // Some Android keyboards report a nonzero frame even after dismissal.
+        enabled={!androidPicker || keyboardOpen}
         behavior="padding"
         style={styles.wrap}
       >

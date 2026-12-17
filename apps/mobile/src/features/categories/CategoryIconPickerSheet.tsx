@@ -5,7 +5,8 @@ import { layoutDirectionStyle } from '@/design-system/direction';
 import { radius, spacing } from '@/design-system/tokens';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
-import { translate } from '@/localization/i18n';
+import { DesignIcon } from '@/design-system/icons';
+import { translate, translateDynamic } from '@/localization/i18n';
 import { AppSheet } from '@/design-system/components/overlays/AppSheet';
 import {
   NoSearchMatches,
@@ -289,7 +290,12 @@ export function CategoryIconPickerSheet({
 
   const [search, setSearch] = React.useState('');
 
+  const [gridWidth, setGridWidth] = React.useState(0);
   if (!visible) return null;
+  const columns = Math.max(1, Math.floor((gridWidth + spacing.sm) / (50 + spacing.sm)));
+  const tileWidth = gridWidth
+    ? (gridWidth - (columns - 1) * spacing.sm) / columns
+    : 50;
   const dismiss = () => {
     setSearch('');
     onClose();
@@ -308,6 +314,8 @@ export function CategoryIconPickerSheet({
     )
   })).filter((section) => section.tiles.length > 0);
 
+  const count = sections.reduce((total, section) => total + section.tiles.length, 0);
+
   return (
     <AppSheet
       appearance="picker"
@@ -323,9 +331,20 @@ export function CategoryIconPickerSheet({
         testID="icon-search-input"
       />
       <ScrollView
+        onLayout={({ nativeEvent }) => setGridWidth(nativeEvent.layout.width)}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.scrollContent}
       >
+        {term && count > 0 ? (
+          <Text
+            accessibilityLiveRegion="polite"
+            style={[styles.resultCount, { color: theme.colors.content.secondary, textAlign: isRtl ? 'right' : 'left' }]}
+          >
+            {count === 1
+              ? translate('coreFinance.categories.oneIconResult')
+              : translateDynamic('coreFinance.categories.iconResults', { count })}
+          </Text>
+        ) : null}
         {sections.length === 0 && <NoSearchMatches />}
         {sections.map((section) => (
           <View key={section.titleEn} style={styles.section}>
@@ -334,8 +353,9 @@ export function CategoryIconPickerSheet({
               accessibilityRole="header"
               style={[
                 styles.sectionTitle,
+                layoutDirectionStyle('ltr'),
                 {
-                  color: theme.colors.textSecondary,
+                  color: theme.colors.content.primary,
                   textAlign: isRtl ? 'right' : 'left',
                   writingDirection: direction
                 }
@@ -367,18 +387,36 @@ export function CategoryIconPickerSheet({
                     }}
                     style={[
                       styles.tile,
+                      term ? [styles.result, { flexDirection: isRtl ? 'row-reverse' : 'row' }] : { width: tileWidth },
                       {
                         backgroundColor: isSelected
                           ? theme.colors.surfaces.brandSubtle
                           : theme.colors.surfaces.grouped,
                         borderColor: isSelected
                           ? theme.colors.borders.selected
-                          : 'transparent',
-                        borderWidth: 2
+                          : theme.colors.borders.default,
+                        borderWidth: isSelected ? 3 : 1
                       }
                     ]}
                   >
                     <Text maxFontSizeMultiplier={1.4} style={styles.tileEmoji}>{tile.emoji}</Text>
+                    {isSelected ? (
+                      <View
+                        pointerEvents="none"
+                        style={[styles.marker, isRtl ? { left: -4 } : { right: -4 }, { backgroundColor: theme.colors.primary }]}
+                      >
+                        <DesignIcon name="checkCircle" size="xs" color={theme.colors.textInverse} decorative />
+                      </View>
+                    ) : null}
+                    {term ? (
+                      <Text style={[styles.resultLabel, {
+                        color: theme.colors.content.primary,
+                        textAlign: isRtl ? 'right' : 'left',
+                        writingDirection: direction
+                      }]}>
+                        {locale === 'ar' ? tile.labelAr : tile.labelEn}
+                      </Text>
+                    ) : null}
                   </Pressable>
                 );
               })}
@@ -391,6 +429,21 @@ export function CategoryIconPickerSheet({
 }
 
 const styles = StyleSheet.create({
+  marker: {
+    position: 'absolute',
+    top: -4,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    justifyContent: 'center',
+    alignItems: 'center'
+  },
+  resultCount: {
+    ...layoutDirectionStyle('ltr'),
+    marginBottom: spacing.md,
+    fontSize: 14,
+    lineHeight: 22
+  },
   scrollContent: {
     paddingTop: spacing.md,
     paddingBottom: spacing.xl
@@ -414,7 +467,19 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     minHeight: 50,
     justifyContent: 'center',
-    width: 50
+    paddingVertical: spacing.xs
+  },
+  result: {
+    width: '100%',
+    paddingHorizontal: spacing.md,
+    gap: spacing.sm
+  },
+  resultLabel: {
+    ...layoutDirectionStyle('ltr'),
+    flex: 1,
+    fontSize: 16,
+    lineHeight: 24,
+    fontWeight: '600'
   },
   tileEmoji: {
     fontSize: 26
