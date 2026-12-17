@@ -153,3 +153,19 @@ it('prepares presets without taking focus or replacing an active custom draft', 
   expect(screen.getByTestId('home-period-overlay')).toBeTruthy();
   expect(apply).not.toHaveBeenCalled();
 });
+
+it('keeps cached presets offscreen and inaccessible between taps', () => {
+  renderWithProviders(<HomePeriodHost isHome><Trigger /></HomePeriodHost>);
+  const open = () => fireEvent.press(screen.getByTestId('open-period'));
+  open();
+  fireEvent.press(screen.getByTestId('app-sheet-backdrop', { includeHiddenElements: true }));
+  const hidden = screen.getByTestId('home-period-overlay', { includeHiddenElements: true });
+  expect(hidden).toHaveStyle({ transform: [{ translateY: '100%' }] });
+  expect(hidden.props.pointerEvents).toBe('none');
+  expect(hidden.props.importantForAccessibility).toBe('no-hide-descendants');
+  open();
+  expect(screen.getByTestId('home-period-overlay').props.pointerEvents).toBe('auto');
+  fireEvent.press(screen.getByTestId('date-period-option-today'));
+  expect(apply).toHaveBeenCalledTimes(1);
+  expect(screen.getByTestId('open-period')).toBeTruthy();
+});
