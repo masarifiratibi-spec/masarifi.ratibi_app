@@ -1,6 +1,6 @@
 import { beginScreenNavigation } from '@/services/platform/screen-performance';
 import React from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 
 import { layoutDirectionStyle } from '@/design-system/direction';
@@ -88,6 +88,7 @@ export function PrimaryShellHeader({
           testID="primary-shell-back-action"
           accessibilityLabel={backLabel}
           accessibilityRole="button"
+          pointerEvents={Platform.OS === 'android' ? 'box-only' : 'auto'}
           onPress={onBack}
           style={styles.action}
         >
@@ -105,6 +106,7 @@ export function PrimaryShellHeader({
           testID="primary-shell-reports-action"
           accessibilityLabel={reportsLabel}
           accessibilityRole="button"
+          pointerEvents={Platform.OS === 'android' ? 'box-only' : 'auto'}
           onPress={() => {
             beginScreenNavigation('/reports');
             router.push({
@@ -131,6 +133,7 @@ export function PrimaryShellHeader({
           testID="primary-shell-more-action"
           accessibilityLabel={moreLabel}
           accessibilityRole="button"
+          pointerEvents={Platform.OS === 'android' ? 'box-only' : 'auto'}
           onPress={() =>
             router.push({
               pathname: '/(tabs)/more',

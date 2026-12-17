@@ -7,6 +7,7 @@ import {
   Easing,
   Modal,
   PixelRatio,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -263,6 +264,7 @@ export const HomeSummary = React.memo(function HomeSummary({
 
         <Pressable
           testID="home-account-card"
+          pointerEvents={Platform.OS === 'android' ? 'box-only' : 'auto'}
           accessibilityLabel={
             scoped
               ? `${selectedAccount!.name}, ${translate(`coreFinance.accountType.${selectedAccount!.type}` as never)}${accountBalance ? `, ${accountBalance.accessibilityLabel}` : ''}`

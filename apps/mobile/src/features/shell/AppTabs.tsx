@@ -59,6 +59,7 @@ export function AppTabs({ currentRoute, onSelect }: AppTabsProps) {
           <Pressable
             accessibilityLabel={label}
             accessibilityRole="tab"
+            pointerEvents={Platform.OS === 'android' ? 'box-only' : 'auto'}
             accessibilityState={{ selected }}
             key={item.route}
             onPress={() => onSelect(item.route)}
