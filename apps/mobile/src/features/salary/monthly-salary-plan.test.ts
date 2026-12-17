@@ -1,6 +1,7 @@
 import { financialPlanningService as planning } from '@/services/financial-planning-service';
 import { coreFinanceService as ledger } from '@/services/mocks/core-finance-service';
 import {
+  fixtureSalaryReceipt,
   fixtureSalaryProfile,
   fixtureSalaryTransaction
 } from '@/test-utils/financial-planning-fixtures';
@@ -135,3 +136,32 @@ it.each(['manual', 'voice', 'automatic'] as const)(
     });
   }
 );
+
+it.each([485000, 510000])('finds a bank WPS deposit of %i outside the salary category', async amountMinor => {
+  const row = { ...fixtureSalaryTransaction, title: 'WPS credit', amountMinor,
+    accountId: profile.receivingAccountId!, currencyCode: profile.currencyCode,
+    occurredAt: Date.parse('2026-11-27T09:00:00Z'), categoryId: 'other', notes: null };
+  jest.spyOn(ledger, 'listTransactions').mockResolvedValue({ items: [row], nextCursor: null });
+  jest.spyOn(ledger, 'listCategories').mockResolvedValue([]);
+  jest.spyOn(planning, 'listObligations').mockResolvedValue({ items: [], nextCursor: null, total: 0 });
+  jest.spyOn(planning, 'listSalaryExpectedDates').mockResolvedValue([]);
+  jest.spyOn(planning, 'getSalaryReceiptReview').mockResolvedValue(null);
+  const plan = await readMonthlyPlan(profile, today, zone);
+  expect(plan.posted?.id).toBe(row.id);
+  const read = jest.fn().mockResolvedValue({
+    expectedDates: [],
+    receipts: [{ id: fixtureSalaryReceipt.id, transactionId: row.id,
+      link: { ...fixtureSalaryReceipt, transactionId: row.id, status: 'undone' } }]
+  });
+  const original = planning.readSalaryReceipts;
+  try {
+    planning.readSalaryReceipts = read;
+    const unlinked = await readMonthlyPlan(profile, today, zone);
+    expect(unlinked.posted?.id).toBe(row.id);
+    expect(unlinked.received).toBe(false);
+  } finally {
+    if (original) planning.readSalaryReceipts = original;
+    else delete planning.readSalaryReceipts;
+  }
+  expect(plan.received).toBe(false);
+});

@@ -169,6 +169,7 @@ describeLiveDatabase('migration application', () => {
       'allow_balance_reconciliation',
       'allow_financial_notification',
       'apply_parser_result',
+      'apply_reported_balance',
       'archive_job_history',
       'assert_account_erasure_request',
       'assert_active_profile',

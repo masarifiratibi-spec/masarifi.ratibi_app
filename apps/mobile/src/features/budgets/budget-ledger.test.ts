@@ -23,3 +23,12 @@ it('includes later pages and attributes an uncategorized refund to its original 
   expect(rows).toEqual([{...refund, categoryId: 'food'}]);
   expect(service.listTransactions.mock.calls[0][0]).toMatchObject({types: ['expense', 'refund'], statuses: ['posted']});
 });
+
+it('uses the chosen start day when a legacy budget has no stored dates', () => {
+  const budget = { ...mapBudgetFromApi(budgetWireFixture), periodKey: '2027-02',
+    periodStart: undefined, periodEnd: undefined };
+  expect(budgetLedgerPeriod(budget, 'Asia/Dubai', 31)).toEqual({
+    periodStart: Date.parse('2027-02-27T20:00:00Z'),
+    periodEnd: Date.parse('2027-03-30T19:59:59.999Z')
+  });
+});

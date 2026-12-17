@@ -108,7 +108,7 @@ for (const profile of ['ios-ad-hoc', 'ios-app-store']) {
 
 test('the Store iPhone icon has an English default and an Arabic localization', () => {
   const config = resolvedConfig(storeEnvironment);
-  assert.equal(config.ios.infoPlist.CFBundleDisplayName ?? config.name, 'Masrifi Ratibi');
+  assert.equal(config.ios.infoPlist.CFBundleDisplayName ?? config.name, 'Masarifi Ratibi');
   const { ios } = JSON.parse(readFileSync(new URL(`../${config.locales.ar}`, import.meta.url)));
   assert.equal(ios.CFBundleDisplayName, 'مصاريفي وراتبي');
   const production = resolvedConfig({

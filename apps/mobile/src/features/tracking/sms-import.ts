@@ -9,6 +9,7 @@ import {
 import type { KeywordRule } from '@/domain/app-shell';
 import {
   normalizeSender,
+  type BankBalanceObservation,
   type SenderRule,
   type TrackingDiagnostic,
   type TrackingImportEvent
@@ -27,6 +28,7 @@ export interface PreparedSmsImport {
   accountRequiredCount: number;
   consumedSourceKeys: string[];
   diagnostics?: TrackingDiagnostic[];
+  balances?: BankBalanceObservation[];
 }
 interface Options {
   notificationAccountId?: string;
@@ -122,7 +124,8 @@ export async function prepareFinancialMessageImport(
       )
     );
     const country = options.country ?? provider?.country;
-    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const timeZone = sms && provider?.country === 'AE' ? 'Asia/Dubai' :
+      Intl.DateTimeFormat().resolvedOptions().timeZone;
     const sourceRules = options.senderRules.filter(
       (rule) =>
         normalizeSender(rule.normalizedSender) === normalizeSender(sender)
@@ -200,6 +203,34 @@ export async function prepareFinancialMessageImport(
           sourceText: (needsReview ? body : nominal.balanceObservations.join('\n')).slice(0, 8000),
           reasonCodes: nominal.balanceObservations.length ? [...reasons, 'reported_balance'] : reasons
         });
+      }
+      // Never use available credit, a receipt timestamp or a default account as evidence.
+      if (sms && trusted && provider?.country === 'AE' && options.deviceId && !options.captureMode &&
+          nominal.eligibleSource && nominal.balanceObservations.length === 1 && !nominal.movements &&
+          classification.timeProvenance === 'embedded' && classification.occurredAt &&
+          classification.instruments.length === 1 && provider.senders.some(s => normalizeSender(s) === normalizeSender(sender))) {
+        const hint = classification.instruments[0];
+        const match = normalizedBody.match(/(?:\b(?:ledger|current|actual) balance|الرصيد (?:الفعلي|الحالي))\s*(?:is|هو)?\s*[:=]?\s*AED\s+(\d{1,13}(?:\.\d{1,2})?)(?!\d|[.,]\d)/iu);
+        const observed = Date.parse(classification.occurredAt);
+        const account = selectAccount('AED', [hint], options, provider.providerKey);
+        const bound = options.bindings?.some(b => b.provider === provider.providerKey &&
+          b.role === 'account' && b.suffix === hint.suffix && b.accountId === account?.id);
+        const eligible = nominal.strong ? classification.status === 'completed' &&
+          classification.currency === 'AED' && classification.disposition === 'capture_candidate'
+          : classification.status === 'unknown' && classification.appliedRuleKeys.length === 0 &&
+            !/(?:debit|credit|paid|transfer|withdraw|pending|خصم|سحب|تحويل|معلق)/iu.test(normalizedBody);
+        if (match && eligible && bound && account?.type === 'bank' && hint.role === 'account' &&
+            hint.suffix.length === 4 && account.lastFour === hint.suffix &&
+            observed <= receivedAt && receivedAt - observed <= 120000 &&
+            observed >= (options.activatedAt ?? Infinity)) {
+          const [whole, fraction = ''] = match[1].split('.');
+          (result.balances ??= []).push({
+            deviceId: options.deviceId, accountId: account.id, provider: provider.providerKey,
+            sender, suffix: hint.suffix, currency: 'AED', balanceMinor: Number(whole + fraction.padEnd(2, '0')),
+            observedAt: classification.occurredAt, receivedAt: new Date(receivedAt).toISOString(),
+            sourceItemKey: key, hasMovement: nominal.strong
+          });
+        }
       }
       if (!nominal.strong || !nominal.eligibleSource) {
         result.skippedFingerprints.push(key);

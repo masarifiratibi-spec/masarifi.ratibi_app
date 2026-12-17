@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { resolveEffectiveTimeZone } from './effective-time-zone';
 
 import { getCurrencyMinorUnitScale } from './currencies';
-import { localDateInTimeZone } from './financial-period';
+import { budgetCycleDates, localDateInTimeZone } from './financial-period';
 
 import {
   projectTransactionEffects,
@@ -556,11 +556,13 @@ export function calculateBudgetProgress(input: {
 }): BudgetProgress {
   const timeZone = resolveEffectiveTimeZone(input.timeZone);
   const categoryIds = input.categoryIds ? new Set(input.categoryIds) : null;
-  const periodTransactions = input.transactions.filter(
-    (transaction) =>
-      localDateInTimeZone(transaction.occurredAt, timeZone).slice(0, 7) ===
-      input.budget.periodKey
-  );
+  const fallback = budgetCycleDates(input.budget.periodKey, 1);
+  const start = input.budget.periodStart ?? fallback.periodStart;
+  const end = input.budget.periodEnd ?? fallback.periodEnd;
+  const periodTransactions = input.transactions.filter(transaction => {
+    const date = localDateInTimeZone(transaction.occurredAt, timeZone);
+    return date >= start && date <= end;
+  });
   const transactions = categoryIds
     ? periodTransactions.filter(
         (transaction) =>
@@ -594,14 +596,8 @@ export function calculateBudgetProgress(input: {
   }, 0);
   const percentage =
     effectiveLimit > 0 ? Math.round((spend / effectiveLimit) * 100) : null;
-  const elapsed = Math.max(1, Number(input.today.slice(8, 10)));
-  const monthDays = new Date(
-    Date.UTC(
-      Number(input.budget.periodKey.slice(0, 4)),
-      Number(input.budget.periodKey.slice(5, 7)),
-      0
-    )
-  ).getUTCDate();
+  const monthDays = daysBetween(start, end) + 1;
+  const elapsed = Math.max(1, Math.min(monthDays, daysBetween(start, input.today) + 1));
   const state =
     input.budget.status === 'paused'
       ? 'paused'

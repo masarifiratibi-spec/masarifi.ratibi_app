@@ -40,7 +40,8 @@ export function BudgetTransactionsScreen({
   const categories = useCategories(true);
   const timeZone = usePreferenceStore((state) => state.timeZone);
   const owner = useAppShellStore((state) => state.session?.userId ?? null);
-  const period = query.data ? budgetLedgerPeriod(query.data.budget, timeZone) : null;
+  const monthStartDay = usePreferenceStore(state => state.monthStartDay);
+  const period = query.data ? budgetLedgerPeriod(query.data.budget, timeZone, monthStartDay) : null;
   const categoryIds = query.data?.categories.filter(item => item.status !== 'deleted').map(item => item.categoryId) ?? [];
   const transactions = useQuery({
     queryKey: ['core-finance', 'transactions', 'budget', owner, budgetId, period, categoryIds],

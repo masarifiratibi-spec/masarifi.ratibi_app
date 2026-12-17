@@ -221,11 +221,23 @@ function classifyFinancialMessage(input, snapshot = defaultSnapshot) {
   if (action) Object.assign(result,action.effects);
   if (action && matched.some(r=>r.family==='action' && r.effects.direction && r.effects.direction!==action.effects.direction)) result.reasonCodes.push('conflicting_direction');
   if (lifecycle) Object.assign(result,lifecycle.effects);
+  const reminder = /\b(?:is due on|payment due|please pay by|ignore (?:this (?:message|sms) )?if (?:you (?:have )?)?(?:already )?paid)\b|يرجى (?:ال)?سداد|تجاهل (?:هذه )?الرسالة (?:إذا|اذا|في حال) تم السداد|تاريخ استحقاق الفاتورة/u;
+  const completedPayment = /\bpayment (?:of [^.;]{1,45} )?(?:was |has been )?(?:successful|completed|received)\b|تم سداد (?:مبلغ|فاتورة)/u;
+  if (reminder.test(lower) && !completedPayment.test(lower)) {
+    Object.assign(result, {direction:'unknown', subtype:'administrative', status:'administrative', disposition:'ignore'});
+    result.reasonCodes.push('administrative_or_excluded');
+    return result;
+  }
   if (new RegExp(securityCodePattern, 'iu').test(lower)) {
     result.status='administrative'; result.disposition='ignore';
     result.reasonCodes.push('administrative_or_excluded'); return result;
   }
   if (exclusion) { Object.assign(result,exclusion.effects); result.reasonCodes.push('administrative_or_excluded'); return result; }
+  if (!lifecycle && (!action || result.direction === 'incoming') &&
+      /\bwps\b/u.test(lower) && /\b(?:credit(?:ed)?|deposit(?:ed)?|received|payroll|salary)\b|إيداع|ايداع|راتب/u.test(lower) &&
+      !/\b(?:refund|reversal|loan|debit(?:ed)?|pending)\b|قرض|استرداد|خصم/u.test(lower)) {
+    Object.assign(result, {direction:'incoming', subtype:'salary', status:'completed'});
+  }
   if (isCardRepayment(text)) {
     if (['unknown','completed'].includes(result.status) && /\b(?:due|reminder|scheduled|refund|reversal|reversed)\b|تذكير|موعد|مستحق السداد|يرجي|مطلوب|الرجاء|عكس العملية|استرداد/u.test(lower))
       result.status='pending';
@@ -296,13 +308,13 @@ function classifyFinancialMessage(input, snapshot = defaultSnapshot) {
   if(originalReference && ['refund','reversal'].includes(result.subtype)) result.originalProviderReference=originalReference[1];
   const referenceText=originalReference ? text.slice(0,originalReference.index)+text.slice(originalReference.index+originalReference[0].length) : text;
   result.providerReference = referenceText.match(/(?<![\p{L}\p{N}])(?:reference(?: number)?|ref\.?|الرقم المرجعي(?: للمعاملة هو)?)(?![\p{L}])\s*[:#]?\s*(?!number\b)([A-Za-z0-9-]{6,80})(?![A-Za-z0-9-])/iu)?.[1] || null;
-  if (!action) result.reasonCodes.push('action_unknown');
+  if (!action && result.subtype !== 'salary') result.reasonCodes.push('action_unknown');
   if (result.subtype==='generic_credit' && (!result.instruments.some(h=>h.role==='account') || result.instruments.some(h=>h.role==='card'))) result.reasonCodes.push('credit_origin_required');
   if (['transfer_sent','transfer_received'].includes(result.subtype)) result.reasonCodes.push('transfer_counterparty_required');
   if (result.subtype==='withdrawal') result.reasonCodes.push('cash_destination_required');
   if (['refund','reversal'].includes(result.subtype)) result.reasonCodes.push('original_transaction_required');
   if (result.timeProvenance === 'ambiguous' || result.timeProvenance === 'embedded' && !result.occurredAt) result.reasonCodes.push('date_ambiguous');
-  if (!lifecycle && action && !result.reasonCodes.length) result.disposition='capture_candidate';
+  if (!lifecycle && (action || result.subtype === 'salary') && !result.reasonCodes.length) result.disposition='capture_candidate';
   if (new RegExp(marketingPattern,'iu').test(lower)) result.disposition='ignore';
   return result;
 }
@@ -352,7 +364,7 @@ function discoverFinancialMessage(input, snapshot = defaultSnapshot, overrides =
   classification.appliedRuleKeys=[...new Set([...classification.appliedRuleKeys,...customRuleKeys])].slice(0,64);
   const monetaryEvidence=moneyCandidates(text,effective,input.verifiedAccountCurrency).some(c=>(c.amountMinor!==null || c.ambiguous && minorUnits(c.raw,3)!==null) &&
     (c.role==='transaction' || classification.subtype==='fee' && c.role==='fee'));
-  const financialEvidence=classification.subtype==='card_repayment' || matched.some(rule=>rule.family==='action') || custom.length>0 &&
+  const financialEvidence=classification.subtype==='salary' || classification.subtype==='card_repayment' || matched.some(rule=>rule.family==='action') || custom.length>0 &&
     (effective.discoveryContexts||[]).some(phrase=>phraseMatches(text,phrase));
   // Discovery grants retention, never source trust, completion or posting authority.
   const strong=classification.disposition!=='ignore' && monetaryEvidence && Boolean(financialEvidence);

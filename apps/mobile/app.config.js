@@ -142,7 +142,7 @@ module.exports = ({ config }) => {
                 ...(iosAppStore && {
                   infoPlist: {
                     ...config.ios.infoPlist,
-                    CFBundleDisplayName: 'Masrifi Ratibi'
+                    CFBundleDisplayName: 'Masarifi Ratibi'
                   }
                 })
               },

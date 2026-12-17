@@ -1228,3 +1228,24 @@ describe('financial capture preparation', () => {
     expect(result.events[0]?.providerReferenceDigest).toMatch(/^[a-f0-9]{64}$/);
   });
 });
+
+it('only forwards explicit current AED balances from fresh, bound, trusted SMS', async () => {
+  const bank = account({ currencyCode: 'AED' });
+  const config = options({
+    accounts: [bank], senderRules: [{ ...sender(), normalizedSender: 'adcbalert' }],
+    bindings: [{ provider: 'adcb', role: 'account', suffix: '4242', accountId: bank.id }],
+    accountingPolicy: 'default_account_nominal_v1', activatedAt: 1
+  });
+  const read = (label: string, delay = 1000, overrides = {}) => prepareSmsImport([message({
+    sender: 'ADCBAlert', body: 'Account 4242. ' + label + ' AED 3150.00 on 16/12/2026 11:22:30',
+    receivedAt: Date.parse('2026-12-16T07:22:30Z') + delay
+  })], { ...config, ...overrides });
+  expect((await read('Current balance')).balances).toEqual([expect.objectContaining({
+    balanceMinor: 315000, accountId: bank.id, hasMovement: false
+  })]);
+  expect((await read('Available balance')).balances).toBeUndefined();
+  expect((await read('Current balance', 180000)).balances).toBeUndefined();
+  expect((await read('Ledger balance', 1000, { bindings: [] })).balances).toBeUndefined();
+  expect((await read('Current balance', 1000, { senderRules: [] })).balances).toBeUndefined();
+  expect((await read('Current balance', 1000, { captureMode: 'sms_history_v1' })).balances).toBeUndefined();
+});

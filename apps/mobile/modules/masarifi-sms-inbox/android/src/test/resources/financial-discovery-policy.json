@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "releaseId": "bundled-samsung-pay-2026-12-06",
+  "releaseId": "bundled-uae-sms-2026-12-16",
   "engineVersion": "2.0.0",
   "rules": [
     {
@@ -666,31 +666,31 @@
     {
       "providerKey": "enbd",
       "country": "AE",
-      "senders": [],
+      "senders": ["ENBD"],
       "packages": ["com.emiratesnbd.android"]
     },
     {
       "providerKey": "fab",
       "country": "AE",
-      "senders": [],
+      "senders": ["FAB"],
       "packages": ["com.fab.personalbanking"]
     },
     {
       "providerKey": "adib",
       "country": "AE",
-      "senders": [],
+      "senders": ["ADIB"],
       "packages": ["com.adib.mobile"]
     },
     {
       "providerKey": "dib",
       "country": "AE",
-      "senders": [],
+      "senders": ["DIB"],
       "packages": ["com.dib.app"]
     },
     {
       "providerKey": "mashreq",
       "country": "AE",
-      "senders": [],
+      "senders": ["Mashreq"],
       "packages": ["com.vipera.ts.starter.MashreqAE"]
     },
     {

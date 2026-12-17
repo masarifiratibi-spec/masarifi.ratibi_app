@@ -243,7 +243,7 @@ module.exports = (parser) => {
       overrides,
     );
     const c = found.classification;
-    const action = c.appliedRuleKeys.some((k) =>
+    const action = c.subtype === "salary" || c.appliedRuleKeys.some((k) =>
       effective.rules.some((r) => r.ruleKey === k && r.family === "action"),
     );
     const amounts = [];

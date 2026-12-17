@@ -6,6 +6,16 @@ import {
 } from '../../../src/reports/reports.period';
 
 describe('Phase 10 report periods', () => {
+  it('clamps a late payday independently for each month', () => {
+    expect(resolveReportPeriod('monthly', '2027-02-28', 'Asia/Dubai', 31)).toMatchObject({
+      startDate: '2027-02-28',
+      endDate: '2027-03-30',
+    });
+    expect(resolveReportPeriod('monthly', '2024-02-28', 'Asia/Dubai', 31)).toMatchObject({
+      startDate: '2024-01-31',
+      endDate: '2024-02-28',
+    });
+  });
   it('selects the next deterministic 08:00 local boundary', () => {
     expect(
       firstScheduleRun('monthly', 'Asia/Riyadh', new Date('2026-09-04T00:00:00Z')).toISOString(),
@@ -78,7 +88,7 @@ it('uses salary-cycle boundaries for a monthly financial report without changing
   const range = resolveReportPeriod('monthly', '2026-11-03', 'Asia/Riyadh', 25);
   expect([range.startDate, range.endDate]).toEqual(['2026-10-25', '2026-11-24']);
   expect(range.endExclusiveInstant.toISOString()).toBe('2026-11-24T21:00:00.000Z');
-  expect(() => resolveReportPeriod('monthly', '2026-11-03', 'Asia/Riyadh', 29)).toThrow(
+  expect(() => resolveReportPeriod('monthly', '2026-11-03', 'Asia/Riyadh', 32)).toThrow(
     'REPORT_PERIOD_INVALID',
   );
 });

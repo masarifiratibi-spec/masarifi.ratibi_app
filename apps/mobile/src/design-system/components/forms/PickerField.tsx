@@ -12,12 +12,14 @@ export function PickerField({
   value,
   placeholder,
   disabled = false,
+  expanded,
   onPress
 }: {
   label: string;
   value?: string;
   placeholder?: string;
   disabled?: boolean;
+  expanded?: boolean;
   onPress: () => void;
 }) {
   const theme = useTheme();
@@ -26,15 +28,19 @@ export function PickerField({
 
   return (
     <View style={styles.stack}>
-      <Text style={[
-        styles.label,
-        { color: theme.colors.textPrimary },
-        iosTextLayoutStyle(direction)
-      ]}>{label}</Text>
+      <Text
+        style={[
+          styles.label,
+          { color: theme.colors.textPrimary },
+          iosTextLayoutStyle(direction)
+        ]}
+      >
+        {label}
+      </Text>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${label} ${display}`.trim()}
-        accessibilityState={{ disabled }}
+        accessibilityState={{ disabled, expanded }}
         disabled={disabled}
         onPress={onPress}
         style={[

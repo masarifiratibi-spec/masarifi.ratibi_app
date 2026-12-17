@@ -138,7 +138,7 @@ export function normalizeSummaryQuery(
     (!/^[0-9]{1,2}$/.test(String(input.monthStartDay)) ||
       !Number.isInteger(monthStartDay) ||
       monthStartDay < 1 ||
-      monthStartDay > 28)
+      monthStartDay > 31)
   )
     invalid();
   return {

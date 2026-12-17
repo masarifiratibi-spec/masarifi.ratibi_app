@@ -1,5 +1,5 @@
 import { formatMonthPeriod } from '@/utils/format-month-period';
-import { localDateInTimeZone } from '@/domain/financial-period';
+import { activeBudgetKey } from '@/domain/financial-period';
 import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
 import {
   hasReadableSnapshot,
@@ -53,7 +53,8 @@ export function BudgetOverviewScreen({ periodKey, budgetId, alertId }: { periodK
   const timeZone = usePreferenceStore((state) => state.timeZone);
   const direction = usePreferenceStore((state) => state.direction);
   const isRtl = direction === 'rtl';
-  periodKey ??= localDateInTimeZone(Date.now(), timeZone).slice(0, 7);
+  const monthStartDay = usePreferenceStore(state => state.monthStartDay);
+  periodKey ??= activeBudgetKey(Date.now(), { timeZone, monthStartDay });
   const query = useBudgets(periodKey);
   const { refetch } = query;
   React.useEffect(() => {

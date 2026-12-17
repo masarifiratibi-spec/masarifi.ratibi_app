@@ -1,4 +1,4 @@
-import { localDateInTimeZone } from '@/domain/financial-period';
+import { activeBudgetKey, budgetCycleDates } from '@/domain/financial-period';
 import { parseUserAmountToMinor as parseAmountToMinor } from '@/domain/user-amount';
 import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { router } from 'expo-router';
@@ -50,6 +50,7 @@ import {
   usePlanningMutation
 } from './budget-queries';
 import { leaveBudgetScreen } from './budget-navigation';
+import { BudgetMonthPicker } from './BudgetMonthPicker';
 
 interface BudgetFormProps {
   budgetId?: string;
@@ -71,7 +72,6 @@ export function BudgetForm({
   const owningCurrencyCode = existing.data?.budget.currencyCode ?? currencyCode;
   const [name, setName] = useState('');
   const nameInput = useRef<TextInput>(null);
-  const periodInput = useRef<TextInput>(null);
   const amountInput = useRef<TextInput>(null);
   const categoryAmountInput = useRef<TextInput>(null);
   const [errorField, setErrorField] = useState<
@@ -80,10 +80,7 @@ export function BudgetForm({
   const [periodKey, setPeriodKey] = useState(
     () =>
       initialPeriodKey ??
-      localDateInTimeZone(
-        Date.now(),
-        usePreferenceStore.getState().timeZone
-      ).slice(0, 7)
+      activeBudgetKey(Date.now(), usePreferenceStore.getState())
   );
   const [expenseLimit, setExpenseLimit] = useState('');
   const [categoryLimits, setCategoryLimits] = useState<Record<string, string>>(
@@ -92,6 +89,11 @@ export function BudgetForm({
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
   const [expandedMonth, setExpandedMonth] = useState<string | null>(null);
   const [selectedCategoryId, setSelectedCategoryId] = useState('');
+  const [adoptCycle, setAdoptCycle] = useState(false);
+  const monthStartDay = usePreferenceStore(state => state.monthStartDay);
+  const cycle = /^\d{4}-(0[1-9]|1[0-2])$/.test(periodKey) ? budgetCycleDates(periodKey, monthStartDay) : null;
+  const canAdopt = cycle && existing.data?.budget.periodKey === periodKey &&
+    (existing.data.budget.periodStart !== cycle.periodStart || existing.data.budget.periodEnd !== cycle.periodEnd);
   const [rolloverEnabled, setRolloverEnabled] = useState(false);
   const [copiedFromBudgetId, setCopiedFromBudgetId] = useState<string | null>(
     null
@@ -290,12 +292,8 @@ export function BudgetForm({
           ? 'period'
           : 'amount';
       setErrorField(field);
-      (field === 'name'
-        ? nameInput
-        : field === 'period'
-          ? periodInput
-          : amountInput
-      ).current?.focus();
+      if (field === 'name') nameInput.current?.focus();
+      if (field === 'amount') amountInput.current?.focus();
       setError(translate('planning.validation.required'));
       return;
     }
@@ -341,7 +339,7 @@ export function BudgetForm({
         expectedVersion: existing.data?.budget.version,
         name: name.trim(),
         periodKey,
-        originalPeriodKey: existing.data?.budget.periodKey,
+        originalPeriodKey: canAdopt && adoptCycle ? undefined : existing.data?.budget.periodKey,
         currencyCode: owningCurrencyCode,
         configuredExpenseLimitMinor,
         incomeTargetMinor: existing.data?.budget.incomeTargetMinor ?? 0,
@@ -476,14 +474,22 @@ export function BudgetForm({
           onChangeText={setName}
           value={name}
         />
-        <FormField
-          style={{ backgroundColor: theme.colors.surfaces.page }}
-          inputRef={periodInput}
-          errorText={errorField === 'period' ? (error ?? undefined) : undefined}
-          label={translate('planning.budget.period')}
-          onChangeText={setPeriodKey}
-          value={periodKey}
+        <BudgetMonthPicker
+          periodKey={periodKey}
+          onSelect={(month) => {
+            setPeriodKey(month);
+            setAdoptCycle(false);
+            if (errorField === 'period') {
+              setErrorField(null);
+              setError(undefined);
+            }
+          }}
         />
+        {cycle && (!budgetId || canAdopt || periodKey !== existing.data?.budget.periodKey) && (
+          <StyledText>{cycle.periodStart} – {cycle.periodEnd}</StyledText>
+        )}
+        {canAdopt && <SwitchRow label={translate('planning.budget.applyCycle')}
+          value={adoptCycle} onValueChange={setAdoptCycle} />}
         {privacy.toggle}
         <FormField
           key={privacy.masked ? 'masked-limit' : 'limit'}

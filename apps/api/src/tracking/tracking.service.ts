@@ -112,6 +112,55 @@ function trackingPage(items: unknown[], limit: number, resource = ''): Record<st
 
 @Injectable()
 export class TrackingService {
+  async reconcileReportedBalance(principal: ClerkPrincipal, body: unknown) {
+    let input: Record<string, unknown>;
+    try {
+      const value = record(body);
+      const {
+        deviceId,
+        accountId,
+        sender,
+        provider,
+        suffix,
+        currency,
+        balanceMinor,
+        observedAt,
+        receivedAt,
+        sourceItemKey,
+        hasMovement,
+      } = value;
+      if (
+        Object.keys(value).length !== 11 ||
+        currency !== 'AED' ||
+        typeof sender !== 'string' ||
+        !/^[A-Za-z]{2,20}$/.test(sender) ||
+        typeof provider !== 'string' ||
+        !/^(adcb|enbd|adib|dib|fab|mashreq)$/.test(provider) ||
+        typeof suffix !== 'string' ||
+        !/^\d{4}$/.test(suffix) ||
+        typeof balanceMinor !== 'number' ||
+        !Number.isSafeInteger(balanceMinor) ||
+        balanceMinor < 0 ||
+        typeof hasMovement !== 'boolean' ||
+        typeof sourceItemKey !== 'string' ||
+        !/^sha256:[a-f0-9]{64}$/.test(sourceItemKey) ||
+        typeof observedAt !== 'string' ||
+        new Date(observedAt).toISOString() !== observedAt ||
+        typeof receivedAt !== 'string' ||
+        new Date(receivedAt).toISOString() !== receivedAt
+      )
+        throw this.validation();
+      input = {
+        ...value,
+        deviceId: normalizeTrackingId(deviceId),
+        accountId: normalizeTrackingId(accountId),
+      };
+    } catch {
+      throw this.validation();
+    }
+    return this.repository.reconcileReportedBalance(principal, input);
+  }
+
   async updateInstallationConsent(
     principal: ClerkPrincipal,
     deviceId: unknown,

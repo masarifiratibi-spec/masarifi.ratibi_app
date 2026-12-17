@@ -124,7 +124,7 @@ export async function readMonthlyPlan(
   const { start, next } = monthlyPeriod(today, profile.salaryDay);
   const [rows, reserved, receiptData] = await Promise.all([
     ledgerRows(
-      start,
+      addLocalDays(start, -3),
       today,
       timeZone,
       signal
@@ -138,7 +138,8 @@ export async function readMonthlyPlan(
   let posted: Transaction | undefined;
   for (const row of rows) {
     if (row.status !== 'posted' && row.status !== 'refunded') continue;
-    if (row.type === 'income' && row.occurredAt >= cycleStart &&
+    if (row.type === 'income' && row.status === 'posted' && row.occurredAt >= cycleStart &&
+        row.currencyCode === profile.currencyCode && row.accountId === profile.receivingAccountId &&
         (row.notes === marker || row.notes === `salary:${profile.id}:${localDateInTimeZone(row.occurredAt, timeZone).slice(0, 7)}`)) {
       posted = row;
     }
@@ -156,18 +157,29 @@ export async function readMonthlyPlan(
       (row) =>
         row.type === 'income' &&
         row.status === 'posted' &&
-        row.occurredAt >= cycleStart &&
         row.currencyCode === profile.currencyCode &&
         row.accountId === profile.receivingAccountId &&
-        row.amountMinor === profile.expectedAmountMinor
+        !receiptData?.receipts.some(item =>
+          item.transactionId === row.id && item.link?.status !== 'undone'
+        )
     );
     if (deposits.length) {
       const categories = await coreFinanceService.listCategories();
       const salary = categories.find(isSalaryCategory);
-      const matches = salary
-        ? deposits.filter((row) => row.categoryId === salary.id)
-        : [];
-      ambiguous = matches.length > 1;
+      const employer = profile.sourceName.trim().toLowerCase();
+      const matches = deposits.filter(row => {
+        const text = [row.title, row.merchant, row.notes].join(' ').toLowerCase();
+        if (/\b(refund|reversal|loan)\b|استرداد|مرتجع|قرض|سلفة/u.test(text)) return false;
+        const clear = /\b(salary|payroll|wps|wages?)\b|راتب|رواتب|مرتب/u.test(text) ||
+          (employer.length >= 3 && text.includes(employer));
+        const close = Math.abs(daysBetween(start, localDateInTimeZone(row.occurredAt, timeZone))) <= 3;
+        return (close && clear) || (salary && row.categoryId === salary.id && (close || row.occurredAt >= cycleStart));
+      });
+      // Imported deposits may lose their original bank description. Require selection
+      // before creating new income if an unidentified deposit is near payday.
+      ambiguous = matches.length > 1 || (matches.length === 0 && deposits.some(row =>
+        Math.abs(daysBetween(start, localDateInTimeZone(row.occurredAt, timeZone))) <= 3
+      ));
       if (matches.length === 1) posted = matches[0];
     }
   }
@@ -176,7 +188,9 @@ export async function readMonthlyPlan(
   const expected =
     dates.find((date) => date === configuredDate) ??
     dates.find((date) => date >= start && date < next) ?? configuredDate;
-  const receiptId = posted?.id ?? lastReceiptId;
+  const confirmed = receiptData?.receipts.find(item => item.link?.salaryProfileId === profile.id &&
+    item.link.expectedOccurrenceDate === expected && ['linked', 'corrected'].includes(item.link.status));
+  const receiptId = confirmed?.id ?? posted?.id ?? lastReceiptId;
   const linked = !receiptId ? null : receiptData
     ? receiptData.receipts.find(item => item.id === receiptId || item.transactionId === receiptId)?.link
     : await financialPlanningService.getSalaryReceiptReview(receiptId);

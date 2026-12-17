@@ -4,6 +4,7 @@ import { fireEvent, screen, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
 import { lightThemeColors } from '@/design-system/tokens';
+import { photoKey } from '@/features/settings/profile-photo';
 import { settingsKeys } from '@/features/settings/settings-queries';
 import { changeLocale, translate } from '@/localization/i18n';
 import { usePreferenceStore } from '@/state/preferences';
@@ -40,8 +41,12 @@ it('does not retain a previous profile avatar when there is no authenticated own
     <PrimaryShellHeader origin="/(tabs)/home">
       <Text>Center</Text>
     </PrimaryShellHeader>,
-    [[settingsKeys.profile(), profile]]
+    [
+      [settingsKeys.profile(), profile],
+      [photoKey(authenticatedSession.userId), 'data:image/jpeg;base64,/9j/2Q==']
+    ]
   );
+  expect(screen.queryByTestId('primary-shell-avatar-photo')).toBeNull();
   expect(screen.queryByText('AZ')).toBeNull();
   expect(screen.getByText('MU')).toBeOnTheScreen();
 });
@@ -71,6 +76,24 @@ it('renders real profile initials in the existing accessible More action', () =>
     fontFamily: 'MasarifiLatin-700'
   });
 
+  fireEvent.press(more);
+  expect(router.push).toHaveBeenCalledWith({
+    pathname: '/(tabs)/more',
+    params: { returnTo: '/(tabs)/home' }
+  });
+});
+
+it('shows the signed-in owner photo in the existing More button', () => {
+  const uri = 'data:image/jpeg;base64,/9j/2Q==';
+  renderWithQueryData(
+    <PrimaryShellHeader appearance="financialHero" origin="/(tabs)/home">
+      <Text>Center</Text>
+    </PrimaryShellHeader>,
+    [[photoKey(authenticatedSession.userId), uri]]
+  );
+
+  const more = screen.getByRole('button', { name: translate('appShell.navigation.more') });
+  expect(within(more).getByTestId('primary-shell-avatar-photo')).toHaveProp('source', { uri });
   fireEvent.press(more);
   expect(router.push).toHaveBeenCalledWith({
     pathname: '/(tabs)/more',

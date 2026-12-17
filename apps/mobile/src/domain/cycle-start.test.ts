@@ -8,10 +8,10 @@ import {
 
 describe('cycle-start domain calculations', () => {
   describe('supported days', () => {
-    it('supports exactly days 1 through 28', () => {
+    it('supports exactly days 1 through 31', () => {
       expect(MIN_CYCLE_START_DAY).toBe(1);
-      expect(MAX_CYCLE_START_DAY).toBe(28);
-      expect(SUPPORTED_CYCLE_START_DAYS.length).toBe(28);
+      expect(MAX_CYCLE_START_DAY).toBe(31);
+      expect(SUPPORTED_CYCLE_START_DAYS.length).toBe(31);
       expect(SUPPORTED_CYCLE_START_DAYS[0]).toBe(1);
       expect(SUPPORTED_CYCLE_START_DAYS[27]).toBe(28);
     });
@@ -114,13 +114,13 @@ describe('cycle-start domain calculations', () => {
       expect(result.formattedRange).toContain('31');
     });
 
-    it('clamps values below 1 or above 28', () => {
+    it('clamps values below 1 or above 31', () => {
       const refDate = new Date(2026, 7, 20);
       const below = calculateCycleDateRange(-5, refDate, 'en');
       expect(below.startDate.getDate()).toBe(1);
 
       const above = calculateCycleDateRange(35, refDate, 'en');
-      expect(above.startDate.getDate()).toBe(28);
+      expect(above.startDate.getDate()).toBe(31);
     });
   });
 });
