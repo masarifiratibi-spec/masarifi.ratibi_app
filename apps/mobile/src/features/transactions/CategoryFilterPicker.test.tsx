@@ -31,6 +31,25 @@ it('searches categories, ranks favorites, and excludes merged sources', () => {
   expect(screen.queryByText('merged')).toBeNull();
 });
 
+it.each([true, false])('distinguishes excluded categories from unmatched searches (grouped %s)', (groupFavorites) => {
+  const seeds = [[coreFinanceKeys.categories(true), fixtureCategories]] as const;
+  const first = renderWithQueryData(
+    <CategoryFilterPicker groupFavorites={groupFavorites} excludedIds={fixtureCategories.map((item) => item.id)} />,
+    seeds
+  );
+  const label = translate('coreFinance.categories.search');
+  expect(screen.getByText(translate('coreFinance.categories.noEligible'))).toBeTruthy();
+  expect(screen.queryByLabelText(label)).toBeNull();
+  first.unmount();
+
+  renderWithQueryData(<CategoryFilterPicker groupFavorites={groupFavorites} />, seeds);
+  fireEvent.changeText(screen.getByLabelText(label), 'zzzz');
+  expect(screen.getByText(translate('coreFinance.categories.noSearchResults'))).toBeTruthy();
+  expect(screen.getByText(translate('coreFinance.categories.searchHint'))).toBeTruthy();
+  fireEvent.press(screen.getByLabelText(translate('common.clearSearch')));
+  expect(screen.getByText(fixtureCategories[1].labelEn)).toBeTruthy();
+});
+
 it('groups favorite categories above the remaining active categories', () => {
   renderWithQueryData(<CategoryFilterPicker groupFavorites />, [
     [coreFinanceKeys.categories(true), fixtureCategories]

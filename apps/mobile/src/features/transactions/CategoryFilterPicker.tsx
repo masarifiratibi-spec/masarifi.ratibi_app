@@ -3,7 +3,7 @@ import { FlatList, SectionList, StyleSheet } from 'react-native';
 
 import { StyledText } from '@/components/StyledText';
 import { StateView } from '@/design-system/components/feedback/StateView';
-import { PickerSearch } from '@/design-system/components/forms/PickerSearch';
+import { PickerNoResults, PickerSearch } from '@/design-system/components/forms/PickerSearch';
 import type { Category } from '@/domain/core-finance';
 import { CategoryRow } from '@/features/categories/CategoryRow';
 import {
@@ -39,7 +39,7 @@ export function CategoryFilterPicker({
       ),
     [categories.data]
   );
-  const filtered = useMemo(
+  const eligible = useMemo(
     () =>
       ((categories.data ?? []) as Category[])
         .filter(
@@ -55,13 +55,16 @@ export function CategoryFilterPicker({
             category.parentId ? byId.get(category.parentId) : undefined
           )
         )
-        .filter((category) => matchesCategorySearch(category, search))
         .sort(
           (a, b) =>
             Number(b.category.isFavorite) - Number(a.category.isFavorite) ||
             a.label.localeCompare(b.label)
         ),
-    [byId, categories.data, excludedIds, financialType, locale, search]
+    [byId, categories.data, excludedIds, financialType, locale]
+  );
+  const filtered = useMemo(
+    () => eligible.filter((category) => matchesCategorySearch(category, search)),
+    [eligible, search]
   );
   if (categories.isError && !hasReadableSnapshot(categories)) {
     return (
@@ -73,21 +76,24 @@ export function CategoryFilterPicker({
       />
     );
   }
-  const header = (
+  const header = eligible.length === 0 ? null : (
     <PickerSearch
       label={translate('coreFinance.categories.search')}
       value={search}
       onChangeText={setSearch}
     />
   );
-  const empty = (
+  const empty = !categories.isLoading && eligible.length ? (
+    <PickerNoResults
+      title={translate('coreFinance.categories.noSearchResults')}
+      hint={translate('coreFinance.categories.searchHint')}
+    />
+  ) : (
     <StateView
       state={categories.isLoading ? 'loading' : 'empty'}
-      title={
-        categories.isLoading
-          ? translate('coreFinance.state.loading')
-          : translate('coreFinance.categories.noSearchResults')
-      }
+      title={translate(
+        categories.isLoading ? 'coreFinance.state.loading' : 'coreFinance.categories.noEligible'
+      )}
     />
   );
   const row = (
@@ -132,7 +138,7 @@ export function CategoryFilterPicker({
     return (
       <SectionList
         keyboardShouldPersistTaps="handled"
-        ListHeaderComponentStyle={styles.header}
+        ListHeaderComponentStyle={header ? styles.header : undefined}
         contentContainerStyle={styles.stack}
         sections={sections}
         keyExtractor={(item) => item.category.id}
@@ -153,7 +159,7 @@ export function CategoryFilterPicker({
   return (
     <FlatList
       keyboardShouldPersistTaps="handled"
-      ListHeaderComponentStyle={styles.header}
+      ListHeaderComponentStyle={header ? styles.header : undefined}
       contentContainerStyle={styles.stack}
       data={filtered}
       keyExtractor={(item) => item.category.id}
@@ -165,7 +171,7 @@ export function CategoryFilterPicker({
 }
 
 const styles = StyleSheet.create({
-  stack: { padding: 16 },
+  stack: { paddingTop: 4, paddingBottom: 8 },
   header: { marginBottom: 12 },
   sectionHeader: { paddingBottom: 8, paddingTop: 16 }
 });

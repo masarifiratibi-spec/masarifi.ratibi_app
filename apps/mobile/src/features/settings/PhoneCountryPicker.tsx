@@ -20,6 +20,18 @@ import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 import names from './phone-country-names.json';
 
+function CountryFlag({ code }: { code: CountryCode }) {
+  // Regional indicator pairs use the ISO country code, even for shared calling codes.
+  const flag = String.fromCodePoint(
+    ...Array.from(code, (letter) => 0x1f1e6 + letter.charCodeAt(0) - 65)
+  );
+  return (
+    <StyledText accessible={false} allowFontScaling={false} style={styles.flag}>
+      {flag}
+    </StyledText>
+  );
+}
+
 export function PhoneCountryPicker({
   country,
   onSelect
@@ -64,6 +76,7 @@ export function PhoneCountryPicker({
         }}
         style={[styles.row, styles.selector, { direction, borderColor: theme.colors.border, backgroundColor: theme.colors.surfaces.inset }]}
       >
+        <CountryFlag code={country} />
         <StyledText style={styles.label}>{label(country)}</StyledText>
         <DesignIcon
           name="chevronDown"
@@ -104,6 +117,7 @@ export function PhoneCountryPicker({
               renderItem={({ item }) => (
                 <Pressable
                   accessibilityRole="button"
+                  accessibilityLabel={label(item)}
                   accessibilityState={{ selected: item === country }}
                   onPress={() => {
                     onSelect(item);
@@ -121,7 +135,8 @@ export function PhoneCountryPicker({
                     }
                   ]}
                 >
-                  <StyledText style={styles.label}>{label(item)}</StyledText>
+                  <CountryFlag code={item} />
+                  <StyledText style={styles.label}>{countryName(item)}</StyledText>
                   {item === country && (
                     <DesignIcon
                       name="check"
@@ -130,6 +145,9 @@ export function PhoneCountryPicker({
                       decorative
                     />
                   )}
+                  <StyledText style={[styles.code, { color: theme.colors.primary }]}>
+                    {`+${getCountryCallingCode(item)}`}
+                  </StyledText>
                 </Pressable>
               )}
             />
@@ -143,7 +161,16 @@ export function PhoneCountryPicker({
 const styles = StyleSheet.create({
   panel: { flex: 1, padding: 16, gap: 12 },
   selector: { borderWidth: 1, borderBottomWidth: 1, borderRadius: 12 },
+  flag: {
+    width: 30,
+    fontSize: 22,
+    lineHeight: 28,
+    textAlign: 'center',
+    writingDirection: 'ltr',
+    includeFontPadding: false
+  },
   label: { flex: 1, lineHeight: 24, fontVariant: ['tabular-nums'] },
+  code: { direction: 'ltr', writingDirection: 'ltr', fontVariant: ['tabular-nums'], fontWeight: '600' },
   row: {
     minHeight: 48,
     flexDirection: 'row',
