@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { AppSheet } from '@/design-system/components/overlays/AppSheet';
@@ -176,7 +176,12 @@ function DateRangeSheetContent({
       onDismiss={onDismiss}
     >
       {step === 'choose' ? (
-        <View style={styles.stack}>
+        <ScrollView
+          key={step}
+          keyboardShouldPersistTaps="handled"
+          style={styles.scroll}
+          contentContainerStyle={styles.stack}
+        >
           {/* Subtitle / Instruction directly below title */}
           <View style={[layoutDirectionStyle(direction), { alignItems: 'flex-start' }]}>
             <Text
@@ -334,9 +339,14 @@ function DateRangeSheetContent({
               }}
             />
           </View>
-        </View>
+        </ScrollView>
       ) : (
-        <View style={styles.stack}>
+        <ScrollView
+          key={step}
+          keyboardShouldPersistTaps="handled"
+          style={styles.scroll}
+          contentContainerStyle={styles.stack}
+        >
           <BackAction direction={direction} onPress={() => setStep('choose')} />
           <TransactionDateField
             label={translate(
@@ -415,7 +425,7 @@ function DateRangeSheetContent({
               onDismiss();
             }}
           />
-        </View>
+        </ScrollView>
       )}
     </AppSheet>
   );
@@ -591,6 +601,7 @@ function localDateFromPicker(timestamp: number): LocalDate {
 }
 
 const styles = StyleSheet.create({
+  scroll: { flexGrow: 0 },
   stack: {
     gap: spacing.sm,
     paddingVertical: spacing.xs

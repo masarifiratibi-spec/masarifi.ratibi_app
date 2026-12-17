@@ -217,7 +217,26 @@ function toDatePeriod(
   };
 }
 
+// The preset sheet is remounted on Android. Reuse only formatted calendar
+// labels, keyed by both boundaries, locale and zone. Never cache account data.
+const daySpans = new Map<string, string>();
+
 export function formatDaySpan(
+  start: number,
+  end: number,
+  locale: string,
+  timeZone = 'UTC'
+): string {
+  const key = JSON.stringify([start, end, locale, timeZone]);
+  const cached = daySpans.get(key);
+  if (cached !== undefined) return cached;
+  const formatted = formatUncachedDaySpan(start, end, locale, timeZone);
+  if (daySpans.size >= 32) daySpans.clear();
+  daySpans.set(key, formatted);
+  return formatted;
+}
+
+function formatUncachedDaySpan(
   start: number,
   end: number,
   locale: string,

@@ -1,7 +1,9 @@
 import { beginScreenNavigation } from '@/services/platform/screen-performance';
 import React from 'react';
+import { TabActions } from '@react-navigation/native';
 import { Tabs, router } from 'expo-router';
 
+import { WarmTransactionTab } from '@/features/shell/WarmTransactionTab';
 import { AppTabs } from '@/features/shell/AppTabs';
 import { ProtectedRouteGate } from '@/features/shell/ProtectedRouteGate';
 import { InitialHomeLoadingBoundary } from '@/features/shell/InitialHomeLoadingBoundary';
@@ -10,10 +12,17 @@ export default function TabsLayout() {
   return (
     <ProtectedRouteGate>
       <Tabs
-        layout={({ children, state }) => (
+        layout={({ children, state, navigation }) => (
           <InitialHomeLoadingBoundary
             isHome={state.routeNames[state.index] === 'home'}
           >
+            <WarmTransactionTab
+              initialHome={
+                state.routeNames[state.index] === 'home' &&
+                !state.routes.find((route) => route.name === 'transactions')?.params
+              }
+              navigation={navigation}
+            />
             {children}
           </InitialHomeLoadingBoundary>
         )}
@@ -29,7 +38,9 @@ export default function TabsLayout() {
                   router.navigate(route);
                   return;
                 }
-                navigation.jumpTo(route === '/(tabs)/home' ? 'home' : 'transactions');
+                navigation.dispatch(
+                  TabActions.jumpTo(route === '/(tabs)/home' ? 'home' : 'transactions')
+                );
               }}
             />
           );

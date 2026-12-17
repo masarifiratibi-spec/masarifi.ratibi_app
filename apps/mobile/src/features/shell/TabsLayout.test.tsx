@@ -1,10 +1,11 @@
 import React from 'react';
+import { TabActions } from '@react-navigation/native';
 import { router } from 'expo-router';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import TabsLayout from '@app/(tabs)/_layout';
 
-const mockJumpTo = jest.fn();
+const mockDispatch = jest.fn();
 let mockRouteName = 'home';
 
 jest.mock('expo-router', () => ({
@@ -14,7 +15,7 @@ jest.mock('expo-router', () => ({
       tabBar
     }: {
       tabBar: (props: {
-        navigation: { jumpTo: typeof mockJumpTo };
+        navigation: { dispatch: typeof mockDispatch };
         state: { index: number; routeNames: string[] };
       }) => React.ReactNode;
     }) => {
@@ -22,7 +23,7 @@ jest.mock('expo-router', () => ({
       return (
         <>
           {tabBar({
-            navigation: { jumpTo: mockJumpTo },
+            navigation: { dispatch: mockDispatch },
             state: { index: routeNames.indexOf(mockRouteName), routeNames }
           })}
         </>
@@ -54,11 +55,11 @@ it('switches sibling tabs locally and keeps the assistant on the root stack', ()
   mockRouteName = 'home';
   const view = render(<TabsLayout />);
   fireEvent.press(screen.getAllByRole('tab')[2]);
-  expect(mockJumpTo).toHaveBeenCalledWith('transactions');
+  expect(mockDispatch).toHaveBeenCalledWith(TabActions.jumpTo('transactions'));
   mockRouteName = 'transactions';
   view.rerender(<TabsLayout />);
   fireEvent.press(screen.getAllByRole('tab')[0]);
-  expect(mockJumpTo).toHaveBeenLastCalledWith('home');
+  expect(mockDispatch).toHaveBeenLastCalledWith(TabActions.jumpTo('home'));
   expect(router.navigate).not.toHaveBeenCalled();
   fireEvent.press(screen.getAllByRole('tab')[1]);
   expect(router.navigate).toHaveBeenCalledWith('/assistant');
