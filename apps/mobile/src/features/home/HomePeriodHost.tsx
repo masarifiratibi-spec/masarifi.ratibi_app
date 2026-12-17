@@ -107,6 +107,7 @@ export function HomePeriodHost({
       {selection && (
         <View
           collapsable={false}
+          renderToHardwareTextureAndroid={isHome}
           style={[StyleSheet.absoluteFill, periodOpen ? styles.shown : styles.hidden]}
           pointerEvents={periodOpen ? 'auto' : 'none'}
           importantForAccessibility={periodOpen ? 'auto' : 'no-hide-descendants'}
