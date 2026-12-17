@@ -8,6 +8,7 @@ import React, {
 import { BackHandler, Platform, StyleSheet, View } from 'react-native';
 
 import { localDateInTimeZone } from '@/domain/financial-period';
+import { AccountScopeSheet } from '@/features/accounts/AccountScopeSheet';
 import { DateRangeSheet } from '@/features/filters/DateRangeSheet';
 import type { DatePeriod } from '@/features/filters/date-period';
 import { usePreferenceStore } from '@/state/preferences';
@@ -17,6 +18,7 @@ type Selection = {
   onApply: (period: DatePeriod) => void;
 };
 
+export const OpenHomeAccounts = createContext<(() => void) | null>(null);
 export const OpenHomePeriod = createContext<
   ((selection: Selection) => void) | null
 >(null);
@@ -34,9 +36,12 @@ export function HomePeriodHost({
   const [selection, setSelection] = useState<
     (Selection & { day: string }) | null
   >(null);
-  const [visible, setVisible] = useState(false);
+  const [visible, setVisible] = useState<'accounts' | 'period' | null>(null);
   const custom = useRef(false);
-  const open = isHome && visible && selection !== null;
+  const periodOpen = isHome && visible === 'period' && selection !== null;
+  const accountsOpen = isHome && visible === 'accounts';
+  const open = periodOpen || accountsOpen;
+  const presentAccounts = useCallback(() => setVisible('accounts'), []);
   const present = useCallback((next: Selection) => {
     const { timeZone } = usePreferenceStore.getState();
     const day = localDateInTimeZone(Date.now(), timeZone);
@@ -47,7 +52,7 @@ export function HomePeriodHost({
         ? previous
         : { ...next, day }
     );
-    setVisible(true);
+    setVisible('period');
   }, []);
   const onCustom = useCallback(() => {
     custom.current = true;
@@ -55,7 +60,7 @@ export function HomePeriodHost({
   const dismiss = useCallback(() => {
     if (custom.current) setSelection(null);
     custom.current = false;
-    setVisible(false);
+    setVisible(null);
   }, []);
   useEffect(() => {
     if (!isHome) dismiss();
@@ -76,13 +81,20 @@ export function HomePeriodHost({
         pointerEvents={open ? 'none' : 'auto'}
         importantForAccessibility={open ? 'no-hide-descendants' : 'auto'}
       >
-        {children}
+        <OpenHomeAccounts.Provider value={presentAccounts}>
+          {children}
+        </OpenHomeAccounts.Provider>
       </View>
+      {accountsOpen && (
+        <View style={StyleSheet.absoluteFill} testID="home-accounts-overlay">
+          <AccountScopeSheet visible inline onDismiss={dismiss} />
+        </View>
+      )}
       {selection && (
         <View
-          style={[StyleSheet.absoluteFill, !open && styles.hidden]}
-          pointerEvents={open ? 'auto' : 'none'}
-          importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
+          style={[StyleSheet.absoluteFill, !periodOpen && styles.hidden]}
+          pointerEvents={periodOpen ? 'auto' : 'none'}
+          importantForAccessibility={periodOpen ? 'auto' : 'no-hide-descendants'}
           renderToHardwareTextureAndroid
           testID="home-period-overlay"
         >

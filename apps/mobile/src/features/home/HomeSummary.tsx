@@ -40,6 +40,7 @@ import { useSensitiveVisibility } from '@/state/SensitiveVisibilityProvider';
 import { useTheme } from '@/state/theme-context';
 import { formatFinancialDisplayValue } from '@/utils/format-financial-value';
 import type { HomeTodayActivity } from '@/services/contracts/core-finance-service';
+import { OpenHomeAccounts } from './HomePeriodHost';
 import { AccountScopeSheet } from '@/features/accounts/AccountScopeSheet';
 import { useHomeActivityOffset } from './HomeActivityViewport';
 import { HomeActivityRows } from './HomeActivityRows';
@@ -69,6 +70,8 @@ export const HomeSummary = React.memo(function HomeSummary({
   useWindowDimensions();
   const { revealed, reveal } = useSensitiveVisibility();
   const accountSheet = useRef<{ open: () => void }>(null);
+  const openAccounts = React.useContext(OpenHomeAccounts);
+  const openSheet = openAccounts ?? (() => accountSheet.current?.open());
   const hidden = !revealed;
   const locale = usePreferenceStore((state) => state.locale);
   const direction = usePreferenceStore((state) => state.direction);
@@ -266,7 +269,7 @@ export const HomeSummary = React.memo(function HomeSummary({
               : `${translate('coreFinance.home.allAccounts')} ${total.accessibilityLabel}`
           }
           accessibilityRole="button"
-          onPress={() => accountSheet.current?.open()}
+          onPress={openSheet}
           style={({ pressed }) => [
             styles.accountCard,
             {
@@ -427,7 +430,7 @@ export const HomeSummary = React.memo(function HomeSummary({
               testID="home-quick-action-accounts"
               icon="more"
               label={translate('appShell.navigation.accounts')}
-              onPress={() => accountSheet.current?.open()}
+              onPress={openSheet}
               stacked={largeText}
             />
           </View>
@@ -647,7 +650,7 @@ export const HomeSummary = React.memo(function HomeSummary({
         ) : null}
       </View>
 
-      <HomeAccountSheet ref={accountSheet} />
+      {!openAccounts && <HomeAccountSheet ref={accountSheet} />}
       <Modal
         animationType={reducedMotion ? 'none' : 'fade'}
         onRequestClose={() => void voice.cancel()}

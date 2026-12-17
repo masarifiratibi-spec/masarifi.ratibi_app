@@ -19,9 +19,11 @@ import { usePreferenceStore } from '@/state/preferences';
  * from `useCoreFinanceViewState` so they can never disagree.
  */
 export function AccountScopeSheet({
+  inline,
   visible,
   onDismiss
 }: {
+  inline?: boolean;
   visible: boolean;
   onDismiss: () => void;
 }) {
@@ -50,6 +52,7 @@ export function AccountScopeSheet({
 
   return (
     <AppSheet
+      inline={inline}
       appearance="menu"
       animationType={Platform.OS === 'android' ? 'none' : 'slide'}
       title={translate('coreFinance.home.accountScope.title')}

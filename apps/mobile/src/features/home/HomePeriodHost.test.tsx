@@ -5,7 +5,7 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import { renderWithProviders } from '@/test-utils/render';
 import * as periods from '@/features/filters/date-period';
 import { todayPeriod } from '@/features/filters/date-period';
-import { HomePeriodHost, OpenHomePeriod } from './HomePeriodHost';
+import { HomePeriodHost, OpenHomeAccounts, OpenHomePeriod } from './HomePeriodHost';
 
 const apply = jest.fn();
 function Trigger() {
@@ -108,4 +108,28 @@ it('reuses only same-day preset rows and refreshes after midnight', () => {
   open();
   expect(presets.mock.calls.length).toBeGreaterThan(initial);
   expect(apply).not.toHaveBeenCalled();
+});
+
+it('keeps the period hidden and unmounts the inline account list on back', () => {
+  const listener = jest.spyOn(BackHandler, 'addEventListener');
+  function Accounts() {
+    const open = useContext(OpenHomeAccounts);
+    return <Button testID="open-accounts" title="Accounts" onPress={() => open?.()} />;
+  }
+  renderWithProviders(
+    <HomePeriodHost isHome>
+      <Trigger />
+      <Accounts />
+    </HomePeriodHost>
+  );
+  fireEvent.press(screen.getByTestId('open-period'));
+  act(() => { listener.mock.calls.at(-1)![1](); });
+  fireEvent.press(screen.getByTestId('open-accounts'));
+  expect(screen.queryByTestId('app-sheet-modal')).toBeNull();
+  expect(screen.getByTestId('account-scope-sheet')).toBeTruthy();
+  expect(screen.queryByTestId('date-period-option-today')).toBeNull();
+  expect(screen.queryByTestId('open-period')).toBeNull();
+  act(() => { listener.mock.calls.at(-1)![1](); });
+  expect(screen.queryByTestId('account-scope-sheet', { includeHiddenElements: true })).toBeNull();
+  expect(screen.getByTestId('open-period')).toBeTruthy();
 });
