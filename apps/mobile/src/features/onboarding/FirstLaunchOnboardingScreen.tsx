@@ -84,15 +84,19 @@ const iosExamples: readonly TransactionExample[] = [
 const localeOptions = ['ar', 'en'] as const;
 
 export function FirstLaunchOnboardingScreen({
-  onStart
+  onStart,
+  replay = false
 }: {
+  replay?: boolean;
   onStart: () => void | Promise<void>;
 }) {
   const theme = useTheme();
   const isIos = Platform.OS === 'ios';
   const { width, fontScale } = useWindowDimensions();
   const savedStatusColor =
-    theme.mode === 'dark' ? theme.colors.status.success : colorTokens.raw['007A3D'];
+    theme.mode === 'dark'
+      ? isIos ? theme.colors.status.success : colorTokens.dark.primaryEmphasis
+      : colorTokens.raw['007A3D'];
   const wrapExample = width < 360 * fontScale;
   const visibleExamples = isIos ? iosExamples : examples;
   const savedLabel = translate(
@@ -122,6 +126,62 @@ export function FirstLaunchOnboardingScreen({
       setSubmitting(false);
     }
   }
+
+  const introduction = (
+    <View
+      testID="first-launch-copy"
+      style={[
+        styles.copy,
+        isIos && styles.iosCopy,
+        styles.physicalLtr,
+        {
+          alignItems: direction === 'rtl' ? 'flex-end' : 'flex-start',
+          gap: theme.spacing.md
+        }
+      ]}
+    >
+      <StyledText
+        accessibilityRole="header"
+        variant="headline"
+        style={[
+          { textAlign, writingDirection: direction },
+          !isIos && { alignSelf: 'stretch' },
+          isIos && styles.iosHeadline,
+          isIos && {
+            fontFamily:
+              locale === 'ar'
+                ? editorialFontFamilyForLocale(locale, 700)
+                : fontFamilyForLocale(locale, 700)
+          }
+        ]}
+      >
+        {translate(
+          isIos ? 'firstLaunch.ios.headline' : 'firstLaunch.headline'
+        )}
+      </StyledText>
+      <StyledText
+        variant="body"
+        style={[
+          {
+            color: !isIos && theme.mode === 'dark'
+                ? theme.colors.content.primary
+                : theme.colors.content.secondary,
+            textAlign,
+            writingDirection: direction
+          },
+          isIos && {
+            alignSelf: 'stretch',
+            fontSize: locale === 'ar' ? 22 : 19,
+            lineHeight: 32
+          }
+        ]}
+      >
+        {translate(
+          isIos ? 'firstLaunch.ios.supporting' : 'firstLaunch.supporting'
+        )}
+      </StyledText>
+    </View>
+  );
 
   return (
     <ScrollView
@@ -166,7 +226,9 @@ export function FirstLaunchOnboardingScreen({
                   backgroundColor: selected
                     ? theme.colors.surfaces.card
                     : 'transparent',
-                  borderRadius: theme.radius.pill
+                  borderRadius: theme.radius.pill,
+                  borderWidth: isIos ? 0 : 2,
+                  borderColor: selected && !isIos ? theme.colors.primary : 'transparent'
                 }
               ]}
             >
@@ -186,19 +248,32 @@ export function FirstLaunchOnboardingScreen({
         })}
       </View>
 
+      {!isIos && introduction}
       <View style={styles.visual}>
-        <View style={[styles.cards, { gap: theme.spacing.sm }]}>
+        {!isIos && (
+          <StyledText
+            variant="subtitle"
+            style={[
+              styles.physicalLtr,
+              { textAlign, writingDirection: direction, marginBottom: theme.spacing.lg, width: '100%' }
+            ]}
+          >
+            {translate('firstLaunch.examples')}
+          </StyledText>
+        )}
+        <View style={[styles.cards, { gap: isIos ? theme.spacing.sm : theme.spacing.md }]}>
           {visibleExamples.map((example, index) => (
             <SurfaceCard
               key={example.source}
               testID={`transaction-example-${index + 1}`}
               style={[
                 styles.card,
+                !isIos && { width: '100%' },
                 wrapExample && styles.wrapExample,
                 styles.physicalLtr,
                 {
                   backgroundColor: theme.colors.surfaces.card,
-                  borderColor: theme.colors.surfaces.card,
+                  borderColor: isIos ? theme.colors.surfaces.card : theme.colors.borders.default,
                   borderRadius: cardRadius,
                   flexDirection: direction === 'rtl' ? 'row-reverse' : 'row',
                   gap: theme.spacing.md,
@@ -305,57 +380,7 @@ export function FirstLaunchOnboardingScreen({
         </View>
       </View>
 
-      <View
-        testID="first-launch-copy"
-        style={[
-          styles.copy,
-          isIos && styles.iosCopy,
-          styles.physicalLtr,
-          {
-            alignItems: direction === 'rtl' ? 'flex-end' : 'flex-start',
-            gap: theme.spacing.md
-          }
-        ]}
-      >
-        <StyledText
-          accessibilityRole="header"
-          variant="headline"
-          style={[
-            { textAlign, writingDirection: direction },
-            isIos && styles.iosHeadline,
-            isIos && {
-              fontFamily:
-                locale === 'ar'
-                  ? editorialFontFamilyForLocale(locale, 700)
-                  : fontFamilyForLocale(locale, 700)
-            }
-          ]}
-        >
-          {translate(
-            isIos ? 'firstLaunch.ios.headline' : 'firstLaunch.headline'
-          )}
-        </StyledText>
-        <StyledText
-          variant="body"
-          style={[
-            {
-              color: theme.colors.content.secondary,
-              textAlign,
-              writingDirection: direction
-            },
-            isIos && {
-              alignSelf: 'stretch',
-              fontSize: locale === 'ar' ? 22 : 19,
-              lineHeight: 32
-            }
-          ]}
-        >
-          {translate(
-            isIos ? 'firstLaunch.ios.supporting' : 'firstLaunch.supporting'
-          )}
-        </StyledText>
-      </View>
-
+      {isIos && introduction}
       <View style={styles.startActions}>
         {saveFailed ? (
           <StyledText
@@ -367,7 +392,7 @@ export function FirstLaunchOnboardingScreen({
         ) : null}
         <ActionButton
           size="large"
-          label={translate('firstLaunch.cta')}
+          label={translate(replay ? 'firstLaunch.return' : 'firstLaunch.cta')}
           loading={submitting}
           onPress={() => void completeOnboarding()}
           style={{
@@ -449,7 +474,7 @@ const styles = StyleSheet.create({
     gap: 8
   },
   copy: {
-    marginBottom: 24
+    marginBottom: 0
   },
   iosCopy: {
     alignSelf: 'center',

@@ -3,6 +3,7 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { Dimensions, Platform } from 'react-native';
 
+import IntroductionRoute from '@app/settings/introduction';
 import WelcomeRoute from '@app/(public)/welcome';
 import { colorTokens } from '@/design-system/tokens';
 import { buildPreferences } from '@/domain/foundation';
@@ -13,7 +14,7 @@ import { savePreferences } from '@/storage/secure-preferences';
 import { renderWithProviders } from '@/test-utils/render';
 
 jest.mock('expo-router', () => ({
-  router: { replace: jest.fn(), push: jest.fn() }
+  router: { replace: jest.fn(), push: jest.fn(), dismissTo: jest.fn() }
 }));
 jest.mock('@/storage/secure-preferences', () => ({
   loadPreferences: jest.fn(),
@@ -153,7 +154,7 @@ it('renders the Arabic first-launch experience in RTL', () => {
     direction: 'rtl'
   });
   expect(
-    screen.getByText('سجّل وتابع صرفك بالـ\u2068AI\u2069..\nوبشكل تلقائي.')
+    screen.getByText('تابع مصاريفك تلقائيًا')
   ).toHaveStyle({ textAlign: 'right', writingDirection: 'rtl' });
   expect(screen.getByTestId('first-launch-copy')).toHaveStyle({
     alignItems: 'flex-end',
@@ -161,7 +162,7 @@ it('renders the Arabic first-launch experience in RTL', () => {
   });
   expect(
     screen.getByText(
-      'رسائل البنوك، \u2068Apple Pay\u2069، \u2068mada\u2069، \u2068STC Pay\u2069\nكلها محفوظة تلقائيًا.'
+      'فعّل التتبّع للمصادر اللي تختارها.\nراجع معاملاتك أو سجّلها يدويًا.'
     )
   ).toBeOnTheScreen();
   expect(screen.getByText('ابدأ الحين')).toBeOnTheScreen();
@@ -220,12 +221,12 @@ it('switches to natural English copy and LTR layout', async () => {
     alignSelf: 'flex-end',
     direction: 'rtl'
   });
-  expect(screen.getByText('Track spending automatically with AI.')).toHaveStyle(
+  expect(screen.getByText('Track spending automatically')).toHaveStyle(
     { textAlign: 'left', writingDirection: 'ltr' }
   );
   expect(
     screen.getByText(
-      'Bank SMS, Apple Pay, mada, and STC Pay are saved for you.'
+      'Turn on tracking and choose your sources. You can review transactions or add them manually.'
     )
   ).toBeOnTheScreen();
   expect(screen.getAllByLabelText('Auto-saved')).toHaveLength(3);
@@ -313,4 +314,15 @@ it('does not navigate or persist twice while Start is pending', async () => {
     finish();
   });
   expect(router.replace).toHaveBeenCalledTimes(1);
+});
+
+it('returns from a replay without completing onboarding or leaving the session', async () => {
+  renderWithProviders(<IntroductionRoute />);
+  expect(screen.getByText('أمثلة على المعاملات')).toBeTruthy();
+  await act(async () => {
+    fireEvent.press(screen.getByRole('button', { name: 'العودة إلى الإعدادات' }));
+  });
+  expect(router.dismissTo).toHaveBeenCalledWith('/settings/application');
+  expect(router.replace).not.toHaveBeenCalled();
+  expect(mockSavePreferences).not.toHaveBeenCalled();
 });

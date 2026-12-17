@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { layoutDirectionStyle } from '@/design-system/direction';
 import { StyledText } from '@/components/StyledText';
 import { ChipSelector } from '@/design-system/components/forms/ChipControls';
+import { ActionButton } from '@/design-system/components/ActionButton';
 import { AppBar } from '@/design-system/components/navigation/AppNavigation';
 import { DesignIcon } from '@/design-system/icons';
 import { radius, spacing } from '@/design-system/tokens';
@@ -622,6 +623,12 @@ export function ApplicationSettingsScreen() {
           </View>
         </View>
       </View>
+      <ActionButton
+        label="settings.application.introduction"
+        size="large"
+        variant="secondary"
+        onPress={() => router.push('/settings/introduction')}
+      />
     </ScrollView>
   );
 }
