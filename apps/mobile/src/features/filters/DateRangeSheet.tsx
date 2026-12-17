@@ -71,8 +71,15 @@ function DateRangeSheetContent({
     localDateInTimeZone(period.periodEnd, timeZone)
   );
   const [now, setNow] = useState(() => Date.now());
+  const initialized = React.useRef(false);
 
   useEffect(() => {
+    // The initial state already describes the first opening. Resync only on
+    // later openings or when the parent changes the period or time zone.
+    if (!initialized.current) {
+      initialized.current = true;
+      return;
+    }
     if (!visible) return;
     setStep('choose');
     setStartDate(localDateInTimeZone(period.periodStart, timeZone));

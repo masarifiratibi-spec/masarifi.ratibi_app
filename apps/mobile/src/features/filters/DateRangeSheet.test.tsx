@@ -32,6 +32,21 @@ beforeEach(() => {
 
 afterEach(() => jest.restoreAllMocks());
 
+it('computes the presets once on open even when the clock advances during mount', () => {
+  let now = Date.UTC(2026, 7, 22, 12);
+  jest.mocked(Date.now).mockImplementation(() => ++now);
+  const preset = jest.spyOn(periodFormatting, 'lastMonthPeriod');
+  renderWithProviders(
+    <DateRangeSheet
+      visible
+      period={todayPeriod(now, riyadh)}
+      onApply={jest.fn()}
+      onDismiss={jest.fn()}
+    />
+  );
+  expect(preset).toHaveBeenCalledTimes(1);
+});
+
 it('does not highlight the calendar seed when all dates are included', () => {
   renderWithProviders(
     <DateRangeSheet
