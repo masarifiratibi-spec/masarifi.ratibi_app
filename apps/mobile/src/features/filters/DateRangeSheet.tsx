@@ -37,6 +37,7 @@ type Step = 'choose' | 'custom';
 
 type DateRangeSheetProps = {
   inline?: boolean;
+  onCustom?: () => void;
   visible: boolean;
   period: DatePeriod;
   hasSelection?: boolean;
@@ -53,6 +54,7 @@ export function DateRangeSheet(props: DateRangeSheetProps) {
 
 function DateRangeSheetContent({
   inline,
+  onCustom,
   visible,
   period,
   monthlyOnly = false,
@@ -222,7 +224,10 @@ function DateRangeSheetContent({
             )}
             selected={hasSelection && isCustomSelected}
             direction={direction}
-            onPress={() => setStep('custom')}
+            onPress={() => {
+              onCustom?.();
+              setStep('custom');
+            }}
           />
 
           <View

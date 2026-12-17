@@ -3,16 +3,26 @@ import { BackHandler, Button, Platform } from 'react-native';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 
 import { renderWithProviders } from '@/test-utils/render';
+import * as periods from '@/features/filters/date-period';
 import { todayPeriod } from '@/features/filters/date-period';
 import { HomePeriodHost, OpenHomePeriod } from './HomePeriodHost';
 
 const apply = jest.fn();
 function Trigger() {
+  const [period] = React.useState(() => todayPeriod());
   const open = useContext(OpenHomePeriod);
-  return <Button testID="open-period" title="Period" onPress={() => open?.({
-    period: todayPeriod(),
-    onApply: apply
-  })} />;
+  return (
+    <Button
+      testID="open-period"
+      title="Period"
+      onPress={() =>
+        open?.({
+          period,
+          onApply: apply
+        })
+      }
+    />
+  );
 }
 
 beforeEach(() => {
@@ -22,25 +32,39 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 it('blocks the tabs, applies a choice once and restores access', () => {
-  renderWithProviders(<HomePeriodHost isHome><Trigger /></HomePeriodHost>);
+  renderWithProviders(
+    <HomePeriodHost isHome>
+      <Trigger />
+    </HomePeriodHost>
+  );
   fireEvent.press(screen.getByTestId('open-period'));
-  const tabs = screen.getByTestId('period-host-tabs', { includeHiddenElements: true });
+  const tabs = screen.getByTestId('period-host-tabs', {
+    includeHiddenElements: true
+  });
   expect(tabs.props.pointerEvents).toBe('none');
   expect(tabs.props.importantForAccessibility).toBe('no-hide-descendants');
   expect(screen.queryByTestId('app-sheet-modal')).toBeNull();
   fireEvent.press(screen.getByTestId('date-period-option-yesterday'));
   expect(apply).toHaveBeenCalledTimes(1);
   expect(screen.queryByTestId('home-period-overlay')).toBeNull();
-  expect(screen.getByTestId('period-host-tabs').props.pointerEvents).toBe('auto');
+  expect(screen.getByTestId('period-host-tabs').props.pointerEvents).toBe(
+    'auto'
+  );
 });
 
 it('dismisses on hardware back without saving a custom range', () => {
   const listener = jest.spyOn(BackHandler, 'addEventListener');
-  renderWithProviders(<HomePeriodHost isHome><Trigger /></HomePeriodHost>);
+  renderWithProviders(
+    <HomePeriodHost isHome>
+      <Trigger />
+    </HomePeriodHost>
+  );
   fireEvent.press(screen.getByTestId('open-period'));
   fireEvent.press(screen.getByTestId('date-period-option-custom'));
   const back = listener.mock.calls.at(-1)![1];
-  act(() => { expect(back()).toBe(true); });
+  act(() => {
+    expect(back()).toBe(true);
+  });
   expect(screen.queryByTestId('home-period-overlay')).toBeNull();
   expect(apply).not.toHaveBeenCalled();
 });
@@ -51,7 +75,9 @@ it('does not restore a dismissed sheet on a route change', () => {
     return (
       <>
         <Button title="Switch" testID="switch" onPress={() => setHome(!home)} />
-        <HomePeriodHost isHome={home}><Trigger /></HomePeriodHost>
+        <HomePeriodHost isHome={home}>
+          <Trigger />
+        </HomePeriodHost>
       </>
     );
   }
@@ -61,5 +87,25 @@ it('does not restore a dismissed sheet on a route change', () => {
   fireEvent.press(screen.getByTestId('switch'));
   fireEvent.press(screen.getByTestId('switch'));
   expect(screen.queryByTestId('home-period-overlay')).toBeNull();
+  expect(apply).not.toHaveBeenCalled();
+});
+
+it('reuses only same-day preset rows and refreshes after midnight', () => {
+  const time = jest.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 11, 17, 12));
+  const presets = jest.spyOn(periods, 'yesterdayPeriod');
+  renderWithProviders(<HomePeriodHost isHome><Trigger /></HomePeriodHost>);
+  const open = () => fireEvent.press(screen.getByTestId('open-period'));
+  const close = () => fireEvent.press(screen.getByTestId('app-sheet-backdrop', { includeHiddenElements: true }));
+  open();
+  const initial = presets.mock.calls.length;
+  expect(initial).toBeGreaterThan(0);
+  close();
+  expect(screen.queryByTestId('date-period-option-today')).toBeNull();
+  open();
+  expect(presets).toHaveBeenCalledTimes(initial);
+  close();
+  time.mockReturnValue(Date.UTC(2026, 11, 18, 12));
+  open();
+  expect(presets.mock.calls.length).toBeGreaterThan(initial);
   expect(apply).not.toHaveBeenCalled();
 });

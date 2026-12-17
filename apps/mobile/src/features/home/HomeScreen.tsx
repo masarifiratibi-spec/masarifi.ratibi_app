@@ -284,6 +284,16 @@ const HomePeriodControl = React.memo(function HomePeriodControl({
   const [periodSheetMounted, setPeriodSheetMounted] = useState(false);
   const label = formatPeriodLabel(period, locale, timeZone);
 
+  const pillStyle = [
+    styles.periodPill,
+    {
+      backgroundColor: `${theme.colors.content.onFinancialHero}16`,
+      borderColor: `${theme.colors.content.onFinancialHero}30`,
+      flexDirection:
+        direction === 'rtl' ? ('row-reverse' as const) : ('row' as const)
+    }
+  ];
+
   return (
     <>
       <Pressable
@@ -299,16 +309,16 @@ const HomePeriodControl = React.memo(function HomePeriodControl({
           setPeriodSheetMounted(true);
           setVisible(true);
         }}
-        style={({ pressed }) => [
-          styles.periodPill,
-          {
-            backgroundColor: pressed
-              ? `${theme.colors.content.onFinancialHero}28`
-              : `${theme.colors.content.onFinancialHero}16`,
-            borderColor: `${theme.colors.content.onFinancialHero}30`,
-            flexDirection: direction === 'rtl' ? 'row-reverse' : 'row'
-          }
-        ]}
+        style={
+          openPeriod
+            ? pillStyle
+            : ({ pressed }) => [
+                ...pillStyle,
+                pressed && {
+                  backgroundColor: `${theme.colors.content.onFinancialHero}28`
+                }
+              ]
+        }
       >
         <DesignIcon
           name="chevronDown"
