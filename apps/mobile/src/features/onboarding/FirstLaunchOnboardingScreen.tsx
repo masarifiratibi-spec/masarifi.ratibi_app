@@ -94,7 +94,9 @@ export function FirstLaunchOnboardingScreen({
   const isIos = Platform.OS === 'ios';
   const { width, fontScale } = useWindowDimensions();
   const savedStatusColor =
-    theme.mode === 'dark' ? theme.colors.status.success : colorTokens.raw['007A3D'];
+    theme.mode === 'dark'
+      ? isIos ? theme.colors.status.success : colorTokens.dark.primaryEmphasis
+      : colorTokens.raw['007A3D'];
   const wrapExample = width < 360 * fontScale;
   const visibleExamples = isIos ? iosExamples : examples;
   const savedLabel = translate(
@@ -225,7 +227,7 @@ export function FirstLaunchOnboardingScreen({
                     ? theme.colors.surfaces.card
                     : 'transparent',
                   borderRadius: theme.radius.pill,
-                  borderWidth: 1,
+                  borderWidth: isIos ? 0 : 2,
                   borderColor: selected && !isIos ? theme.colors.primary : 'transparent'
                 }
               ]}
@@ -271,7 +273,7 @@ export function FirstLaunchOnboardingScreen({
                 styles.physicalLtr,
                 {
                   backgroundColor: theme.colors.surfaces.card,
-                  borderColor: theme.colors.surfaces.card,
+                  borderColor: isIos ? theme.colors.surfaces.card : theme.colors.borders.default,
                   borderRadius: cardRadius,
                   flexDirection: direction === 'rtl' ? 'row-reverse' : 'row',
                   gap: theme.spacing.md,
