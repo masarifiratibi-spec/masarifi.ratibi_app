@@ -149,7 +149,9 @@ export function SalaryOverviewScreen({ details = false }: { details?: boolean } 
           const confirmation = await financialPlanningService.confirmSalaryReceipt({
             salaryProfileId: profile.id, transactionId: income.id, expectedOccurrenceDate: fresh.data.expected,
             receivedDate: localDateInTimeZone(income.occurredAt, timeZone), timeZone
-          }, `salary-confirm:${profile.id}:${fresh.data.expected}`);
+          }, linked?.status === 'undone'
+            ? `salary-relink:${linked.id}:${linked.version}`
+            : `salary-confirm:${profile.id}:${fresh.data.expected}`);
           receiptId = confirmation.value.receipt.id;
         } else {
           receiptId = linked.id;

@@ -169,7 +169,7 @@ export async function readMonthlyPlan(
       const employer = profile.sourceName.trim().toLowerCase();
       const matches = deposits.filter(row => {
         const text = [row.title, row.merchant, row.notes].join(' ').toLowerCase();
-        if (/\b(refund|reversal|loan)\b|استرداد|مرتجع|قرض|سلفة/u.test(text)) return false;
+        if (/\b(refund|reversal|loan)\b|استرداد|مرتجع|عكس|قرض|سلفة/u.test(text)) return false;
         const clear = /\b(salary|payroll|wps|wages?)\b|راتب|رواتب|مرتب/u.test(text) ||
           (employer.length >= 3 && text.includes(employer));
         const close = Math.abs(daysBetween(start, localDateInTimeZone(row.occurredAt, timeZone))) <= 3;
