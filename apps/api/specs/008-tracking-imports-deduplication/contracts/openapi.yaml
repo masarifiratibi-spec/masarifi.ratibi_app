@@ -8,6 +8,43 @@ servers:
 security:
   - bearerAuth: []
 paths:
+  /api/v1/tracking/reported-balance:
+    post:
+      operationId: reconcileReportedBalance
+      tags: [Tracking Rules]
+      description: Reconcile a recent AED balance only for a trusted, bound bank account and an accepted movement. Standalone reports and unsafe or repeated observations return adjusted=false.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [deviceId, accountId, sender, provider, suffix, currency, balanceMinor, observedAt, receivedAt, sourceItemKey, hasMovement]
+              properties:
+                deviceId: { type: string, format: uuid }
+                accountId: { type: string, format: uuid }
+                sender: { type: string, pattern: '^[A-Za-z]{2,20}$' }
+                provider: { type: string, enum: [adcb, enbd, adib, dib, fab, mashreq] }
+                suffix: { type: string, pattern: '^[0-9]{4}$' }
+                currency: { type: string, enum: [AED] }
+                balanceMinor: { type: integer, minimum: 0, maximum: 9007199254740991 }
+                observedAt: { type: string, format: date-time }
+                receivedAt: { type: string, format: date-time }
+                sourceItemKey: { type: string, pattern: '^sha256:[a-f0-9]{64}$' }
+                hasMovement: { type: boolean }
+      responses:
+        '200':
+          description: Whether a ledger adjustment was posted. Only a posted adjustment has a transaction ID.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [adjusted]
+                properties:
+                  adjusted: { type: boolean }
+                  transactionId: { type: string, format: uuid }
   /api/v1/tracking/installations/{deviceId}:
     put:
       operationId: configureTrackingInstallation
