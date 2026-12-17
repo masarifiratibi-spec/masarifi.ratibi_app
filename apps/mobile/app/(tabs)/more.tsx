@@ -1,6 +1,6 @@
 import { beginScreenNavigation } from '@/services/platform/screen-performance';
 import React, { useCallback, useRef } from 'react';
-import { Alert, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, AppState, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -26,9 +26,10 @@ import { signOutAppShellSession } from '@/features/auth/session-controller';
 import { useSettingsProfile } from '@/features/settings/settings-queries';
 import { resolvePublicDisplayName } from '@/services/live/clerk-name';
 import { getLiveClerkDisplayName } from '@/services/live/clerk-provider';
-import { localDateInTimeZone } from '@/domain/financial-period';
-import { prefetchPlanningDestinations } from '@/features/financial-planning/financial-planning-queries';
-import { prefetchCategories } from '@/features/core-finance/core-finance-queries';
+import { activeBudgetKey, localDateInTimeZone } from '@/domain/financial-period';
+import { prefetchBudgetList, prefetchPlanningDestinations } from '@/features/financial-planning/financial-planning-queries';
+import { prefetchNotificationPreferences } from '@/features/notifications/notification-preferences-queries';
+import { prefetchAccountList, prefetchCategories } from '@/features/core-finance/core-finance-queries';
 import { prefetchTrackingKeywords } from '@/features/tracking/useAutomaticTracking';
 import { AccountDeletionPanel } from '@/features/settings/AccountDeletionPanel';
 import { FinancialResetCard } from '@/features/settings/FinancialResetCard';
@@ -83,6 +84,12 @@ export default function MoreRoute() {
   useFocusEffect(
     useCallback(() => {
       if (ownerId) {
+        if (Platform.OS === 'android') {
+          const period = activeBudgetKey(Date.now(), usePreferenceStore.getState());
+          void prefetchBudgetList(client, ownerId, period);
+          void prefetchAccountList(client, ownerId);
+          void prefetchNotificationPreferences(client, ownerId);
+        }
         void prefetchCategories(client, ownerId);
         void prefetchPlanningDestinations(
           client,
@@ -90,6 +97,22 @@ export default function MoreRoute() {
           timeZone
         );
         void prefetchTrackingKeywords(client, ownerId);
+        if (Platform.OS === 'android') {
+          // Only prepare read-only lists. Stagger the mounts so that a quick
+          // visit does not start either one, and cancel pending work on blur.
+          const idle: number[] = [];
+          const timers = (['/budgets', '/accounts'] as const).map((path, index) =>
+            setTimeout(() => {
+              idle.push(requestIdleCallback(() => {
+                if (AppState.currentState === 'active') router.prefetch(path);
+              }));
+            }, 900 + index * 1300)
+          );
+          return () => {
+            timers.forEach((timer) => clearTimeout(timer));
+            idle.forEach((id) => cancelIdleCallback(id));
+          };
+        }
       }
     }, [client, ownerId, timeZone])
   );

@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { FlatList, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useFooterKeyboardLift } from '@/design-system/useFooterKeyboardLift';
 
 import { StyledText } from '@/components/StyledText';
@@ -27,6 +27,7 @@ export function PlanningScreen({
   onBack,
   centeredTitle = false,
   hideHeader = false,
+  rows,
   footer
 }: {
   titleKey: MessageKey;
@@ -37,6 +38,8 @@ export function PlanningScreen({
   onBack?: () => void;
   centeredTitle?: boolean;
   hideHeader?: boolean;
+  /** Keyed, read-only cards below the header. Forms keep keyboard-aware scrolling. */
+  rows?: React.ReactElement[];
   /** Actions pinned under the scrolling content. Opt-in: screens without it are unchanged. */
   footer?: React.ReactNode;
 }) {
@@ -46,18 +49,8 @@ export function PlanningScreen({
   const keyboard = useKeyboardAwareScroll(footer ? 128 : undefined);
   const theme = useTheme();
   const footerLift = useFooterKeyboardLift(Boolean(footer));
-  const scroll = (
-    <ScrollView
-      ref={keyboard.scrollRef}
-      {...keyboard.scrollProps}
-      style={backgroundColor ? { backgroundColor } : undefined}
-      contentContainerStyle={[
-        styles.stack,
-        keyboard.keyboardInset && !footer
-          ? { paddingBottom: spacing.xxl + keyboard.keyboardInset }
-          : null
-      ]}
-    >
+  const content = (
+    <>
       {hideHeader ? null : onBack ? (
         <View style={styles.appBar}>
           <AppBar
@@ -84,6 +77,35 @@ export function PlanningScreen({
       {action ? (
         <ActionButton size="large" label={translate(action.labelKey)} onPress={action.onPress} />
       ) : null}
+    </>
+  );
+  const scroll = Platform.OS === 'android' && rows && rows.length > 3 ? (
+    <FlatList
+      testID="planning-card-list"
+      style={backgroundColor ? { backgroundColor } : undefined}
+      contentContainerStyle={styles.stack}
+      ListHeaderComponent={<View style={styles.rowStack}>{content}</View>}
+      data={rows}
+      keyExtractor={(row) => String(row.key)}
+      renderItem={({ item }) => item}
+      initialNumToRender={2}
+      maxToRenderPerBatch={2}
+      windowSize={3}
+    />
+  ) : (
+    <ScrollView
+      ref={keyboard.scrollRef}
+      {...keyboard.scrollProps}
+      style={backgroundColor ? { backgroundColor } : undefined}
+      contentContainerStyle={[
+        styles.stack,
+        keyboard.keyboardInset && !footer
+          ? { paddingBottom: spacing.xxl + keyboard.keyboardInset }
+          : null
+      ]}
+    >
+      {content}
+      {rows}
     </ScrollView>
   );
   if (!footer) return scroll;
@@ -168,6 +190,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md
   },
+  rowStack: { gap: spacing.lg },
   stack: {
     gap: spacing.lg,
     padding: spacing.lg,

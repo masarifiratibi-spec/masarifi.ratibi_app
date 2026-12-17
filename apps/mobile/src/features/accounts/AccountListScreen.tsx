@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { router } from 'expo-router';
 import {
+  Platform,
   Pressable,
   SectionList,
   StyleSheet,
@@ -160,6 +161,8 @@ export function AccountListScreen() {
       {header}
       <SectionList
         sections={sections}
+        initialNumToRender={Platform.OS === 'android' ? 6 : 10}
+        maxToRenderPerBatch={Platform.OS === 'android' ? 4 : 10}
         keyExtractor={(item) => item.account.id}
         stickySectionHeadersEnabled={false}
         keyboardShouldPersistTaps="handled"

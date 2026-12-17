@@ -13,6 +13,11 @@ jest.mock('expo', () =>
   jest.requireActual('@/test-utils/benchmark-runtime').benchmarkExpoMock()
 );
 jest.mock('expo-router', () => ({ usePathname: jest.fn(() => '/accounts') }));
+// Hook selection happens at bundle initialization, before per-test setup.
+jest.mock('@/config/client-runtime', () => ({
+  ...jest.requireActual('@/config/client-runtime'),
+  isBenchmarkReadOnly: () => true
+}));
 
 const summaryClient = new QueryClient();
 function Page({

@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView } from 'react-native';
+import { Platform, ScrollView } from 'react-native';
 import { darkThemeColors } from '@/design-system/tokens';
 import { act, fireEvent, waitFor, render } from '@testing-library/react-native';
 import { notifyManager, QueryClient, useQueryClient } from '@tanstack/react-query';
@@ -1019,5 +1019,31 @@ it('protects stored and copied limits until local reveal without replacing value
   } finally {
     act(() => usePreferenceStore.setState({ hideBalances, baseCurrencyCode }));
     await financialPlanningService.discardDraft('planning-form-budget:new');
+  }
+});
+
+it('keeps the featured budget, row actions and pinned footer with a long Android list', async () => {
+  changeLocale('en');
+  const detail = await financialPlanningService.getBudgetById('budget-jan');
+  const rows = Array.from({ length: 15 }, (_, i) => ({
+    ...detail,
+    budget: { ...detail.budget, status: 'active' as const, id: 'row-' + i, name: 'Budget ' + i }
+  }));
+  const drafts = jest.spyOn(financialPlanningService, 'listDrafts');
+  const os = jest.replaceProperty(Platform, 'OS', 'android');
+  const list = jest.spyOn(financialPlanningService, 'listBudgets').mockResolvedValue(rows);
+  const view = renderWithProviders(<BudgetOverviewScreen periodKey="2041-05" />);
+  try {
+    expect(await view.findByTestId('planning-card-list')).toBeTruthy();
+    expect(view.getByTestId('planning-screen-footer')).toBeTruthy();
+    expect(view.getByLabelText('Budget 0 options')).toBeTruthy();
+    expect(drafts).not.toHaveBeenCalled();
+    fireEvent.press(view.getByLabelText('Budget 1 options'));
+    expect(await view.findByRole('button', { name: 'Delete budget' })).toBeTruthy();
+  } finally {
+    view.unmount();
+    list.mockRestore();
+    drafts.mockRestore();
+    os.restore();
   }
 });

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { NotificationPreferencesInput } from '@/domain/notifications';
 import { notificationService } from '@/services/engagement-service';
@@ -80,9 +80,8 @@ export function useNotificationPermission() {
   });
 }
 
-export function useNotificationPreferences() {
-  const owner = useAppShellStore((state) => state.session?.userId ?? null);
-  return useQuery({
+function preferenceOptions(owner: string | null) {
+  return {
     queryKey: notificationPreferenceKeys.preferences(owner),
     queryFn: async () => {
       if (currentNotificationPreferenceOwner() !== owner)
@@ -92,7 +91,16 @@ export function useNotificationPreferences() {
         throw new Error('session_changed');
       return value;
     }
-  });
+  };
+}
+
+export function prefetchNotificationPreferences(client: QueryClient, owner: string) {
+  return client.prefetchQuery(preferenceOptions(owner));
+}
+
+export function useNotificationPreferences() {
+  const owner = useAppShellStore((state) => state.session?.userId ?? null);
+  return useQuery(preferenceOptions(owner));
 }
 
 export function useSaveNotificationPreferences() {

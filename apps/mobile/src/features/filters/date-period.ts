@@ -29,7 +29,7 @@ export function monthPeriod(
 }
 
 export function currentFinancialCyclePeriod(
-  timestamp = Date.now(),
+  timestamp: number | LocalDate = Date.now(),
   context: FinancialPeriodContext = utcContext
 ): DatePeriod {
   return presetPeriod('current_cycle', timestamp, context, 'month');
@@ -174,14 +174,16 @@ export function lastYearPeriod(
 
 function presetPeriod(
   preset: FinancialPeriodPreset,
-  timestamp: number,
+  timestamp: number | LocalDate,
   context: FinancialPeriodContext,
   kind: DatePeriod['kind'] = 'custom'
 ): DatePeriod {
   const boundary = buildFinancialPeriod({
     ...context,
     preset,
-    anchorDate: localDateInTimeZone(timestamp, context.timeZone)
+    anchorDate: typeof timestamp === 'number'
+      ? localDateInTimeZone(timestamp, context.timeZone)
+      : timestamp
   });
   return toDatePeriod(boundary, kind);
 }
@@ -215,7 +217,26 @@ function toDatePeriod(
   };
 }
 
+// The preset sheet is remounted on Android. Reuse only formatted calendar
+// labels, keyed by both boundaries, locale and zone. Never cache account data.
+const daySpans = new Map<string, string>();
+
 export function formatDaySpan(
+  start: number,
+  end: number,
+  locale: string,
+  timeZone = 'UTC'
+): string {
+  const key = JSON.stringify([start, end, locale, timeZone]);
+  const cached = daySpans.get(key);
+  if (cached !== undefined) return cached;
+  const formatted = formatUncachedDaySpan(start, end, locale, timeZone);
+  if (daySpans.size >= 32) daySpans.clear();
+  daySpans.set(key, formatted);
+  return formatted;
+}
+
+function formatUncachedDaySpan(
   start: number,
   end: number,
   locale: string,

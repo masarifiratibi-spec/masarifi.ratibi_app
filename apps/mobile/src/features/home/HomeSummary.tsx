@@ -7,6 +7,7 @@ import {
   Easing,
   Modal,
   PixelRatio,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -40,6 +41,7 @@ import { useSensitiveVisibility } from '@/state/SensitiveVisibilityProvider';
 import { useTheme } from '@/state/theme-context';
 import { formatFinancialDisplayValue } from '@/utils/format-financial-value';
 import type { HomeTodayActivity } from '@/services/contracts/core-finance-service';
+import { OpenHomeAccounts } from './HomePeriodHost';
 import { AccountScopeSheet } from '@/features/accounts/AccountScopeSheet';
 import { useHomeActivityOffset } from './HomeActivityViewport';
 import { HomeActivityRows } from './HomeActivityRows';
@@ -68,7 +70,9 @@ export const HomeSummary = React.memo(function HomeSummary({
 }) {
   useWindowDimensions();
   const { revealed, reveal } = useSensitiveVisibility();
-  const [accountsSheetVisible, setAccountsSheetVisible] = useState(false);
+  const accountSheet = useRef<{ open: () => void }>(null);
+  const openAccounts = React.useContext(OpenHomeAccounts);
+  const openSheet = openAccounts ?? (() => accountSheet.current?.open());
   const hidden = !revealed;
   const locale = usePreferenceStore((state) => state.locale);
   const direction = usePreferenceStore((state) => state.direction);
@@ -79,6 +83,14 @@ export const HomeSummary = React.memo(function HomeSummary({
   const currencyCode =
     summary?.currencyCode ?? selectedAccount?.currencyCode ?? baseCurrencyCode;
   const theme = useTheme();
+  const accountCardStyle = [
+    styles.accountCard,
+    {
+      backgroundColor: theme.colors.horizon.glass,
+      borderColor: theme.colors.horizon.glassBorder,
+      flexDirection: direction === 'rtl' ? ('row-reverse' as const) : ('row' as const)
+    }
+  ];
   const homeLayout = useHomeActivityOffset();
   const activityLayout = useHomeActivityOffset(homeLayout.offset);
   const voice = useVoiceCapture({ permissionSync: 'on-demand' });
@@ -260,23 +272,20 @@ export const HomeSummary = React.memo(function HomeSummary({
 
         <Pressable
           testID="home-account-card"
+          pointerEvents={Platform.OS === 'android' ? 'box-only' : 'auto'}
           accessibilityLabel={
             scoped
               ? `${selectedAccount!.name}, ${translate(`coreFinance.accountType.${selectedAccount!.type}` as never)}${accountBalance ? `, ${accountBalance.accessibilityLabel}` : ''}`
               : `${translate('coreFinance.home.allAccounts')} ${total.accessibilityLabel}`
           }
           accessibilityRole="button"
-          onPress={() => setAccountsSheetVisible(true)}
-          style={({ pressed }) => [
-            styles.accountCard,
-            {
-              backgroundColor: pressed
-                ? theme.colors.horizon.glassStrong
-                : theme.colors.horizon.glass,
-              borderColor: theme.colors.horizon.glassBorder,
-              flexDirection: direction === 'rtl' ? 'row-reverse' : 'row'
-            }
-          ]}
+          onPress={openSheet}
+          style={openAccounts
+            ? accountCardStyle
+            : ({ pressed }) => [
+                accountCardStyle,
+                pressed && { backgroundColor: theme.colors.horizon.glassStrong }
+              ]}
         >
           <View
             style={[
@@ -427,7 +436,7 @@ export const HomeSummary = React.memo(function HomeSummary({
               testID="home-quick-action-accounts"
               icon="more"
               label={translate('appShell.navigation.accounts')}
-              onPress={() => setAccountsSheetVisible(true)}
+              onPress={openSheet}
               stacked={largeText}
             />
           </View>
@@ -647,10 +656,7 @@ export const HomeSummary = React.memo(function HomeSummary({
         ) : null}
       </View>
 
-      <AccountScopeSheet
-        visible={accountsSheetVisible}
-        onDismiss={() => setAccountsSheetVisible(false)}
-      />
+      {!openAccounts && <HomeAccountSheet ref={accountSheet} />}
       <Modal
         animationType={reducedMotion ? 'none' : 'fade'}
         onRequestClose={() => void voice.cancel()}
@@ -738,6 +744,17 @@ export const HomeSummary = React.memo(function HomeSummary({
     </View>
   );
 });
+
+// Opening the picker must not rebuild the balance card or the activity list.
+const HomeAccountSheet = React.forwardRef<{ open: () => void }>(
+  function HomeAccountSheet(_, ref) {
+    const [visible, setVisible] = useState(false);
+    React.useImperativeHandle(ref, () => ({ open: () => setVisible(true) }), []);
+    return (
+      <AccountScopeSheet visible={visible} onDismiss={() => setVisible(false)} />
+    );
+  }
+);
 
 function QuickAction({
   label,

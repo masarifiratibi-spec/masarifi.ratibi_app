@@ -1,4 +1,5 @@
 import React from 'react';
+import { Modal, Platform } from 'react-native';
 import { fireEvent, screen, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
@@ -151,4 +152,16 @@ it('renders nothing when hidden', () => {
   );
 
   expect(screen.queryByTestId('account-scope-sheet')).toBeNull();
+});
+
+it.each(['android', 'ios'] as const)('sets the %s account sheet transition', (os) => {
+  const platform = jest.replaceProperty(Platform, 'OS', os);
+  try {
+    renderWithQueryData(<AccountScopeSheet visible onDismiss={jest.fn()} />, seed);
+    expect(screen.UNSAFE_getByType(Modal).props.animationType).toBe(
+      os === 'android' ? 'none' : 'slide'
+    );
+  } finally {
+    platform.restore();
+  }
 });

@@ -8,6 +8,7 @@
 
 import React, { forwardRef, type ReactNode } from 'react';
 import {
+  Platform,
   Pressable,
   StyleSheet,
   View,
@@ -55,6 +56,7 @@ export const MenuLink = forwardRef<View, MenuLinkProps>(function MenuLink(
   return (
     <Pressable
       ref={ref}
+      pointerEvents={Platform.OS === 'android' && onPress && !accessory ? 'box-only' : 'auto'}
       onPress={onPress}
       {...a11y}
       accessibilityRole={a11y.accessibilityRole ?? 'link'}

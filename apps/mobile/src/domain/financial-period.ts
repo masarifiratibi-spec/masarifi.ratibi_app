@@ -43,10 +43,23 @@ export function buildFinancialPeriod(
   return {
     startDate,
     endDate,
-    startInstant: localDateTimeInstant(startDate, input.timeZone),
-    endInstant:
-      localDateTimeInstant(addLocalDays(endDate, 1), input.timeZone) - 1
+    startInstant: localMidnight(startDate, input.timeZone),
+    endInstant: localMidnight(addLocalDays(endDate, 1), input.timeZone) - 1
   };
+}
+
+// Period presets share boundaries. Cache only civil midnights, never balances
+// or transaction data. Resolve each date independently across DST changes.
+const midnights = new Map<string, number>();
+
+function localMidnight(date: LocalDate, timeZone: string): number {
+  const key = timeZone + '/' + date;
+  const cached = midnights.get(key);
+  if (cached !== undefined) return cached;
+  const instant = localDateTimeInstant(date, timeZone);
+  if (midnights.size >= 64) midnights.clear();
+  midnights.set(key, instant);
+  return instant;
 }
 
 function periodDates(

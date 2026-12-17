@@ -194,6 +194,24 @@ export function useAccounts(includeArchived = false, enabled = true) {
   });
 }
 
+export async function prefetchAccountList(client: QueryClient, owner: string) {
+  await client.prefetchQuery({
+    queryKey: coreFinanceKeys.accounts(true, owner),
+    queryFn: ({ signal }) =>
+      readForQueryOwner(owner, () =>
+        coreFinanceService.listAccounts(true, { signal })
+      )
+  });
+  if (currentQueryOwner() !== owner || cachedHomeBalances(client, owner)) return;
+  await client.prefetchQuery({
+    queryKey: coreFinanceKeys.accountBalances(true, owner),
+    queryFn: ({ signal }) =>
+      readForQueryOwner(owner, () =>
+        coreFinanceService.listAccountBalances(true, { signal })
+      )
+  });
+}
+
 export function useAccountBalances(includeArchived = false) {
   const owner = useAppShellStore((state) => state.session?.userId ?? null);
   const client = useQueryClient();

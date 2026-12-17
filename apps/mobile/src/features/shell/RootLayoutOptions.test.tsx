@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, render, screen } from '@testing-library/react-native';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { readRecoveryNetwork } from '@/services/platform/read-recovery-network';
 
 import RootLayout from '@app/_layout';
@@ -125,15 +125,28 @@ describe('RootLayout navigation chrome', () => {
       expect.objectContaining({ immediate: true, locked: true })
     );
     const initialRenders = mockShellRender.mock.calls.length;
+    const stacks = mockStack.mock.calls.length;
     act(() => {
       mockPathname = '/security/unlock';
       mockPathListeners.forEach((listener) => listener());
     });
     expect(mockShellRender).toHaveBeenCalledTimes(initialRenders);
+    expect(mockStack).toHaveBeenCalledTimes(stacks);
     expect(mockPrivacyProps).toHaveBeenLastCalledWith(
       expect.objectContaining({ immediate: false, locked: false })
     );
     act(() => useAppShellStore.setState({ privacyLock: null }));
+  });
+
+  it.each(['android', 'ios'] as const)('keeps the %s transition policy on the root stack', (os) => {
+    const platform = jest.replaceProperty(Platform, 'OS', os);
+    try {
+      render(<RootLayout />);
+      const props = mockStack.mock.calls.at(-1)?.[0] as { screenOptions: { animation?: string } };
+      expect(props.screenOptions.animation).toBe(os === 'android' ? 'none' : undefined);
+    } finally {
+      platform.restore();
+    }
   });
 
   it('does not expose Expo route group names as screen headers', () => {

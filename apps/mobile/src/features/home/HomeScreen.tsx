@@ -2,6 +2,7 @@ import { useScreenPerformance } from '@/features/shell/useScreenPerformance';
 import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AppState,
   Platform,
   Pressable,
   StyleSheet,
@@ -27,6 +28,7 @@ import {
   useHomeBalanceSummary
 } from '@/features/core-finance/core-finance-queries';
 import { DateRangeSheet } from '@/features/filters/DateRangeSheet';
+import { useZonedToday } from '@/features/filters/useZonedToday';
 import {
   formatPeriodLabel,
   currentFinancialCyclePeriod,
@@ -41,6 +43,7 @@ import { HomeSummary } from './HomeSummary';
 import type { HomeTodayActivity } from '@/services/contracts/core-finance-service';
 import { useHomeTodayActivity } from './useHomeTodayActivity';
 import { useHomeReadRecovery } from './useHomeReadRecovery';
+import { OpenHomePeriod } from './HomePeriodHost';
 import { HomeActivityScrollView } from './HomeActivityViewport';
 import { useInitialHomeReadiness } from '@/features/shell/InitialHomeLoadingBoundary';
 
@@ -61,8 +64,13 @@ export const HomeScreen = React.memo(function HomeScreen({
   useWindowDimensions();
   const timeZone = usePreferenceStore((state) => state.timeZone);
   const monthStartDay = usePreferenceStore((state) => state.monthStartDay);
-  const [period, setPeriod] = useState<DatePeriod>(() =>
-    currentFinancialCyclePeriod(Date.now(), { timeZone, monthStartDay })
+  const [selectedPeriod, setPeriod] = useState<DatePeriod | null>(null);
+  const today = useZonedToday(timeZone, selectedPeriod === null);
+  const period = useMemo(
+    () =>
+      selectedPeriod ??
+      currentFinancialCyclePeriod(today, { timeZone, monthStartDay }),
+    [selectedPeriod, today, timeZone, monthStartDay]
   );
   const selectedAccountId = useCoreFinanceViewState(
     (state) => state.selectedAccountId
@@ -251,64 +259,109 @@ const HomeHeader = React.memo(function HomeHeader({
   period: DatePeriod;
   onPeriodChange: (period: DatePeriod) => void;
 }) {
+  return (
+    <View style={styles.header}>
+      <PrimaryShellHeader appearance="financialHero" origin="/(tabs)/home">
+        <HomePeriodControl period={period} onPeriodChange={onPeriodChange} />
+      </PrimaryShellHeader>
+    </View>
+  );
+});
+
+const HomePeriodControl = React.memo(function HomePeriodControl({
+  period,
+  onPeriodChange
+}: {
+  period: DatePeriod;
+  onPeriodChange: (period: DatePeriod) => void;
+}) {
   useWindowDimensions();
   const theme = useTheme();
   const locale = usePreferenceStore((state) => state.locale);
   const direction = usePreferenceStore((state) => state.direction);
   const timeZone = usePreferenceStore((state) => state.timeZone);
   const [visible, setVisible] = useState(false);
+  const openPeriod = React.useContext(OpenHomePeriod);
   const [periodSheetMounted, setPeriodSheetMounted] = useState(false);
+  useEffect(() => {
+    if (!openPeriod || Platform.OS !== 'android') return;
+    let idle: number | undefined;
+    const timer = setTimeout(() => {
+      idle = requestIdleCallback(() => {
+        if (AppState.currentState === 'active') {
+          openPeriod({ period, onApply: onPeriodChange }, true);
+        }
+      });
+    }, 1800);
+    return () => {
+      clearTimeout(timer);
+      if (idle !== undefined) cancelIdleCallback(idle);
+    };
+  }, [openPeriod, period, onPeriodChange]);
   const label = formatPeriodLabel(period, locale, timeZone);
 
+  const pillStyle = [
+    styles.periodPill,
+    {
+      backgroundColor: `${theme.colors.content.onFinancialHero}16`,
+      borderColor: `${theme.colors.content.onFinancialHero}30`,
+      flexDirection:
+        direction === 'rtl' ? ('row-reverse' as const) : ('row' as const)
+    }
+  ];
+
   return (
-    <View style={styles.header}>
-      <PrimaryShellHeader appearance="financialHero" origin="/(tabs)/home">
-        <Pressable
-          testID="home-period-control"
-          accessibilityHint={translate('coreFinance.home.period.open')}
-          accessibilityLabel={label}
-          accessibilityRole="button"
-          onPress={() => {
-            setPeriodSheetMounted(true);
-            setVisible(true);
-          }}
-          style={({ pressed }) => [
-            styles.periodPill,
-            {
-              backgroundColor: pressed
-                ? `${theme.colors.content.onFinancialHero}28`
-                : `${theme.colors.content.onFinancialHero}16`,
-              borderColor: `${theme.colors.content.onFinancialHero}30`,
-              flexDirection: direction === 'rtl' ? 'row-reverse' : 'row'
-            }
+    <>
+      <Pressable
+        testID="home-period-control"
+        pointerEvents={openPeriod ? 'box-only' : 'auto'}
+        accessibilityHint={translate('coreFinance.home.period.open')}
+        accessibilityLabel={label}
+        accessibilityRole="button"
+        onPress={() => {
+          if (openPeriod) {
+            openPeriod({ period, onApply: onPeriodChange });
+            return;
+          }
+          setPeriodSheetMounted(true);
+          setVisible(true);
+        }}
+        style={
+          openPeriod
+            ? pillStyle
+            : ({ pressed }) => [
+                ...pillStyle,
+                pressed && {
+                  backgroundColor: `${theme.colors.content.onFinancialHero}28`
+                }
+              ]
+        }
+      >
+        <DesignIcon
+          name="chevronDown"
+          label={label}
+          color={theme.colors.content.onFinancialHero}
+          decorative
+        />
+        <Text
+          testID="home-period-label"
+          style={[
+            styles.periodLabel,
+            { color: theme.colors.content.onFinancialHero }
           ]}
         >
-          <DesignIcon
-            name="chevronDown"
-            label={label}
-            color={theme.colors.content.onFinancialHero}
-            decorative
-          />
-          <Text
-            testID="home-period-label"
-            style={[
-              styles.periodLabel,
-              { color: theme.colors.content.onFinancialHero }
-            ]}
-          >
-            {label}
-          </Text>
-        </Pressable>
-        {periodSheetMounted ? (
-          <DateRangeSheet
-            visible={visible}
-            period={period}
-            onApply={onPeriodChange}
-            onDismiss={() => setVisible(false)}
-          />
-        ) : null}
-      </PrimaryShellHeader>
-    </View>
+          {label}
+        </Text>
+      </Pressable>
+      {periodSheetMounted ? (
+        <DateRangeSheet
+          visible={visible}
+          period={period}
+          onApply={onPeriodChange}
+          onDismiss={() => setVisible(false)}
+        />
+      ) : null}
+    </>
   );
 });
 

@@ -29,6 +29,7 @@ const mockRevalidateAction = jest.fn();
 const mockExecuteAction = jest.fn();
 const mockRedirect = jest.fn(({ href }: { href: string }) => href);
 let mockPathname = '/home';
+const mockPathContext = React.createContext<string | null>(null);
 const mockPrivacyGate = jest.fn(
   ({ children }: { children: React.ReactNode }) => <>{children}</>
 );
@@ -37,7 +38,9 @@ jest.mock('expo-router', () => ({
   Stack: (props: Parameters<typeof mockStack>[0]) => mockStack(props),
   Redirect: (props: { href: string }) => mockRedirect(props),
   router: { push: mockRouterPush },
-  usePathname: () => mockPathname
+  usePathname: function usePathname() {
+    return jest.requireActual<typeof React>('react').useContext(mockPathContext) ?? mockPathname;
+  }
 }));
 
 jest.mock('@/design-system/typography', () => ({
@@ -748,7 +751,13 @@ it('records the first usable PIN route after cold root hydration, restoration an
   });
   mockPathname = '/';
   try {
-    const view = render(<RootLayout />);
+    // Router context updates reach the route gate even through a memoized stack.
+    const root = () => (
+      <mockPathContext.Provider value={mockPathname}>
+        <RootLayout />
+      </mockPathContext.Provider>
+    );
+    const view = render(root());
     const events = () =>
       log.mock.calls
         .filter(([prefix]) => prefix === 'BENCHMARK_METRIC')
@@ -768,7 +777,7 @@ it('records the first usable PIN route after cold root hydration, restoration an
     expect(mockRedirect).toHaveBeenLastCalledWith({ href: '/security/unlock' });
     expect(events()).toEqual([]);
     mockPathname = '/security/unlock';
-    view.rerender(<RootLayout />);
+    view.rerender(root());
     expect(events()).toEqual([
       {
         kind: 'protected_route',
@@ -779,7 +788,7 @@ it('records the first usable PIN route after cold root hydration, restoration an
     ]);
     act(() => useAppShellStore.setState({ privacyLock: null }));
     mockPathname = '/home';
-    view.rerender(<RootLayout />);
+    view.rerender(root());
     expect(events()).toHaveLength(1);
   } finally {
     log.mockRestore();

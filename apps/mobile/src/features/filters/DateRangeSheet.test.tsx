@@ -1,5 +1,5 @@
 import React from 'react';
-import { Button, Modal, Platform } from 'react-native';
+import { Button, Modal, Platform, ScrollView } from 'react-native';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 
@@ -31,6 +31,23 @@ beforeEach(() => {
 });
 
 afterEach(() => jest.restoreAllMocks());
+
+it('computes the presets once on open even when the clock advances during mount', () => {
+  let now = Date.UTC(2026, 7, 22, 12);
+  jest.mocked(Date.now).mockImplementation(() => ++now);
+  const preset = jest.spyOn(periodFormatting, 'lastMonthPeriod');
+  renderWithProviders(
+    <DateRangeSheet
+      visible
+      period={todayPeriod(now, riyadh)}
+      onApply={jest.fn()}
+      onDismiss={jest.fn()}
+    />
+  );
+  expect(preset).toHaveBeenCalledTimes(1);
+  expect(screen.UNSAFE_getByType(Modal).props.animationType).toBe('none');
+  expect(screen.UNSAFE_getByType(ScrollView).props.keyboardShouldPersistTaps).toBe('handled');
+});
 
 it('does not highlight the calendar seed when all dates are included', () => {
   renderWithProviders(

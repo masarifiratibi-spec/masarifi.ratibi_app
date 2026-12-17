@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { AppSheet } from '@/design-system/components/overlays/AppSheet';
@@ -36,6 +36,8 @@ import {
 type Step = 'choose' | 'custom';
 
 type DateRangeSheetProps = {
+  inline?: boolean;
+  onCustom?: () => void;
   visible: boolean;
   period: DatePeriod;
   hasSelection?: boolean;
@@ -51,6 +53,8 @@ export function DateRangeSheet(props: DateRangeSheetProps) {
 }
 
 function DateRangeSheetContent({
+  inline,
+  onCustom,
   visible,
   period,
   monthlyOnly = false,
@@ -71,8 +75,15 @@ function DateRangeSheetContent({
     localDateInTimeZone(period.periodEnd, timeZone)
   );
   const [now, setNow] = useState(() => Date.now());
+  const initialized = React.useRef(false);
 
   useEffect(() => {
+    // The initial state already describes the first opening. Resync only on
+    // later openings or when the parent changes the period or time zone.
+    if (!initialized.current) {
+      initialized.current = true;
+      return;
+    }
     if (!visible) return;
     setStep('choose');
     setStartDate(localDateInTimeZone(period.periodStart, timeZone));
@@ -162,9 +173,20 @@ function DateRangeSheetContent({
       : translate('coreFinance.home.period.choose');
 
   return (
-    <AppSheet title={title} visible={visible} onDismiss={onDismiss}>
+    <AppSheet
+      inline={inline}
+      title={title}
+      visible={visible}
+      animationType={Platform.OS === 'android' ? 'none' : 'slide'}
+      onDismiss={onDismiss}
+    >
       {step === 'choose' ? (
-        <View style={styles.stack}>
+        <ScrollView
+          key={step}
+          keyboardShouldPersistTaps="handled"
+          style={styles.scroll}
+          contentContainerStyle={styles.stack}
+        >
           {/* Subtitle / Instruction directly below title */}
           <View style={[layoutDirectionStyle(direction), { alignItems: 'flex-start' }]}>
             <Text
@@ -202,13 +224,17 @@ function DateRangeSheetContent({
             )}
             selected={hasSelection && isCustomSelected}
             direction={direction}
-            onPress={() => setStep('custom')}
+            onPress={() => {
+              onCustom?.();
+              setStep('custom');
+            }}
           />
 
           <View
             testID="date-period-presets"
             style={[
               styles.presetGroup,
+              inline && Platform.OS === 'android' && styles.inlinePresets,
               {
                 backgroundColor: theme.colors.surfaces.card,
                 borderColor: theme.colors.borders.default
@@ -322,9 +348,14 @@ function DateRangeSheetContent({
               }}
             />
           </View>
-        </View>
+        </ScrollView>
       ) : (
-        <View style={styles.stack}>
+        <ScrollView
+          key={step}
+          keyboardShouldPersistTaps="handled"
+          style={styles.scroll}
+          contentContainerStyle={styles.stack}
+        >
           <BackAction direction={direction} onPress={() => setStep('choose')} />
           <TransactionDateField
             label={translate(
@@ -403,7 +434,7 @@ function DateRangeSheetContent({
               onDismiss();
             }}
           />
-        </View>
+        </ScrollView>
       )}
     </AppSheet>
   );
@@ -579,6 +610,7 @@ function localDateFromPicker(timestamp: number): LocalDate {
 }
 
 const styles = StyleSheet.create({
+  scroll: { flexGrow: 0 },
   stack: {
     gap: spacing.sm,
     paddingVertical: spacing.xs
@@ -607,6 +639,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden'
   },
+  inlinePresets: { elevation: 0 },
   groupedOption: {
     borderBottomWidth: StyleSheet.hairlineWidth,
     minHeight: 56

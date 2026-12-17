@@ -196,3 +196,14 @@ it('formats day spans in en and ar', () => {
     '1 – 31 يوليو 2026'
   );
 });
+
+it('keeps cached date labels separate by timezone, language and both dates', () => {
+  const start = Date.UTC(2026, 11, 31, 22);
+  const end = start + 86400000;
+  expect(formatDaySpan(start, start, 'en-GB', 'UTC')).toBe('31 December 2026');
+  expect(formatDaySpan(start, start, 'en-GB', riyadh.timeZone)).toBe('1 January 2027');
+  expect(formatDaySpan(start, start, 'ar', riyadh.timeZone)).toBe('1 يناير 2027');
+  expect(formatDaySpan(start, end, 'en-GB', riyadh.timeZone)).toBe('1 – 2 January 2027');
+  expect(formatDaySpan(end, end, 'en-GB', riyadh.timeZone)).toBe('2 January 2027');
+  expect(formatDaySpan(start, start, 'en-GB', 'UTC')).toBe('31 December 2026');
+});

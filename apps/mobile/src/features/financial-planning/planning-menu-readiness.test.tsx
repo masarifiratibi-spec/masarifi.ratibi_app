@@ -1,4 +1,6 @@
 import React from 'react';
+import { AppState, Platform } from 'react-native';
+import { router } from 'expo-router';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient } from '@tanstack/react-query';
 
@@ -39,7 +41,7 @@ jest.mock('expo-secure-store', () => ({
   deleteItemAsync: jest.fn(async () => undefined)
 }));
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), navigate: jest.fn(), back: jest.fn() },
+  router: { prefetch: jest.fn(), push: jest.fn(), navigate: jest.fn(), back: jest.fn() },
   useLocalSearchParams: () => ({}),
   useFocusEffect: (callback: () => void) => {
     const React = jest.requireActual<typeof import('react')>('react');
@@ -171,6 +173,38 @@ it('opens both planning destinations offline on a first visit without requiring 
   } finally {
     view.unmount();
     h.client.clear();
+  }
+});
+
+it.each([true, false])('only prepares the Android overview while More stays visible (%s)', (stay) => {
+  jest.useFakeTimers();
+  jest.replaceProperty(Platform, 'OS', 'android');
+  jest.mocked(router.prefetch).mockClear();
+  const current = AppState.currentState;
+  const idle = global.requestIdleCallback;
+  const cancel = global.cancelIdleCallback;
+  global.cancelIdleCallback = jest.fn();
+  AppState.currentState = 'active';
+  global.requestIdleCallback = (callback) => {
+    callback({ didTimeout: false, timeRemaining: () => 20 });
+    return 1;
+  };
+  const h = fixture();
+  const view = render(h.wrap(<MoreRoute />));
+  try {
+    expect(router.prefetch).not.toHaveBeenCalled();
+    if (!stay) view.unmount();
+    act(() => { jest.advanceTimersByTime(1000); });
+    expect(jest.mocked(router.prefetch).mock.calls).toEqual(stay ? [['/budgets']] : []);
+    act(() => { jest.advanceTimersByTime(1500); });
+    expect(jest.mocked(router.prefetch).mock.calls).toEqual(stay ? [['/budgets'], ['/accounts']] : []);
+  } finally {
+    if (stay) view.unmount();
+    AppState.currentState = current;
+    global.requestIdleCallback = idle;
+    global.cancelIdleCallback = cancel;
+    h.client.clear();
+    jest.useRealTimers();
   }
 });
 

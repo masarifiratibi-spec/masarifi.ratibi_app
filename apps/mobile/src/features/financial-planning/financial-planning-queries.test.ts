@@ -1,9 +1,11 @@
+import { financialPlanningService } from '@/services/financial-planning-service';
 import React from 'react';
 import { act, renderHook } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react-query';
 import { useAppShellStore } from '@/state/app-shell';
 import {
   financialPlanningKeys,
+  prefetchBudgetList,
   invalidatePlanningScopes,
   usePlanningMutation
 } from './financial-planning-queries';
@@ -97,6 +99,30 @@ it('refreshes the cached account balance and original transaction after payment 
     expect(client.getQueryState(balanceKey)?.isInvalidated).toBe(true);
     expect(client.getQueryState(transactionKey)?.isInvalidated).toBe(true);
   } finally {
+    client.clear();
+  }
+});
+
+it('deduplicates menu budget reads and rejects results after a session switch', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60_000 } } });
+  const session = useAppShellStore.getState().session;
+  const owner = { status: 'authenticated' as const, userId: 'owner-a', method: 'phone' as const,
+    issuedAt: 1, expiresAt: 9999999999999, restoration: 'restored' as const };
+  useAppShellStore.setState({ session: owner });
+  const list = jest.spyOn(financialPlanningService, 'listBudgets').mockResolvedValue([]);
+  try {
+    await prefetchBudgetList(client, owner.userId, '2041-05');
+    await prefetchBudgetList(client, owner.userId, '2041-05');
+    expect(list).toHaveBeenCalledTimes(1);
+    list.mockImplementationOnce(async () => {
+      useAppShellStore.setState({ session: null });
+      return [];
+    });
+    await prefetchBudgetList(client, owner.userId, '2041-06');
+    expect(client.getQueryData(financialPlanningKeys.budgetList('2041-06'))).toBeUndefined();
+  } finally {
+    useAppShellStore.setState({ session });
+    list.mockRestore();
     client.clear();
   }
 });

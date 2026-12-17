@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { StyledText } from '@/components/StyledText';
 import { DesignIcon } from '@/design-system/icons';
@@ -12,10 +12,7 @@ import {
 import { translate } from '@/localization/i18n';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
-import {
-  primaryTabRoutes,
-  type PrimaryTabRoute
-} from './navigation-context';
+import { primaryTabRoutes, type PrimaryTabRoute } from './navigation-context';
 
 export const tabItems = [
   { route: '/(tabs)/home', label: 'appShell.tabs.home', icon: 'home' },
@@ -62,13 +59,18 @@ export function AppTabs({ currentRoute, onSelect }: AppTabsProps) {
           <Pressable
             accessibilityLabel={label}
             accessibilityRole="tab"
+            pointerEvents={Platform.OS === 'android' ? 'box-only' : 'auto'}
             accessibilityState={{ selected }}
             key={item.route}
             onPress={() => onSelect(item.route)}
-            style={({ pressed }) => [
-              styles.tab,
-              pressed && { backgroundColor: theme.colors.surfaceMuted }
-            ]}
+            style={
+              Platform.OS === 'android' && !selected && !prominent
+                ? styles.tab
+                : ({ pressed }) => [
+                    styles.tab,
+                    pressed && { backgroundColor: theme.colors.surfaceMuted }
+                  ]
+            }
           >
             <View
               style={[

@@ -12,18 +12,21 @@ export function useZonedToday(timeZone: string, followToday = true) {
   );
   useEffect(() => {
     if (!followToday) return;
-    const refresh = () => setNow(Date.now());
-    refresh();
-    const listener = AppState.addEventListener('change', (state) => {
-      if (state === 'active') refresh();
-    });
-    const end = buildFinancialPeriod({
+    const { startInstant, endInstant } = buildFinancialPeriod({
       anchorDate: today,
       preset: 'today',
       timeZone,
       monthStartDay: 1
-    }).endInstant;
-    const timer = setTimeout(refresh, Math.max(1, end + 1 - Date.now()));
+    });
+    const refresh = () => {
+      const timestamp = Date.now();
+      if (timestamp < startInstant || timestamp > endInstant) setNow(timestamp);
+    };
+    refresh();
+    const listener = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refresh();
+    });
+    const timer = setTimeout(refresh, Math.max(1, endInstant + 1 - Date.now()));
     return () => {
       clearTimeout(timer);
       listener.remove();
