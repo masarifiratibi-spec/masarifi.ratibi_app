@@ -45,6 +45,7 @@ it('computes the presets once on open even when the clock advances during mount'
     />
   );
   expect(preset).toHaveBeenCalledTimes(1);
+  expect(screen.UNSAFE_getByType(Modal).props.animationType).toBe('none');
 });
 
 it('does not highlight the calendar seed when all dates are included', () => {

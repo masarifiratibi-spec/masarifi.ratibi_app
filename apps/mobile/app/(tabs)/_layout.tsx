@@ -18,14 +18,18 @@ export default function TabsLayout() {
           </InitialHomeLoadingBoundary>
         )}
         screenOptions={{ headerShown: false }}
-        tabBar={({ state }) => {
+        tabBar={({ state, navigation }) => {
           const currentName = state.routeNames[state.index];
           return currentName === 'reports' || currentName === 'more' ? null : (
             <AppTabs
               currentRoute={`/(tabs)/${currentName}`}
               onSelect={(route) => {
                 beginScreenNavigation(route);
-                router.navigate(route);
+                if (route === '/assistant') {
+                  router.navigate(route);
+                  return;
+                }
+                navigation.jumpTo(route === '/(tabs)/home' ? 'home' : 'transactions');
               }}
             />
           );

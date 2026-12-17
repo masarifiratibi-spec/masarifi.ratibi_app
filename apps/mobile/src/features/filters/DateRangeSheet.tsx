@@ -169,7 +169,12 @@ function DateRangeSheetContent({
       : translate('coreFinance.home.period.choose');
 
   return (
-    <AppSheet title={title} visible={visible} onDismiss={onDismiss}>
+    <AppSheet
+      title={title}
+      visible={visible}
+      animationType={Platform.OS === 'android' ? 'none' : 'slide'}
+      onDismiss={onDismiss}
+    >
       {step === 'choose' ? (
         <View style={styles.stack}>
           {/* Subtitle / Instruction directly below title */}
