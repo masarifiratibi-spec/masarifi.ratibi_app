@@ -162,6 +162,7 @@ const RootNavigator = React.memo(function RootNavigator() {
       )}
       screenOptions={{
         contentStyle: { backgroundColor: theme.colors.surfaces.page },
+        ...(Platform.OS === 'android' ? { animation: 'none' as const } : {}),
         headerShown: false
       }}
     />

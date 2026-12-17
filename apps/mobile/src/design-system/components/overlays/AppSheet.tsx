@@ -177,6 +177,7 @@ export function AppSheet({
   return (
     <Modal
       animationType={reducedMotion ? 'none' : animationType}
+      hardwareAccelerated={Platform.OS === 'android'}
       onRequestClose={onDismiss}
       transparent
       visible={visible}

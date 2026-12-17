@@ -68,7 +68,7 @@ export const HomeSummary = React.memo(function HomeSummary({
 }) {
   useWindowDimensions();
   const { revealed, reveal } = useSensitiveVisibility();
-  const [accountsSheetVisible, setAccountsSheetVisible] = useState(false);
+  const accountSheet = useRef<{ open: () => void }>(null);
   const hidden = !revealed;
   const locale = usePreferenceStore((state) => state.locale);
   const direction = usePreferenceStore((state) => state.direction);
@@ -266,7 +266,7 @@ export const HomeSummary = React.memo(function HomeSummary({
               : `${translate('coreFinance.home.allAccounts')} ${total.accessibilityLabel}`
           }
           accessibilityRole="button"
-          onPress={() => setAccountsSheetVisible(true)}
+          onPress={() => accountSheet.current?.open()}
           style={({ pressed }) => [
             styles.accountCard,
             {
@@ -427,7 +427,7 @@ export const HomeSummary = React.memo(function HomeSummary({
               testID="home-quick-action-accounts"
               icon="more"
               label={translate('appShell.navigation.accounts')}
-              onPress={() => setAccountsSheetVisible(true)}
+              onPress={() => accountSheet.current?.open()}
               stacked={largeText}
             />
           </View>
@@ -647,10 +647,7 @@ export const HomeSummary = React.memo(function HomeSummary({
         ) : null}
       </View>
 
-      <AccountScopeSheet
-        visible={accountsSheetVisible}
-        onDismiss={() => setAccountsSheetVisible(false)}
-      />
+      <HomeAccountSheet ref={accountSheet} />
       <Modal
         animationType={reducedMotion ? 'none' : 'fade'}
         onRequestClose={() => void voice.cancel()}
@@ -738,6 +735,17 @@ export const HomeSummary = React.memo(function HomeSummary({
     </View>
   );
 });
+
+// Opening the picker must not rebuild the balance card or the activity list.
+const HomeAccountSheet = React.forwardRef<{ open: () => void }>(
+  function HomeAccountSheet(_, ref) {
+    const [visible, setVisible] = useState(false);
+    React.useImperativeHandle(ref, () => ({ open: () => setVisible(true) }), []);
+    return (
+      <AccountScopeSheet visible={visible} onDismiss={() => setVisible(false)} />
+    );
+  }
+);
 
 function QuickAction({
   label,
