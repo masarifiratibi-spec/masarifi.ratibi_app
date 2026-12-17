@@ -65,7 +65,9 @@ export const HomeScreen = React.memo(function HomeScreen({
   const [selectedPeriod, setPeriod] = useState<DatePeriod | null>(null);
   const today = useZonedToday(timeZone, selectedPeriod === null);
   const period = useMemo(
-    () => selectedPeriod ?? currentFinancialCyclePeriod(today, { timeZone, monthStartDay }),
+    () =>
+      selectedPeriod ??
+      currentFinancialCyclePeriod(today, { timeZone, monthStartDay }),
     [selectedPeriod, today, timeZone, monthStartDay]
   );
   const selectedAccountId = useCoreFinanceViewState(
@@ -255,6 +257,22 @@ const HomeHeader = React.memo(function HomeHeader({
   period: DatePeriod;
   onPeriodChange: (period: DatePeriod) => void;
 }) {
+  return (
+    <View style={styles.header}>
+      <PrimaryShellHeader appearance="financialHero" origin="/(tabs)/home">
+        <HomePeriodControl period={period} onPeriodChange={onPeriodChange} />
+      </PrimaryShellHeader>
+    </View>
+  );
+});
+
+const HomePeriodControl = React.memo(function HomePeriodControl({
+  period,
+  onPeriodChange
+}: {
+  period: DatePeriod;
+  onPeriodChange: (period: DatePeriod) => void;
+}) {
   useWindowDimensions();
   const theme = useTheme();
   const locale = usePreferenceStore((state) => state.locale);
@@ -265,54 +283,52 @@ const HomeHeader = React.memo(function HomeHeader({
   const label = formatPeriodLabel(period, locale, timeZone);
 
   return (
-    <View style={styles.header}>
-      <PrimaryShellHeader appearance="financialHero" origin="/(tabs)/home">
-        <Pressable
-          testID="home-period-control"
-          accessibilityHint={translate('coreFinance.home.period.open')}
-          accessibilityLabel={label}
-          accessibilityRole="button"
-          onPress={() => {
-            setPeriodSheetMounted(true);
-            setVisible(true);
-          }}
-          style={({ pressed }) => [
-            styles.periodPill,
-            {
-              backgroundColor: pressed
-                ? `${theme.colors.content.onFinancialHero}28`
-                : `${theme.colors.content.onFinancialHero}16`,
-              borderColor: `${theme.colors.content.onFinancialHero}30`,
-              flexDirection: direction === 'rtl' ? 'row-reverse' : 'row'
-            }
+    <>
+      <Pressable
+        testID="home-period-control"
+        accessibilityHint={translate('coreFinance.home.period.open')}
+        accessibilityLabel={label}
+        accessibilityRole="button"
+        onPress={() => {
+          setPeriodSheetMounted(true);
+          setVisible(true);
+        }}
+        style={({ pressed }) => [
+          styles.periodPill,
+          {
+            backgroundColor: pressed
+              ? `${theme.colors.content.onFinancialHero}28`
+              : `${theme.colors.content.onFinancialHero}16`,
+            borderColor: `${theme.colors.content.onFinancialHero}30`,
+            flexDirection: direction === 'rtl' ? 'row-reverse' : 'row'
+          }
+        ]}
+      >
+        <DesignIcon
+          name="chevronDown"
+          label={label}
+          color={theme.colors.content.onFinancialHero}
+          decorative
+        />
+        <Text
+          testID="home-period-label"
+          style={[
+            styles.periodLabel,
+            { color: theme.colors.content.onFinancialHero }
           ]}
         >
-          <DesignIcon
-            name="chevronDown"
-            label={label}
-            color={theme.colors.content.onFinancialHero}
-            decorative
-          />
-          <Text
-            testID="home-period-label"
-            style={[
-              styles.periodLabel,
-              { color: theme.colors.content.onFinancialHero }
-            ]}
-          >
-            {label}
-          </Text>
-        </Pressable>
-        {periodSheetMounted ? (
-          <DateRangeSheet
-            visible={visible}
-            period={period}
-            onApply={onPeriodChange}
-            onDismiss={() => setVisible(false)}
-          />
-        ) : null}
-      </PrimaryShellHeader>
-    </View>
+          {label}
+        </Text>
+      </Pressable>
+      {periodSheetMounted ? (
+        <DateRangeSheet
+          visible={visible}
+          period={period}
+          onApply={onPeriodChange}
+          onDismiss={() => setVisible(false)}
+        />
+      ) : null}
+    </>
   );
 });
 

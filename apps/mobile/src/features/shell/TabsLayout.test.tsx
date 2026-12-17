@@ -10,9 +10,23 @@ let mockRouteName = 'home';
 jest.mock('expo-router', () => ({
   router: { navigate: jest.fn() },
   Tabs: Object.assign(
-    ({ tabBar }: { tabBar: (props: { navigation: { jumpTo: typeof mockJumpTo }; state: { index: number; routeNames: string[] } }) => React.ReactNode }) => {
+    ({
+      tabBar
+    }: {
+      tabBar: (props: {
+        navigation: { jumpTo: typeof mockJumpTo };
+        state: { index: number; routeNames: string[] };
+      }) => React.ReactNode;
+    }) => {
       const routeNames = ['home', 'transactions', 'add', 'reports', 'more'];
-      return <>{tabBar({ navigation: { jumpTo: mockJumpTo }, state: { index: routeNames.indexOf(mockRouteName), routeNames } })}</>;
+      return (
+        <>
+          {tabBar({
+            navigation: { jumpTo: mockJumpTo },
+            state: { index: routeNames.indexOf(mockRouteName), routeNames }
+          })}
+        </>
+      );
     },
     { Screen: () => null }
   )
