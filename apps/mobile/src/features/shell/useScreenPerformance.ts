@@ -31,14 +31,8 @@ function childRead(query: ChildScreenQuery | undefined): ScreenRead[] {
   ];
 }
 
-// The build profile is fixed for the lifetime of the bundle. Retained screens
-// must not subscribe to route changes solely for disabled diagnostics.
-export const useScreenPerformance = isBenchmarkReadOnly()
-  ? useBenchmarkScreenPerformance
-  : () => undefined;
-
 /** Scope/owner keys stay in memory; only fixed route enums reach diagnostics. */
-function useBenchmarkScreenPerformance(
+export function useScreenPerformance(
   route: MeasuredScreen,
   reads: readonly ScreenRead[],
   scope: string,

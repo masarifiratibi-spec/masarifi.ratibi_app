@@ -37,10 +37,9 @@ import {
 import { usePreferenceStore } from '@/state/preferences';
 import { coreFinanceService } from '@/services/mocks/core-finance-service';
 
-const mockRouteContext = React.createContext('/transactions');
 jest.mock('expo-router', () => ({
   router: { push: jest.fn() },
-  usePathname: () => jest.requireActual('react').useContext(mockRouteContext)
+  usePathname: () => '/transactions'
 }));
 jest.mock('@/features/settings/settings-queries', () => ({
   useSettingsProfile: () => ({ data: { name: 'Dana', email: null } })
@@ -190,7 +189,7 @@ it.each([
   }
 );
 
-it('reuses the default ledger on tab changes while receiving new query data and privacy state', async () => {
+it('reuses the screen for unrelated parent renders while receiving new query data and privacy state', async () => {
   const label = jest.spyOn(periods, 'formatPeriodLabel');
   let client!: QueryClient;
   function Parent() {
@@ -201,9 +200,7 @@ it('reuses the default ledger on tab changes while receiving new query data and 
         <StyledText onPress={() => setCount(count + 1)}>
           Parent {count}
         </StyledText>
-        <mockRouteContext.Provider value={count ? '/home' : '/transactions'}>
-          <TransactionListScreen />
-        </mockRouteContext.Provider>
+        <TransactionListScreen />
       </>
     );
   }

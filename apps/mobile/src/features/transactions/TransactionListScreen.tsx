@@ -96,24 +96,6 @@ const quickSortValues = [
 ] as const;
 const quickTypeValues = ['expense', 'income', 'transfer'] as const;
 
-// Only alternate orders need to follow the active route. Keep that subscription
-// off the retained list so a tab switch does not rebuild the ledger.
-function AlternateOrderLoader({ query }: {
-  query: ReturnType<typeof useInfiniteTransactions>;
-}) {
-  const pathname = usePathname();
-  const { data: ledger, fetchNextPage, fetchStatus, isError } = query;
-  useEffect(() => {
-    if (pathname !== '/transactions' || isError || fetchStatus !== 'idle' ||
-        !ledger || ledger.pages.length >= 5) return;
-    const cursor = ledger.pages.at(-1)?.nextCursor;
-    if (cursor && !ledger.pageParams.includes(cursor)) {
-      void fetchNextPage({ cancelRefetch: false });
-    }
-  }, [fetchNextPage, fetchStatus, isError, ledger, pathname]);
-  return null;
-}
-
 export const TransactionListScreen = React.memo(function TransactionListScreen({
   onBack
 }: {
@@ -168,7 +150,19 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
     [filters, selectedAccountId]
   );
   const query = useInfiniteTransactions(scopedFilters);
+  const pathname = usePathname();
   const partialOrder = filters.sort !== 'newest' && query.hasNextPage;
+  const { data: ledger, fetchNextPage, fetchStatus, isError } = query;
+  useEffect(() => {
+    // Alternate orders need more than the newest page. Bound automatic reads
+    // on large histories and keep the remaining pages available on scroll.
+    if (!partialOrder || pathname !== '/transactions' || isError ||
+        fetchStatus !== 'idle' || !ledger || ledger.pages.length >= 5) return;
+    const cursor = ledger.pages.at(-1)?.nextCursor;
+    if (cursor && !ledger.pageParams.includes(cursor)) {
+      void fetchNextPage({ cancelRefetch: false });
+    }
+  }, [fetchNextPage, fetchStatus, isError, ledger, partialOrder, pathname]);
   const accounts = useAccounts(true);
   const categories = useCategories(true);
   const activeAccountIds = useMemo(
@@ -398,7 +392,7 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
         : null
     }
   );
-  const list = (
+  return (
     <FlatList
       onLayout={onPerformanceLayout}
       keyboardShouldPersistTaps="handled"
@@ -816,12 +810,6 @@ export const TransactionListScreen = React.memo(function TransactionListScreen({
         )
       }
     />
-  );
-  return (
-    <>
-      {list}
-      {partialOrder ? <AlternateOrderLoader query={query} /> : null}
-    </>
   );
 });
 
