@@ -1,6 +1,6 @@
 import { beginScreenNavigation } from '@/services/platform/screen-performance';
 import React, { useCallback, useRef } from 'react';
-import { Alert, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, AppState, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -97,6 +97,19 @@ export default function MoreRoute() {
           timeZone
         );
         void prefetchTrackingKeywords(client, ownerId);
+        if (Platform.OS === 'android') {
+          // Prepare the overview only if More stays focused after the data request.
+          let idle: number | undefined;
+          const timer = setTimeout(() => {
+            idle = requestIdleCallback(() => {
+              if (AppState.currentState === 'active') router.prefetch('/budgets');
+            });
+          }, 900);
+          return () => {
+            clearTimeout(timer);
+            if (idle !== undefined) cancelIdleCallback(idle);
+          };
+        }
       }
     }, [client, ownerId, timeZone])
   );

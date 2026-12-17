@@ -39,6 +39,7 @@ it('waits for visible Home and an idle callback before preloading once', () => {
   mockVisible = false;
   const view = render(<WarmTransactionTab initialHome navigation={navigation} />);
   advance();
+  advance();
   expect(navigation.preload).not.toHaveBeenCalled();
   mockVisible = true;
   view.rerender(<WarmTransactionTab initialHome navigation={navigation} />);
@@ -46,13 +47,16 @@ it('waits for visible Home and an idle callback before preloading once', () => {
   advance();
   expect(navigation.preload).toHaveBeenCalledWith('transactions');
   advance();
-  expect(navigation.preload).toHaveBeenCalledTimes(1);
+  expect(navigation.preload.mock.calls).toEqual([['transactions'], ['reports']]);
+  advance();
+  expect(navigation.preload).toHaveBeenCalledTimes(2);
 });
 
 it('cancels when the user navigates away before the idle period', () => {
   const view = render(<WarmTransactionTab initialHome navigation={navigation} />);
   view.rerender(<WarmTransactionTab initialHome={false} navigation={navigation} />);
   view.rerender(<WarmTransactionTab initialHome navigation={navigation} />);
+  advance();
   advance();
   expect(navigation.preload).not.toHaveBeenCalled();
 });
@@ -62,6 +66,7 @@ it.each(['background', 'ios', 'covered', 'deep link'])('skips %s', (reason) => {
   if (reason === 'ios') jest.replaceProperty(Platform, 'OS', 'ios');
   if (reason === 'covered') navigation.isFocused.mockReturnValue(false);
   render(<WarmTransactionTab initialHome={reason !== 'deep link'} navigation={navigation} />);
+  advance();
   advance();
   expect(navigation.preload).not.toHaveBeenCalled();
 });
