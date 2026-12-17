@@ -68,6 +68,7 @@ it('distinguishes no eligible accounts from no search matches', () => {
     'missing'
   );
   expect(screen.getByText(translate('coreFinance.accounts.noSearchResults'))).toBeTruthy();
+  expect(screen.getByText(translate('coreFinance.accounts.searchHint'))).toBeTruthy();
   expect(screen.queryByText(translate('coreFinance.accounts.activateHint'))).toBeNull();
   fireEvent.press(screen.getByLabelText(translate('common.clearSearch')));
   expect(screen.queryByText(translate('coreFinance.accounts.noSearchResults'))).toBeNull();

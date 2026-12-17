@@ -3,7 +3,7 @@ import { FlatList, SectionList, StyleSheet } from 'react-native';
 
 import { StyledText } from '@/components/StyledText';
 import { StateView } from '@/design-system/components/feedback/StateView';
-import { PickerSearch } from '@/design-system/components/forms/PickerSearch';
+import { PickerNoResults, PickerSearch } from '@/design-system/components/forms/PickerSearch';
 import type { Category } from '@/domain/core-finance';
 import { CategoryRow } from '@/features/categories/CategoryRow';
 import {
@@ -83,18 +83,17 @@ export function CategoryFilterPicker({
       onChangeText={setSearch}
     />
   );
-  const empty = (
+  const empty = !categories.isLoading && eligible.length ? (
+    <PickerNoResults
+      title={translate('coreFinance.categories.noSearchResults')}
+      hint={translate('coreFinance.categories.searchHint')}
+    />
+  ) : (
     <StateView
       state={categories.isLoading ? 'loading' : 'empty'}
-      title={
-        categories.isLoading
-          ? translate('coreFinance.state.loading')
-          : translate(
-              eligible.length
-                ? 'coreFinance.categories.noSearchResults'
-                : 'coreFinance.categories.noEligible'
-            )
-      }
+      title={translate(
+        categories.isLoading ? 'coreFinance.state.loading' : 'coreFinance.categories.noEligible'
+      )}
     />
   );
   const row = (
@@ -172,7 +171,7 @@ export function CategoryFilterPicker({
 }
 
 const styles = StyleSheet.create({
-  stack: { padding: 16 },
+  stack: { paddingTop: 4, paddingBottom: 8 },
   header: { marginBottom: 12 },
   sectionHeader: { paddingBottom: 8, paddingTop: 16 }
 });

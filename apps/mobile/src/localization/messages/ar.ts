@@ -1088,6 +1088,8 @@ const ar: MessageCatalog = {
   'coreFinance.accounts.noActive': 'لا توجد حسابات نشطة',
   'coreFinance.accounts.currencyUnavailable': 'لا يوجد حساب متاح بعملة {{currency}}',
   'coreFinance.categories.noEligible': 'لا توجد تصنيفات متاحة للاختيار',
+  'coreFinance.accounts.searchHint': 'جرّب اسم الحساب أو آخر أربعة أرقام.',
+  'coreFinance.categories.searchHint': 'جرّب كتابة جزء من اسم التصنيف.',
   'coreFinance.accounts.noSearchResults': 'لا توجد حسابات مطابقة',
   'coreFinance.accounts.noEligible': 'لا توجد حسابات متاحة للاختيار',
   'coreFinance.accounts.activeSection': 'الحسابات النشطة',

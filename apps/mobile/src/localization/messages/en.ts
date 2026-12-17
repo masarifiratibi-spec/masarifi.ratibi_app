@@ -1136,6 +1136,8 @@ const en = {
   'coreFinance.accounts.noActive': 'No active accounts',
   'coreFinance.accounts.currencyUnavailable': 'No available account in {{currency}}',
   'coreFinance.categories.noEligible': 'No categories available to select',
+  'coreFinance.accounts.searchHint': 'Try the account name or the last four digits.',
+  'coreFinance.categories.searchHint': 'Try part of the category name.',
   'coreFinance.accounts.noSearchResults': 'No matching accounts',
   'coreFinance.accounts.noEligible': 'No eligible accounts',
   'coreFinance.accounts.activeSection': 'Active accounts',

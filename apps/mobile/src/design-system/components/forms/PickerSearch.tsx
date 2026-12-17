@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { leadingTextStyle } from '@/design-system/direction';
 import { DesignIcon } from '@/design-system/icons';
 import { minTouchTarget, radius, spacing } from '@/design-system/tokens';
 import { translate } from '@/localization/i18n';
@@ -112,11 +113,8 @@ export function PickerHeading({
         accessibilityRole="header"
         style={[
           styles.title,
-          {
-            color: colors.textPrimary,
-            writingDirection: direction,
-            textAlign: direction === 'rtl' ? 'right' : 'left'
-          }
+          leadingTextStyle(direction),
+          { color: colors.textPrimary }
         ]}
       >
         {title}
@@ -138,6 +136,19 @@ export function PickerHeading({
   );
 }
 
+export function PickerNoResults({ title, hint }: { title: string; hint: string }) {
+  const { colors } = useTheme();
+  return (
+    <View accessible accessibilityLiveRegion="polite" style={styles.noResults}>
+      <View style={[styles.badge, { backgroundColor: colors.surfaces.grouped }]}>
+        <DesignIcon name="search" decorative color={colors.primary} size="control" />
+      </View>
+      <Text style={[styles.resultTitle, { color: colors.textPrimary }]}>{title}</Text>
+      <Text style={[styles.resultHint, { color: colors.textSecondary }]}>{hint}</Text>
+    </View>
+  );
+}
+
 export function NoSearchMatches() {
   const { colors } = useTheme();
   return (
@@ -151,6 +162,22 @@ export function NoSearchMatches() {
 }
 
 const styles = StyleSheet.create({
+  noResults: {
+    alignItems: 'center',
+    paddingVertical: spacing.xl,
+    paddingHorizontal: spacing.md,
+    gap: spacing.xs
+  },
+  badge: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    marginBottom: spacing.sm
+  },
+  resultTitle: { fontSize: 17, lineHeight: 26, fontWeight: '700', textAlign: 'center' },
+  resultHint: { fontSize: 15, lineHeight: 23, textAlign: 'center' },
   field: {
     alignItems: 'center',
     borderRadius: radius.control,

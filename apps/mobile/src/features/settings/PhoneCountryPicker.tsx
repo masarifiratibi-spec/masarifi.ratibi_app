@@ -104,6 +104,7 @@ export function PhoneCountryPicker({
               renderItem={({ item }) => (
                 <Pressable
                   accessibilityRole="button"
+                  accessibilityLabel={label(item)}
                   accessibilityState={{ selected: item === country }}
                   onPress={() => {
                     onSelect(item);
@@ -121,7 +122,7 @@ export function PhoneCountryPicker({
                     }
                   ]}
                 >
-                  <StyledText style={styles.label}>{label(item)}</StyledText>
+                  <StyledText style={styles.label}>{countryName(item)}</StyledText>
                   {item === country && (
                     <DesignIcon
                       name="check"
@@ -130,6 +131,9 @@ export function PhoneCountryPicker({
                       decorative
                     />
                   )}
+                  <StyledText style={[styles.code, { color: theme.colors.primary }]}>
+                    {`+${getCountryCallingCode(item)}`}
+                  </StyledText>
                 </Pressable>
               )}
             />
@@ -144,6 +148,7 @@ const styles = StyleSheet.create({
   panel: { flex: 1, padding: 16, gap: 12 },
   selector: { borderWidth: 1, borderBottomWidth: 1, borderRadius: 12 },
   label: { flex: 1, lineHeight: 24, fontVariant: ['tabular-nums'] },
+  code: { direction: 'ltr', writingDirection: 'ltr', fontVariant: ['tabular-nums'], fontWeight: '600' },
   row: {
     minHeight: 48,
     flexDirection: 'row',

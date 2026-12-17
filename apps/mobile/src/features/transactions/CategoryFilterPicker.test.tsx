@@ -45,6 +45,7 @@ it.each([true, false])('distinguishes excluded categories from unmatched searche
   renderWithQueryData(<CategoryFilterPicker groupFavorites={groupFavorites} />, seeds);
   fireEvent.changeText(screen.getByLabelText(label), 'zzzz');
   expect(screen.getByText(translate('coreFinance.categories.noSearchResults'))).toBeTruthy();
+  expect(screen.getByText(translate('coreFinance.categories.searchHint'))).toBeTruthy();
   fireEvent.press(screen.getByLabelText(translate('common.clearSearch')));
   expect(screen.getByText(fixtureCategories[1].labelEn)).toBeTruthy();
 });

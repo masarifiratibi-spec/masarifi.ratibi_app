@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 
-import { PickerSearch } from '@/design-system/components/forms/PickerSearch';
+import { PickerNoResults, PickerSearch } from '@/design-system/components/forms/PickerSearch';
 import { StateView } from '@/design-system/components/feedback/StateView';
 import { normalizeLocalizedNumber } from '@/domain/localized-number';
 import { spacing } from '@/design-system/tokens';
@@ -153,7 +153,12 @@ function AccountPickerRows({
           </View>
         )
       }
-      ListEmptyComponent={
+      ListEmptyComponent={!loading && hasEligibleAccounts ? (
+        <PickerNoResults
+          title={emptyTitle}
+          hint={translate('coreFinance.accounts.searchHint')}
+        />
+      ) : (
         <StateView
           state={loading ? 'loading' : 'empty'}
           message={
@@ -163,7 +168,7 @@ function AccountPickerRows({
           }
           title={loading ? translate('coreFinance.state.loading') : emptyTitle}
         />
-      }
+      )}
       renderItem={({ item, index }) => {
         const balance = balanceByAccount.get(item.id);
         return (
