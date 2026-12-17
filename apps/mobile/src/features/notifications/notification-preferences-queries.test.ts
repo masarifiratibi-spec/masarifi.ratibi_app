@@ -1,3 +1,4 @@
+import { authenticatedSession } from '@/test-utils/app-shell-fixtures';
 import React, { type PropsWithChildren } from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import {
@@ -14,6 +15,7 @@ import { useAppShellStore } from '@/state/app-shell';
 
 import {
   notificationPreferenceKeys,
+  prefetchNotificationPreferences,
   readDeviceNotificationStatus,
   useNotificationPermission,
   useOpenNotificationSettings,
@@ -317,4 +319,24 @@ describe('this phone status', () => {
       expect(ensure).toHaveBeenCalledTimes(permission === 'granted' ? 1 : 0);
     }
   );
+});
+
+it('reuses prepared preferences without reading or registering the device', async () => {
+  const before = useAppShellStore.getState().session;
+  const { client, wrapper } = queryHarness();
+  useAppShellStore.setState({ session: authenticatedSession });
+  const get = jest.spyOn(assistantNotificationsService, 'getPreferences').mockResolvedValue(preferences);
+  const phone = jest.spyOn(phoneNotificationService, 'getPermission');
+  try {
+    client.setQueryDefaults(notificationPreferenceKeys.preferences(authenticatedSession.userId), { staleTime: Infinity });
+    await prefetchNotificationPreferences(client, authenticatedSession.userId!);
+    const hook = renderHook(() => useNotificationPreferences(), { wrapper });
+    expect(hook.result.current.data).toEqual(preferences);
+    hook.unmount();
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(phone).not.toHaveBeenCalled();
+  } finally {
+    client.clear();
+    useAppShellStore.setState({ session: before });
+  }
 });

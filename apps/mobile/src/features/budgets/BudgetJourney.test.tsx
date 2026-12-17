@@ -1029,6 +1029,7 @@ it('keeps the featured budget, row actions and pinned footer with a long Android
     ...detail,
     budget: { ...detail.budget, status: 'active' as const, id: 'row-' + i, name: 'Budget ' + i }
   }));
+  const drafts = jest.spyOn(financialPlanningService, 'listDrafts');
   const os = jest.replaceProperty(Platform, 'OS', 'android');
   const list = jest.spyOn(financialPlanningService, 'listBudgets').mockResolvedValue(rows);
   const view = renderWithProviders(<BudgetOverviewScreen periodKey="2041-05" />);
@@ -1036,11 +1037,13 @@ it('keeps the featured budget, row actions and pinned footer with a long Android
     expect(await view.findByTestId('planning-card-list')).toBeTruthy();
     expect(view.getByTestId('planning-screen-footer')).toBeTruthy();
     expect(view.getByLabelText('Budget 0 options')).toBeTruthy();
+    expect(drafts).not.toHaveBeenCalled();
     fireEvent.press(view.getByLabelText('Budget 1 options'));
     expect(await view.findByRole('button', { name: 'Delete budget' })).toBeTruthy();
   } finally {
     view.unmount();
     list.mockRestore();
+    drafts.mockRestore();
     os.restore();
   }
 });

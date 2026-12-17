@@ -1,5 +1,9 @@
+import { coreFinanceService } from '@/services/mocks/core-finance-service';
+import { useAppShellStore } from '@/state/app-shell';
+import { authenticatedSession } from '@/test-utils/app-shell-fixtures';
 import {
   coreFinanceKeys,
+  prefetchAccountList,
   scopeToKey,
   invalidateCoreFinanceScopes
 } from './core-finance-queries';
@@ -165,5 +169,27 @@ it('refreshes mounted net-worth after a financial receipt without invalidating i
   } finally {
     stop();
     client.clear();
+  }
+});
+
+it('does not request balances for a list that finished after logout', async () => {
+  const before = useAppShellStore.getState().session;
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  useAppShellStore.setState({ session: authenticatedSession });
+  const accounts = jest.spyOn(coreFinanceService, 'listAccounts').mockImplementation(async () => {
+    useAppShellStore.setState({ session: null });
+    return [];
+  });
+  const balances = jest.spyOn(coreFinanceService, 'listAccountBalances').mockResolvedValue([]);
+  try {
+    await prefetchAccountList(client, authenticatedSession.userId!);
+    expect(accounts).toHaveBeenCalledTimes(1);
+    expect(balances).not.toHaveBeenCalled();
+    expect(client.getQueryData(coreFinanceKeys.accounts(true, authenticatedSession.userId))).toBeUndefined();
+  } finally {
+    accounts.mockRestore();
+    balances.mockRestore();
+    client.clear();
+    useAppShellStore.setState({ session: before });
   }
 });

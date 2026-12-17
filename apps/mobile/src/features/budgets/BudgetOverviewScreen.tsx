@@ -64,32 +64,6 @@ export function BudgetOverviewScreen({ periodKey, budgetId, alertId }: { periodK
   const active = budgets.filter((detail) => detail.budget.status === 'active');
   // Never add overlapping budgets or amounts in different currencies.
   const featured = active.find(({ budget }) => alertId && budget.id === budgetId) ?? active[0];
-  const drafts = usePlanningDrafts('budget');
-  const owner = useAppShellStore((state) => state.session?.userId);
-  const [allAlerts, setAllAlerts] = React.useState(false);
-  // Same cache entries the alert cards read, so this adds no requests.
-  const alertReads = useQueries({
-    queries: financialPlanningService.getBudgetAlerts
-      ? active.map((detail) => ({
-          staleTime: 30_000,
-          queryKey: ['planning', 'category-alerts', owner, detail.budget.id],
-          queryFn: () => financialPlanningService.getBudgetAlerts!(detail.budget.id)
-        }))
-      : []
-  });
-  const shownBudgets = React.useRef(new Set<string>());
-  const { alerting } = pickAlertingBudgets(
-    active.map((detail, index) => ({
-      detail,
-      count: alertReads[index]?.data?.alerts.length ?? 0,
-      failed: Boolean(alertReads[index]?.isError)
-    })),
-    { focusId: budgetId, showAll: allAlerts, limit: 0, seen: shownBudgets.current }
-  );
-
-  const alertCount = alerting.reduce((total, entry) => total + entry.count, 0);
-  const alertsIncomplete = alertReads.some(read => read.isError || read.isPending);
-
   return (
     <PlanningScreen
       rows={!query.isLoading && hasReadableSnapshot(query)
@@ -123,23 +97,7 @@ export function BudgetOverviewScreen({ periodKey, budgetId, alertId }: { periodK
       ) : query.isError && !hasReadableSnapshot(query) ? (
         <>
           <PlanningState state="error" onRetry={() => void query.refetch()} />
-          {!isAuthoritativeReadDenial(query.error) &&
-          !isAuthoritativeReadDenial(drafts.error)
-            ? drafts.data?.map((draft) => (
-                <ActionButton
-                  key={draft.id}
-                  label={savedDraftLabel(draft.payload)}
-                  variant="secondary"
-                  onPress={() =>
-                    router.push(
-                      draft.entityId
-                        ? `/budgets/edit/${draft.entityId}`
-                        : '/budgets/new'
-                    )
-                  }
-                />
-              ))
-            : null}
+          {!isAuthoritativeReadDenial(query.error) && <SavedBudgetDrafts />}
         </>
       ) : budgets.length === 0 ? (
         <BudgetForm
@@ -164,40 +122,92 @@ export function BudgetOverviewScreen({ periodKey, budgetId, alertId }: { periodK
           </View>
           {budgets.length > 0 ? <SectionHeading title={translate('planning.budgets.yours')} /> : null}
           {featured ? <BudgetCard key={featured.budget.id} detail={featured} featured /> : null}
-          {alertCount > 0 ? (
-            <ActionButton
-              label={
-                allAlerts
-                  ? translate('planning.budgets.showFewerAlerts')
-                  : alertsIncomplete
-                    ? translate('notifications.groups.budget.label')
-                    : translateDynamic('planning.budgets.alertSummary', { count: String(alertCount) })
-              }
-              variant="secondary"
-              accessibilityState={{ expanded: allAlerts }}
-              onPress={() => setAllAlerts((open) => !open)}
-            />
-          ) : null}
-          {alerting.filter(({ detail, failed }) => allAlerts || failed || (alertId && detail.budget.id === budgetId)).map(({ detail }) => (
-            <BudgetCategoryAlerts
-              key={detail.budget.id + (alertId ?? '')}
-              budget={detail.budget}
-              focus={detail.budget.id === budgetId ? alertId : undefined}
-              // With several budgets each one starts as a single line; the
-              // budget a notification points at opens straight away.
-              collapsed={
-                alerting.length > 1 && !(alertId && detail.budget.id === budgetId)
-              }
-            />
-          ))}
+          <BudgetAlerts active={active} budgetId={budgetId} alertId={alertId} />
         </>
       )}
     </PlanningScreen>
   );
 }
 
-// The parent observes a separate alert query per budget. Keep settled rows
-// stable as alerts arrive. Each card still observes visibility and theme.
+// Local drafts are only a recovery option when the list cannot be read.
+function SavedBudgetDrafts() {
+  const drafts = usePlanningDrafts('budget');
+  if (isAuthoritativeReadDenial(drafts.error)) return null;
+  return drafts.data?.map((draft) => (
+    <ActionButton
+      key={draft.id}
+      label={savedDraftLabel(draft.payload)}
+      variant="secondary"
+      onPress={() => router.push(
+        draft.entityId ? `/budgets/edit/${draft.entityId}` : '/budgets/new'
+      )}
+    />
+  ));
+}
+
+// Alert results settle independently. Keep their updates out of the list and footer.
+function BudgetAlerts({ active, budgetId, alertId }: {
+  active: BudgetDetail[];
+  budgetId?: string;
+  alertId?: string;
+}) {
+  const owner = useAppShellStore((state) => state.session?.userId);
+  const [allAlerts, setAllAlerts] = React.useState(false);
+  // Same cache entries the alert cards read, so this adds no requests.
+  const alertReads = useQueries({
+    queries: financialPlanningService.getBudgetAlerts
+      ? active.map((detail) => ({
+          staleTime: 30_000,
+          queryKey: ['planning', 'category-alerts', owner, detail.budget.id],
+          queryFn: () => financialPlanningService.getBudgetAlerts!(detail.budget.id)
+        }))
+      : []
+  });
+  const shownBudgets = React.useRef(new Set<string>());
+  const { alerting } = pickAlertingBudgets(
+    active.map((detail, index) => ({
+      detail,
+      count: alertReads[index]?.data?.alerts.length ?? 0,
+      failed: Boolean(alertReads[index]?.isError)
+    })),
+    { focusId: budgetId, showAll: allAlerts, limit: 0, seen: shownBudgets.current }
+  );
+
+  const alertCount = alerting.reduce((total, entry) => total + entry.count, 0);
+  const alertsIncomplete = alertReads.some(read => read.isError || read.isPending);
+
+  return (
+    <>
+      {alertCount > 0 ? (
+        <ActionButton
+          label={
+            allAlerts
+              ? translate('planning.budgets.showFewerAlerts')
+              : alertsIncomplete
+                ? translate('notifications.groups.budget.label')
+                : translateDynamic('planning.budgets.alertSummary', { count: String(alertCount) })
+          }
+          variant="secondary"
+          accessibilityState={{ expanded: allAlerts }}
+          onPress={() => setAllAlerts((open) => !open)}
+        />
+      ) : null}
+      {alerting.filter(({ detail, failed }) => allAlerts || failed || (alertId && detail.budget.id === budgetId)).map(({ detail }) => (
+        <BudgetCategoryAlerts
+          key={detail.budget.id + (alertId ?? '')}
+          budget={detail.budget}
+          focus={detail.budget.id === budgetId ? alertId : undefined}
+          // With several budgets each one starts as a single line; the
+          // budget a notification points at opens straight away.
+          collapsed={
+            alerting.length > 1 && !(alertId && detail.budget.id === budgetId)
+          }
+        />
+      ))}
+    </>
+  );
+}
+
 const BudgetCard = React.memo(function BudgetCard({ detail, featured = false }: { detail: BudgetDetail; featured?: boolean }) {
   const [confirmDelete, setConfirmDelete] = React.useState(false);
   const [menuOpen, setMenuOpen] = React.useState(false);
@@ -242,7 +252,7 @@ const BudgetCard = React.memo(function BudgetCard({ detail, featured = false }: 
     direction: 'ltr' as const,
     flexDirection: isRtl ? ('row-reverse' as const) : ('row' as const)
   };
-  const menu: { key: string; icon: AppIconName; label: string; danger?: boolean; run: () => void }[] = [
+  const menu: { key: string; icon: AppIconName; label: string; danger?: boolean; run: () => void }[] = !menuOpen && Platform.OS === 'android' ? [] : [
     ...(detail.categories.length > 1
       ? [{
           key: 'allocation',
