@@ -83,6 +83,14 @@ export const HomeSummary = React.memo(function HomeSummary({
   const currencyCode =
     summary?.currencyCode ?? selectedAccount?.currencyCode ?? baseCurrencyCode;
   const theme = useTheme();
+  const accountCardStyle = [
+    styles.accountCard,
+    {
+      backgroundColor: theme.colors.horizon.glass,
+      borderColor: theme.colors.horizon.glassBorder,
+      flexDirection: direction === 'rtl' ? ('row-reverse' as const) : ('row' as const)
+    }
+  ];
   const homeLayout = useHomeActivityOffset();
   const activityLayout = useHomeActivityOffset(homeLayout.offset);
   const voice = useVoiceCapture({ permissionSync: 'on-demand' });
@@ -272,16 +280,12 @@ export const HomeSummary = React.memo(function HomeSummary({
           }
           accessibilityRole="button"
           onPress={openSheet}
-          style={({ pressed }) => [
-            styles.accountCard,
-            {
-              backgroundColor: pressed
-                ? theme.colors.horizon.glassStrong
-                : theme.colors.horizon.glass,
-              borderColor: theme.colors.horizon.glassBorder,
-              flexDirection: direction === 'rtl' ? 'row-reverse' : 'row'
-            }
-          ]}
+          style={openAccounts
+            ? accountCardStyle
+            : ({ pressed }) => [
+                accountCardStyle,
+                pressed && { backgroundColor: theme.colors.horizon.glassStrong }
+              ]}
         >
           <View
             style={[

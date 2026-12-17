@@ -1,5 +1,5 @@
 import React, { useContext } from 'react';
-import { BackHandler, Button, Platform } from 'react-native';
+import { AppState, BackHandler, Button, Platform } from 'react-native';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 
 import { renderWithProviders } from '@/test-utils/render';
@@ -188,4 +188,45 @@ it('keeps the tapped callback when idle preparation races the first opening', ()
   expect(apply).toHaveBeenCalledTimes(1);
   expect(stale).not.toHaveBeenCalled();
   expect(screen.getByTestId('race')).toBeTruthy();
+});
+
+it('prepares an inaccessible account list and discards it after the first use', () => {
+  jest.useFakeTimers();
+  const request = global.requestIdleCallback;
+  const cancel = global.cancelIdleCallback;
+  const previous = AppState.currentState;
+  AppState.currentState = 'active';
+  global.requestIdleCallback = (callback) => {
+    callback({ didTimeout: false, timeRemaining: () => 20 });
+    return 1;
+  };
+  global.cancelIdleCallback = jest.fn();
+  const listener = jest.spyOn(BackHandler, 'addEventListener');
+  function ShowAccounts() {
+    const open = useContext(OpenHomeAccounts);
+    return <Button testID="show-accounts" title="Accounts" onPress={() => open?.()} />;
+  }
+  const view = renderWithProviders(
+    <HomePeriodHost isHome><Trigger /><ShowAccounts /></HomePeriodHost>
+  );
+  try {
+    fireEvent.press(screen.getByTestId('open-period'));
+    act(() => { listener.mock.calls.at(-1)![1](); });
+    act(() => { jest.advanceTimersByTime(1400); });
+    expect(screen.queryByTestId('account-scope-sheet')).toBeNull();
+    const hidden = screen.getByTestId('home-accounts-overlay', { includeHiddenElements: true });
+    expect(hidden.props.pointerEvents).toBe('none');
+    expect(hidden.props.importantForAccessibility).toBe('no-hide-descendants');
+    fireEvent.press(screen.getByTestId('show-accounts'));
+    expect(screen.getByTestId('account-scope-sheet')).toBeTruthy();
+    expect(screen.queryByTestId('date-period-option-today')).toBeNull();
+    act(() => { listener.mock.calls.at(-1)![1](); });
+    expect(screen.queryByTestId('account-scope-sheet', { includeHiddenElements: true })).toBeNull();
+  } finally {
+    view.unmount();
+    global.requestIdleCallback = request;
+    global.cancelIdleCallback = cancel;
+    AppState.currentState = previous;
+    jest.useRealTimers();
+  }
 });

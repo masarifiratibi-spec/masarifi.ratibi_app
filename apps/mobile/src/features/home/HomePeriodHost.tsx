@@ -5,7 +5,7 @@ import React, {
   useRef,
   useState
 } from 'react';
-import { BackHandler, Platform, StyleSheet, View } from 'react-native';
+import { AppState, BackHandler, Platform, StyleSheet, View } from 'react-native';
 
 import { localDateInTimeZone } from '@/domain/financial-period';
 import { AccountScopeSheet } from '@/features/accounts/AccountScopeSheet';
@@ -14,6 +14,7 @@ import type { DatePeriod } from '@/features/filters/date-period';
 import { usePreferenceStore } from '@/state/preferences';
 
 type HostState = {
+  accountsReady?: boolean;
   selection: (Selection & { day: string }) | null;
   visible: 'period' | 'accounts' | null;
 };
@@ -30,6 +31,7 @@ export const OpenHomePeriod = createContext<
 
 // Reuse only the preset list. A custom draft must never survive dismissal.
 const Presets = React.memo(DateRangeSheet);
+const Accounts = React.memo(AccountScopeSheet);
 
 export function HomePeriodHost({
   isHome,
@@ -38,15 +40,31 @@ export function HomePeriodHost({
   isHome: boolean;
   children: React.ReactNode;
 }) {
-  const [{ selection, visible }, setHost] = useState<HostState>({
+  const [{ accountsReady, selection, visible }, setHost] = useState<HostState>({
     selection: null, visible: null
   });
   const custom = useRef(false);
   const periodOpen = isHome && visible === 'period' && selection !== null;
   const accountsOpen = isHome && visible === 'accounts';
   const open = periodOpen || accountsOpen;
+  // Stage an untouched picker after Home is idle. Consume it on the first
+  // open so dismissal always discards local list state.
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !isHome || open || accountsReady || !selection) return;
+    let idle: number | undefined;
+    const timer = setTimeout(() => {
+      idle = requestIdleCallback(() => {
+        if (AppState.currentState !== 'active') return;
+        setHost((state) => state.visible ? state : { ...state, accountsReady: true });
+      });
+    }, 1250);
+    return () => {
+      clearTimeout(timer);
+      if (idle !== undefined) cancelIdleCallback(idle);
+    };
+  }, [accountsReady, isHome, open, selection]);
   const presentAccounts = useCallback(() => {
-    setHost((state) => ({ ...state, visible: 'accounts' }));
+    setHost((state) => ({ ...state, accountsReady: false, visible: 'accounts' }));
   }, []);
   const present = useCallback((next: Selection, prepareOnly = false) => {
     const { timeZone } = usePreferenceStore.getState();
@@ -59,6 +77,7 @@ export function HomePeriodHost({
       const reuse = previous?.day === day &&
         previous.period === next.period && previous.onApply === next.onApply;
       return {
+        accountsReady: state.accountsReady,
         selection: reuse ? previous : { ...next, day },
         visible: prepareOnly ? state.visible : 'period'
       };
@@ -70,9 +89,13 @@ export function HomePeriodHost({
   const dismiss = useCallback(() => {
     const discard = custom.current;
     custom.current = false;
-    setHost((state) => !state.visible && !discard
+    setHost((state) => !state.visible && !discard && !state.accountsReady
       ? state
-      : { selection: discard ? null : state.selection, visible: null });
+      : {
+          accountsReady: !discard && state.visible === 'period' && state.accountsReady,
+          selection: discard ? null : state.selection,
+          visible: null
+        });
   }, []);
   useEffect(() => {
     if (!isHome) dismiss();
@@ -99,9 +122,15 @@ export function HomePeriodHost({
           {children}
         </OpenHomeAccounts.Provider>
       </View>
-      {accountsOpen && (
-        <View style={StyleSheet.absoluteFill} testID="home-accounts-overlay">
-          <AccountScopeSheet visible inline onDismiss={dismiss} />
+      {isHome && (accountsReady || accountsOpen) && (
+        <View
+          testID="home-accounts-overlay"
+          collapsable={false}
+          style={[StyleSheet.absoluteFill, accountsOpen ? styles.shown : styles.hidden]}
+          pointerEvents={accountsOpen ? 'auto' : 'none'}
+          importantForAccessibility={accountsOpen ? 'auto' : 'no-hide-descendants'}
+        >
+          <Accounts visible inline onDismiss={dismiss} />
         </View>
       )}
       {selection && (
