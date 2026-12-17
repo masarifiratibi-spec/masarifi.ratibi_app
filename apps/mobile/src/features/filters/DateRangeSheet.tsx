@@ -36,6 +36,7 @@ import {
 type Step = 'choose' | 'custom';
 
 type DateRangeSheetProps = {
+  inline?: boolean;
   visible: boolean;
   period: DatePeriod;
   hasSelection?: boolean;
@@ -51,6 +52,7 @@ export function DateRangeSheet(props: DateRangeSheetProps) {
 }
 
 function DateRangeSheetContent({
+  inline,
   visible,
   period,
   monthlyOnly = false,
@@ -170,6 +172,7 @@ function DateRangeSheetContent({
 
   return (
     <AppSheet
+      inline={inline}
       title={title}
       visible={visible}
       animationType={Platform.OS === 'android' ? 'none' : 'slide'}

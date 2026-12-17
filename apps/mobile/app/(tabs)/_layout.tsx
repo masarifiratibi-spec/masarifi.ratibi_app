@@ -3,6 +3,7 @@ import React from 'react';
 import { TabActions } from '@react-navigation/native';
 import { Tabs, router } from 'expo-router';
 
+import { HomePeriodHost } from '@/features/home/HomePeriodHost';
 import { WarmTransactionTab } from '@/features/shell/WarmTransactionTab';
 import { AppTabs } from '@/features/shell/AppTabs';
 import { ProtectedRouteGate } from '@/features/shell/ProtectedRouteGate';
@@ -23,7 +24,9 @@ export default function TabsLayout() {
               }
               navigation={navigation}
             />
-            {children}
+            <HomePeriodHost isHome={state.routeNames[state.index] === 'home'}>
+              {children}
+            </HomePeriodHost>
           </InitialHomeLoadingBoundary>
         )}
         screenOptions={{ headerShown: false }}

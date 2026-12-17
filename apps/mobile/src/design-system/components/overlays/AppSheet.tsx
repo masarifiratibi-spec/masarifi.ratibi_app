@@ -23,6 +23,7 @@ import { usePreferenceStore } from '@/state/preferences';
 import { colorTokens } from '@/design-system/tokens';
 
 export function AppSheet({
+  inline = false,
   title,
   titleStyle,
   visible,
@@ -32,6 +33,7 @@ export function AppSheet({
   testIDPrefix,
   children
 }: {
+  inline?: boolean;
   title: string;
   titleStyle?: StyleProp<TextStyle>;
   visible: boolean;
@@ -85,6 +87,93 @@ export function AppSheet({
     [onDismiss, reducedMotion, translateY]
   );
 
+  const panel = (
+    <KeyboardAvoidingView
+      accessibilityLabel={title}
+      accessibilityViewIsModal
+      // Some Android keyboards report a nonzero frame even after dismissal.
+      enabled={!androidPicker || keyboardOpen}
+      behavior="padding"
+      style={styles.wrap}
+    >
+      <Pressable
+        testID={testIDPrefix ? `${testIDPrefix}-backdrop` : 'app-sheet-backdrop'}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        onPress={onDismiss}
+        style={[
+          StyleSheet.absoluteFillObject,
+          menu || picker
+            ? { backgroundColor: theme.colors.horizon.scrim }
+            : { backgroundColor: theme.colors.content.primary, opacity: 0.32 }
+        ]}
+      />
+      <Animated.View
+        testID={testIDPrefix ? `${testIDPrefix}-sheet` : menu ? 'app-sheet-menu' : undefined}
+        accessibilityViewIsModal={picker || undefined}
+        style={[
+          styles.sheet,
+          menu && styles.menuSheet,
+          picker && styles.pickerSheet,
+          {
+            backgroundColor: menu ? theme.colors.horizon.sheet : theme.colors.surface,
+            borderColor: menu ? theme.colors.horizon.sheetBorder : theme.colors.border,
+            direction,
+            paddingBottom: Math.max(spacing.xl, (insets?.bottom ?? 0) + spacing.md)
+          },
+          menu && { transform: [{ translateY }] }
+        ]}
+      >
+        {menu ? (
+          <View testID="app-sheet-handle" style={styles.handleArea} {...panResponder.panHandlers}>
+            <View style={[styles.handle, { backgroundColor: theme.colors.borders.default }]} />
+          </View>
+        ) : null}
+        {!menu ? (
+          <View style={styles.sheetHandleArea}>
+            <View style={[styles.handle, { backgroundColor: theme.colors.borders?.subtle ?? colorTokens.raw["E0E6E2"] }]} />
+          </View>
+        ) : null}
+        <View style={[styles.header, menu && styles.menuHeader]}>
+          <StyledText
+            accessible={false}
+            variant="title"
+            style={[
+              styles.title,
+              menu && styles.menuTitle,
+              {
+                color: menu ? theme.colors.horizon.ink : theme.colors.textPrimary,
+                // Pinned to physical LTR: the RTL layout swaps an explicit 'right'.
+                direction: 'ltr',
+                textAlign: direction === 'rtl' ? 'right' : 'left',
+                writingDirection: direction
+              },
+              titleStyle
+            ]}
+          >
+            {title}
+          </StyledText>
+          {!menu ? (
+            <Pressable
+              accessibilityLabel={translate('appShell.navigation.close')}
+              accessibilityRole="button"
+              onPress={onDismiss}
+              style={[
+                styles.closeButton,
+                direction === 'rtl' ? styles.closeButtonRtl : styles.closeButtonLtr,
+                { backgroundColor: theme.colors.surfaces?.page ?? colorTokens.raw["F4F6F5"] }
+              ]}
+            >
+              <Text style={[styles.closeIconText, { color: theme.colors.textPrimary }]}>✕</Text>
+            </Pressable>
+          ) : null}
+        </View>
+        {children}
+      </Animated.View>
+    </KeyboardAvoidingView>
+  );
+  if (inline) return visible ? panel : null;
+
   return (
     <Modal
       animationType={reducedMotion ? 'none' : animationType}
@@ -93,89 +182,7 @@ export function AppSheet({
       visible={visible}
       testID="app-sheet-modal"
     >
-      <KeyboardAvoidingView
-        accessibilityLabel={title}
-        accessibilityViewIsModal
-        // Some Android keyboards report a nonzero frame even after dismissal.
-        enabled={!androidPicker || keyboardOpen}
-        behavior="padding"
-        style={styles.wrap}
-      >
-        <Pressable
-          testID={testIDPrefix ? `${testIDPrefix}-backdrop` : 'app-sheet-backdrop'}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-          onPress={onDismiss}
-          style={[
-            StyleSheet.absoluteFillObject,
-            menu || picker
-              ? { backgroundColor: theme.colors.horizon.scrim }
-              : { backgroundColor: theme.colors.content.primary, opacity: 0.32 }
-          ]}
-        />
-        <Animated.View
-          testID={testIDPrefix ? `${testIDPrefix}-sheet` : menu ? 'app-sheet-menu' : undefined}
-          accessibilityViewIsModal={picker || undefined}
-          style={[
-            styles.sheet,
-            menu && styles.menuSheet,
-            picker && styles.pickerSheet,
-            {
-              backgroundColor: menu ? theme.colors.horizon.sheet : theme.colors.surface,
-              borderColor: menu ? theme.colors.horizon.sheetBorder : theme.colors.border,
-              direction,
-              paddingBottom: Math.max(spacing.xl, (insets?.bottom ?? 0) + spacing.md)
-            },
-            menu && { transform: [{ translateY }] }
-          ]}
-        >
-          {menu ? (
-            <View testID="app-sheet-handle" style={styles.handleArea} {...panResponder.panHandlers}>
-              <View style={[styles.handle, { backgroundColor: theme.colors.borders.default }]} />
-            </View>
-          ) : null}
-          {!menu ? (
-            <View style={styles.sheetHandleArea}>
-              <View style={[styles.handle, { backgroundColor: theme.colors.borders?.subtle ?? colorTokens.raw["E0E6E2"] }]} />
-            </View>
-          ) : null}
-          <View style={[styles.header, menu && styles.menuHeader]}>
-            <StyledText
-              accessible={false}
-              variant="title"
-              style={[
-                styles.title,
-                menu && styles.menuTitle,
-                {
-                  color: menu ? theme.colors.horizon.ink : theme.colors.textPrimary,
-                  // Pinned to physical LTR: the RTL layout swaps an explicit 'right'.
-                  direction: 'ltr',
-                  textAlign: direction === 'rtl' ? 'right' : 'left',
-                  writingDirection: direction
-                },
-                titleStyle
-              ]}
-            >
-              {title}
-            </StyledText>
-            {!menu ? (
-              <Pressable
-                accessibilityLabel={translate('appShell.navigation.close')}
-                accessibilityRole="button"
-                onPress={onDismiss}
-                style={[
-                  styles.closeButton,
-                  direction === 'rtl' ? styles.closeButtonRtl : styles.closeButtonLtr,
-                  { backgroundColor: theme.colors.surfaces?.page ?? colorTokens.raw["F4F6F5"] }
-                ]}
-              >
-                <Text style={[styles.closeIconText, { color: theme.colors.textPrimary }]}>✕</Text>
-              </Pressable>
-            ) : null}
-          </View>
-          {children}
-        </Animated.View>
-      </KeyboardAvoidingView>
+      {panel}
     </Modal>
   );
 }

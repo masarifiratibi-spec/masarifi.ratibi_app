@@ -42,6 +42,7 @@ import { HomeSummary } from './HomeSummary';
 import type { HomeTodayActivity } from '@/services/contracts/core-finance-service';
 import { useHomeTodayActivity } from './useHomeTodayActivity';
 import { useHomeReadRecovery } from './useHomeReadRecovery';
+import { OpenHomePeriod } from './HomePeriodHost';
 import { HomeActivityScrollView } from './HomeActivityViewport';
 import { useInitialHomeReadiness } from '@/features/shell/InitialHomeLoadingBoundary';
 
@@ -279,6 +280,7 @@ const HomePeriodControl = React.memo(function HomePeriodControl({
   const direction = usePreferenceStore((state) => state.direction);
   const timeZone = usePreferenceStore((state) => state.timeZone);
   const [visible, setVisible] = useState(false);
+  const openPeriod = React.useContext(OpenHomePeriod);
   const [periodSheetMounted, setPeriodSheetMounted] = useState(false);
   const label = formatPeriodLabel(period, locale, timeZone);
 
@@ -290,6 +292,10 @@ const HomePeriodControl = React.memo(function HomePeriodControl({
         accessibilityLabel={label}
         accessibilityRole="button"
         onPress={() => {
+          if (openPeriod) {
+            openPeriod({ period, onApply: onPeriodChange });
+            return;
+          }
           setPeriodSheetMounted(true);
           setVisible(true);
         }}
