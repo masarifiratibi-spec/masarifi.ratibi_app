@@ -206,9 +206,13 @@ it('prepares an inaccessible account list and discards it after the first use', 
     const open = useContext(OpenHomeAccounts);
     return <Button testID="show-accounts" title="Accounts" onPress={() => open?.()} />;
   }
-  const view = renderWithProviders(
-    <HomePeriodHost isHome><Trigger /><ShowAccounts /></HomePeriodHost>
-  );
+  let setHome!: (next: boolean) => void;
+  function Tabs() {
+    const [home, update] = React.useState(true);
+    setHome = update;
+    return <HomePeriodHost isHome={home}><Trigger /><ShowAccounts /></HomePeriodHost>;
+  }
+  const view = renderWithProviders(<Tabs />);
   try {
     fireEvent.press(screen.getByTestId('open-period'));
     act(() => { listener.mock.calls.at(-1)![1](); });
@@ -217,6 +221,10 @@ it('prepares an inaccessible account list and discards it after the first use', 
     const hidden = screen.getByTestId('home-accounts-overlay', { includeHiddenElements: true });
     expect(hidden.props.pointerEvents).toBe('none');
     expect(hidden.props.importantForAccessibility).toBe('no-hide-descendants');
+    act(() => setHome(false));
+    expect(screen.queryByTestId('account-scope-sheet')).toBeNull();
+    expect(screen.getByTestId('home-accounts-overlay', { includeHiddenElements: true })).toBe(hidden);
+    act(() => setHome(true));
     fireEvent.press(screen.getByTestId('show-accounts'));
     expect(screen.getByTestId('account-scope-sheet')).toBeTruthy();
     expect(screen.queryByTestId('date-period-option-today')).toBeNull();

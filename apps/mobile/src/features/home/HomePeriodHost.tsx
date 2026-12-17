@@ -48,7 +48,8 @@ export function HomePeriodHost({
   const accountsOpen = isHome && visible === 'accounts';
   const open = periodOpen || accountsOpen;
   // Stage an untouched picker after Home is idle. Consume it on the first
-  // open so dismissal always discards local list state.
+  // open so dismissal always discards local list state. A still untouched
+  // picker can stay offscreen while switching tabs without a second commit.
   useEffect(() => {
     if (Platform.OS !== 'android' || !isHome || open || accountsReady || !selection) return;
     let idle: number | undefined;
@@ -89,7 +90,7 @@ export function HomePeriodHost({
   const dismiss = useCallback(() => {
     const discard = custom.current;
     custom.current = false;
-    setHost((state) => !state.visible && !discard && !state.accountsReady
+    setHost((state) => !state.visible && !discard
       ? state
       : {
           accountsReady: !discard && state.visible === 'period' && state.accountsReady,
@@ -122,7 +123,7 @@ export function HomePeriodHost({
           {children}
         </OpenHomeAccounts.Provider>
       </View>
-      {isHome && (accountsReady || accountsOpen) && (
+      {(accountsReady || accountsOpen) && (
         <View
           testID="home-accounts-overlay"
           collapsable={false}

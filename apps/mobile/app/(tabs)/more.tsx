@@ -98,16 +98,19 @@ export default function MoreRoute() {
         );
         void prefetchTrackingKeywords(client, ownerId);
         if (Platform.OS === 'android') {
-          // Prepare the overview only if More stays focused after the data request.
-          let idle: number | undefined;
-          const timer = setTimeout(() => {
-            idle = requestIdleCallback(() => {
-              if (AppState.currentState === 'active') router.prefetch('/budgets');
-            });
-          }, 900);
+          // Only prepare read-only lists. Stagger the mounts so that a quick
+          // visit does not start either one, and cancel pending work on blur.
+          const idle: number[] = [];
+          const timers = (['/budgets', '/accounts'] as const).map((path, index) =>
+            setTimeout(() => {
+              idle.push(requestIdleCallback(() => {
+                if (AppState.currentState === 'active') router.prefetch(path);
+              }));
+            }, 900 + index * 1300)
+          );
           return () => {
-            clearTimeout(timer);
-            if (idle !== undefined) cancelIdleCallback(idle);
+            timers.forEach((timer) => clearTimeout(timer));
+            idle.forEach((id) => cancelIdleCallback(id));
           };
         }
       }
