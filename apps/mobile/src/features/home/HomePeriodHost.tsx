@@ -95,7 +95,6 @@ export function HomePeriodHost({
           style={[StyleSheet.absoluteFill, !periodOpen && styles.hidden]}
           pointerEvents={periodOpen ? 'auto' : 'none'}
           importantForAccessibility={periodOpen ? 'auto' : 'no-hide-descendants'}
-          renderToHardwareTextureAndroid
           testID="home-period-overlay"
         >
           <Presets
