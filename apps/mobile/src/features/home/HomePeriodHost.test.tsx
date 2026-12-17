@@ -169,3 +169,23 @@ it('keeps cached presets offscreen and inaccessible between taps', () => {
   expect(apply).toHaveBeenCalledTimes(1);
   expect(screen.getByTestId('open-period')).toBeTruthy();
 });
+
+it('keeps the tapped callback when idle preparation races the first opening', () => {
+  const stale = jest.fn();
+  function Race() {
+    const present = useContext(OpenHomePeriod);
+    return (
+      <Button testID="race" title="Open" onPress={() => {
+        present?.({ period: todayPeriod(), onApply: stale }, true);
+        present?.({ period: todayPeriod(), onApply: apply });
+        present?.({ period: todayPeriod(), onApply: stale }, true);
+      }} />
+    );
+  }
+  renderWithProviders(<HomePeriodHost isHome><Race /></HomePeriodHost>);
+  fireEvent.press(screen.getByTestId('race'));
+  fireEvent.press(screen.getByTestId('date-period-option-today'));
+  expect(apply).toHaveBeenCalledTimes(1);
+  expect(stale).not.toHaveBeenCalled();
+  expect(screen.getByTestId('race')).toBeTruthy();
+});

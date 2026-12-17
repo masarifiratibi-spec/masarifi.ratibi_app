@@ -13,6 +13,11 @@ import { DateRangeSheet } from '@/features/filters/DateRangeSheet';
 import type { DatePeriod } from '@/features/filters/date-period';
 import { usePreferenceStore } from '@/state/preferences';
 
+type HostState = {
+  selection: (Selection & { day: string }) | null;
+  visible: 'period' | 'accounts' | null;
+};
+
 type Selection = {
   period: DatePeriod;
   onApply: (period: DatePeriod) => void;
@@ -33,38 +38,41 @@ export function HomePeriodHost({
   isHome: boolean;
   children: React.ReactNode;
 }) {
-  const [selection, setSelection] = useState<
-    (Selection & { day: string }) | null
-  >(null);
-  const [visible, setVisible] = useState<'accounts' | 'period' | null>(null);
+  const [{ selection, visible }, setHost] = useState<HostState>({
+    selection: null, visible: null
+  });
   const custom = useRef(false);
   const periodOpen = isHome && visible === 'period' && selection !== null;
   const accountsOpen = isHome && visible === 'accounts';
   const open = periodOpen || accountsOpen;
-  const presentAccounts = useCallback(() => setVisible('accounts'), []);
+  const presentAccounts = useCallback(() => {
+    setHost((state) => ({ ...state, visible: 'accounts' }));
+  }, []);
   const present = useCallback((next: Selection, prepareOnly = false) => {
     const { timeZone } = usePreferenceStore.getState();
     const day = localDateInTimeZone(Date.now(), timeZone);
-    if (prepareOnly) {
-      setSelection((previous) => previous ?? { ...next, day });
-      return;
-    }
-    setSelection((previous) =>
-      previous?.day === day &&
-      previous.period === next.period &&
-      previous.onApply === next.onApply
-        ? previous
-        : { ...next, day }
-    );
-    setVisible('period');
+    // Commit visibility and the matching selection together, including on a
+    // first tap that races idle preparation or a change of financial day.
+    setHost((state) => {
+      const previous = state.selection;
+      if (prepareOnly && previous) return state;
+      const reuse = previous?.day === day &&
+        previous.period === next.period && previous.onApply === next.onApply;
+      return {
+        selection: reuse ? previous : { ...next, day },
+        visible: prepareOnly ? state.visible : 'period'
+      };
+    });
   }, []);
   const onCustom = useCallback(() => {
     custom.current = true;
   }, []);
   const dismiss = useCallback(() => {
-    if (custom.current) setSelection(null);
+    const discard = custom.current;
     custom.current = false;
-    setVisible(null);
+    setHost((state) => !state.visible && !discard
+      ? state
+      : { selection: discard ? null : state.selection, visible: null });
   }, []);
   useEffect(() => {
     if (!isHome) dismiss();

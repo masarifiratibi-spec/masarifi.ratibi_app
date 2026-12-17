@@ -314,6 +314,7 @@ const HomePeriodControl = React.memo(function HomePeriodControl({
     <>
       <Pressable
         testID="home-period-control"
+        pointerEvents={openPeriod ? 'box-only' : 'auto'}
         accessibilityHint={translate('coreFinance.home.period.open')}
         accessibilityLabel={label}
         accessibilityRole="button"
