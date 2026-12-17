@@ -234,6 +234,7 @@ function DateRangeSheetContent({
             testID="date-period-presets"
             style={[
               styles.presetGroup,
+              inline && Platform.OS === 'android' && styles.inlinePresets,
               {
                 backgroundColor: theme.colors.surfaces.card,
                 borderColor: theme.colors.borders.default
@@ -638,6 +639,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden'
   },
+  inlinePresets: { elevation: 0 },
   groupedOption: {
     borderBottomWidth: StyleSheet.hairlineWidth,
     minHeight: 56

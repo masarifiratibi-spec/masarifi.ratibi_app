@@ -80,6 +80,7 @@ export function HomePeriodHost({
   return (
     <OpenHomePeriod.Provider value={present}>
       <View
+        collapsable={false}
         style={styles.tabs}
         testID="period-host-tabs"
         pointerEvents={open ? 'none' : 'auto'}
@@ -96,6 +97,7 @@ export function HomePeriodHost({
       )}
       {selection && (
         <View
+          collapsable={false}
           style={[StyleSheet.absoluteFill, !periodOpen && styles.hidden]}
           pointerEvents={periodOpen ? 'auto' : 'none'}
           importantForAccessibility={periodOpen ? 'auto' : 'no-hide-descendants'}
@@ -116,4 +118,7 @@ export function HomePeriodHost({
   );
 }
 
-const styles = StyleSheet.create({ tabs: { flex: 1 }, hidden: { opacity: 0 } });
+const styles = StyleSheet.create({
+  tabs: { flex: 1 },
+  hidden: { transform: [{ translateY: '100%' }] }
+});
