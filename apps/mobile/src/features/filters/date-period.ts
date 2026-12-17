@@ -29,7 +29,7 @@ export function monthPeriod(
 }
 
 export function currentFinancialCyclePeriod(
-  timestamp = Date.now(),
+  timestamp: number | LocalDate = Date.now(),
   context: FinancialPeriodContext = utcContext
 ): DatePeriod {
   return presetPeriod('current_cycle', timestamp, context, 'month');
@@ -174,14 +174,16 @@ export function lastYearPeriod(
 
 function presetPeriod(
   preset: FinancialPeriodPreset,
-  timestamp: number,
+  timestamp: number | LocalDate,
   context: FinancialPeriodContext,
   kind: DatePeriod['kind'] = 'custom'
 ): DatePeriod {
   const boundary = buildFinancialPeriod({
     ...context,
     preset,
-    anchorDate: localDateInTimeZone(timestamp, context.timeZone)
+    anchorDate: typeof timestamp === 'number'
+      ? localDateInTimeZone(timestamp, context.timeZone)
+      : timestamp
   });
   return toDatePeriod(boundary, kind);
 }

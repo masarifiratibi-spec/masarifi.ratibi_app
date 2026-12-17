@@ -8,6 +8,7 @@ import {
 } from '@/test-utils/core-finance-fixtures';
 import { renderWithProviders } from '@/test-utils/render';
 import { HomeScreen } from './HomeScreen';
+import { usePreferenceStore } from '@/state/preferences';
 import * as financialFormatting from '@/utils/format-financial-value';
 import * as periods from '@/features/filters/date-period';
 import { makeTransaction } from '@/test-utils/core-finance-fixtures';
@@ -354,6 +355,29 @@ it('refreshes silently without repeating unchanged summary or header work', () =
     view.unmount();
     financial.mockRestore();
     period.mockRestore();
+  }
+});
+
+it('follows changes to the default cycle until the user selects a period', () => {
+  const { monthStartDay, timeZone } = usePreferenceStore.getState();
+  const clock = jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-17T10:00:00Z'));
+  changeLocale('en');
+  usePreferenceStore.setState({ monthStartDay: 1, timeZone: 'UTC' });
+  const view = renderWithProviders(<HomeScreen />);
+  const label = () => screen.getByTestId('home-period-label').props.children;
+  try {
+    const original = label();
+    act(() => { usePreferenceStore.setState({ monthStartDay: 25 }); });
+    expect(label()).not.toEqual(original);
+    fireEvent.press(screen.getByTestId('home-period-control'));
+    fireEvent.press(screen.getByTestId('date-period-option-today'));
+    const manual = label();
+    act(() => { usePreferenceStore.setState({ monthStartDay: 1 }); });
+    expect(label()).toEqual(manual);
+  } finally {
+    view.unmount();
+    clock.mockRestore();
+    usePreferenceStore.setState({ monthStartDay, timeZone });
   }
 });
 

@@ -27,6 +27,7 @@ import {
   useHomeBalanceSummary
 } from '@/features/core-finance/core-finance-queries';
 import { DateRangeSheet } from '@/features/filters/DateRangeSheet';
+import { useZonedToday } from '@/features/filters/useZonedToday';
 import {
   formatPeriodLabel,
   currentFinancialCyclePeriod,
@@ -61,8 +62,11 @@ export const HomeScreen = React.memo(function HomeScreen({
   useWindowDimensions();
   const timeZone = usePreferenceStore((state) => state.timeZone);
   const monthStartDay = usePreferenceStore((state) => state.monthStartDay);
-  const [period, setPeriod] = useState<DatePeriod>(() =>
-    currentFinancialCyclePeriod(Date.now(), { timeZone, monthStartDay })
+  const [selectedPeriod, setPeriod] = useState<DatePeriod | null>(null);
+  const today = useZonedToday(timeZone, selectedPeriod === null);
+  const period = useMemo(
+    () => selectedPeriod ?? currentFinancialCyclePeriod(today, { timeZone, monthStartDay }),
+    [selectedPeriod, today, timeZone, monthStartDay]
   );
   const selectedAccountId = useCoreFinanceViewState(
     (state) => state.selectedAccountId
