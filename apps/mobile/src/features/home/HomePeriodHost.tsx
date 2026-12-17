@@ -7,7 +7,7 @@ import React, {
 } from 'react';
 import { BackHandler, Platform, StyleSheet, View } from 'react-native';
 
-import { localDateInTimeZone } from '@/domain/financial-period';
+import { buildFinancialPeriod, localDateInTimeZone } from '@/domain/financial-period';
 import { AccountScopeSheet } from '@/features/accounts/AccountScopeSheet';
 import { DateRangeSheet } from '@/features/filters/DateRangeSheet';
 import type { DatePeriod } from '@/features/filters/date-period';
@@ -16,6 +16,13 @@ import { usePreferenceStore } from '@/state/preferences';
 type Selection = {
   period: DatePeriod;
   onApply: (period: DatePeriod) => void;
+};
+
+type Prepared = Selection & {
+  day: string;
+  timeZone: string;
+  startInstant: number;
+  endInstant: number;
 };
 
 export const OpenHomeAccounts = createContext<(() => void) | null>(null);
@@ -33,9 +40,7 @@ export function HomePeriodHost({
   isHome: boolean;
   children: React.ReactNode;
 }) {
-  const [selection, setSelection] = useState<
-    (Selection & { day: string }) | null
-  >(null);
+  const [selection, setSelection] = useState<Prepared | null>(null);
   const [visible, setVisible] = useState<'accounts' | 'period' | null>(null);
   const custom = useRef(false);
   const periodOpen = isHome && visible === 'period' && selection !== null;
@@ -44,18 +49,24 @@ export function HomePeriodHost({
   const presentAccounts = useCallback(() => setVisible('accounts'), []);
   const present = useCallback((next: Selection, prepareOnly = false) => {
     const { timeZone } = usePreferenceStore.getState();
-    const day = localDateInTimeZone(Date.now(), timeZone);
-    if (prepareOnly) {
-      setSelection((previous) => previous ?? { ...next, day });
-      return;
-    }
-    setSelection((previous) =>
-      previous?.day === day &&
-      previous.period === next.period &&
-      previous.onApply === next.onApply
-        ? previous
-        : { ...next, day }
-    );
+    const now = Date.now();
+    setSelection((previous) => {
+      if (previous && prepareOnly) return previous;
+      // A warm tap should not need Intl. Midnight bounds account for DST,
+      // clock rollback and time zone changes while the host stays mounted.
+      if (previous && previous.timeZone === timeZone &&
+          now >= previous.startInstant && now <= previous.endInstant) {
+        return previous.period === next.period && previous.onApply === next.onApply
+          ? previous
+          : { ...previous, ...next };
+      }
+      const day = localDateInTimeZone(now, timeZone);
+      const { startInstant, endInstant } = buildFinancialPeriod({
+        anchorDate: day, preset: 'today', timeZone, monthStartDay: 1
+      });
+      return { ...next, day, timeZone, startInstant, endInstant };
+    });
+    if (prepareOnly) return;
     setVisible('period');
   }, []);
   const onCustom = useCallback(() => {
@@ -104,7 +115,7 @@ export function HomePeriodHost({
           testID="home-period-overlay"
         >
           <Presets
-            key={selection.day}
+            key={selection.timeZone + '/' + selection.day}
             inline
             visible
             period={selection.period}
