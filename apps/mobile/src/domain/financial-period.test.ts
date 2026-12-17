@@ -9,6 +9,23 @@ it('preserves the wall clock when a repayment moves across daylight saving', () 
 });
 
 describe('financial period boundaries', () => {
+  it('reuses local midnights without sharing UTC offsets across zones or DST', () => {
+    const parts = jest.spyOn(Intl.DateTimeFormat.prototype, 'formatToParts');
+    const input = { ...context, preset: 'today', anchorDate: '2031-03-09' } as const;
+    try {
+      const ny = buildFinancialPeriod({ ...input, timeZone: 'America/New_York' });
+      expect(ny.endInstant + 1 - ny.startInstant).toBe(23 * 60 * 60 * 1000);
+      const riyadh = buildFinancialPeriod(input);
+      expect(riyadh.startInstant).toBe(Date.parse('2031-03-08T21:00:00Z'));
+      parts.mockClear();
+      expect(buildFinancialPeriod(input)).toEqual(riyadh);
+      expect(buildFinancialPeriod({ ...input, timeZone: 'America/New_York' })).toEqual(ny);
+      expect(parts).not.toHaveBeenCalled();
+    } finally {
+      parts.mockRestore();
+    }
+  });
+
   it('keeps inclusive Riyadh and DST day boundaries without iOS formatToParts', () => {
     const original = Object.getOwnPropertyDescriptor(
       Intl.DateTimeFormat.prototype,
