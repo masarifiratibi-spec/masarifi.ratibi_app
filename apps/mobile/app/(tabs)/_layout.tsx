@@ -1,5 +1,6 @@
 import { beginScreenNavigation } from '@/services/platform/screen-performance';
 import React from 'react';
+import { Platform } from 'react-native';
 import { Tabs, router } from 'expo-router';
 
 import { AppTabs } from '@/features/shell/AppTabs';
@@ -10,6 +11,7 @@ export default function TabsLayout() {
   return (
     <ProtectedRouteGate>
       <Tabs
+        detachInactiveScreens={Platform.OS !== 'android'}
         layout={({ children, state }) => (
           <InitialHomeLoadingBoundary
             isHome={state.routeNames[state.index] === 'home'}
