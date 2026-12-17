@@ -376,6 +376,16 @@ function SalaryReceiptDetails({ receiptId }: { receiptId: string }) {
                 : '—'}
             />
           </GroupedList>
+          {transaction.data && profile.data && transaction.data.amountMinor !== profile.data.expectedAmountMinor && (
+            <StyledText>
+              {translateDynamic('planning.salary.amountDifference', {
+                expected: hideBalances && !revealed ? translate('planning.state.hidden') :
+                  formatMinorAmount(profile.data.expectedAmountMinor, profile.data.currencyCode, currentLocale()),
+                difference: hideBalances && !revealed ? translate('planning.state.hidden') :
+                  formatMinorAmount(transaction.data.amountMinor - profile.data.expectedAmountMinor, profile.data.currencyCode, currentLocale())
+              })}
+            </StyledText>
+          )}
           {dates.isLoading ? (
             <PlanningState state="loading" />
           ) : dates.isError ? (

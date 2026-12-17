@@ -38,6 +38,13 @@ type Input = {
 @UseGuards(ClerkAuthGuard)
 export class TrackingController {
   constructor(readonly tracking: TrackingService) {}
+  @Post('api/v1/tracking/reported-balance')
+  @HttpCode(200)
+  @ApiOperation({ operationId: 'reconcileReportedBalance' })
+  reconcileReportedBalance(@Req() request: Request, @Body() body: unknown) {
+    return this.tracking.reconcileReportedBalance(this.principal(request), body);
+  }
+
   @Put('api/v1/tracking/installations/:deviceId')
   @HttpCode(200)
   @ApiOperation({ operationId: 'configureTrackingInstallation' })

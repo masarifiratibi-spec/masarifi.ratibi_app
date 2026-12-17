@@ -14,6 +14,7 @@ import {
   localDateInTimeZone,
   localDateTimeInstant
 } from '@/domain/financial-period';
+import { budgetCycleDates } from '@/domain/financial-period';
 import { usePreferenceStore } from '@/state/preferences';
 import {
   available,
@@ -598,10 +599,13 @@ const unsupported = (): never => {
   throw new FinancialPlanningError('offline_unavailable');
 };
 
+// The server lists every overlapping budget, including the tail of the prior cycle.
+function belongsToBudgetMonth(item: { periodStart: string; periodEnd: string }, key: string) {
+  return item.periodStart.startsWith(key) || Date.parse(item.periodEnd) - Date.parse(item.periodStart) >= 31 * 86400000;
+}
+
 function apiPeriod(periodKey: string) {
-  const [year, month] = periodKey.split('-').map(Number);
-  const end = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
-  return { periodStart: `${periodKey}-01`, periodEnd: end };
+  return budgetCycleDates(periodKey, usePreferenceStore.getState().monthStartDay);
 }
 
 function fromReceipt(
@@ -1585,8 +1589,8 @@ export function createLiveFinancialPlanningService({
       await owner.assertCurrent();
       return {
         salaryReceipts: [],
-        budgets: budgets.map(mapBudgetFromApi),
-        categoryBudgets: summary.budgets.flatMap((budget) =>
+        budgets: budgets.filter(item => belongsToBudgetMonth(item, periodKey)).map(mapBudgetFromApi),
+        categoryBudgets: summary.budgets.filter(b => budgets.some(item => item.id === b.id && belongsToBudgetMonth(item, periodKey))).flatMap((budget) =>
           budget.categories.map((category) =>
             mapBudgetCategory(category, budget.id)
           )
@@ -1854,7 +1858,7 @@ export function createLiveFinancialPlanningService({
         `/api/v1/budgets?period=${encodeURIComponent(periodKey)}`,
         budgetSchema
       );
-      const budget = budgets.find((item) => item.status !== 'deleted');
+      const budget = budgets.find((item) => item.status !== 'deleted' && belongsToBudgetMonth(item, periodKey));
       return budget ? readBudgetDetail(budget.id) : null;
     },
 
@@ -1871,7 +1875,7 @@ export function createLiveFinancialPlanningService({
       ]);
       await owner.assertCurrent();
       return budgets
-        .filter((item) => item.status !== 'deleted')
+        .filter((item) => item.status !== 'deleted' && belongsToBudgetMonth(item, periodKey))
         .map((wire) => {
           const budget = mapBudgetFromApi(wire);
           const aggregate = summary.budgets.find((item) => item.id === wire.id);

@@ -648,6 +648,10 @@ export function createLiveAutomaticTrackingService({
       kind: 'live',
       availability: 'available'
     },
+    async reconcileReportedBalance(expectedOwnerId, observation) {
+      const response = await send('POST', '/api/v1/tracking/reported-balance', observation, { expectedOwnerId });
+      return Boolean(response && typeof response === 'object' && 'adjusted' in response && response.adjusted === true);
+    },
     async prepareImportSubmission(expectedOwnerId, assertCaptureIntent) {
       const assertAdmission = captureTrackingAdmission(expectedOwnerId);
       const capturedAt = Date.now();

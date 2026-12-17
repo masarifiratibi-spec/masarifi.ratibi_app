@@ -17,13 +17,16 @@ test('the UAE wallet database release matches the bundled parser catalog', () =>
   const samsungPay = migration('20261206040000_tracking_samsung_pay_card_notifications.sql');
   const delta = JSON.parse(extension.match(/\$wallet_rules\$([\s\S]*?)\$wallet_rules\$::jsonb/)[1]);
   const samsungDelta = JSON.parse(samsungPay.match(/\$samsung_pay_rules\$([\s\S]*?)\$samsung_pay_rules\$::jsonb/)[1]);
+  const sms = migration('20261216100000_tracking_uae_sms.sql');
+  const smsDelta = JSON.parse(sms.match(/\$sms_rules\$([\s\S]*?)\$sms_rules\$::jsonb/)[1]);
   assert.deepEqual({
     ...baseline,
     ...delta,
     ...samsungDelta,
+    ...smsDelta,
     rules: [...baseline.rules, ...delta.rules, ...samsungDelta.rules]
   }, defaultSnapshot);
-  for (const sql of [extension, samsungPay]) {
+  for (const sql of [extension, samsungPay, sms]) {
     assert.ok(sql.includes('"caseCount":' + evidenceCorpus.length));
     assert.ok(sql.includes('on conflict'));
   }

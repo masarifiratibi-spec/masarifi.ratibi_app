@@ -84,6 +84,7 @@ export type PreparedImportSubmission =
   };
 
 export interface AutomaticTrackingService {
+  reconcileReportedBalance?(ownerId: string, observation: import('@/domain/automatic-tracking').BankBalanceObservation): Promise<boolean>;
   prepareImportSubmission?(
     expectedOwnerId: string,
     assertCaptureIntent?: () => Promise<void>

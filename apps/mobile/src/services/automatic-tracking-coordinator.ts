@@ -90,6 +90,7 @@ interface CoordinatorDependencies {
     | 'listSenderRules'
     | 'submitImport'
     | 'prepareImportSubmission'
+    | 'reconcileReportedBalance'
     | 'getImportSession'
     | 'listImportItemIds'
     | 'listReviewItems'
@@ -424,6 +425,7 @@ export function createAutomaticTrackingCoordinator(
             : queue.cursorId
           : activation.smsActivationId;
       let fingerprints = new Set(queue.fingerprints);
+      const balances: NonNullable<PreparedSmsImport['balances']> = [];
       let captured = false;
       let accountRequired = false;
       // One nominal observation can contain principal and an additional fee;
@@ -486,6 +488,7 @@ export function createAutomaticTrackingCoordinator(
         );
         accountRequired ||= prepared.accountRequiredCount > 0;
         stillOwner();
+        if (online && !history && prepared.balances) balances.push(...prepared.balances);
         if (prepared.diagnostics?.length)
           await dependencies.queue.retainDiagnostics(
             ownerId,
@@ -715,7 +718,7 @@ export function createAutomaticTrackingCoordinator(
       }
       const ready = eligiblePending(pending);
       if (online && ready.length)
-        return await flush(
+        last = await flush(
           ownerId,
           ready,
           dependencies,
@@ -727,6 +730,22 @@ export function createAutomaticTrackingCoordinator(
           observationBudget,
           submitImport
         );
+      if (online && balances.length && dependencies.tracking.reconcileReportedBalance &&
+          !accountRequired && !serviceFailed && (!last || ['idle', 'imported'].includes(last.status)) &&
+          !(await dependencies.queue.load(ownerId)).pending.length) {
+        const seen = new Set<string>();
+        for (const observation of balances.sort((a, b) => b.observedAt.localeCompare(a.observedAt))) {
+          if (seen.has(observation.accountId)) continue;
+          seen.add(observation.accountId);
+          if (balances.some(other => other.accountId === observation.accountId &&
+              other.observedAt === observation.observedAt && other.balanceMinor !== observation.balanceMinor)) continue;
+          stillOwner();
+          if (await dependencies.tracking.reconcileReportedBalance(ownerId, observation)) {
+            stillOwner();
+            last = update('imported', { sessionId: last?.sessionId ?? null });
+          }
+        }
+      }
       return (
         last ??
         (captured

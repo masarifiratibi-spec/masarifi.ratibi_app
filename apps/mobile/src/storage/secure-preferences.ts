@@ -64,7 +64,7 @@ const persistedPreferencesSchema = z.object({
   trackingPersonalization: z.boolean().optional(),
   assistantPersonalization: z.boolean().optional(),
   analyticsEnabled: z.boolean().optional(),
-  monthStartDay: z.number().int().min(1).max(28).optional(),
+  monthStartDay: z.number().int().min(1).max(31).optional(),
   returnRemindersEnabled: z.boolean().optional(),
   returnRemindersOwnerId: z.string().nullable().optional(),
   returnReminderChoices: z.record(z.boolean()).optional()

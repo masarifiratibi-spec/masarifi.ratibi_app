@@ -135,3 +135,17 @@ it.each(['manual', 'voice', 'automatic'] as const)(
     });
   }
 );
+
+it.each([485000, 510000])('finds a bank WPS deposit of %i outside the salary category', async amountMinor => {
+  const row = { ...fixtureSalaryTransaction, title: 'WPS credit', amountMinor,
+    accountId: profile.receivingAccountId!, currencyCode: profile.currencyCode,
+    occurredAt: Date.parse('2026-11-27T09:00:00Z'), categoryId: 'other', notes: null };
+  jest.spyOn(ledger, 'listTransactions').mockResolvedValue({ items: [row], nextCursor: null });
+  jest.spyOn(ledger, 'listCategories').mockResolvedValue([]);
+  jest.spyOn(planning, 'listObligations').mockResolvedValue({ items: [], nextCursor: null, total: 0 });
+  jest.spyOn(planning, 'listSalaryExpectedDates').mockResolvedValue([]);
+  jest.spyOn(planning, 'getSalaryReceiptReview').mockResolvedValue(null);
+  const plan = await readMonthlyPlan(profile, today, zone);
+  expect(plan.posted?.id).toBe(row.id);
+  expect(plan.received).toBe(false);
+});
