@@ -91,7 +91,9 @@ describeLiveDatabase('production installation explicit source consent', () => {
       "insert into public.user_sender_rules(user_id,sender_pattern,display_label,trusted,enabled) values($1,'ADCBAlert','Synthetic bank',true,true)",
       [owner],
     );
-    const observedAt = (await pool.query('select clock_timestamp() as t')).rows[0].t.toISOString();
+    const { rows } = await pool.query<{ t: Date }>('select clock_timestamp() as t');
+    if (!rows[0]) throw new Error('Missing database timestamp');
+    const observedAt = rows[0].t.toISOString();
     for (const hasMovement of [false, true]) {
       const result = await repository.reconcileReportedBalance(principal(), {
         accountId,
