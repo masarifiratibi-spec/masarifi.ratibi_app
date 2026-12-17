@@ -15,7 +15,7 @@ import {
 import { renderWithProviders } from '@/test-utils/render';
 import { changeLocale, translate } from '@/localization/i18n';
 
-it('confirms from the overview in one press and disables a second payment', async () => {
+it.each([false, true])('confirms once without duplicating income (relink %s)', async (relink) => {
   changeLocale('en');
   let paid = false;
   const profile = { ...fixtureSalaryProfile, frequency: 'monthly' as const };
@@ -34,7 +34,7 @@ it('confirms from the overview in one press and disables a second payment', asyn
   const value = available(money(profile.expectedAmountMinor, 'SAR'));
   jest.spyOn(monthly, 'readMonthlyPlan').mockImplementation(async () => ({
     received: paid,
-    posted: paid ? fixtureSalaryTransaction : undefined,
+    posted: paid || relink ? fixtureSalaryTransaction : undefined,
     expected: '2026-11-30',
     ambiguous: false,
     projectedNextSalaryDate: '2026-12-30',
@@ -48,7 +48,9 @@ it('confirms from the overview in one press and disables a second payment', asyn
   const post = jest
     .spyOn(monthly, 'postMonthlyIncome')
     .mockResolvedValue({ value: fixtureSalaryTransaction, affectedScopes: [] });
-  jest.spyOn(planning, 'getSalaryReceiptReview').mockResolvedValue(null);
+  jest.spyOn(planning, 'getSalaryReceiptReview').mockResolvedValue(
+    relink ? { ...fixtureSalaryReceipt, status: 'undone' } : null
+  );
   const link = jest
     .spyOn(planning, 'confirmSalaryReceipt')
     .mockImplementation(async () => {
@@ -69,7 +71,11 @@ it('confirms from the overview in one press and disables a second payment', asyn
     });
     expect(received).toBeDisabled();
     fireEvent.press(received);
-    expect(post).toHaveBeenCalledTimes(1);
+    expect(post).toHaveBeenCalledTimes(relink ? 0 : 1);
+    if (relink) expect(link).toHaveBeenCalledWith(
+      expect.objectContaining({ transactionId: fixtureSalaryTransaction.id }),
+      `salary-relink:${fixtureSalaryReceipt.id}:${fixtureSalaryReceipt.version}`
+    );
     expect(link).toHaveBeenCalledTimes(1);
   } finally {
     screen.unmount();

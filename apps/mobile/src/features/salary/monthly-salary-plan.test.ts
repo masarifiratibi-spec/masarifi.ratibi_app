@@ -159,6 +159,10 @@ it.each([485000, 510000])('finds a bank WPS deposit of %i outside the salary cat
     const unlinked = await readMonthlyPlan(profile, today, zone);
     expect(unlinked.posted?.id).toBe(row.id);
     expect(unlinked.received).toBe(false);
+    row.title = 'عكس راتب';
+    const reversal = await readMonthlyPlan(profile, today, zone);
+    expect(reversal.posted).toBeUndefined();
+    expect(reversal.ambiguous).toBe(true);
   } finally {
     if (original) planning.readSalaryReceipts = original;
     else delete planning.readSalaryReceipts;
