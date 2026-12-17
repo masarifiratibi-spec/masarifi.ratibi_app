@@ -26,9 +26,10 @@ import { signOutAppShellSession } from '@/features/auth/session-controller';
 import { useSettingsProfile } from '@/features/settings/settings-queries';
 import { resolvePublicDisplayName } from '@/services/live/clerk-name';
 import { getLiveClerkDisplayName } from '@/services/live/clerk-provider';
-import { localDateInTimeZone } from '@/domain/financial-period';
-import { prefetchPlanningDestinations } from '@/features/financial-planning/financial-planning-queries';
-import { prefetchCategories } from '@/features/core-finance/core-finance-queries';
+import { activeBudgetKey, localDateInTimeZone } from '@/domain/financial-period';
+import { prefetchBudgetList, prefetchPlanningDestinations } from '@/features/financial-planning/financial-planning-queries';
+import { prefetchNotificationPreferences } from '@/features/notifications/notification-preferences-queries';
+import { prefetchAccountList, prefetchCategories } from '@/features/core-finance/core-finance-queries';
 import { prefetchTrackingKeywords } from '@/features/tracking/useAutomaticTracking';
 import { AccountDeletionPanel } from '@/features/settings/AccountDeletionPanel';
 import { FinancialResetCard } from '@/features/settings/FinancialResetCard';
@@ -83,6 +84,12 @@ export default function MoreRoute() {
   useFocusEffect(
     useCallback(() => {
       if (ownerId) {
+        if (Platform.OS === 'android') {
+          const period = activeBudgetKey(Date.now(), usePreferenceStore.getState());
+          void prefetchBudgetList(client, ownerId, period);
+          void prefetchAccountList(client, ownerId);
+          void prefetchNotificationPreferences(client, ownerId);
+        }
         void prefetchCategories(client, ownerId);
         void prefetchPlanningDestinations(
           client,

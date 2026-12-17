@@ -215,10 +215,21 @@ export function useBudget(periodKey: string) {
   });
 }
 
-export function useBudgets(periodKey: string) {
-  return useQuery({
+function budgetOptions(periodKey: string, owner: string | null) {
+  return {
     queryKey: financialPlanningKeys.budgetList(periodKey),
-    queryFn: () => financialPlanningService.listBudgets(periodKey),
+    queryFn: () => readForQueryOwner(owner, () => financialPlanningService.listBudgets(periodKey))
+  };
+}
+
+export function prefetchBudgetList(client: QueryClient, owner: string, periodKey: string) {
+  return client.prefetchQuery(budgetOptions(periodKey, owner));
+}
+
+export function useBudgets(periodKey: string) {
+  const owner = useAppShellStore((state) => state.session?.userId ?? null);
+  return useQuery({
+    ...budgetOptions(periodKey, owner),
     enabled: /^\d{4}-(0[1-9]|1[0-2])$/.test(periodKey)
   });
 }
