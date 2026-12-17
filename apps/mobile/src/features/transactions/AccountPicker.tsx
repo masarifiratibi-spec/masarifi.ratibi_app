@@ -13,7 +13,7 @@ import {
   useHomeAccountBalances,
   useAccounts
 } from '@/features/core-finance/core-finance-queries';
-import { translate } from '@/localization/i18n';
+import { translate, translateDynamic } from '@/localization/i18n';
 import { hasReadableSnapshot } from '@/services/read-snapshot';
 import type { AccountBalanceProjection } from '@/services/contracts/core-finance-service';
 import { usePreferenceStore } from '@/state/preferences';
@@ -96,11 +96,17 @@ function AccountPickerRows({
 
   const hasEligibleAccounts = eligible.length > 0;
 
-  const emptyHint = !grouped && !hasEligibleAccounts && accounts.data
-    ? accounts.data.every((account) => account.status !== 'active')
-      ? `${translate('coreFinance.accounts.activeSection')}: 0`
-      : currencyCode ? translate('coreFinance.manual.account') : undefined
-    : undefined;
+  const noActive = accounts.data?.every((account) => account.status !== 'active');
+  const currencyMismatch = !hasEligibleAccounts && currencyCode && accounts.data?.some(
+    (account) => account.status === 'active' && !excludedIds.includes(account.id)
+  );
+  const emptyTitle = hasEligibleAccounts
+    ? translate('coreFinance.accounts.noSearchResults')
+    : noActive
+      ? translate('coreFinance.accounts.noActive')
+      : currencyMismatch
+        ? translateDynamic('coreFinance.accounts.currencyUnavailable', { currency: currencyCode })
+        : translate('coreFinance.accounts.noEligible');
 
   const loading = accounts.isLoading || balances.isLoading;
 
@@ -135,7 +141,7 @@ function AccountPickerRows({
         grouped ? undefined : () => <View style={styles.separator} />
       }
       ListHeaderComponent={
-        grouped ? null : (
+        grouped || !hasEligibleAccounts ? null : (
           <View style={styles.searchBoxContainer}>
             <PickerSearch
               fieldTestID="account-search-field"
@@ -150,16 +156,12 @@ function AccountPickerRows({
       ListEmptyComponent={
         <StateView
           state={loading ? 'loading' : 'empty'}
-          message={loading ? undefined : emptyHint}
-          title={
-            loading
-              ? translate('coreFinance.state.loading')
-              : translate(
-                  hasEligibleAccounts
-                    ? 'coreFinance.accounts.noSearchResults'
-                    : 'coreFinance.accounts.noEligible'
-                )
+          message={
+            !loading && !grouped && noActive
+              ? translate('coreFinance.accounts.activateHint')
+              : undefined
           }
+          title={loading ? translate('coreFinance.state.loading') : emptyTitle}
         />
       }
       renderItem={({ item, index }) => {

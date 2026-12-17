@@ -53,8 +53,9 @@ it('distinguishes no eligible accounts from no search matches', () => {
     [coreFinanceKeys.accountBalances(true), []],
     [coreFinanceKeys.categories(true), fixtureCategories]
   ]);
-  expect(screen.getByText(translate('coreFinance.accounts.noEligible'))).toBeTruthy();
-  expect(screen.getByText(`${translate('coreFinance.accounts.activeSection')}: 0`)).toBeTruthy();
+  expect(screen.getByText(translate('coreFinance.accounts.noActive'))).toBeTruthy();
+  expect(screen.getByText(translate('coreFinance.accounts.activateHint'))).toBeTruthy();
+  expect(screen.queryByLabelText(translate('coreFinance.accounts.search'))).toBeNull();
   first.unmount();
 
   renderWithQueryData(<AccountPicker />, [
@@ -67,10 +68,29 @@ it('distinguishes no eligible accounts from no search matches', () => {
     'missing'
   );
   expect(screen.getByText(translate('coreFinance.accounts.noSearchResults'))).toBeTruthy();
-  expect(screen.queryByText(`${translate('coreFinance.accounts.activeSection')}: 0`)).toBeNull();
+  expect(screen.queryByText(translate('coreFinance.accounts.activateHint'))).toBeNull();
   fireEvent.press(screen.getByLabelText(translate('common.clearSearch')));
   expect(screen.queryByText(translate('coreFinance.accounts.noSearchResults'))).toBeNull();
   expect(screen.getByTestId('account-row')).toBeTruthy();
+});
+
+it('explains the currency constraint only when it rules out an available account', () => {
+  const account = { ...fixtureAccounts[0], currencyCode: 'SAR' };
+  const seeds = [
+    [coreFinanceKeys.accounts(true), [account]],
+    [coreFinanceKeys.accountBalances(true), []]
+  ] as const;
+  const first = renderWithQueryData(<AccountPicker currencyCode="EUR" />, seeds);
+  expect(screen.getByText(/EUR/)).toBeTruthy();
+  expect(screen.queryByLabelText(translate('coreFinance.accounts.search'))).toBeNull();
+  first.unmount();
+
+  renderWithQueryData(
+    <AccountPicker currencyCode="EUR" excludedIds={[account.id]} />,
+    seeds
+  );
+  expect(screen.queryByText(/EUR/)).toBeNull();
+  expect(screen.getByText(translate('coreFinance.accounts.noEligible'))).toBeTruthy();
 });
 
 it('filters incompatible currencies but retains the existing selection', () => {

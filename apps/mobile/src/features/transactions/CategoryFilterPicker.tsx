@@ -39,7 +39,7 @@ export function CategoryFilterPicker({
       ),
     [categories.data]
   );
-  const filtered = useMemo(
+  const eligible = useMemo(
     () =>
       ((categories.data ?? []) as Category[])
         .filter(
@@ -55,13 +55,16 @@ export function CategoryFilterPicker({
             category.parentId ? byId.get(category.parentId) : undefined
           )
         )
-        .filter((category) => matchesCategorySearch(category, search))
         .sort(
           (a, b) =>
             Number(b.category.isFavorite) - Number(a.category.isFavorite) ||
             a.label.localeCompare(b.label)
         ),
-    [byId, categories.data, excludedIds, financialType, locale, search]
+    [byId, categories.data, excludedIds, financialType, locale]
+  );
+  const filtered = useMemo(
+    () => eligible.filter((category) => matchesCategorySearch(category, search)),
+    [eligible, search]
   );
   if (categories.isError && !hasReadableSnapshot(categories)) {
     return (
@@ -73,7 +76,7 @@ export function CategoryFilterPicker({
       />
     );
   }
-  const header = (
+  const header = eligible.length === 0 ? null : (
     <PickerSearch
       label={translate('coreFinance.categories.search')}
       value={search}
@@ -86,7 +89,11 @@ export function CategoryFilterPicker({
       title={
         categories.isLoading
           ? translate('coreFinance.state.loading')
-          : translate('coreFinance.categories.noSearchResults')
+          : translate(
+              eligible.length
+                ? 'coreFinance.categories.noSearchResults'
+                : 'coreFinance.categories.noEligible'
+            )
       }
     />
   );
@@ -132,7 +139,7 @@ export function CategoryFilterPicker({
     return (
       <SectionList
         keyboardShouldPersistTaps="handled"
-        ListHeaderComponentStyle={styles.header}
+        ListHeaderComponentStyle={header ? styles.header : undefined}
         contentContainerStyle={styles.stack}
         sections={sections}
         keyExtractor={(item) => item.category.id}
@@ -153,7 +160,7 @@ export function CategoryFilterPicker({
   return (
     <FlatList
       keyboardShouldPersistTaps="handled"
-      ListHeaderComponentStyle={styles.header}
+      ListHeaderComponentStyle={header ? styles.header : undefined}
       contentContainerStyle={styles.stack}
       data={filtered}
       keyExtractor={(item) => item.category.id}
