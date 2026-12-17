@@ -2,6 +2,7 @@ import { useScreenPerformance } from '@/features/shell/useScreenPerformance';
 import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AppState,
   Platform,
   Pressable,
   StyleSheet,
@@ -282,6 +283,21 @@ const HomePeriodControl = React.memo(function HomePeriodControl({
   const [visible, setVisible] = useState(false);
   const openPeriod = React.useContext(OpenHomePeriod);
   const [periodSheetMounted, setPeriodSheetMounted] = useState(false);
+  useEffect(() => {
+    if (!openPeriod || Platform.OS !== 'android') return;
+    let idle: number | undefined;
+    const timer = setTimeout(() => {
+      idle = requestIdleCallback(() => {
+        if (AppState.currentState === 'active') {
+          openPeriod({ period, onApply: onPeriodChange }, true);
+        }
+      });
+    }, 1800);
+    return () => {
+      clearTimeout(timer);
+      if (idle !== undefined) cancelIdleCallback(idle);
+    };
+  }, [openPeriod, period, onPeriodChange]);
   const label = formatPeriodLabel(period, locale, timeZone);
 
   const pillStyle = [

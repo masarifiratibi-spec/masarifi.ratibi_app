@@ -133,3 +133,23 @@ it('keeps the period hidden and unmounts the inline account list on back', () =>
   expect(screen.queryByTestId('account-scope-sheet', { includeHiddenElements: true })).toBeNull();
   expect(screen.getByTestId('open-period')).toBeTruthy();
 });
+
+it('prepares presets without taking focus or replacing an active custom draft', () => {
+  let prepare!: () => void;
+  function Warm() {
+    const open = useContext(OpenHomePeriod);
+    prepare = () => open?.({ period: todayPeriod(), onApply: apply }, true);
+    return null;
+  }
+  renderWithProviders(<HomePeriodHost isHome><Warm /><Trigger /></HomePeriodHost>);
+  act(prepare);
+  expect(screen.getByTestId('period-host-tabs').props.pointerEvents).toBe('auto');
+  expect(screen.queryByTestId('date-period-option-today')).toBeNull();
+  expect(screen.getByTestId('date-period-option-today', { includeHiddenElements: true })).toBeTruthy();
+  fireEvent.press(screen.getByTestId('open-period'));
+  fireEvent.press(screen.getByTestId('date-period-option-custom'));
+  act(prepare);
+  expect(screen.queryByTestId('date-period-option-today')).toBeNull();
+  expect(screen.getByTestId('home-period-overlay')).toBeTruthy();
+  expect(apply).not.toHaveBeenCalled();
+});

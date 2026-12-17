@@ -9,7 +9,7 @@ import { usePlanningDrafts } from '@/features/financial-planning/usePlanningDraf
 import React from 'react';
 import { router } from 'expo-router';
 import { useQueries } from '@tanstack/react-query';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
@@ -92,6 +92,11 @@ export function BudgetOverviewScreen({ periodKey, budgetId, alertId }: { periodK
 
   return (
     <PlanningScreen
+      rows={!query.isLoading && hasReadableSnapshot(query)
+        ? budgets.filter((detail) => detail !== featured).map((detail) => (
+            <BudgetCard key={detail.budget.id} detail={detail} />
+          ))
+        : undefined}
       footer={budgets.length && hasReadableSnapshot(query) ? (
         <ActionButton
           size="large"
@@ -184,9 +189,6 @@ export function BudgetOverviewScreen({ periodKey, budgetId, alertId }: { periodK
                 alerting.length > 1 && !(alertId && detail.budget.id === budgetId)
               }
             />
-          ))}
-          {budgets.filter((detail) => detail !== featured).map((detail) => (
-            <BudgetCard key={detail.budget.id} detail={detail} />
           ))}
         </>
       )}
@@ -344,7 +346,7 @@ const BudgetCard = React.memo(function BudgetCard({ detail, featured = false }: 
         />
       </View>
 
-      <AppSheet
+      {(menuOpen || Platform.OS !== 'android') && <AppSheet
         appearance="menu"
         title={name}
         visible={menuOpen}
@@ -388,8 +390,8 @@ const BudgetCard = React.memo(function BudgetCard({ detail, featured = false }: 
             </Pressable>
           ))}
         </View>
-      </AppSheet>
-      <ConfirmationDialog
+      </AppSheet>}
+      {(confirmDelete || Platform.OS !== 'android') && <ConfirmationDialog
         visible={confirmDelete}
         title={translate('planning.budget.delete')}
         message={translate('planning.budget.deleteConfirm')}
@@ -401,7 +403,7 @@ const BudgetCard = React.memo(function BudgetCard({ detail, featured = false }: 
           setConfirmDelete(false);
           lifecycle.mutate('deleted');
         }}
-      />
+      />}
     </View>
   );
 });

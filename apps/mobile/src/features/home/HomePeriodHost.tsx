@@ -20,7 +20,7 @@ type Selection = {
 
 export const OpenHomeAccounts = createContext<(() => void) | null>(null);
 export const OpenHomePeriod = createContext<
-  ((selection: Selection) => void) | null
+  ((selection: Selection, prepareOnly?: boolean) => void) | null
 >(null);
 
 // Reuse only the preset list. A custom draft must never survive dismissal.
@@ -42,9 +42,13 @@ export function HomePeriodHost({
   const accountsOpen = isHome && visible === 'accounts';
   const open = periodOpen || accountsOpen;
   const presentAccounts = useCallback(() => setVisible('accounts'), []);
-  const present = useCallback((next: Selection) => {
+  const present = useCallback((next: Selection, prepareOnly = false) => {
     const { timeZone } = usePreferenceStore.getState();
     const day = localDateInTimeZone(Date.now(), timeZone);
+    if (prepareOnly) {
+      setSelection((previous) => previous ?? { ...next, day });
+      return;
+    }
     setSelection((previous) =>
       previous?.day === day &&
       previous.period === next.period &&
