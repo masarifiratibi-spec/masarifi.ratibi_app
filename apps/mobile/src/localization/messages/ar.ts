@@ -1416,6 +1416,8 @@ const ar: MessageCatalog = {
   'coreFinance.categories.noParent': 'بدون تصنيف أب',
   'coreFinance.categories.parent': 'التصنيف الأب',
   'coreFinance.categories.favorite': 'تصنيف مفضل',
+  'coreFinance.categories.oneIconResult': 'نتيجة واحدة',
+  'coreFinance.categories.iconResults': 'عدد النتائج: {{count}}',
   'coreFinance.categories.searchIcons': 'ابحث عن أيقونة',
   'coreFinance.categories.chooseIcon': 'أيقونة التصنيف',
   'coreFinance.categories.icon.category': 'أيقونة تصنيف عامة',

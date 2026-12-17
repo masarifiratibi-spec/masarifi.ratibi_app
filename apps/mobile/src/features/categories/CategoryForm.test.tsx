@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Alert } from 'react-native';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { Alert, DeviceEventEmitter, KeyboardAvoidingView, Platform } from 'react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { useNavigation, usePreventRemove } from '@react-navigation/native';
 
@@ -19,6 +19,27 @@ jest.mock('expo-router', () => ({
 afterEach(() => {
   jest.restoreAllMocks();
   changeLocale('ar');
+});
+
+it('lifts the Android icon picker only while the keyboard is open', async () => {
+  jest.replaceProperty(Platform, 'OS', 'android');
+  renderWithQueryData(<CategoryForm />, [
+    [coreFinanceKeys.categories(), fixtureCategories]
+  ]);
+  fireEvent.press(screen.getByLabelText(translate('coreFinance.categories.chooseIcon')));
+  const picker = () => screen.UNSAFE_getByType(KeyboardAvoidingView);
+  expect(picker().props.enabled).toBe(false);
+  const frame = { screenX: 0, screenY: 555, width: 360, height: 265 };
+  await act(async () => {
+    DeviceEventEmitter.emit('keyboardDidShow', { duration: 0, endCoordinates: frame });
+  });
+  expect(picker().props.enabled).toBe(true);
+  await act(async () => {
+    DeviceEventEmitter.emit('keyboardDidHide', {
+      duration: 0, endCoordinates: { ...frame, screenY: 785, height: 0 }
+    });
+  });
+  expect(picker().props.enabled).toBe(false);
 });
 
 it('requires a category name and shows alert on empty submit', () => {
@@ -117,6 +138,8 @@ it.each([
     const search = screen.getByLabelText(translate('coreFinance.categories.searchIcons'));
     fireEvent.changeText(search, locale === 'ar' ? 'COFFEE' : 'القهوة');
     expect(screen.getByLabelText(coffee)).toBeTruthy();
+    expect(screen.getByText(coffee)).toBeTruthy();
+    expect(screen.getByText(translate('coreFinance.categories.oneIconResult'))).toBeTruthy();
     expect(screen.queryByLabelText(cake)).toBeNull();
     fireEvent.changeText(search, 'unknown-icon');
     expect(screen.getByText(translate('common.noSearchMatches'))).toBeTruthy();
