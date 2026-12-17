@@ -95,8 +95,10 @@ export class TrackingRepository {
   }
 
   reconcileReportedBalance(principal: ClerkPrincipal, observation: Record<string, unknown>) {
-    return this.ownerJson(principal, 'select private.apply_reported_balance($1,$2::jsonb) result',
-      [principal.userId, JSON.stringify(observation)]);
+    return this.ownerJson(principal, 'select private.apply_reported_balance($1,$2::jsonb) result', [
+      principal.userId,
+      JSON.stringify(observation),
+    ]);
   }
 
   updateInstallationConsent(

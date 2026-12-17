@@ -159,7 +159,9 @@ export async function readMonthlyPlan(
         row.status === 'posted' &&
         row.currencyCode === profile.currencyCode &&
         row.accountId === profile.receivingAccountId &&
-        !receiptData?.receipts.some(item => item.transactionId === row.id)
+        !receiptData?.receipts.some(item =>
+          item.transactionId === row.id && item.link?.status !== 'undone'
+        )
     );
     if (deposits.length) {
       const categories = await coreFinanceService.listCategories();
@@ -173,7 +175,7 @@ export async function readMonthlyPlan(
         const close = Math.abs(daysBetween(start, localDateInTimeZone(row.occurredAt, timeZone))) <= 3;
         return (close && clear) || (salary && row.categoryId === salary.id && (close || row.occurredAt >= cycleStart));
       });
-      // Imported deposits may lose their original SMS title. Require selection
+      // Imported deposits may lose their original bank description. Require selection
       // before creating new income if an unidentified deposit is near payday.
       ambiguous = matches.length > 1 || (matches.length === 0 && deposits.some(row =>
         Math.abs(daysBetween(start, localDateInTimeZone(row.occurredAt, timeZone))) <= 3

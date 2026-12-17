@@ -8,10 +8,12 @@ import {
 describe('Phase 10 report periods', () => {
   it('clamps a late payday independently for each month', () => {
     expect(resolveReportPeriod('monthly', '2027-02-28', 'Asia/Dubai', 31)).toMatchObject({
-      startDate: '2027-02-28', endDate: '2027-03-30',
+      startDate: '2027-02-28',
+      endDate: '2027-03-30',
     });
     expect(resolveReportPeriod('monthly', '2024-02-28', 'Asia/Dubai', 31)).toMatchObject({
-      startDate: '2024-01-31', endDate: '2024-02-28',
+      startDate: '2024-01-31',
+      endDate: '2024-02-28',
     });
   });
   it('selects the next deterministic 08:00 local boundary', () => {

@@ -76,6 +76,45 @@ describeLiveDatabase('production installation explicit source consent', () => {
   });
   afterAll(async () => pool.onModuleDestroy());
 
+  it('does not adjust a bound bank account from a balance alone or an unaccepted event', async () => {
+    await consent();
+    const accountId = randomUUID();
+    await pool.query(
+      "insert into public.accounts(id,user_id,name,type,currency_code,last_four,automatic_tracking_enabled) values($1,$2,'Synthetic bank','bank','AED','4242',true)",
+      [accountId, owner],
+    );
+    await pool.query(
+      "insert into public.tracking_account_bindings(user_id,provider,role,suffix,account_id) values($1,'adcb','account','4242',$2)",
+      [owner, accountId],
+    );
+    await pool.query(
+      "insert into public.user_sender_rules(user_id,sender_pattern,display_label,trusted,enabled) values($1,'ADCBAlert','Synthetic bank',true,true)",
+      [owner],
+    );
+    const observedAt = (await pool.query('select clock_timestamp() as t')).rows[0].t.toISOString();
+    for (const hasMovement of [false, true]) {
+      const result = await repository.reconcileReportedBalance(principal(), {
+        accountId,
+        deviceId,
+        sender: 'ADCBAlert',
+        provider: 'adcb',
+        suffix: '4242',
+        currency: 'AED',
+        balanceMinor: 315000,
+        observedAt,
+        receivedAt: observedAt,
+        sourceItemKey: 'sha256:' + createHash('sha256').update(randomUUID()).digest('hex'),
+        hasMovement,
+      });
+      expect(result).toEqual({ adjusted: false });
+    }
+    const entries = await pool.query(
+      "select id from public.transactions where user_id=$1 and source='bank-balance'",
+      [owner],
+    );
+    expect(entries.rows).toEqual([]);
+  });
+
   it('grants only explicit consent, clamps delayed activation to server acceptance and returns a stable retry receipt', async () => {
     const before = Date.now();
     const command = enabled();

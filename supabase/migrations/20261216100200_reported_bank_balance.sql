@@ -46,14 +46,15 @@ begin
   if not found then return skipped; end if;
 
   if exists(select from public.import_items i where i.user_id=p_owner and i.status in ('review','parsed')
-            and i.occurred_at<=observed and (i.currency_code is null or i.currency_code='AED'))
+            and (i.occurred_at is null or i.occurred_at<=observed) and (i.currency_code is null or i.currency_code='AED'))
     or exists(select from public.transactions t where t.user_id=p_owner and t.source='bank-balance'
             and t.external_ref=p->>'sourceItemKey')
     or exists(select from public.transaction_postings tp where tp.account_id=account and
             (tp.occurred_at>observed or tp.clearing_state='pending' or
             (tp.occurred_at=observed and tp.posting_role='adjustment')))
     then return skipped; end if;
-  if (p->>'hasMovement')::boolean is not false and not exists(
+  -- A standalone balance report is not proof of an accepted ledger event.
+  if (p->>'hasMovement')::boolean is not true or not exists(
     select from public.import_items i join public.transaction_postings tp on tp.transaction_id=i.transaction_id
     where i.user_id=p_owner and i.source_item_key=p->>'sourceItemKey' and i.status='accepted'
       and tp.account_id=account and tp.clearing_state='confirmed' and tp.occurred_at=observed
