@@ -207,7 +207,7 @@ it.each([true, false])('only prepares the Android overview while More stays visi
     expect(jest.mocked(router.prefetch).mock.calls).toEqual(stay ? [['/budgets'], ['/accounts']] : []);
     act(() => { jest.advanceTimersByTime(4000); });
     expect(jest.mocked(router.prefetch).mock.calls).toEqual(
-      stay ? [['/budgets'], ['/accounts'], ['/categories'], ['/obligations'], ['/salary']] : []
+      stay ? [['/budgets'], ['/accounts'], ['/categories']] : []
     );
   } finally {
     if (stay) view.unmount();

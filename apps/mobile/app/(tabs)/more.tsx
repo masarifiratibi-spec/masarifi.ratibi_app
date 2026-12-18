@@ -118,7 +118,7 @@ export default function MoreRoute() {
                 session?.status === 'authenticated' && session.userId === ownerId) work();
           }));
         }, delay);
-      const paths = ['/budgets', '/accounts', '/categories', '/obligations', '/salary'] as const;
+      const paths = ['/budgets', '/accounts', '/categories'] as const;
       const timers = [
         schedule(250, prepareData),
         ...paths.map((path, index) => schedule(900 + index * 1300, () => router.prefetch(path)))
