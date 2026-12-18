@@ -83,37 +83,44 @@ export default function MoreRoute() {
   const ownerId = session?.status === 'authenticated' ? session.userId : null;
   useFocusEffect(
     useCallback(() => {
-      if (ownerId) {
+      if (!ownerId) return;
+      const prepareData = () => {
+        const now = Date.now();
         if (Platform.OS === 'android') {
-          const period = activeBudgetKey(Date.now(), usePreferenceStore.getState());
+          const period = activeBudgetKey(now, usePreferenceStore.getState());
           void prefetchBudgetList(client, ownerId, period);
           void prefetchAccountList(client, ownerId);
           void prefetchNotificationPreferences(client, ownerId);
         }
         void prefetchCategories(client, ownerId);
-        void prefetchPlanningDestinations(
-          client,
-          localDateInTimeZone(Date.now(), timeZone),
-          timeZone
-        );
+        void prefetchPlanningDestinations(client, localDateInTimeZone(now, timeZone), timeZone);
         void prefetchTrackingKeywords(client, ownerId);
-        if (Platform.OS === 'android') {
-          // Only prepare read-only lists. Stagger the mounts so that a quick
-          // visit does not start either one, and cancel pending work on blur.
-          const idle: number[] = [];
-          const timers = (['/budgets', '/accounts'] as const).map((path, index) =>
-            setTimeout(() => {
-              idle.push(requestIdleCallback(() => {
-                if (AppState.currentState === 'active') router.prefetch(path);
-              }));
-            }, 900 + index * 1300)
-          );
-          return () => {
-            timers.forEach((timer) => clearTimeout(timer));
-            idle.forEach((id) => cancelIdleCallback(id));
-          };
-        }
+      };
+      if (Platform.OS !== 'android') {
+        prepareData();
+        return;
       }
+
+      // Keep date calculations and cache lookups off the return transition.
+      // Only warm read-only overviews if the user stays in More.
+      const idle: number[] = [];
+      const schedule = (delay: number, work: () => void) =>
+        setTimeout(() => {
+          idle.push(requestIdleCallback(() => {
+            const session = useAppShellStore.getState().session;
+            if (AppState.currentState === 'active' &&
+                session?.status === 'authenticated' && session.userId === ownerId) work();
+          }));
+        }, delay);
+      const paths = ['/budgets', '/accounts', '/categories', '/obligations', '/salary'] as const;
+      const timers = [
+        schedule(250, prepareData),
+        ...paths.map((path, index) => schedule(900 + index * 1300, () => router.prefetch(path)))
+      ];
+      return () => {
+        timers.forEach((timer) => clearTimeout(timer));
+        idle.forEach((id) => cancelIdleCallback(id));
+      };
     }, [client, ownerId, timeZone])
   );
   const profile = useSettingsProfile(Boolean(ownerId));
