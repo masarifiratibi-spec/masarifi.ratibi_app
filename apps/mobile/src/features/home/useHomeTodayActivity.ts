@@ -56,12 +56,12 @@ export function useHomeTodayActivity(accountId: string | null) {
   currentPeriod.current = period;
   const reconcileDay = useCallback(() => {
     const nextNow = Date.now();
-    const nextPeriod = todayPeriod(nextNow, { timeZone, monthStartDay: 1 });
-    if (nextPeriod.periodStart === currentPeriod.current.periodStart)
-      return false;
+    // These inclusive boundaries already account for local midnight and DST.
+    const { periodStart, periodEnd } = currentPeriod.current;
+    if (nextNow >= periodStart && nextNow <= periodEnd) return false;
     setNow(nextNow);
     return true;
-  }, [timeZone]);
+  }, []);
   const refresh = useCallback(() => {
     // A new day changes the key and fetches itself; never restart yesterday.
     // Within the same day, refreshing needs no extra date-state render.
