@@ -113,7 +113,7 @@ export function HomePeriodHost({
     <OpenHomePeriod.Provider value={present}>
       <View
         collapsable={false}
-        renderToHardwareTextureAndroid={selection !== null}
+        renderToHardwareTextureAndroid={isHome && selection !== null}
         style={styles.tabs}
         testID="period-host-tabs"
         pointerEvents={open ? 'none' : 'auto'}
@@ -137,7 +137,7 @@ export function HomePeriodHost({
       {selection && (
         <View
           collapsable={false}
-          renderToHardwareTextureAndroid
+          renderToHardwareTextureAndroid={isHome}
           style={[StyleSheet.absoluteFill, periodOpen ? styles.shown : styles.hidden]}
           pointerEvents={periodOpen ? 'auto' : 'none'}
           importantForAccessibility={periodOpen ? 'auto' : 'no-hide-descendants'}
