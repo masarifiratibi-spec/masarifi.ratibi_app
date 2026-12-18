@@ -11,7 +11,7 @@ import { StyledText } from '@/components/StyledText';
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
 import { DesignIcon } from '@/design-system/icons';
 import { elevation, radius, spacing } from '@/design-system/tokens';
-import { localDateInTimeZone } from '@/domain/financial-period';
+import { useZonedToday } from '@/features/filters/useZonedToday';
 import {
   daysBetween,
   type Obligation
@@ -79,13 +79,13 @@ export function ObligationOverviewScreen() {
     if (filter === 'completed')
       return item.status === 'completed' || item.status === 'closed';
     if (filter === 'upcoming') return item.status === 'active';
-    return item.status === 'active' || item.status === 'paused';
+    return item.status !== 'archived';
   });
   const nextItem = items.find(
     (item) => item.id === query.data?.nextDueObligationId
   );
   const timeZone = usePreferenceStore((state) => state.timeZone);
-  const today = localDateInTimeZone(Date.now(), timeZone);
+  const today = useZonedToday(timeZone);
   const nextDate = query.data?.nextDueDate
     ? formatDueDate(query.data.nextDueDate)
     : null;
@@ -102,11 +102,14 @@ export function ObligationOverviewScreen() {
     ? `${nextDate}${daysUntilNext === null ? '' : ` · ${dueRelative(daysUntilNext)}`}`
     : undefined;
   const rowSchedule = (item: Obligation) => {
+    if (item.status !== 'active') {
+      return { overdue: false, due: translate(`planning.obligation.status.${item.status}`) };
+    }
     const isNext = item.id === nextItem?.id;
     // Older cached summaries only include the earliest due date.
     const date = query.data?.nextDueDateByObligationId?.[item.id] ??
       (isNext ? query.data?.nextDueDate : null);
-    if (item.status === 'active' && date && date < today) {
+    if (date && date < today) {
       return { overdue: true, due: formatDueDate(date) };
     }
     return { overdue: false, due: isNext ? nextMeta : undefined };

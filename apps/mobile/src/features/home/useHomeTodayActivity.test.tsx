@@ -207,6 +207,29 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
+it('switches the focused day at the exact boundary and after a clock rollback', async () => {
+  const read = jest.spyOn(coreFinanceService, 'getHomeTodayActivity');
+  const view = renderHook(() => useHomeTodayActivity(null), { wrapper: Wrapper });
+  try {
+    await waitFor(() => expect(view.result.current.data).toHaveLength(1));
+    const midnight = Date.parse('2026-10-08T21:00:00Z');
+    const focusAt = async (time: number) => {
+      jest.setSystemTime(time);
+      await act(async () => { mockFocus?.(); });
+    };
+    await focusAt(midnight - 1);
+    expect(read.mock.calls.at(-1)?.[0].periodEnd).toBe(midnight - 1);
+    await focusAt(midnight);
+    await waitFor(() => expect(view.result.current.data).toHaveLength(2));
+    expect(read.mock.calls.at(-1)?.[0].periodStart).toBe(midnight);
+    await focusAt(midnight - 1);
+    await waitFor(() => expect(view.result.current.data).toHaveLength(1));
+    expect(read.mock.calls.at(-1)?.[0].periodEnd).toBe(midnight - 1);
+  } finally {
+    view.unmount();
+  }
+});
+
 it('changes the activity query at local midnight while Home stays mounted', async () => {
   const { result } = renderHook(() => useHomeTodayActivity(null), {
     wrapper: Wrapper

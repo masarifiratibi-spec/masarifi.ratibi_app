@@ -165,7 +165,9 @@ it('shows the approved obligation overview hierarchy and filters completed recor
   expect(screen.getByText('Total payable')).toBeTruthy();
   expect(screen.getByText('Owed to me')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'All' })).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Upcoming' })).toBeTruthy();
+  expect(await screen.findByRole('button', { name: /Completed loan,.*Completed/ })).toBeTruthy();
+  fireEvent.press(screen.getByRole('button', { name: 'Upcoming' }));
+  expect(screen.queryByRole('button', { name: /Completed loan/ })).toBeNull();
   fireEvent.press(screen.getByRole('button', { name: 'Completed' }));
   expect(
     await screen.findByRole('button', { name: /Completed loan/ })

@@ -190,14 +190,25 @@ it.each([true, false])('only prepares the Android overview while More stays visi
     return 1;
   };
   const h = fixture();
+  const refresh = jest.spyOn(h.client, 'refetchQueries');
   const view = render(h.wrap(<MoreRoute />));
   try {
+    expect(refresh).not.toHaveBeenCalled();
     expect(router.prefetch).not.toHaveBeenCalled();
     if (!stay) view.unmount();
     act(() => { jest.advanceTimersByTime(1000); });
+    expect(refresh).toHaveBeenCalledTimes(stay ? 1 : 0);
+    if (stay) expect(refresh).toHaveBeenCalledWith(
+      { queryKey: ['settings', 'profile'], exact: true, type: 'active', stale: true },
+      { cancelRefetch: false }
+    );
     expect(jest.mocked(router.prefetch).mock.calls).toEqual(stay ? [['/budgets']] : []);
     act(() => { jest.advanceTimersByTime(1500); });
     expect(jest.mocked(router.prefetch).mock.calls).toEqual(stay ? [['/budgets'], ['/accounts']] : []);
+    act(() => { jest.advanceTimersByTime(4000); });
+    expect(jest.mocked(router.prefetch).mock.calls).toEqual(
+      stay ? [['/budgets'], ['/accounts'], ['/categories']] : []
+    );
   } finally {
     if (stay) view.unmount();
     AppState.currentState = current;
