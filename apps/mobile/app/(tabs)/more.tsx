@@ -23,7 +23,7 @@ import { colorTokens } from '@/design-system/tokens';
 import { isFixtureModeEnabled } from '@/config/demo-mode';
 import { authService } from '@/features/auth/auth-flow';
 import { signOutAppShellSession } from '@/features/auth/session-controller';
-import { useSettingsProfile } from '@/features/settings/settings-queries';
+import { settingsKeys, useSettingsProfile } from '@/features/settings/settings-queries';
 import { resolvePublicDisplayName } from '@/services/live/clerk-name';
 import { getLiveClerkDisplayName } from '@/services/live/clerk-provider';
 import { activeBudgetKey, localDateInTimeZone } from '@/domain/financial-period';
@@ -90,6 +90,12 @@ export default function MoreRoute() {
           const period = activeBudgetKey(now, usePreferenceStore.getState());
           void prefetchBudgetList(client, ownerId, period);
           void prefetchAccountList(client, ownerId);
+          // More already displays this query. Revalidate stale data before
+          // the user enters the editor, preserving its version and save guards.
+          void client.refetchQueries(
+            { queryKey: settingsKeys.profile(), exact: true, type: 'active', stale: true },
+            { cancelRefetch: false }
+          );
           void prefetchNotificationPreferences(client, ownerId);
         }
         void prefetchCategories(client, ownerId);
