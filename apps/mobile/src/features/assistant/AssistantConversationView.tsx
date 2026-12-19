@@ -45,6 +45,7 @@ export interface AssistantConversationViewProps {
   onViewReport?: () => void;
   userTurns?: readonly AssistantUserTurn[];
   onBack?: () => void;
+  facts?: string | null;
   functionalStatus?: React.ReactNode;
   availability?: AssistantAvailability | null;
   isSending?: boolean;
@@ -69,6 +70,7 @@ export function AssistantConversationView({
   onViewReport,
   userTurns = EMPTY_USER_TURNS,
   onBack,
+  facts,
   functionalStatus,
   availability,
   isSending = false,
@@ -195,6 +197,7 @@ export function AssistantConversationView({
     return onSendMessage(message);
   };
 
+  const factsTurn = facts ? orderedTurns[0]?.id : undefined;
   // Merge responses into a flat sequence of user questions and AI answers
   const renderItem = React.useCallback(({
     item
@@ -228,9 +231,13 @@ export function AssistantConversationView({
           onViewReport={onViewReport}
           timestamp={clock.format(item.response.createdAt)}
         />
+      ) : facts && item.id === factsTurn ? (
+        <View testID="assistant-direct-facts" style={[styles.directCard, {backgroundColor: colors.surfaces.card}]}>
+          <StyledText accessibilityLiveRegion="polite" style={{color: colors.content.primary}}>{facts}</StyledText>
+        </View>
       ) : null}
     </View>
-  ), [clock, colors.content.secondary, conversationId, dayLabels, onReviewAction, onViewReport, renderAction]);
+  ), [clock, facts, factsTurn, colors.content.primary, colors.surfaces.card, colors.content.secondary, conversationId, dayLabels, onReviewAction, onViewReport, renderAction]);
 
   return (
     <KeyboardAvoidingView
@@ -277,7 +284,7 @@ export function AssistantConversationView({
               testID="assistant-thinking-indicator"
               style={styles.thinkingContainer}
             >
-              {waitingForAnswer && !error && !awaitingCheck ? <AssistantTypingIndicator /> : null}
+              {waitingForAnswer && !facts && !error && !awaitingCheck ? <AssistantTypingIndicator /> : null}
               {functionalStatus}
               {error && !functionalStatus ? (
                 <StyledText
@@ -326,6 +333,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     width: '100%'
   },
+  directCard: { marginHorizontal: spacing.md, padding: spacing.md, borderRadius: 18 },
   thinkingContainer: {
     alignItems: 'stretch',
     gap: spacing.xs,

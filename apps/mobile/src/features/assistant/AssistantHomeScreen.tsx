@@ -1,6 +1,6 @@
 import { useTheme } from '@/state/theme-context';
 import React, { useState } from 'react';
-import { View, StyleSheet, AppState } from 'react-native';
+import { View, StyleSheet, AppState, Platform } from 'react-native';
 import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { AssistantQuestionDisclosure, useQuestionAdmission } from './AssistantQuestionDisclosure';
@@ -28,6 +28,9 @@ import {
 import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
 import { StateView } from '@/design-system/components/feedback/StateView';
 import * as queries from './assistant-queries';
+import { assistantService } from '@/services/assistant-service';
+import { budgetMonth, directText } from '@/services/live/assistant-direct-read';
+import { usePreferenceStore } from '@/state/preferences';
 
 type HomeProps = { initialConversationId?: string; initialQuestion?: string };
 export function AssistantHomeScreen(props: HomeProps) {
@@ -53,10 +56,53 @@ function AssistantHomeContent({
   );
   const [firstTurn, setFirstTurn] = useState<AssistantUserTurn | null>(null);
   const firstDispatching = React.useRef(false);
+  const [facts, setFacts] = useState<string | null>(null);
+  const activeRead = React.useRef<string | null>(null);
+  const recent = React.useRef<Partial<Record<'budget_status' | 'recent_transactions', {
+    period: string; zone: string; at: number; value: Promise<unknown>
+  }>>>({});
+  React.useEffect(() => {
+    const listener = AppState.addEventListener('change', state => {
+      if (state !== 'active') {
+        recent.current = {};
+        activeRead.current = null;
+        setFacts(null);
+      }
+    });
+    return () => { activeRead.current = null; listener.remove(); };
+  }, []);
 
   const [activeConversationId, setActiveConversationId] = useState<
     string | null
   >(initialConversationId ?? null);
+
+  const canRead = availability?.data?.capabilities?.directRead === 'available' && !availability.isError;
+  React.useEffect(() => {
+    if (!canRead) {
+      activeRead.current = null;
+      setFacts(null);
+    }
+  }, [canRead]);
+  const landing = !activeConversationId && !firstTurn && !unresolved;
+  React.useEffect(() => {
+    if (Platform.OS !== 'android' || !landing || !canRead || !originatingOwner || !assistantService.readFacts ||
+        AppState.currentState !== 'active') {
+      recent.current = {};
+      return;
+    }
+    // Only on the landing screen. Keep a single short-lived, owner-scoped read in
+    // memory per chip. No conversation, message or quota operation before a tap.
+    const zone = usePreferenceStore.getState().timeZone;
+    let period: string;
+    try { period = budgetMonth(zone); } catch { return; }
+    const at = Date.now();
+    for (const intent of ['budget_status', 'recent_transactions'] as const) {
+      const value = assistantService.readFacts(intent, originatingOwner, period).catch(() => null);
+      recent.current[intent] = { period, zone, at, value };
+    }
+    const expiry = setTimeout(() => { recent.current = {}; }, 10000);
+    return () => { clearTimeout(expiry); recent.current = {}; };
+  }, [landing, canRead, originatingOwner]);
 
   const createError = createConversation.error as
     { code?: string } | null | undefined;
@@ -91,6 +137,26 @@ function AssistantHomeContent({
     resume?.reset?.();
     const operationId = `assistant-create-${Date.now()}`;
     firstDispatching.current = true;
+    setFacts(null);
+    activeRead.current = operationId;
+    if (originatingOwner && (intent === 'budget_status' || intent === 'recent_transactions') &&
+        assistantService.readFacts && canRead) {
+      const { locale, timeZone } = usePreferenceStore.getState();
+      // The journal and canonical response still follow the regular send path.
+      void (async () => {
+        const period = budgetMonth(timeZone);
+        const cached = recent.current[intent];
+        const age = cached ? Date.now() - cached.at : Infinity;
+        const warm = cached && cached.period === period && cached.zone === timeZone &&
+          age >= 0 && age < 10000 ? await cached.value : null;
+        if (activeRead.current !== operationId) return;
+        const data = warm ?? await assistantService.readFacts!(intent, originatingOwner, period);
+        if (activeRead.current !== operationId || AppState.currentState !== 'active' ||
+            useAppShellStore.getState().session?.userId !== originatingOwner ||
+            usePreferenceStore.getState().timeZone !== timeZone || period !== budgetMonth(timeZone)) return;
+        setFacts(directText(intent, data, locale, timeZone, period));
+      })().catch(() => undefined);
+    }
     setFirstTurn({
       id: operationId,
       content: question,
@@ -128,6 +194,8 @@ function AssistantHomeContent({
   };
 
   const returnToLanding = React.useCallback(() => {
+    activeRead.current = null;
+    setFacts(null);
     setActiveConversationId(null);
     setFirstTurn(null);
   }, []);
@@ -137,6 +205,7 @@ function AssistantHomeContent({
       <AssistantConversationScreen
         conversationId={activeConversationId}
         initialUserTurn={firstTurn ?? undefined}
+        facts={canRead ? facts : null}
         onBack={returnToLanding}
       />
     );
@@ -147,6 +216,7 @@ function AssistantHomeContent({
       <AssistantConversationView
         conversationId={firstTurn.id}
         responses={[]}
+        facts={canRead && (!creationFailed || rejected) ? facts : null}
         userTurns={[
           {
             ...firstTurn,
@@ -159,7 +229,7 @@ function AssistantHomeContent({
         availability={availability?.data ?? null}
         isSending={createConversation.isPending || unresolved || resume?.isPending || retry?.isPending}
         error={
-          rejected ? translateDynamic('assistant.state.rejected') :
+          rejected ? translateDynamic(facts ? 'assistant.state.notSaved' : 'assistant.state.rejected') :
           creationFailed ? translateDynamic(createError?.code === 'traffic_busy' ? 'assistant.state.trafficBusy' : 'assistant.state.error') : undefined
         }
         functionalStatus={
@@ -235,6 +305,7 @@ function AssistantHomeContent({
 type ConversationProps = {
   conversationId?: string;
   initialUserTurn?: AssistantUserTurn;
+  facts?: string | null;
   onBack?: () => void;
 };
 export function AssistantConversationScreen(props: ConversationProps) {
@@ -250,6 +321,7 @@ export function AssistantConversationScreen(props: ConversationProps) {
 function AssistantConversationContent({
   conversationId = 'conversation-1',
   initialUserTurn,
+  facts,
   onBack
 }: ConversationProps) {
   const { colors } = useTheme();
@@ -266,8 +338,8 @@ function AssistantConversationContent({
   const retry = queries.useRetryAssistantQuestion?.();
   const [renameTitle, setRenameTitle] = React.useState('');
   const [confirmingDelete, setConfirmingDelete] = React.useState(false);
-  const [responses, setResponses] = React.useState<AssistantResponse[]>([]);
-  const [userTurns, setUserTurns] = React.useState<AssistantUserTurn[]>([]);
+  const [retainedResponses, setResponses] = React.useState<AssistantResponse[]>([]);
+  const [retainedTurns, setUserTurns] = React.useState<AssistantUserTurn[]>([]);
   const [optimisticTurn, setOptimisticTurn] =
     React.useState<AssistantUserTurn | null>(null);
   const pendingAcknowledgement = React.useRef<{
@@ -334,6 +406,12 @@ function AssistantConversationContent({
     const turns = [...(latestTurns ?? []), ...(olderTurns ?? [])];
     return { responses, turns, key: JSON.stringify([responses, turns]) };
   }, [latestItems, latestTurns, olderItems, olderTurns]);
+  // Render the first authorized page immediately instead of first committing
+  // an empty list and unmounting the direct answer for a frame.
+  const responses = retainedResponses.length || accessDenied
+    ? retainedResponses : incomingPage.responses;
+  const userTurns = retainedTurns.length || accessDenied
+    ? retainedTurns : incomingPage.turns;
   const pageKey = incomingPage.key;
   const pageItemsRef = React.useRef(incomingPage);
   pageItemsRef.current = incomingPage;
@@ -581,6 +659,7 @@ function AssistantConversationContent({
         creationId={initialUserTurn?.id}
         conversationId={conversationId}
         responses={responses}
+        facts={waitingForInitialHistory && !responses.length ? facts : null}
         userTurns={
           optimisticTurn && !optimisticPersisted
             ? [

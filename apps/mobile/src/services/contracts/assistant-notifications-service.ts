@@ -221,6 +221,7 @@ export type AssistantFinancialInsight = {
 };
 
 export interface AssistantService {
+  readFacts?(intent: 'budget_status' | 'recent_transactions', owner: string, period: string): Promise<unknown>;
   readQuestionOperation?(): Promise<{
     operationId: string;
     phase: string;

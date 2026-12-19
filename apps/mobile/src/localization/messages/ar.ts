@@ -1965,6 +1965,7 @@ const ar: MessageCatalog = {
   'voice.error.auth_unavailable':
     'التحقق من تسجيل الدخول غير متاح مؤقتًا. حاول لاحقًا.',
   'voice.error.traffic_busy': 'استنى لحظة وحاول تاني.',
+  'assistant.state.notSaved': 'ما انحفظ الرد في المحادثة. المعروض من بيانات حسابك مباشرة.',
   'assistant.state.rejected': 'ما تم قبول السؤال. تقدر ترجع وتختار سؤال ثاني.',
   'assistant.state.trafficBusy': 'استنى لحظة وحاول تاني.',
   'voice.error.quota_exhausted':

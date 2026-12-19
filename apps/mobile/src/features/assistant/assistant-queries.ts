@@ -437,6 +437,9 @@ function useAssistantMutation<TVariables, TValue>(
     mutationFn,
     networkMode,
     onSuccess: async (result, variables) => {
+      // Start the accepted conversation read before optional availability refreshes.
+      const publishEarly = refreshMode === 'background' && !result.affectedScopes.includes('financial.live');
+      if (publishEarly) publishResult?.(result.value, variables);
       const refresh = invalidateAssistantScopes(client, result.affectedScopes);
       // Accepted conversations and validated answers do not wait for optional background reads.
       if (
@@ -445,7 +448,7 @@ function useAssistantMutation<TVariables, TValue>(
       )
         await refresh;
       else void refresh;
-      publishResult?.(result.value, variables);
+      if (!publishEarly) publishResult?.(result.value, variables);
     },
     onError: (error) => {
       const scopes = (error as { affectedScopes?: readonly string[] })

@@ -2122,3 +2122,29 @@ it.each([
   expect(request.mock.calls[2][1].headers['Idempotency-Key']).toBe(key + '-message');
   expect(await service.readQuestionOperation!()).toMatchObject({ phase, operationId: key });
 });
+
+it('reconciles a legacy read-only follow-up without an intent by its exact id', async () => {
+  const request = jest.fn().mockResolvedValueOnce(json({code:'INTERNAL_ERROR'},409)).mockResolvedValueOnce(json({code:'NOT_FOUND'},404));
+  const service=createLiveAssistantApiService({baseUrl:'https://api.test',token:async ()=>'owner',request});
+  const key='sample-follow-up-read-001';
+  await expect(service.ask(id(1),'وين يروح راتبي؟',key)).rejects.toMatchObject({code:'question_rejected'});
+  expect(request.mock.calls[1][1].headers['Idempotency-Key']).toBe(key);
+  expect(await service.readQuestionOperation!()).toMatchObject({phase:'failed',operationId:key});
+});
+
+it('does not reconcile a free-form command as a suggested read', async () => {
+  const request=jest.fn().mockResolvedValueOnce(json({code:'INTERNAL_ERROR'},409));
+  const service=createLiveAssistantApiService({baseUrl:'https://api.test',token:async ()=>'owner',request});
+  await expect(service.ask(id(1),'عدل ميزانية المطاعم','sample-command-001')).rejects.toBeTruthy();
+  expect(request).toHaveBeenCalledTimes(1);
+});
+
+it('scopes direct reads to the original owner and validates the month', async () => {
+  const request=jest.fn().mockResolvedValueOnce(json({ok:true}));
+  const service=createLiveAssistantApiService({baseUrl:'https://api.test',token:async ()=>'owner',request});
+  await expect(service.readFacts!('budget_status','other','2026-12')).rejects.toMatchObject({code:'session_expired'});
+  await expect(service.readFacts!('budget_status','inert-adapter-owner','2026-13')).resolves.toBeNull();
+  expect(request).not.toHaveBeenCalled();
+  await service.readFacts!('recent_transactions','inert-adapter-owner','2026-12');
+  expect(request.mock.calls[0][0]).toBe('https://api.test/api/v1/transactions?limit=10&status=confirmed');
+});
