@@ -265,6 +265,23 @@ it('keeps typing dots through queue and processing, replacing them with the answ
   expect(screen.getByText('Sample expenses 270.00 SAR')).toBeTruthy();
 });
 
+it('replaces interim facts with the completed answer while history loads', () => {
+  renderWithProviders(
+    <AssistantConversationView
+      conversationId="sample-chat"
+      responses={[]}
+      userTurns={[{ id: 'request', content: 'Latest?', status: 'queued', createdAt: 1 }]}
+      onSendMessage={jest.fn()}
+      isSending
+      facts="Earlier facts"
+      completedReply={{ id: 'answer', blocks: [{ label: 'fact', key: 'Final answer', values: {} }] }}
+    />
+  );
+  expect(screen.getByText('Final answer')).toBeTruthy();
+  expect(screen.queryByText('Earlier facts')).toBeNull();
+  expect(screen.queryByTestId('assistant-thinking-indicator')).toBeNull();
+});
+
 it('uses typing dots during initial submission even with an accepted recovery footer', () => {
   renderWithProviders(
     <AssistantConversationView

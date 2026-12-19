@@ -840,6 +840,40 @@ it('backs off assistant polling without exceeding two seconds', () => {
   ]);
 });
 
+const eventFrame = (name: string, data: unknown) =>
+  'event: ' + name + '\ndata: ' + JSON.stringify(data) + '\n\n';
+const metaFrame = eventFrame('meta', { messageId: id(2) });
+const replyFrame = eventFrame('delta', { content: 'Recent expenses' });
+const doneFrame = eventFrame('done', { messageId: id(3) });
+
+it.each([
+  ['complete', metaFrame + replyFrame + doneFrame, true],
+  ['partial', metaFrame + replyFrame, false],
+  ['failed', metaFrame + eventFrame('error', { code: 'AI_UNAVAILABLE' }), false],
+  ['preview', metaFrame + replyFrame + eventFrame('preview', {}) + doneFrame, false],
+  ['bad id', metaFrame + replyFrame + eventFrame('done', { messageId: 'invalid' }), false],
+  ['replay', '', false]
+] as const)('uses only complete direct answers while reconciling history (%s)', async (_, frames, show) => {
+  const request = jest.fn<ReturnType<typeof fetch>, Parameters<typeof fetch>>()
+    .mockResolvedValueOnce(json(conversation, 201))
+    .mockResolvedValueOnce(frames ? new Response(frames, {
+      status: 202,
+      headers: { 'content-type': 'text/event-stream; charset=utf-8' }
+    }) : json({ id: id(2), status: 'completed' }, 202));
+  const service = createLiveAssistantApiService({
+    baseUrl: 'https://api.test', token: async () => 'owner', request
+  });
+  const result = await service.createConversation(
+    { question: 'Latest?', intent: 'recent_transactions' }, 'direct-question-operation'
+  );
+  expect(JSON.parse(String(request.mock.calls[1]?.[1]?.body)).responseMode).toBe('stream');
+  expect(request).toHaveBeenCalledTimes(2);
+  expect(result.value.id).toBe(conversation.id);
+  expect(result.completedReply).toEqual(show
+    ? { id: id(3), blocks: [{ key: 'Recent expenses', label: 'fact', values: {} }] }
+    : undefined);
+});
+
 it('sends canonical quick-question intent without a broad client-selected context scope', async () => {
   const request = jest
     .fn<ReturnType<typeof fetch>, Parameters<typeof fetch>>()

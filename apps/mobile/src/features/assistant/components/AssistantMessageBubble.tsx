@@ -16,7 +16,8 @@ import { spacing } from '@/design-system/tokens';
 import type { AssistantResponse } from '@/domain/assistant';
 
 export interface AssistantMessageBubbleProps {
-  response: AssistantResponse;
+  response: Pick<AssistantResponse, 'id' | 'blocks'> &
+    Partial<Pick<AssistantResponse, 'proposedActionIds' | 'snapshot' | 'limitations'>>;
   conversationId?: string;
   onReviewAction?: (previewId: string) => void;
   renderAction?: (previewId: string, fallback: React.ReactNode) => React.ReactNode;

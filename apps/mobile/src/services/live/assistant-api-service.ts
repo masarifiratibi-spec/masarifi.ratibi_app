@@ -232,6 +232,32 @@ const page = <T extends z.ZodTypeAny>(item: T) =>
     .object({ items: z.array(item), nextCursor: z.string().nullable() })
     .strict();
 
+class ReplyStream {
+  constructor(readonly text: string) {}
+}
+
+// The API emits exactly one completed delta for a direct answer. Keep the
+// accepted request id for normal history reconciliation even on a broken tail.
+function directAcceptance(stream: string) {
+  const frames = stream.replace(/\r\n/gu, '\n').split('\n\n');
+  function event(index: number, name: string): unknown {
+    const lines = frames[index]?.split('\n');
+    if (lines?.length !== 2 || lines[0] !== 'event: ' + name || !lines[1].startsWith('data: ')) return null;
+    try { return JSON.parse(lines[1].slice(6)); } catch { return null; }
+  }
+  const message = z.object({ messageId: z.string().uuid() }).strict();
+  const { messageId: id } = parse(message, event(0, 'meta'));
+  const delta = z.object({ content: z.string().min(1).max(32000) }).strict().safeParse(event(1, 'delta'));
+  const done = message.safeParse(event(2, 'done'));
+  if (frames.length !== 4 || frames[3] || !delta.success || !delta.data.content.trim() ||
+      !done.success || done.data.messageId === id) return { id };
+  const completedReply: Pick<AssistantResponse, 'id' | 'blocks'> = {
+    id: done.data.messageId,
+    blocks: [{ label: 'fact', key: delta.data.content.replace(/\u2028/gu, '\n'), values: {} }]
+  };
+  return { id, completedReply };
+}
+
 function parse<T extends z.ZodTypeAny>(schema: T, value: unknown): z.output<T> {
   const result = schema.safeParse(value);
   if (!result.success) throw new AssistantApiError('representative_failure');
@@ -549,7 +575,10 @@ export function createLiveAssistantApiService(
     let value: unknown = null;
     if (response.status !== 204) {
       try {
-        value = await Promise.race([response.json(), timeout]);
+        const stream = response.ok && questionRequest && body && typeof body === 'object' &&
+          Reflect.get(body, 'responseMode') === 'stream' &&
+          response.headers?.get('content-type')?.split(';')[0].trim() === 'text/event-stream';
+        value = await Promise.race([stream ? response.text().then(text => new ReplyStream(text)) : response.json(), timeout]);
       } catch (error) {
         if (deadline) clearTimeout(deadline);
         throw error instanceof AssistantApiError
@@ -953,28 +982,30 @@ export function createLiveAssistantApiService(
     question: string,
     operationId: string,
     intent?: import('../contracts/assistant-notifications-service').AssistantQuestionIntent,
-    owner?: string
+    owner?: string,
+    direct = false
   ) => {
     try {
+      const result = await send(
+        'POST',
+        `/api/v1/assistant/conversations/${encodeURIComponent(conversationId)}/messages`,
+        {
+          content: question,
+          ...(intent ? { intent } : {}),
+          responseMode: direct ? 'stream' : 'async'
+        },
+        operationId,
+        owner
+      );
+      // Idempotent replays use the JSON acceptance envelope, even in stream mode.
+      if (direct && result instanceof ReplyStream) return directAcceptance(result.text);
       return parse(
-        z
-          .object({
-            id: z.string().uuid(),
-            status: z.string(),
-            replayed: z.boolean().optional()
-          })
-          .strict(),
-        await send(
-          'POST',
-          `/api/v1/assistant/conversations/${encodeURIComponent(conversationId)}/messages`,
-          {
-            content: question,
-            ...(intent ? { intent } : {}),
-            responseMode: 'async'
-          },
-          operationId,
-          owner
-        )
+        z.object({
+          id: z.string().uuid(),
+          status: z.string(),
+          replayed: z.boolean().optional()
+        }).strict(),
+        result
       );
     } catch (error) {
       // Only read-only questions can take this recovery path. A timeout,
@@ -1452,7 +1483,8 @@ export function createLiveAssistantApiService(
             input.question,
             `${operation.operationId}-message`,
             input.intent,
-            actor.userId
+            actor.userId,
+            !consentStore && input.intent === 'recent_transactions'
           );
       await actor.assertCurrent();
       await journal.update(actor.userId, 'question', operation.operationId, {
@@ -1460,12 +1492,13 @@ export function createLiveAssistantApiService(
         conversationId: item.id,
         messageId: accepted.id
       });
-      return mutation(item, [
+      const result = mutation(item, [
         'assistant.conversations',
         `assistant.conversation.${item.id}`,
         'assistant.availability',
         'assistant.context'
       ]);
+      return 'completedReply' in accepted ? { ...result, completedReply: accepted.completedReply } : result;
     },
     async getConversation(id, cursor) {
       const actor = await identity();
