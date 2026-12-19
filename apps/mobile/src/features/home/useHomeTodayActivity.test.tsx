@@ -1,5 +1,5 @@
 import React from 'react';
-import { AppState, Platform, type AppStateStatus } from 'react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import {
   QueryClient,
@@ -10,9 +10,9 @@ import { usePreferenceStore } from '@/state/preferences';
 import { useHomeTodayActivity } from './useHomeTodayActivity';
 import { coreFinanceService } from '@/services/mocks/core-finance-service';
 
-let mockFocus: (() => void | (() => void)) | undefined;
+let mockFocus: (() => void) | undefined;
 jest.mock('expo-router', () => ({
-  useFocusEffect: (callback: () => void | (() => void)) => {
+  useFocusEffect: (callback: () => void) => {
     mockFocus = callback;
     const React = jest.requireActual<typeof import('react')>('react');
     React.useEffect(callback, [callback]);
@@ -120,35 +120,6 @@ it('does not seed a newly selected account from an invalidated complete-day snap
     view.rerender({ accountId: 'account-wallet' });
     expect(view.result.current.activity.data).toBeUndefined();
     expect(view.result.current.activity.isLoading).toBe(true);
-  } finally {
-    view.unmount();
-  }
-});
-
-it('defers only a valid same-day Android snapshot and cancels on blur', async () => {
-  jest.replaceProperty(Platform, 'OS', 'android');
-  const read = jest.spyOn(coreFinanceService, 'getHomeTodayActivity');
-  const view = renderHook(() => ({
-    data: useHomeTodayActivity(null).data,
-    client: useQueryClient()
-  }), { wrapper: Wrapper });
-  try {
-    await waitFor(() => expect(view.result.current.data).toHaveLength(1));
-    const before = read.mock.calls.length;
-    const blur = mockFocus?.();
-    expect(read).toHaveBeenCalledTimes(before);
-    if (typeof blur !== 'function') throw new Error('Expected blur cleanup');
-    blur();
-    await act(async () => { jest.advanceTimersByTime(250); });
-    expect(read).toHaveBeenCalledTimes(before);
-    mockFocus?.();
-    await act(async () => { jest.advanceTimersByTime(200); });
-    expect(read).toHaveBeenCalledTimes(before + 1);
-    await act(async () => {
-      await view.result.current.client.invalidateQueries({ refetchType: 'none' });
-      mockFocus?.();
-    });
-    expect(read).toHaveBeenCalledTimes(before + 2);
   } finally {
     view.unmount();
   }
@@ -321,25 +292,4 @@ it('isolates account selection and timezone changes from previously displayed da
       result.current.data?.map(({ transaction }) => transaction.id)
     ).toEqual(['transaction-3'])
   );
-});
-
-it('does not replay the Android return refresh after switching accounts', async () => {
-  jest.replaceProperty(Platform, 'OS', 'android');
-  const read = jest.spyOn(coreFinanceService, 'getHomeTodayActivity');
-  const view = renderHook(
-    ({ accountId }: { accountId: string | null }) => useHomeTodayActivity(accountId),
-    { wrapper: Wrapper, initialProps: { accountId: null } }
-  );
-  try {
-    await waitFor(() => expect(view.result.current.isSuccess).toBe(true));
-    mockFocus?.();
-    view.rerender({ accountId: 'account-wallet' });
-    await waitFor(() => expect(view.result.current.isFetching).toBe(false));
-    const count = read.mock.calls.length;
-    expect(read.mock.calls.at(-1)?.[0].accountIds).toEqual(['account-wallet']);
-    await act(async () => { jest.advanceTimersByTime(250); });
-    expect(read).toHaveBeenCalledTimes(count);
-  } finally {
-    view.unmount();
-  }
 });

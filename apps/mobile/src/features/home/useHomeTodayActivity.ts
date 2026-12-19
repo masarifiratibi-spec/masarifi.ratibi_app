@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Platform } from 'react-native';
+import { AppState } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { emptyTransactionFilters, matchesFilters } from '@/domain/core-finance';
@@ -38,12 +38,8 @@ export function useHomeTodayActivity(accountId: string | null) {
       ? state
       : undefined;
   };
-  const queryKey = useMemo(
-    () => ['core-finance', 'transactions', 'home-today', timeZone, filters] as const,
-    [filters, timeZone]
-  );
   const query = useQuery({
-    queryKey,
+    queryKey: ['core-finance', 'transactions', 'home-today', timeZone, filters],
     queryFn: ({ signal }) =>
       coreFinanceService.getHomeTodayActivity(filters, signal),
     initialData: () =>
@@ -56,8 +52,6 @@ export function useHomeTodayActivity(accountId: string | null) {
   });
   const { refetch } = query;
   const mountedFocus = useRef(false);
-  const activeKey = useRef(queryKey);
-  activeKey.current = queryKey;
   const currentPeriod = useRef(period);
   currentPeriod.current = period;
   const reconcileDay = useCallback(() => {
@@ -81,23 +75,8 @@ export function useHomeTodayActivity(accountId: string | null) {
         reconcileDay();
         return;
       }
-      if (reconcileDay()) return;
-      // Keep the current snapshot visible during Android navigation. Missing,
-      // failed and invalidated reads still refresh immediately. A changed
-      // account or day owns its own fetch and must not inherit this timer.
-      if (Platform.OS === 'android') {
-        const key = activeKey.current;
-        const snapshot = client.getQueryState(key);
-        if (snapshot?.status === 'success' && !snapshot.isInvalidated) {
-          const timer = setTimeout(() => {
-            if (activeKey.current === key && client.getQueryState(key)?.dataUpdatedAt === snapshot.dataUpdatedAt)
-              refresh();
-          }, 200);
-          return () => clearTimeout(timer);
-        }
-      }
-      void refetch({ cancelRefetch: false });
-    }, [client, refetch, refresh, reconcileDay])
+      refresh();
+    }, [refresh, reconcileDay])
   );
   useEffect(() => {
     const listener = AppState.addEventListener('change', (state) => {
