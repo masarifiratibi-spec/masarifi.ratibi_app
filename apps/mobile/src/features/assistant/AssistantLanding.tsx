@@ -29,6 +29,10 @@ import { AssistantDraftStatus } from './AssistantDraftStatus';
 import { sha256 } from '@noble/hashes/sha256';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils';
 
+const Header = React.memo(AssistantLandingHeader);
+const Hero = React.memo(AssistantHero);
+const Suggestions = React.memo(AssistantSuggestedQuestions);
+
 export interface AssistantLandingProps {
   initialQuestion?: string;
   onAskQuestion: (
@@ -72,9 +76,12 @@ export function AssistantLanding({
       hide.remove();
     };
   }, []);
-  const scope = initialQuestion
-    ? `report:${bytesToHex(sha256(utf8ToBytes(initialQuestion)))}`
-    : 'landing';
+  const scope = React.useMemo(
+    () => initialQuestion
+      ? `report:${bytesToHex(sha256(utf8ToBytes(initialQuestion)))}`
+      : 'landing',
+    [initialQuestion]
+  );
   const draft = useAssistantDraft(scope, initialQuestion);
   const hasUnsentQuestion = Boolean(draft.text.trim());
   const { hidden, reveal, canHide, hide } = useAssistantFinancialVisibility(
@@ -115,6 +122,24 @@ export function AssistantLanding({
     if (accepted === true && revision) await draft.discard(revision);
   };
 
+  // Keep static artwork and shortcuts independent of each keystroke.
+  // Always invoke the latest guard and revision-aware submission.
+  const handlers = React.useRef({ requestClose, handleAskQuestion });
+  React.useLayoutEffect(() => {
+    handlers.current = { requestClose, handleAskQuestion };
+  });
+  const close = React.useCallback(() => handlers.current.requestClose(), []);
+  const selectQuestion = React.useCallback(
+    (question: string, intent: AssistantQuestionIntent) => {
+      void handlers.current.handleAskQuestion(question, intent).catch(() => undefined);
+    },
+    []
+  );
+  const selectConversation = React.useCallback((id: string) => {
+    if (onSelectConversation) onSelectConversation(id);
+    else router.push(`/assistant/${id}`);
+  }, [onSelectConversation]);
+
   return (
     <KeyboardAvoidingView
       testID="assistant-landing"
@@ -123,14 +148,7 @@ export function AssistantLanding({
       enabled={keyboardVisible}
       keyboardVerticalOffset={insets?.top ?? 0}
     >
-      <AssistantLandingHeader
-        onBack={requestClose}
-        onSelectConversation={(id) =>
-          onSelectConversation
-            ? onSelectConversation(id)
-            : router.push(`/assistant/${id}`)
-        }
-      />
+      <Header onBack={close} onSelectConversation={selectConversation} />
 
       <ScrollView
         contentContainerStyle={[
@@ -142,7 +160,7 @@ export function AssistantLanding({
       >
         {!keyboardVisible ? (
           <View style={styles.heroZone}>
-            <AssistantHero />
+            <Hero />
             {insight ? (
               <SurfaceCard
                 testID="assistant-proactive-insight"
@@ -180,13 +198,14 @@ export function AssistantLanding({
             </View>
           ) : null}
           {!keyboardVisible ? (
-            <AssistantSuggestedQuestions
-              onSelectQuestion={(question, intent) => {
-                void handleAskQuestion(question, intent).catch(() => undefined);
-              }}
+            <Suggestions
+              onSelectQuestion={selectQuestion}
               disabled={loading || draft.loading}
             />
           ) : null}
+        </View>
+      </ScrollView>
+      <View style={styles.dock}>
           <AssistantDraftStatus draft={draft} />
           <AssistantAskCard
             text={draft.text}
@@ -196,8 +215,7 @@ export function AssistantLanding({
             }}
             loading={loading || draft.loading}
           />
-        </View>
-      </ScrollView>
+      </View>
     </KeyboardAvoidingView>
   );
 }
@@ -212,19 +230,20 @@ const createStyles = (colors: ThemeColors) =>
       flexGrow: 1,
       gap: spacing.lg,
       paddingHorizontal: 20,
-      paddingBottom: 48,
+      paddingBottom: spacing.sm,
       paddingTop: spacing.sm
     },
     typingContent: { justifyContent: 'flex-end', paddingBottom: spacing.sm },
     heroZone: {
       flex: 1,
-      minHeight: 240,
+      minHeight: 192,
       justifyContent: 'center',
       gap: spacing.lg,
       width: '100%'
     },
+    dock: { paddingHorizontal: spacing.md, paddingTop: spacing.xs, paddingBottom: spacing.md },
     bottomZone: {
-      gap: 20,
+      gap: spacing.sm,
       width: '100%'
     },
     errorContainer: {

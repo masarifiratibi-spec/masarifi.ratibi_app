@@ -83,7 +83,6 @@ export function AssistantSuggestedQuestions({
       {isRtl ? (
         <>
           <StyledText
-            numberOfLines={largeText ? undefined : 2}
             style={[styles.questionText, styles.questionTextRtl]}
           >
             {item.label}
@@ -94,7 +93,6 @@ export function AssistantSuggestedQuestions({
         <>
           <View style={styles.iconCircle}>{item.renderIcon()}</View>
           <StyledText
-            numberOfLines={largeText ? undefined : 2}
             style={[styles.questionText, styles.questionTextLtr]}
           >
             {item.label}
@@ -154,16 +152,16 @@ const createStyles = (colors: ThemeColors) =>
     cardDisabled: { opacity: 0.5 },
     card: {
       alignItems: 'center',
-      backgroundColor: 'transparent',
+      backgroundColor: colors.surfaces.card,
       borderColor: colors.borders.default,
-      borderRadius: radius.pill,
+      borderRadius: radius.control,
       borderWidth: 1,
       flex: 1,
       flexDirection: 'row',
       direction: 'ltr',
       gap: 6,
       justifyContent: 'space-between',
-      minHeight: 52,
+      minHeight: 58,
       paddingHorizontal: 10,
       paddingVertical: 8
     },
@@ -174,7 +172,7 @@ const createStyles = (colors: ThemeColors) =>
     questionText: {
       color: colors.content.primary,
       flex: 1,
-      fontSize: 13,
+      fontSize: 14,
       lineHeight: 20
     },
     questionTextRtl: {
