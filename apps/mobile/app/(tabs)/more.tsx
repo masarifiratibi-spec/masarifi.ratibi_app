@@ -42,7 +42,7 @@ import { useProfilePhoto } from '@/features/settings/profile-photo';
 const SHOW_SECURITY_SETTINGS = true;
 const SHOW_NOTIFICATION_PREFERENCES = true;
 
-const financePaths = ['/budgets', '/accounts', '/categories', '/salary', '/obligations'] as const;
+const financePaths = ['/accounts', '/categories', '/budgets', '/salary', '/obligations'] as const;
 type FinancePath = (typeof financePaths)[number];
 
 export default function MoreRoute() {
@@ -167,7 +167,7 @@ const MoreContent = React.memo(function MoreContent({ goBack }: { goBack: () => 
         paths.push(recent);
       }
       const timers = [
-        schedule(250, prepareData),
+        schedule(450, prepareData),
         ...paths.map((path, index) => schedule(900 + index * 1300, () => {
           router.prefetch(path);
           prepared.current.add(path);

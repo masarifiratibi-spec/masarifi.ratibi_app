@@ -207,18 +207,23 @@ it.each([true, false])('only prepares the Android overview while More stays visi
       { queryKey: ['settings', 'profile'], exact: true, type: 'active', stale: true },
       { cancelRefetch: false }
     );
-    expect(jest.mocked(router.prefetch).mock.calls).toEqual(stay ? [['/budgets']] : []);
-    act(() => { jest.advanceTimersByTime(1500); });
-    expect(jest.mocked(router.prefetch).mock.calls).toEqual(stay ? [['/budgets'], ['/accounts']] : []);
-    act(() => { jest.advanceTimersByTime(4000); });
+    expect(jest.mocked(router.prefetch).mock.calls).toEqual(stay ? [['/accounts']] : []);
+    if (stay) {
+      // Returning early from Accounts should give Categories the next idle slot.
+      fireEvent.press(screen.getByLabelText(translate('appShell.shell.accounts')));
+      view.rerender(menu(1));
+    }
+    act(() => { jest.advanceTimersByTime(1000); });
+    expect(jest.mocked(router.prefetch).mock.calls).toEqual(stay ? [['/accounts'], ['/categories']] : []);
+    act(() => { jest.advanceTimersByTime(6000); });
     expect(jest.mocked(router.prefetch).mock.calls).toEqual(
-      stay ? [['/budgets'], ['/accounts'], ['/categories'], ['/salary'], ['/obligations']] : []
+      stay ? [['/accounts'], ['/categories'], ['/budgets'], ['/salary'], ['/obligations'], ['/accounts']] : []
     );
     if (stay) {
       jest.mocked(router.prefetch).mockClear();
       fireEvent.press(screen.getByLabelText(translate('planning.salary.title')));
       expect(router.push).toHaveBeenLastCalledWith('/salary');
-      view.rerender(menu(1));
+      view.rerender(menu(2));
       act(() => { jest.advanceTimersByTime(7000); });
       expect(jest.mocked(router.prefetch).mock.calls).toEqual([['/salary']]);
     }
