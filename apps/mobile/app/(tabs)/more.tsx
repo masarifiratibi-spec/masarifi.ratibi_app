@@ -498,7 +498,7 @@ const MoreContent = React.memo(function MoreContent({ goBack }: { goBack: () => 
           />
         </View>
         <View>
-          <DeletionLinkOnVisit />
+          <DeletionLinkOnVisit key={ownerId} />
           <SocialMediaFooter />
         </View>
         {isFixtureModeEnabled() ? (

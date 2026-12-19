@@ -1,4 +1,4 @@
-import { Platform, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { beginScreenNavigation } from '@/services/platform/screen-performance';
 import React from 'react';
 import { TabActions } from '@react-navigation/native';
@@ -44,7 +44,8 @@ export default function TabsLayout() {
           const bar = <PrimaryBar currentRoute={selected} dispatch={navigation.dispatch} />;
           if (Platform.OS !== 'android') return bar;
           return (
-            <View style={hidden ? { display: 'none' } : undefined}
+            <View
+              style={hidden ? styles.inactiveBar : undefined}
               importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
               pointerEvents={hidden ? 'none' : 'auto'}>
               {bar}
@@ -79,4 +80,10 @@ const PrimaryBar = React.memo(function PrimaryBar({ currentRoute, dispatch }: {
       }}
     />
   );
+});
+
+// Keep the Android bar measured while More uses the full height. Switching
+// tabs can then reuse the same button layout without showing a second bar.
+const styles = StyleSheet.create({
+  inactiveBar: { position: 'absolute', left: 0, right: 0, bottom: 0, opacity: 0 }
 });
