@@ -1,4 +1,5 @@
 import React from 'react';
+import { NavigationContext } from '@react-navigation/native';
 import { AppState, Platform } from 'react-native';
 import { router } from 'expo-router';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
@@ -225,6 +226,51 @@ it.each([true, false])('only prepares the Android overview while More stays visi
   } finally {
     if (stay) view.unmount();
     AppState.currentState = current;
+    global.requestIdleCallback = idle;
+    global.cancelIdleCallback = cancel;
+    h.client.clear();
+    jest.useRealTimers();
+  }
+});
+
+it('consumes the prepared account index once and never jumps back into a stale detail', () => {
+  jest.useFakeTimers();
+  jest.replaceProperty(Platform, 'OS', 'android');
+  const idle = global.requestIdleCallback;
+  const cancel = global.cancelIdleCallback;
+  const active = AppState.currentState;
+  AppState.currentState = 'active';
+  global.cancelIdleCallback = jest.fn();
+  global.requestIdleCallback = (callback) => {
+    callback({ didTimeout: false, timeRemaining: () => 20 });
+    return 1;
+  };
+  const h = fixture();
+  const stack = {
+    getState: () => ({ type: 'stack', routeNames: ['accounts'] }),
+    dispatch: jest.fn()
+  };
+  const tab = { getParent: () => stack, isFocused: () => true };
+  const view = render(h.wrap(
+    <NavigationContext.Provider value={tab as unknown as React.ContextType<typeof NavigationContext>}>
+      <MoreRoute />
+    </NavigationContext.Provider>
+  ));
+  try {
+    act(() => { jest.advanceTimersByTime(1000); });
+    const prepared = stack.dispatch.mock.calls[0][0];
+    expect(prepared).toMatchObject({
+      type: 'PRELOAD', payload: { name: 'accounts', params: { screen: 'index' } }
+    });
+    const button = screen.getByLabelText(translate('appShell.shell.accounts'));
+    fireEvent.press(button);
+    expect(stack.dispatch.mock.calls[1][0].type).toBe('PUSH');
+    expect(stack.dispatch.mock.calls[1][0].payload.params).toBe(prepared.payload.params);
+    fireEvent.press(button);
+    expect(stack.dispatch.mock.calls[2][0].payload.params).not.toBe(prepared.payload.params);
+  } finally {
+    view.unmount();
+    AppState.currentState = active;
     global.requestIdleCallback = idle;
     global.cancelIdleCallback = cancel;
     h.client.clear();

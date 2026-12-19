@@ -1,4 +1,4 @@
-import { NavigationContext, StackActions, TabActions } from '@react-navigation/native';
+import { CommonActions, NavigationContext, StackActions, TabActions } from '@react-navigation/native';
 import { beginScreenNavigation } from '@/services/platform/screen-performance';
 import React, { useCallback, useRef } from 'react';
 import { Alert, AppState, Platform, ScrollView, StyleSheet, View } from 'react-native';
@@ -111,7 +111,11 @@ const MoreContent = React.memo(function MoreContent({ goBack }: { goBack: () => 
   // Expo replaces an existing preloaded route with a new key on every
   // prefetch. Only prepare routes that the menu has not already requested.
   const prepared = useRef(new Set<FinancePath>());
+  // A fresh object with screen: 'index' is a second nested navigation
+  // request. Reuse the exact params consumed by this one prepared visit.
+  const preparedAccounts = useRef<{ screen: 'index' } | null>(null);
   React.useEffect(() => {
+    preparedAccounts.current = null;
     prepared.current.clear();
   }, [ownerId]);
   const menuNavigation = React.useContext(NavigationContext);
@@ -130,6 +134,8 @@ const MoreContent = React.memo(function MoreContent({ goBack }: { goBack: () => 
     return () => cancelIdleCallback(idle);
   }, [client, menuNavigation, ownerId]);
   const openFinance = (path: FinancePath) => {
+    const accountParams = path === '/accounts' ? preparedAccounts.current : null;
+    if (path === '/accounts') preparedAccounts.current = null;
     prepared.current.delete(path);
     if (Platform.OS === 'android') {
       const parent = menuNavigation?.getParent();
@@ -137,7 +143,8 @@ const MoreContent = React.memo(function MoreContent({ goBack }: { goBack: () => 
       const nested = path === '/accounts' || path === '/categories';
       const screen = path.slice(1) + (nested ? '' : '/index');
       if (parent && stack?.type === 'stack' && stack.routeNames.includes(screen)) {
-        parent.dispatch(StackActions.push(screen, nested ? { screen: 'index' } : undefined));
+        const params = nested ? accountParams ?? { screen: 'index' } : undefined;
+        parent.dispatch(StackActions.push(screen, params));
         return;
       }
     }
@@ -185,7 +192,15 @@ const MoreContent = React.memo(function MoreContent({ goBack }: { goBack: () => 
       const timers = [
         schedule(250, prepareData),
         ...paths.map((path, index) => schedule(900 + index * 1300, () => {
-          router.prefetch(path);
+          const parent = path === '/accounts' ? menuNavigation?.getParent() : undefined;
+          const stack = parent?.getState();
+          if (parent && stack?.type === 'stack' && stack.routeNames.includes('accounts')) {
+            const params = { screen: 'index' } as const;
+            preparedAccounts.current = params;
+            parent.dispatch(CommonActions.preload('accounts', params));
+          } else {
+            router.prefetch(path);
+          }
           prepared.current.add(path);
         }))
       ];
@@ -193,7 +208,7 @@ const MoreContent = React.memo(function MoreContent({ goBack }: { goBack: () => 
         timers.forEach((timer) => clearTimeout(timer));
         idle.forEach((id) => cancelIdleCallback(id));
       };
-    }, [client, ownerId, timeZone])
+    }, [client, menuNavigation, ownerId, timeZone])
   );
   const profile = useSettingsProfile(Boolean(ownerId));
   const { query: photo } = useProfilePhoto();
