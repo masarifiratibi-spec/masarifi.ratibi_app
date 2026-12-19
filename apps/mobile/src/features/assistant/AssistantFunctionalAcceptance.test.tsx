@@ -344,7 +344,19 @@ it('shows the landing budget even with balances hidden elsewhere', () => {
   expect(screen.getByText('Sample private budget 300 SAR')).toBeTruthy();
 });
 
-it('explains that a failed recovery check has not established the outcome', () => {
-  renderWithProviders(<AssistantQuestionRecovery error onCheck={jest.fn()} />);
-  expect(screen.getByText(t('assistant.operation.checkFailed'))).toBeTruthy();
-});
+it.each([null, 'completed', 'failed'] as const)(
+  'does not turn a stale check error into a recovery prompt for %s',
+  (phase) => {
+    renderWithProviders(
+      <AssistantQuestionRecovery
+        operation={phase && {
+          operationId: 'settled', question: 'Question', phase,
+          conversationId: 'conv-101', messageId: 'answer'
+        }}
+        error
+        onCheck={jest.fn()}
+      />
+    );
+    expect(screen.queryByTestId('assistant-inline-recovery')).toBeNull();
+  }
+);

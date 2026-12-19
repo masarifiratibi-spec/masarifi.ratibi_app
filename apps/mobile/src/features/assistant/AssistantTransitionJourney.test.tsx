@@ -490,6 +490,21 @@ describe('Assistant Transition & Chat Journey', () => {
     expect(screen.queryByTestId('assistant-inline-recovery')).toBeNull();
   });
 
+  it('clears stale recovery once the exact answer arrives and refreshes the journal once', async () => {
+    const refetch = jest.fn();
+    const history = mockAssistantQueries.useAssistantConversation().data;
+    history.responses.items[0].requestMessageId = 'already-answered';
+    mockAssistantQueries.useAssistantQuestionOperation.mockReturnValue({
+      isError: true, refetch,
+      data: { operationId: 'op-1', conversationId: 'conv-101', messageId: 'already-answered', phase: 'accepted' }
+    });
+    mockAssistantQueries.useResumeAssistantQuestion.mockReturnValue({ isError: true });
+    renderWithProviders(<AssistantConversationScreen conversationId="conv-101" />);
+    await waitFor(() => expect(refetch).toHaveBeenCalledTimes(1));
+    expect(screen.queryByTestId('assistant-inline-recovery')).toBeNull();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+  });
+
   it('keeps recovery available for a failed send after a question was accepted', () => {
     mockAssistantQueries.useAssistantQuestionOperation.mockReturnValue({
       data: {
@@ -602,6 +617,17 @@ describe('Assistant Transition & Chat Journey', () => {
       '/assistant/sample-original-conversation'
     );
     expect(create).not.toHaveBeenCalled();
+  });
+
+  it.each(['failed', 'completed', null])('ignores failed status lookups when no question needs recovery (%s)', phase => {
+    mockAssistantQueries.useAssistantQuestionOperation.mockReturnValue({
+      isError: true,
+      data: phase && { operationId: 'earlier', conversationId: 'conv-101', phase }
+    });
+    mockAssistantQueries.useRetryAssistantQuestion.mockReturnValue({ isError: true });
+    renderWithProviders(<AssistantConversationScreen conversationId="conv-101" />);
+    expect(screen.queryByTestId('assistant-inline-recovery')).toBeNull();
+    expect(screen.queryByText('التحقق من حالة السؤال')).toBeNull();
   });
 
   it('does not retain an earlier recovery failure after the original question completed', () => {

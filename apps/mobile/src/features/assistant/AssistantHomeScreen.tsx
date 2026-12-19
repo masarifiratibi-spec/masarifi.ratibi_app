@@ -221,7 +221,8 @@ function AssistantHomeContent({
           {
             ...firstTurn,
             status:
-              operation?.data?.phase === 'failed' ? 'failed' : firstTurn.status
+              operation?.data?.operationId === firstTurn.id && operation.data.phase === 'failed'
+                ? 'failed' : firstTurn.status
           }
         ]}
         onSendMessage={handleAskFirstQuestion}
@@ -233,7 +234,7 @@ function AssistantHomeContent({
           creationFailed ? translateDynamic(createError?.code === 'traffic_busy' ? 'assistant.state.trafficBusy' : 'assistant.state.error') : undefined
         }
         functionalStatus={
-          !rejected && (unresolved || creationFailed) ? (
+          !rejected && unresolved && !createConversation.isPending ? (
             <AssistantQuestionRecovery
               operation={operation?.data}
               loading={resume?.isPending || retry?.isPending}
@@ -453,14 +454,30 @@ function AssistantConversationContent({
     return () => listener.remove();
   }, [refreshHistory, refreshOperation, refreshAvailability]);
 
-  const unresolvedQuestion = Boolean(
-    operation?.data && !['completed', 'failed'].includes(operation.data.phase)
-  );
   const answeredMessageIds = new Set(
     responses.flatMap((response) =>
       response.requestMessageId ? [response.requestMessageId] : []
     )
   );
+  const questionOperation = operation?.data;
+  const answered = Boolean(
+    questionOperation?.conversationId === conversationId &&
+    questionOperation.messageId && answeredMessageIds.has(questionOperation.messageId)
+  );
+  const unresolvedQuestion = Boolean(
+    questionOperation && !answered && !['completed', 'failed'].includes(questionOperation.phase)
+  );
+  // Loading a conversation can settle the journal before its query cache updates.
+  // Re-read the journal once for this reply. Never send the question again.
+  const answeredOperation = answered && questionOperation?.phase === 'accepted'
+    ? questionOperation.operationId : undefined;
+  const rechecked = React.useRef<string | undefined>(undefined);
+  const readOperation = operation?.refetch;
+  React.useEffect(() => {
+    if (!answeredOperation || !readOperation || rechecked.current === answeredOperation) return;
+    rechecked.current = answeredOperation;
+    void readOperation();
+  }, [answeredOperation, readOperation]);
   const optimisticOperation =
     optimisticTurn && operation?.data?.operationId === optimisticTurn.id
       ? operation.data
@@ -475,10 +492,9 @@ function AssistantConversationContent({
   const rejectedQuestion =
     (retry?.error as { code?: string } | null)?.code === 'question_rejected' ||
     (ask.error as { code?: string } | null)?.code === 'question_rejected';
-  const recoveryFailed =
-    !rejectedQuestion &&
-    operation?.data?.phase !== 'completed' &&
-    (resume?.isError || retry?.isError);
+  const needsRecovery = unresolvedQuestion && !ask.isPending && !rejectedQuestion &&
+    (!questionOperation?.conversationId || questionOperation.conversationId === conversationId);
+  const recoveryFailed = operation?.isError || resume?.isError || retry?.isError || questionSendFailed;
   const restoredTurn: AssistantUserTurn | null =
     operation?.data?.conversationId === conversationId &&
     operation.data.question &&
@@ -551,8 +567,7 @@ function AssistantConversationContent({
       waitingForInitialHistory ||
       pendingAcknowledgement.current ||
       ask.isPending ||
-      (operation?.data &&
-        !['completed', 'failed'].includes(operation.data.phase))
+      unresolvedQuestion
     )
       return false;
     resume?.reset?.();
@@ -680,11 +695,18 @@ function AssistantConversationContent({
         onBack={handleBack}
         availability={availability?.data ?? null}
         functionalStatus={
-          unresolvedQuestion || operation?.isError || recoveryFailed ? (
+          unresolvedQuestion && questionOperation?.conversationId &&
+          questionOperation.conversationId !== conversationId ? (
+            <ActionButton
+              label="assistant.operation.open"
+              variant="secondary"
+              onPress={() => router.navigate(`/assistant/${questionOperation.conversationId}`)}
+            />
+          ) : needsRecovery ? (
             <AssistantQuestionRecovery
               operation={operation?.data}
               loading={resume?.isPending || retry?.isPending}
-              error={operation?.isError || recoveryFailed || questionSendFailed}
+              error={recoveryFailed}
               onCheck={() => {
                 resume?.mutate(originatingOwner, {
                   onSuccess: () => {
@@ -721,12 +743,11 @@ function AssistantConversationContent({
               (id) => !answeredMessageIds.has(id)
             )
           ) ||
-          (unresolvedQuestion &&
-            !answeredMessageIds.has(operation?.data?.messageId ?? ''))
+          unresolvedQuestion
         }
         error={
           rejectedQuestion ? translateDynamic('assistant.state.rejected') :
-          questionSendFailed ||
+          (questionSendFailed && !answered) ||
           (!hasReadableSnapshot(page) && page.isError) ||
           feedback.isError ||
           data?.failureCode

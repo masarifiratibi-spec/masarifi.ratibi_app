@@ -264,8 +264,6 @@ const en = {
   'assistant.messageStatus.pending': 'Pending',
   'assistant.messageStatus.failed': 'Failed',
   'assistant.messageStatus.unknown': 'Unconfirmed',
-  'assistant.operation.checkFailed':
-    'Could not check. Your question is saved; check before sending another.',
   'assistant.history.title': 'Conversation history',
   'assistant.history.hiddenTitle': 'Hidden conversation — open to review',
   'assistant.history.loadMore': 'Load more conversations',

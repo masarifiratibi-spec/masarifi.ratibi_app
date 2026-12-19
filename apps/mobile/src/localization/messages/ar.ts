@@ -238,8 +238,6 @@ const ar: MessageCatalog = {
   'assistant.messageStatus.pending': 'قيد المعالجة',
   'assistant.messageStatus.failed': 'تعذر الإكمال',
   'assistant.messageStatus.unknown': 'غير مؤكد',
-  'assistant.operation.checkFailed':
-    'تعذّر التحقق. سؤالك محفوظ؛ تحقّق قبل إرسال سؤال آخر.',
   'assistant.history.title': 'سجل المحادثات',
   'assistant.history.hiddenTitle': 'محادثة مخفية — افتحها للمراجعة',
   'assistant.history.loadMore': 'تحميل المزيد من المحادثات',
