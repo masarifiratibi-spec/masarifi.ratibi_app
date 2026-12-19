@@ -15,8 +15,16 @@ export function useOverviewBack(fallback: () => void) {
   }, [navigation, fallback]);
   return useCallback(() => {
     const { navigation, fallback } = latest.current;
-    if (Platform.OS === 'android' && navigation?.canGoBack()) navigation.goBack();
-    else if (router.canGoBack()) router.back();
+    if (Platform.OS === 'android' && navigation) {
+      // canGoBack simulates a pop. A non-root stack entry already has a
+      // predecessor. Nested roots still need the parent lookup.
+      const state = navigation.getState?.();
+      if ((state?.type === 'stack' && state.index > 0) || navigation.canGoBack()) {
+        navigation.goBack();
+        return;
+      }
+    }
+    if (router.canGoBack()) router.back();
     else fallback();
   }, []);
 }

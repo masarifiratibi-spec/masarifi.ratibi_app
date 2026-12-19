@@ -66,3 +66,27 @@ it('keeps one handler and uses the active route after a preload', () => {
   press();
   expect(fallback).toHaveBeenCalledTimes(1);
 });
+
+it.each([
+  ['stack', 1, 0],
+  ['stack', 0, 1],
+  ['tab', 1, 1]
+] as const)('checks parent history only when needed for %s at %i', (type, index, checks) => {
+  jest.replaceProperty(Platform, 'OS', 'android');
+  const navigation = {
+    getState: () => ({ type, index }),
+    canGoBack: jest.fn(() => true),
+    goBack: jest.fn()
+  };
+  const { result } = renderHook(() => useOverviewBack(jest.fn()), {
+    wrapper: ({ children }: React.PropsWithChildren) => (
+      <NavigationContext.Provider value={navigation as unknown as React.ContextType<typeof NavigationContext>}>
+        {children}
+      </NavigationContext.Provider>
+    )
+  });
+  result.current();
+  expect(navigation.canGoBack).toHaveBeenCalledTimes(checks);
+  expect(navigation.goBack).toHaveBeenCalledTimes(1);
+  expect(router.back).not.toHaveBeenCalled();
+});
