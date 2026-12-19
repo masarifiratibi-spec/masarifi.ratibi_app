@@ -139,7 +139,7 @@ export function CategoryForm({
       leaveAfterSave(() => {
         if (onSuccess) onSuccess(result.value);
         else if (onClose) onClose();
-        else router.replace('/categories');
+        else router.dismissTo('/categories');
       });
     } catch {
       setError(translate('coreFinance.state.error'));

@@ -13,7 +13,7 @@ import { CategoryForm } from './CategoryForm';
 import { coreFinanceService } from '@/services/mocks/core-finance-service';
 
 jest.mock('expo-router', () => ({
-  router: { back: jest.fn(), push: jest.fn(), replace: jest.fn() }
+  router: { back: jest.fn(), push: jest.fn(), dismissTo: jest.fn() }
 }));
 
 afterEach(() => {
@@ -202,17 +202,17 @@ it('does not show the discard alert after a new category is saved', async () => 
   );
   const preventRemove = jest.mocked(usePreventRemove).mock.calls.at(-1)?.[1];
   jest
-    .mocked(router.replace)
+    .mocked(router.dismissTo)
     .mockImplementation(() =>
-      preventRemove?.({ data: { action: { type: 'REPLACE' } } })
+      preventRemove?.({ data: { action: { type: 'POP_TO' } } })
     );
   fireEvent.press(
     screen.getByLabelText(translate('coreFinance.categories.save'))
   );
 
   await waitFor(() =>
-    expect(router.replace).toHaveBeenCalledWith('/categories')
+    expect(router.dismissTo).toHaveBeenCalledWith('/categories')
   );
   expect(alert).not.toHaveBeenCalled();
-  expect(dispatch).toHaveBeenCalledWith({ type: 'REPLACE' });
+  expect(dispatch).toHaveBeenCalledWith({ type: 'POP_TO' });
 });

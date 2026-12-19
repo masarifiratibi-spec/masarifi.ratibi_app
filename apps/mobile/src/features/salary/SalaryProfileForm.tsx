@@ -162,7 +162,7 @@ export function SalaryProfileForm() {
     if (saved) {
       let active = true;
       void discardDraft().then(() => {
-        if (active) router.replace('/salary');
+        if (active) router.dismissTo('/salary');
       }).catch(() => setError(translate('planning.state.error')));
       return () => { active = false; };
     }
@@ -411,7 +411,12 @@ export function SalaryProfileForm() {
           />
           {profile.data?.status === 'active' ? (
             <View style={{marginTop: 16, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.border, paddingTop: 12}}>
-            <PlanningArchiveAction appearance="row" kind="salary"  id={profile.data.id} version={profile.data.version} name={profile.data.sourceName} />
+            <PlanningArchiveAction appearance="row" kind="salary"
+              id={profile.data.id}
+              version={profile.data.version}
+              name={profile.data.sourceName}
+              onArchived={() => setSavedPayload(payloadKey)}
+            />
             </View>
           ) : null}
           {saved ? (

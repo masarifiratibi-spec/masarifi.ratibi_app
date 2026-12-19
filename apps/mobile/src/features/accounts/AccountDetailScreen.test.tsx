@@ -1,6 +1,6 @@
 import React from 'react';
-import { act, fireEvent, screen, within } from '@testing-library/react-native';
-import { Button, PixelRatio, Platform } from 'react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { Alert, Button, PixelRatio, Platform } from 'react-native';
 import { onlineManager, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 
@@ -45,6 +45,23 @@ jest.mock('expo-router', () => ({
     dismissTo: jest.fn()
   }
 }));
+
+it('returns to the existing list after archiving a cash account', async () => {
+  const account = { ...fixtureAccounts[0], type: 'cash' as const };
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  jest.spyOn(coreFinanceService, 'archiveAccount').mockResolvedValue({
+    value: { ...account, status: 'archived' },
+    affectedScopes: []
+  });
+  renderWithQueryData(<AccountDetailScreen id={account.id} />, [
+    [coreFinanceKeys.account(account.id), account]
+  ]);
+  fireEvent.press(screen.getByRole('button', { name: translate('coreFinance.accounts.archive') }));
+  await act(async () => {
+    alert.mock.calls[0][2]?.[1].onPress?.();
+  });
+  await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith('/accounts'));
+});
 
 const originalPlatform = Platform.OS;
 const previousSession = useAppShellStore.getState().session;

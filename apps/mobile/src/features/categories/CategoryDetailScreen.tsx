@@ -111,7 +111,7 @@ export function CategoryDetailScreen({ id }: { id: string }) {
                   client,
                   result.affectedScopes
                 );
-                router.replace('/categories');
+                router.dismissTo('/categories');
               } catch {
                 setActionError(translate('coreFinance.state.error'));
               } finally {
@@ -170,7 +170,7 @@ export function CategoryDetailScreen({ id }: { id: string }) {
                   client,
                   result.affectedScopes
                 );
-                router.replace('/categories');
+                router.dismissTo('/categories');
               } catch {
                 setActionError(translate('coreFinance.state.error'));
               } finally {

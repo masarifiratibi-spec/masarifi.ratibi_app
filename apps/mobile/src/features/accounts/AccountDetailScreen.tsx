@@ -162,8 +162,7 @@ export function AccountDetailScreen({
           ? await coreFinanceService.restoreAccount(id)
           : await coreFinanceService.archiveAccount(id);
       await invalidateCoreFinanceScopes(client, result.affectedScopes);
-      if (value.type === 'credit_card') router.dismissTo('/accounts');
-      else router.replace('/accounts');
+      router.dismissTo('/accounts');
     } catch {
       setActionError(translate('coreFinance.state.error'));
     } finally {

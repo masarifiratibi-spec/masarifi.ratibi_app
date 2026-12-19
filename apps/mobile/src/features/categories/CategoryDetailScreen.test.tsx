@@ -15,7 +15,7 @@ import {
 import { CategoryDetailScreen } from './CategoryDetailScreen';
 
 jest.mock('expo-router', () => ({
-  router: { back: jest.fn(), push: jest.fn(), replace: jest.fn() }
+  router: { back: jest.fn(), push: jest.fn(), dismissTo: jest.fn() }
 }));
 
 const customCategory = {
