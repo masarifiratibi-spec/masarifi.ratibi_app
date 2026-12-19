@@ -81,6 +81,33 @@ test('a late action preview read cannot publish a disclosure after its owner cha
   expect(JSON.stringify(client.getQueriesData({ queryKey: ['assistant', 'actionPreview'] }))).not.toContain('private-owner-a-preview');
 });
 
+test('starts one shared owner-scoped history read before mounting the new conversation', async () => {
+  const { client, wrapper } = queryHarness();
+  const old = useAppShellStore.getState().session;
+  useAppShellStore.setState({session: {...authenticatedSession, userId: 'chat-owner'}});
+  jest.spyOn(assistantService, 'createConversation').mockResolvedValue({
+    value: { id: 'new-chat' }, affectedScopes: []
+  });
+  const history = jest.spyOn(assistantService, 'getConversation')
+    .mockReturnValue(new Promise(() => {}));
+  const hook = renderHook(() => queries.useCreateAssistantConversation(), {wrapper});
+  try {
+    await act(async () => {
+      await hook.result.current.mutateAsync({
+        ownerId: 'chat-owner', question: 'Test', operationId: 'test-question'
+      });
+    });
+    expect(history).toHaveBeenCalledTimes(1);
+    expect(client.getQueryState(queries.assistantKeys.conversation(
+      'new-chat', undefined, 'chat-owner'
+    ))?.fetchStatus).toBe('fetching');
+  } finally {
+    hook.unmount();
+    client.clear();
+    useAppShellStore.setState({ session: old });
+  }
+});
+
 test('acknowledges an accepted first question without waiting for background availability refresh', async () => {
   let release!: (value: unknown) => void;
   const refreshed = new Promise(resolve => { release = resolve; });

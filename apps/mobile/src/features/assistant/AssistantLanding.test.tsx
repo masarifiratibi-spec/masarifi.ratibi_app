@@ -18,7 +18,7 @@ describe('AssistantLanding', () => {
 
   afterEach(() => jest.restoreAllMocks());
 
-  it('only reveals this budget on demand and allows masking it again', () => {
+  it('renders the budget immediately without changing global masking or reformatting on edits', () => {
     const format = jest.spyOn(values, 'formatMinorAmount');
     const previous = usePreferenceStore.getState().hideBalances;
     usePreferenceStore.setState({ hideBalances: true });
@@ -28,15 +28,11 @@ describe('AssistantLanding', () => {
         spentMinor: 500, budgetMinor: 600, remainingMinor: 100, currency: 'SAR',
         utilizationBps: 8333, createdAt: 1, expiresAt: 2
       }} />);
-      expect(screen.queryByText('Test budget')).toBeNull();
-      fireEvent.press(screen.getByText(translate('assistant.insight.show')));
       expect(screen.getByText('Test budget')).toBeTruthy();
       expect(format).toHaveBeenCalled();
       format.mockClear();
       fireEvent.changeText(screen.getByTestId('assistant-ask-input'), 'Test draft');
       expect(format).not.toHaveBeenCalled();
-      fireEvent.press(screen.getByText(translate('assistant.insight.hide')));
-      expect(screen.queryByText('Test budget')).toBeNull();
       expect(usePreferenceStore.getState().hideBalances).toBe(true);
     } finally {
       act(() => usePreferenceStore.setState({ hideBalances: previous }));

@@ -112,11 +112,10 @@ test('cancels a compact transaction review without confirming it', () => {
   expect(screen.getByText(t('assistant.transactionReview.cancelled'))).toBeTruthy();
 });
 
-test.each(['hidden', 'missingAccount', 'missingEvidence', 'expired', 'unknown'] as const)('keeps compact confirmation blocked for %s', (condition) => {
+test.each(['missingAccount', 'missingEvidence', 'expired', 'unknown'] as const)('keeps compact confirmation blocked for %s', (condition) => {
   const value = livePreview(samples[0]);
   const disclosure = buildAssistantActionDisclosure(value, samples[0].context, 'en');
   if (condition !== 'missingAccount') disclosure.fields.push({key:'accountName',labelKey:'assistant.actionPreview.field.accountId',value:'Cash'});
-  if (condition === 'hidden') usePreferenceStore.setState({hideBalances: true});
   const confirm = jest.fn();
   mockAssistantQueries.useAssistantActionPreview.mockReturnValue({data:{...value,disclosure,confirmationAllowed:condition !== 'missingEvidence',expiresAt:condition === 'expired' ? Date.now()-1 : value.expiresAt}});
   mockAssistantQueries.useConfirmAssistantAction.mockReturnValue({mutate:confirm,isPending:false,isError:condition === 'unknown',error:condition === 'unknown' ? {code:'outcome_unknown'} : null});
@@ -124,6 +123,23 @@ test.each(['hidden', 'missingAccount', 'missingEvidence', 'expired', 'unknown'] 
   fireEvent.press(screen.getByLabelText(t('assistant.transactionReview.confirm')));
   expect(confirm).not.toHaveBeenCalled();
   expect(screen.queryByTestId('assistant-transaction-result')).toBeNull();
+});
+
+test('shows inline effects with balances hidden and still requires the confirmation button', () => {
+  usePreferenceStore.setState({hideBalances: true});
+  const value = livePreview(samples[0]);
+  const disclosure = buildAssistantActionDisclosure(value, samples[0].context, 'en');
+  disclosure.fields.push({key:'accountName',labelKey:'assistant.actionPreview.field.accountId',value:'Cash'});
+  const confirm = jest.fn();
+  mockAssistantQueries.useAssistantActionPreview.mockReturnValue({data:{...value,disclosure}});
+  mockAssistantQueries.useConfirmAssistantAction.mockReturnValue({mutate:confirm,isPending:false});
+  renderWithProviders(<AssistantActionPreviewScreen conversationId="conversation-1" previewId="preview-1" inline />);
+  expect(screen.getByText('Cash')).toBeTruthy();
+  expect(screen.queryByText(t('assistant.actionPreview.action.revealEffects'))).toBeNull();
+  expect(usePreferenceStore.getState().hideBalances).toBe(true);
+  expect(confirm).not.toHaveBeenCalled();
+  fireEvent.press(screen.getByLabelText(t('assistant.transactionReview.confirm')));
+  expect(confirm).toHaveBeenCalledTimes(1);
 });
 
 test('does not report a compact success while confirmation is pending and prevents repeated taps', () => {

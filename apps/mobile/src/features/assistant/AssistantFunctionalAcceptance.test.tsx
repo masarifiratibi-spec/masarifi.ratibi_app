@@ -176,7 +176,7 @@ it('separates available financial reads from disabled advice and unknown actions
   });
 });
 
-it('masks insight trends as well as amounts and categories', () => {
+it('shows trends and categories only inside the assistant without changing preferences', () => {
   usePreferenceStore.setState({ hideBalances: true });
   renderWithProviders(
     <FinancialInsightCard
@@ -186,8 +186,8 @@ it('masks insight trends as well as amounts and categories', () => {
       trendPercentage={8}
     />
   );
-  expect(screen.queryByText('%8')).toBeNull();
-  expect(screen.queryByText('Sample private category')).toBeNull();
+  expect(screen.getByText('%8')).toBeTruthy();
+  expect(screen.getByText('Sample private category')).toBeTruthy();
 });
 
 it('restores the original landing without a new history card', () => {
@@ -305,14 +305,11 @@ it('retains evidence internally without adding new answer fields and explains li
   ).toBeTruthy();
 });
 
-it('masks financial prose and reveals locally without altering global masking', () => {
+it('shows the financial answer inside chat without changing global masking', () => {
   usePreferenceStore.setState({ hideBalances: true });
   renderWithProviders(<AssistantMessageBubble response={response} />);
-  expect(screen.queryByText('Sample expenses 270.00 SAR')).toBeNull();
-  fireEvent.press(screen.getByText(t('assistant.action.revealFinancial')));
   expect(screen.getByText('Sample expenses 270.00 SAR')).toBeTruthy();
-  fireEvent.press(screen.getByText(t('assistant.answer.hide')));
-  expect(screen.queryByText('Sample expenses 270.00 SAR')).toBeNull();
+  expect(screen.queryByText('••••')).toBeNull();
   expect(usePreferenceStore.getState().hideBalances).toBe(true);
 });
 
@@ -324,7 +321,7 @@ it('omits voting actions from ordinary answers', () => {
   ).toBeNull();
 });
 
-it('masks landing insight amounts when financial values are hidden', () => {
+it('shows the landing budget even with balances hidden elsewhere', () => {
   usePreferenceStore.setState({ hideBalances: true });
   renderWithProviders(
     <AssistantLanding
@@ -343,8 +340,8 @@ it('masks landing insight amounts when financial values are hidden', () => {
       }}
     />
   );
-  expect(screen.queryByText('270.00 SAR')).toBeNull();
-  expect(screen.queryByText('Sample private budget 300 SAR')).toBeNull();
+  expect(screen.getByText('270.00 SAR')).toBeTruthy();
+  expect(screen.getByText('Sample private budget 300 SAR')).toBeTruthy();
 });
 
 it('explains that a failed recovery check has not established the outcome', () => {

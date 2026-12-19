@@ -323,17 +323,20 @@ function AssistantConversationContent({
   publicationScope.current = { cursor, accessDenied };
   const conversation = latestData?.conversation ?? data?.conversation;
   const nextCursor = data?.responses.nextCursor ?? null;
-  const pageItems: AssistantResponse[] = [
-    ...(latestData?.responses.items ?? []),
-    ...(cursor ? (data?.responses.items ?? []) : [])
-  ];
-  const pageTurns: AssistantUserTurn[] = [
-    ...(latestData?.userTurns ?? []),
-    ...(cursor ? (data?.userTurns ?? []) : [])
-  ];
-  const pageKey = JSON.stringify([pageItems, pageTurns]);
-  const pageItemsRef = React.useRef({ responses: pageItems, turns: pageTurns });
-  pageItemsRef.current = { responses: pageItems, turns: pageTurns };
+  // Keep the equality check for fresh but equivalent pages. Typing and send
+  // status updates should not serialize the entire history again.
+  const latestItems = latestData?.responses.items;
+  const latestTurns = latestData?.userTurns;
+  const olderItems = cursor ? data?.responses.items : undefined;
+  const olderTurns = cursor ? data?.userTurns : undefined;
+  const incomingPage = React.useMemo(() => {
+    const responses = [...(latestItems ?? []), ...(olderItems ?? [])];
+    const turns = [...(latestTurns ?? []), ...(olderTurns ?? [])];
+    return { responses, turns, key: JSON.stringify([responses, turns]) };
+  }, [latestItems, latestTurns, olderItems, olderTurns]);
+  const pageKey = incomingPage.key;
+  const pageItemsRef = React.useRef(incomingPage);
+  pageItemsRef.current = incomingPage;
 
   React.useEffect(() => {
     setCursor(undefined);

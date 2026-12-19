@@ -291,7 +291,7 @@ describe('Assistant Transition & Chat Journey', () => {
     keyboard.mockRestore();
   });
 
-  it('hides the direct financial answer until explicitly revealed', () => {
+  it('shows both sides immediately when balances elsewhere are hidden', () => {
     const conversation = mockAssistantQueries.useAssistantConversation().data;
     const response = conversation.responses.items[0];
     response.blocks = [
@@ -308,9 +308,10 @@ describe('Assistant Transition & Chat Journey', () => {
     );
 
     const answer = within(screen.getByTestId('assistant-message-bubble'));
-    expect(answer.queryByText(/4,250/)).toBeNull();
-    expect(answer.getByText('••••')).toBeTruthy();
-    fireEvent.press(answer.getByText('عرض هذا الرد'));
+    expect(screen.queryByText('••••')).toBeNull();
+    expect(screen.queryByText('عرض سؤالي')).toBeNull();
+    expect(screen.queryByText('عرض هذا الرد')).toBeNull();
+    expect(within(screen.getByTestId('user-message-bubble')).getByText(response.question)).toBeTruthy();
     expect(answer.getByText(/مصروفاتك المؤكدة هالشهر 4,250 ريال/)).toBeTruthy();
     expect(usePreferenceStore.getState().hideBalances).toBe(true);
   });

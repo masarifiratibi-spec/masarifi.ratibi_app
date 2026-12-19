@@ -6,8 +6,6 @@ import { usePreferenceStore } from '@/state/preferences';
 import { spacing } from '@/design-system/tokens';
 import { useTheme } from '@/state/theme-context';
 import { translateDynamic as t } from '@/localization/i18n';
-import { ActionButton } from '@/design-system/components/ActionButton';
-import { useAssistantFinancialVisibility } from '../useAssistantFinancialVisibility';
 
 export interface UserMessageBubbleProps {
   message: string;
@@ -28,10 +26,6 @@ export function UserMessageBubble({
     : colors.iconBadges.warning;
   const direction = usePreferenceStore((state) => state.direction);
   const isRtl = direction === 'rtl';
-  const { hidden, reveal, canHide, hide } = useAssistantFinancialVisibility(
-    `${message}:${timestamp}`
-  );
-
   return (
     <View
       testID={testID}
@@ -59,16 +53,8 @@ export function UserMessageBubble({
             { color: colors.content.primary }
           ]}
         >
-          {hidden ? '••••' : message}
+          {message}
         </StyledText>
-        {hidden || canHide ? (
-          <ActionButton
-            label={hidden ? 'assistant.question.show' : 'assistant.question.hide'}
-            variant="secondary"
-            onPress={hidden ? reveal : hide}
-          />
-        ) : null}
-
         <View
           style={[
             styles.footer,
@@ -113,7 +99,7 @@ const styles = StyleSheet.create({
     width: '100%'
   },
   bubble: {
-    borderRadius: 22,
+    borderRadius: 18,
     borderWidth: 1,
     gap: 4,
     maxWidth: '82%',
@@ -140,7 +126,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     ...layoutDirectionStyle('ltr'),
     gap: spacing.sm,
-    marginTop: spacing.xs
+    marginTop: 0
   },
   status: {
     maxWidth: '100%',

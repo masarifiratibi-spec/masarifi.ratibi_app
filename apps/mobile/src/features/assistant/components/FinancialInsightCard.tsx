@@ -35,12 +35,10 @@ export function FinancialInsightCard({
 }: FinancialInsightCardProps) {
   const direction = usePreferenceStore((state) => state.direction);
   const locale = usePreferenceStore((state) => state.locale);
-  const hideBalances = usePreferenceStore((state) => state.hideBalances);
   const isRtl = direction === 'rtl';
 
   const formatDisplayAmount = (minor?: number) => {
     if (typeof minor !== 'number') return null;
-    if (hideBalances) return `•••• ${totalCurrency}`;
     return formatMinorAmount(minor, totalCurrency, locale);
   };
 
@@ -69,7 +67,7 @@ export function FinancialInsightCard({
                 {trendDirection === 'down' ? '↓' : '↑'}
               </Text>
               <StyledText style={styles.trendValue}>
-                {hideBalances ? '••••' : `%${trendPercentage}`}
+                {`%${trendPercentage}`}
               </StyledText>
             </View>
             <StyledText style={styles.metricCaption}>
@@ -91,7 +89,7 @@ export function FinancialInsightCard({
             >
               <Text style={styles.categoryEmoji}>{categoryEmoji}</Text>
               <StyledText style={styles.categoryLabel}>
-                {hideBalances ? '••••' : categoryName}
+                {categoryName}
               </StyledText>
             </View>
             {formattedCategory && (

@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { screen } from '@testing-library/react-native';
 import { renderWithProviders } from '@/test-utils/render';
 import { changeLocale, translateDynamic } from '@/localization/i18n';
 import { usePreferenceStore } from '@/state/preferences';
@@ -68,7 +68,7 @@ it('answers directly without automatic sections even when legacy card metadata i
   expect(screen.queryByText('تفاصيل أكثر')).toBeNull();
 });
 
-it('masks the complete direct answer and restores it only after local reveal', () => {
+it('shows the direct answer without unrelated data or an extra tap', () => {
   usePreferenceStore.setState({ hideBalances: true });
   renderWithProviders(
     <AssistantMessageBubble
@@ -77,10 +77,8 @@ it('masks the complete direct answer and restores it only after local reveal', (
       })}
     />
   );
-  expect(screen.queryByText(/133.50|2,400|300.00|المطاعم|200.00/)).toBeNull();
-  fireEvent.press(
-    screen.getByText(translateDynamic('assistant.action.revealFinancial'))
-  );
+  expect(screen.queryByText(/2,400|300.00|المطاعم|200.00/)).toBeNull();
+  expect(screen.queryByText('••••')).toBeNull();
   expect(screen.getByText('صرفت 133.50 ريال.')).toBeTruthy();
   expect(usePreferenceStore.getState().hideBalances).toBe(true);
 });
@@ -194,15 +192,12 @@ it('retains unmatched markup, arithmetic and link-like content as inert exact te
   expect(screen.queryAllByRole('link')).toHaveLength(0);
 });
 
-it('masks formatted financial prose until local reveal', () => {
+it('keeps formatted financial prose readable with balance masking enabled', () => {
   usePreferenceStore.setState({ hideBalances: true });
   renderWithProviders(
     <AssistantMessageBubble response={answer('مدخراتك **900.00 SAR**')} />
   );
-  expect(screen.queryByText(/900\.00/)).toBeNull();
-  fireEvent.press(
-    screen.getByText(translateDynamic('assistant.action.revealFinancial'))
-  );
+  expect(screen.queryByText('••••')).toBeNull();
   expect(screen.getByText('مدخراتك 900.00 SAR')).toBeTruthy();
   expect(usePreferenceStore.getState().hideBalances).toBe(true);
 });

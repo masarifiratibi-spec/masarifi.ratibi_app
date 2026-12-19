@@ -271,12 +271,6 @@ const en = {
   'assistant.history.loadMore': 'Load more conversations',
   'assistant.history.loadOlder': 'Load older questions',
   'assistant.insight.title': 'Budget spending',
-  'assistant.insight.show': 'Show budget name and amount spent',
-  'assistant.insight.hide': 'Hide name and amount',
-  'assistant.question.show': 'Show my question',
-  'assistant.question.hide': 'Hide my question',
-  'assistant.action.revealFinancial': 'Show this answer',
-  'assistant.answer.hide': 'Hide this answer',
   'assistant.feedback.notHelpful': 'Not helpful',
   'assistant.operation.title': 'Question status',
   'assistant.operation.state.pending':

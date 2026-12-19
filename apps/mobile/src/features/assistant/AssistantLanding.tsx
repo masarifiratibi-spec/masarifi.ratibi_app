@@ -15,15 +15,14 @@ import { AssistantHero } from './components/AssistantHero';
 import { AssistantAskCard } from './components/AssistantAskCard';
 import { AssistantSuggestedQuestions } from './components/AssistantSuggestedQuestions';
 import { StyledText } from '@/components/StyledText';
-import { currentLocale, translate } from '@/localization/i18n';
+import { translate } from '@/localization/i18n';
 import { type ThemeColors, radius, spacing } from '@/design-system/tokens';
 import type { AssistantQuestionIntent } from '@/services/contracts/assistant-notifications-service';
 import type { AssistantFinancialInsight } from '@/services/contracts/assistant-notifications-service';
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
+import { usePreferenceStore } from '@/state/preferences';
 import { formatMinorAmount } from '@/utils/format-financial-value';
-import { ActionButton } from '@/design-system/components/ActionButton';
 import { useDraftNavigationGuard } from '@/features/shell/useDraftNavigationGuard';
-import { useAssistantFinancialVisibility } from './useAssistantFinancialVisibility';
 import { useAssistantDraft } from './useAssistantDraft';
 import { AssistantDraftStatus } from './AssistantDraftStatus';
 import { sha256 } from '@noble/hashes/sha256';
@@ -199,39 +198,24 @@ export function AssistantLanding({
   );
 }
 
-// The amount formatter and privacy controls do not depend on draft edits.
+// Typing does not change the budget or its formatted amount.
 const BudgetSummary = React.memo(function BudgetSummary({
   insight
 }: { insight: AssistantFinancialInsight }) {
   const { colors } = useTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
-  const { hidden, reveal, canHide, hide } = useAssistantFinancialVisibility(
-    insight.id
-  );
-
+  const locale = usePreferenceStore((state) => state.locale);
+  const direction = usePreferenceStore((state) => state.direction);
+  const amount = formatMinorAmount(insight.spentMinor, insight.currency, locale);
   return (
-    <SurfaceCard
-      testID="assistant-proactive-insight"
-      style={styles.insightCard}
-    >
-      <StyledText variant="subtitle" style={styles.insightTitle}>
+    <SurfaceCard testID="assistant-proactive-insight" style={styles.insightCard}>
+      <StyledText variant="caption" style={styles.insightTitle}>
         assistant.insight.title
       </StyledText>
-      {!hidden && (
-        <>
-          <StyledText style={styles.insightTitle}>{insight.budgetName}</StyledText>
-          <StyledText variant="title" style={styles.insightTitle}>
-            {formatMinorAmount(insight.spentMinor, insight.currency, currentLocale()).replace('\u00a0', ' ')}
-          </StyledText>
-        </>
-      )}
-      {hidden || canHide ? (
-        <ActionButton
-          label={hidden ? 'assistant.insight.show' : 'assistant.insight.hide'}
-          variant="secondary"
-          onPress={hidden ? reveal : hide}
-        />
-      ) : null}
+      <View style={[styles.summaryLine, { direction }]}>
+        <StyledText variant="subtitle" style={styles.name}>{insight.budgetName}</StyledText>
+        <StyledText variant="title" style={styles.amount}>{amount.replace('\u00a0', ' ')}</StyledText>
+      </View>
     </SurfaceCard>
   );
 });
@@ -274,7 +258,16 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 13,
       textAlign: 'center'
     },
-    insightTitle: { textAlign: 'center' },
+    insightTitle: { color: colors.content.secondary },
+    summaryLine: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      flexWrap: 'wrap',
+      gap: spacing.sm
+    },
+    name: { flexShrink: 1 },
+    amount: { color: colors.content.link, fontVariant: ['tabular-nums'] },
     insightCard: {
       gap: spacing.xs,
       padding: spacing.md
