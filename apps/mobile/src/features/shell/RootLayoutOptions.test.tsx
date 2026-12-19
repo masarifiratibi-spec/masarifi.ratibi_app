@@ -80,6 +80,7 @@ jest.mock('@/features/security/AppPrivacyGate', () => ({
 
 jest.mock('@/features/shell/ProtectedRouteGate', () => ({
   NotificationResponseRuntime: () => null,
+  RouteAccessProvider: ({ children }: React.PropsWithChildren) => <>{children}</>,
   ProtectedRouteGate: ({ children }: { children: React.ReactNode }) => (
     <>{children}</>
   )

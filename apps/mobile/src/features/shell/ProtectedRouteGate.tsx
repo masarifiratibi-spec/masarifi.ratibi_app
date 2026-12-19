@@ -25,7 +25,7 @@ import { consumeGuestOnboardingReminder } from '@/services/platform/guest-onboar
 import { DevReminderRuntime } from '@/features/notifications/DevReminderRuntime';
 import { recordFirstProtectedRoute } from '@/services/platform/benchmark-observability';
 
-export function ProtectedRouteGate({ children }: { children: ReactNode }) {
+function useRouteAccess() {
   const pathname = usePathname();
   const hydrated = useAppShellStore((state) => state.hydrated);
   const preferencesHydrated = usePreferenceStore((state) => state.hydrated);
@@ -80,6 +80,37 @@ export function ProtectedRouteGate({ children }: { children: ReactNode }) {
     publicReadOnlyRoute
   ]);
 
+  return React.useMemo(
+    () => ({ publicReadOnlyRoute, gate, pathname, destination, hydrated, preferencesHydrated }),
+    [publicReadOnlyRoute, gate, pathname, destination, hydrated, preferencesHydrated]
+  );
+}
+
+type RouteAccess = ReturnType<typeof useRouteAccess>;
+const SharedAccess = React.createContext<RouteAccess | null>(null);
+
+// Expo's pathname is global, including for preloaded screens. Subscribe to
+// the session and record pending destinations once, but keep redirects inside
+// each screen so only its own focused navigation context can handle them.
+export function RouteAccessProvider({ children }: { children: ReactNode }) {
+  const access = useRouteAccess();
+  return <SharedAccess.Provider value={access}>{children}</SharedAccess.Provider>;
+}
+
+export function ProtectedRouteGate({ children }: { children: ReactNode }) {
+  const access = React.useContext(SharedAccess);
+  return access
+    ? <RouteAccessGate access={access}>{children}</RouteAccessGate>
+    : <LocalRouteAccessGate>{children}</LocalRouteAccessGate>;
+}
+
+function LocalRouteAccessGate({ children }: { children: ReactNode }) {
+  const access = useRouteAccess();
+  return <RouteAccessGate access={access}>{children}</RouteAccessGate>;
+}
+
+function RouteAccessGate({ access, children }: { access: RouteAccess; children: ReactNode }) {
+  const { publicReadOnlyRoute, gate, pathname, destination, hydrated, preferencesHydrated } = access;
   if (publicReadOnlyRoute) return <>{children}</>;
   if (!gate && (pathname === '/auth-pending' || pathname === '/welcome')) {
     return <Redirect href="/" />;

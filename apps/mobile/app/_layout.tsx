@@ -17,6 +17,7 @@ import { FoundationProviders } from '@/state/FoundationProviders';
 import { useAppShellStore } from '@/state/app-shell';
 import {
   NotificationResponseRuntime,
+  RouteAccessProvider,
   ProtectedRouteGate
 } from '@/features/shell/ProtectedRouteGate';
 import { useTheme } from '@/state/theme-context';
@@ -144,19 +145,24 @@ function RoutePrivacyGate({ children }: { children: React.ReactNode }) {
 
 function RootStack() {
   useOrphanBackToHome(usePathname());
-  return <RootNavigator />;
+  return Platform.OS === 'android' ? (
+    <RouteAccessProvider>
+      <RootNavigator />
+    </RouteAccessProvider>
+  ) : <RootNavigator />;
 }
 
 // The back handler follows every path, but the navigator configuration only
-// depends on the theme. Keep the route gates subscribed independently.
+// depends on the theme. Subscribe to startup readiness only until the launch overlay clears.
 const RootNavigator = React.memo(function RootNavigator() {
   const theme = useTheme();
+  const visible = useStartupContentVisible();
 
   return (
     <Stack
       screenLayout={({ children }) => (
         <ProtectedRouteGate>
-          <StartupDestinationReady />
+          {!visible && <StartupDestinationReady />}
           {children}
         </ProtectedRouteGate>
       )}
