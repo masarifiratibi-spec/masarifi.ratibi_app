@@ -357,6 +357,8 @@ const SalaryOverviewContent = React.memo(function SalaryOverviewContent({ back, 
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={translate('common.back')}
+                pointerEvents={Platform.OS === 'android' ? 'box-only' : 'auto'}
+                hitSlop={8}
                 onPress={back}
                 style={styles.topControl}
               >
