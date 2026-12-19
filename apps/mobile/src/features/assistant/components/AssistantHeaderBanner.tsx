@@ -1,5 +1,5 @@
 import React from 'react';
-import { PixelRatio, Pressable, View, StyleSheet, Text } from 'react-native';
+import { PixelRatio, Pressable, View, StyleSheet } from 'react-native';
 import { DesignIcon } from '@/design-system/icons';
 import { AssistantBotAvatar } from './AssistantBotAvatar';
 import { layoutDirectionStyle } from '@/design-system/direction';
@@ -74,14 +74,6 @@ export function AssistantHeaderBanner({ availability, onBack }: {
           {translate('assistant.chat.banner.subtitle')}
         </StyledText>
       </View>
-
-      {/* Security Badge Pill */}
-      <View style={styles.securityBadge}>
-        <Text style={styles.securityIcon}>🛡️</Text>
-        <StyledText style={styles.securityText}>
-          {translate('assistant.chat.banner.security')}
-        </StyledText>
-      </View>
     </View>
   );
 }
@@ -90,20 +82,12 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   banner: {
     alignItems: 'center',
     backgroundColor: colors.surfaces.card,
-    borderColor: colors.borders.default,
-    borderRadius: 20,
-    borderWidth: 1,
+    borderBottomColor: colors.borders.subtle,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     ...layoutDirectionStyle('ltr'),
     gap: spacing.sm,
-    marginHorizontal: spacing.md,
-    marginTop: spacing.sm,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    shadowColor: colors.effects.shadow,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 4,
-    elevation: 1
+    paddingVertical: spacing.sm
   },
   textGroup: { flex: 1 },
   back: {
@@ -115,29 +99,12 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   title: {
     color: colors.content.primary,
-    fontSize: 14.5,
+    fontSize: 16,
     fontWeight: '700'
   },
   subtitle: {
     color: colors.content.secondary,
-    fontSize: 11.5,
-    lineHeight: 15
-  },
-  securityBadge: {
-    alignItems: 'center',
-    backgroundColor: colors.surfaces.brandSubtle,
-    borderRadius: radius.pill,
-    flexDirection: 'row',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4
-  },
-  securityIcon: {
-    fontSize: 12
-  },
-  securityText: {
-    color: colors.content.link,
-    fontSize: 10.5,
-    fontWeight: '600'
+    fontSize: 13,
+    lineHeight: 20
   }
 });

@@ -244,7 +244,7 @@ const ar: MessageCatalog = {
   'assistant.history.hiddenTitle': 'محادثة مخفية — افتحها للمراجعة',
   'assistant.history.loadMore': 'تحميل المزيد من المحادثات',
   'assistant.history.loadOlder': 'تحميل الأسئلة الأقدم',
-  'assistant.insight.title': 'ملخّص الميزانية',
+  'assistant.insight.title': 'المصروف من الميزانية',
   'assistant.insight.show': 'عرض اسم الميزانية والمصروف',
   'assistant.insight.hide': 'إخفاء الاسم والمصروف',
   'assistant.question.show': 'عرض سؤالي',

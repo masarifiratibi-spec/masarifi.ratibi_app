@@ -237,7 +237,11 @@ async function readAssistantDrafts(key: string) {
   return raw === null ? {} : assistantDraftsSchema.parse(JSON.parse(raw));
 }
 
-export async function loadAssistantDraft(ownerId: string, scope: string): Promise<AssistantDraft | null> {
+export async function loadAssistantDraft(
+  ownerId: string,
+  scope: string,
+  creationId?: string
+): Promise<AssistantDraft | null> {
   assistantDraftScopeSchema.parse(scope);
   const owner = assistantDraftOwner(ownerId);
   let value: AssistantDraft | null = null;
@@ -246,6 +250,18 @@ export async function loadAssistantDraft(ownerId: string, scope: string): Promis
     if (await isLogoutOwnerFenced(ownerId)) throw new Error('LOGOUT_PENDING');
     const drafts = await readAssistantDrafts(owner.key);
     owner.assertCurrent();
+    // A follow-up can be typed before the server assigns a conversation ID.
+    // Claim only this creation's draft, in the same queue as the preceding edits.
+    if (!drafts[scope] && scope.startsWith('conversation:') &&
+        creationId && /^assistant-create-\d+$/.test(creationId)) {
+      const pending = `conversation:${creationId}`;
+      if (drafts[pending]) {
+        drafts[scope] = drafts[pending];
+        delete drafts[pending];
+        await writeSensitive(owner.key, drafts);
+        owner.assertCurrent();
+      }
+    }
     value = drafts[scope] ?? null;
   });
   return value;

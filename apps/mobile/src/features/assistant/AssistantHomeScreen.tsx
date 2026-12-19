@@ -139,7 +139,7 @@ function AssistantHomeContent({
   if (firstTurn)
     return (
       <AssistantConversationView
-        conversationId={operation?.data?.conversationId ?? 'pending-creation'}
+        conversationId={firstTurn.id}
         responses={[]}
         userTurns={[
           {
@@ -555,6 +555,7 @@ function AssistantConversationContent({
       {page.isError ? <FinancialRefreshStatus query={page} /> : null}
       <AssistantConversationView
         conversation={conversation}
+        creationId={initialUserTurn?.id}
         conversationId={conversationId}
         responses={responses}
         userTurns={

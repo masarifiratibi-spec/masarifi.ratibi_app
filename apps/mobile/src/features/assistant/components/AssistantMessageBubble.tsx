@@ -14,7 +14,6 @@ import { fontFamilyForLocale } from '@/design-system/typography';
 import { usePreferenceStore } from '@/state/preferences';
 import { spacing } from '@/design-system/tokens';
 import type { AssistantResponse } from '@/domain/assistant';
-import { colorTokens } from '@/design-system/tokens';
 import { useAssistantFinancialVisibility } from '../useAssistantFinancialVisibility';
 
 export interface AssistantMessageBubbleProps {
@@ -203,12 +202,7 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: spacing.md,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-    shadowColor: colorTokens.raw['103F37'],
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 4,
-    elevation: 1
+    paddingVertical: spacing.md
   },
   bubbleRtl: {
     borderTopRightRadius: 4

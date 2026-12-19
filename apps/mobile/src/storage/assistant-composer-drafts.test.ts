@@ -188,3 +188,14 @@ it('finishes a pending protected write before erasure so the draft cannot reappe
   expect(purgedBeforePendingWrite).toBe(false);
   expect(await loadAssistantDraft('owner-a', 'landing')).toBeNull();
 });
+
+it('moves only the matching pending follow-up after creation, without overwriting a saved question', async () => {
+  const pending = 'conversation:assistant-create-123';
+  await saveAssistantDraft('owner-a', pending, first);
+  await saveAssistantDraft('owner-a', 'conversation:saved', second);
+  expect(await loadAssistantDraft('owner-a', 'conversation:saved', 'assistant-create-123')).toEqual(second);
+  expect(await loadAssistantDraft('owner-a', 'conversation:new', 'assistant-create-456')).toBeNull();
+  expect(await loadAssistantDraft('owner-a', 'conversation:new', 'assistant-create-123')).toEqual(first);
+  expect(await loadAssistantDraft('owner-a', pending)).toBeNull();
+  expect(await loadAssistantDraft('owner-a', 'conversation:new')).toEqual(first);
+});

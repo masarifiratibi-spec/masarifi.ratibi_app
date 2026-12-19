@@ -206,15 +206,15 @@ export function AssistantLanding({
         </View>
       </ScrollView>
       <View style={styles.dock}>
-          <AssistantDraftStatus draft={draft} />
-          <AssistantAskCard
-            text={draft.text}
-            onChangeText={draft.change}
-            onAskQuestion={(question) => {
-              void handleAskQuestion(question).catch(() => undefined);
-            }}
-            loading={loading || draft.loading}
-          />
+        <AssistantDraftStatus draft={draft} />
+        <AssistantAskCard
+          text={draft.text}
+          onChangeText={draft.change}
+          onAskQuestion={(question) => {
+            void handleAskQuestion(question).catch(() => undefined);
+          }}
+          loading={loading || draft.loading}
+        />
       </View>
     </KeyboardAvoidingView>
   );

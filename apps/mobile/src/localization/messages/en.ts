@@ -270,7 +270,7 @@ const en = {
   'assistant.history.hiddenTitle': 'Hidden conversation — open to review',
   'assistant.history.loadMore': 'Load more conversations',
   'assistant.history.loadOlder': 'Load older questions',
-  'assistant.insight.title': 'Budget summary',
+  'assistant.insight.title': 'Budget spending',
   'assistant.insight.show': 'Show budget name and amount spent',
   'assistant.insight.hide': 'Hide name and amount',
   'assistant.question.show': 'Show my question',

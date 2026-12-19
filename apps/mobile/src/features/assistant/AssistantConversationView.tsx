@@ -34,6 +34,7 @@ import type { AssistantAvailability } from './AssistantFunctionalStatus';
 export interface AssistantConversationViewProps {
   conversation?: AssistantConversation | null;
   conversationId: string;
+  creationId?: string;
   responses: readonly AssistantResponse[];
   onSendMessage: AssistantComposerProps['onSendMessage'];
   onReviewAction?: (previewId: string) => void;
@@ -59,6 +60,7 @@ const EMPTY_USER_TURNS: readonly AssistantUserTurn[] = [];
 export function AssistantConversationView({
   conversation: _conversation,
   conversationId,
+  creationId,
   responses,
   onSendMessage,
   onReviewAction,
@@ -188,6 +190,7 @@ export function AssistantConversationView({
   };
   const send = (message: string) => {
     followTail.current = true;
+    readingHistory.current = false;
     return onSendMessage(message);
   };
 
@@ -288,7 +291,7 @@ export function AssistantConversationView({
       />
 
       {/* 3. Follow-up suggestions */}
-      {!waitingForAnswer &&
+      {!keyboardVisible && !waitingForAnswer &&
         responses.length > 0 &&
         !responses.at(-1)?.proposedActionIds?.length && (
           <AssistantFollowUpSuggestions
@@ -299,6 +302,7 @@ export function AssistantConversationView({
 
       {/* 4. Bottom Sticky Composer */}
       <AssistantComposer
+        creationId={creationId}
         conversationId={conversationId}
         onSendMessage={send}
         loading={waitingForAnswer}

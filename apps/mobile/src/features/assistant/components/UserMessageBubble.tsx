@@ -116,7 +116,6 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     borderWidth: 1,
     gap: 4,
-    minWidth: '48%',
     maxWidth: '82%',
     flexShrink: 1,
     paddingHorizontal: spacing.md,
@@ -150,8 +149,8 @@ const styles = StyleSheet.create({
     paddingVertical: 2
   },
   timestamp: {
-    fontSize: 14,
-    lineHeight: 22
+    fontSize: 12,
+    lineHeight: 18
   },
   checkmarks: {
     fontSize: 11,

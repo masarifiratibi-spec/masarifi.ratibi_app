@@ -11,15 +11,19 @@ export interface AssistantComposerProps {
   onSendMessage: (message: string) => Promise<boolean>;
   loading?: boolean;
   conversationId?: string;
+  creationId?: string;
 }
 
 export function AssistantComposer({
   onSendMessage,
   conversationId,
+  creationId,
   loading = false
 }: AssistantComposerProps) {
   const draft = useAssistantDraft(
-    conversationId ? `conversation:${conversationId}` : 'landing'
+    conversationId ? `conversation:${conversationId}` : 'landing',
+    '',
+    creationId
   );
   const text = draft.text;
   const [submitting, setSubmitting] = useState(false);
