@@ -70,3 +70,30 @@ it.each(['background', 'ios', 'covered', 'deep link'])('skips %s', (reason) => {
   advance();
   expect(navigation.preload).not.toHaveBeenCalled();
 });
+
+it('stages More with its Home return route only once, after the other tabs', () => {
+  const view = render(<WarmTransactionTab initialHome canPrepareMore navigation={navigation} />);
+  advance();
+  advance();
+  expect(navigation.preload.mock.calls).toEqual([['transactions'], ['reports']]);
+  advance();
+  view.rerender(<WarmTransactionTab initialHome canPrepareMore={false} navigation={navigation} />);
+  advance();
+  expect(navigation.preload.mock.calls).toEqual([
+    ['transactions'], ['reports'], ['more', { returnTo: '/(tabs)/home' }]
+  ]);
+});
+
+it('drops a pending More warmup if navigation is covered before idle', () => {
+  const work: (() => void)[] = [];
+  global.requestIdleCallback = (callback) => {
+    work.push(() => callback({ didTimeout: false, timeRemaining: () => 10 }));
+    return work.length;
+  };
+  render(<WarmTransactionTab initialHome canPrepareMore navigation={navigation} />);
+  act(() => { jest.advanceTimersByTime(9000); });
+  expect(work).toHaveLength(3);
+  navigation.isFocused.mockReturnValue(false);
+  act(() => { work.forEach((callback) => callback()); });
+  expect(navigation.preload).not.toHaveBeenCalled();
+});

@@ -23,6 +23,7 @@ export default function TabsLayout() {
                 state.routeNames[state.index] === 'home' &&
                 !state.routes.find((route) => route.name === 'transactions')?.params
               }
+              canPrepareMore={!state.routes.find((route) => route.name === 'more')?.params}
               navigation={navigation}
             />
             <HomePeriodHost isHome={state.routeNames[state.index] === 'home'}>

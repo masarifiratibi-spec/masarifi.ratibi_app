@@ -45,6 +45,17 @@ const SHOW_NOTIFICATION_PREFERENCES = true;
 const financePaths = ['/accounts', '/categories', '/budgets', '/salary', '/obligations'] as const;
 type FinancePath = (typeof financePaths)[number];
 
+// The deletion panel resumes existing requests on mount. Do that only
+// after an actual menu visit, never as part of an idle tab preload.
+function DeletionLinkOnVisit() {
+  const navigation = React.useContext(NavigationContext);
+  const [visited, setVisited] = React.useState(() =>
+    Platform.OS !== 'android' || navigation?.isFocused?.() !== false
+  );
+  useFocusEffect(useCallback(() => { setVisited(true); }, []));
+  return visited ? <AccountDeletionPanel presentation="link" /> : null;
+}
+
 export default function MoreRoute() {
   const params = useLocalSearchParams<{ returnTo?: string | string[] }>();
   const returnTo = sanitizePrimaryTabRoute(
@@ -104,6 +115,20 @@ const MoreContent = React.memo(function MoreContent({ goBack }: { goBack: () => 
     prepared.current.clear();
   }, [ownerId]);
   const menuNavigation = React.useContext(NavigationContext);
+  // A staged tab can start the same owner-scoped read that opening More
+  // would otherwise start. Keep all route preloads tied to actual focus.
+  React.useEffect(() => {
+    if (!ownerId || Platform.OS !== 'android' || menuNavigation?.isFocused?.() !== false) return;
+    const idle = requestIdleCallback(() => {
+      const current = useAppShellStore.getState().session;
+      const state = menuNavigation.getState();
+      if (AppState.currentState === 'active' && current?.status === 'authenticated' &&
+          current.userId === ownerId && state.routes[state.index]?.name === 'home') {
+        void prefetchAccountList(client, ownerId);
+      }
+    });
+    return () => cancelIdleCallback(idle);
+  }, [client, menuNavigation, ownerId]);
   const openFinance = (path: FinancePath) => {
     prepared.current.delete(path);
     if (Platform.OS === 'android') {
@@ -457,7 +482,7 @@ const MoreContent = React.memo(function MoreContent({ goBack }: { goBack: () => 
           />
         </View>
         <View>
-          <AccountDeletionPanel presentation="link" />
+          <DeletionLinkOnVisit />
           <SocialMediaFooter />
         </View>
         {isFixtureModeEnabled() ? (
