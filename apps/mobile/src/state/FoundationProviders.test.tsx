@@ -27,7 +27,7 @@ jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
 }));
 
 jest.mock('expo-router', () => ({
-  usePathname: () => require('react').useContext(mockRouteContext) ?? mockPathname
+  usePathname: () => jest.requireActual<typeof React>('react').useContext(mockRouteContext) ?? mockPathname
 }));
 
 jest.mock('@react-navigation/native', () => ({

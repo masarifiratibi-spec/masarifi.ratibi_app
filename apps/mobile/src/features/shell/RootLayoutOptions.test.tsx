@@ -13,6 +13,11 @@ import { useAppShellStore } from '@/state/app-shell';
 const mockStack = jest.fn((_props: unknown) => null);
 const mockShellRender = jest.fn();
 const mockPrivacyProps = jest.fn();
+let mockFocused = true;
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useIsFocused: () => mockFocused
+}));
 let mockFontsReady = true;
 let mockPathname = '/(public)/legal';
 const mockPathListeners = new Set<() => void>();
@@ -143,21 +148,59 @@ describe('RootLayout navigation chrome', () => {
     const platform = jest.replaceProperty(Platform, 'OS', os);
     try {
       render(<RootLayout />);
-      const props = mockStack.mock.calls.at(-1)?.[0] as { screenOptions: { animation?: string } };
-      expect(props.screenOptions.animation).toBe(os === 'android' ? 'none' : undefined);
+      const props = mockStack.mock.calls.at(-1)?.[0] as {
+        screenOptions: (args: { route: { name: string } }) => {
+          animation?: string;
+          presentation?: string;
+          contentStyle: { backgroundColor: string };
+          headerShown: boolean;
+        };
+      };
+      const overviews = ['accounts', 'categories', 'budgets/index', 'salary/index', 'obligations/index'];
+      for (const name of [...overviews, 'obligations/new', 'security/unlock', '(tabs)']) {
+        const options = props.screenOptions({ route: { name } });
+        expect(options.headerShown).toBe(false);
+        expect(options.animation).toBe(os === 'android' ? 'none' : undefined);
+        expect(options.presentation).toBe(
+          os === 'android' && overviews.includes(name) ? 'transparentModal' : undefined
+        );
+        expect(options.contentStyle.backgroundColor).toMatch(/^#[a-f0-9]{6}$/i);
+      }
     } finally {
+      platform.restore();
+    }
+  });
+
+  it('blocks touch and accessibility behind an Android overview until return', () => {
+    const platform = jest.replaceProperty(Platform, 'OS', 'android');
+    try {
+      render(<RootLayout />);
+      const props = mockStack.mock.calls.at(-1)?.[0] as {
+        screenLayout: (args: { route: { name: string }; children: null }) => React.ReactElement;
+      };
+      const tab = () => props.screenLayout({ route: { name: '(tabs)' }, children: null });
+      mockFocused = false;
+      const view = render(tab());
+      const hidden = view.UNSAFE_getByProps({ importantForAccessibility: 'no-hide-descendants' });
+      expect(hidden.props.pointerEvents).toBe('none');
+      expect(hidden.props.style.opacity).toBe(0);
+      mockFocused = true;
+      view.rerender(tab());
+      const active = view.UNSAFE_getByProps({ importantForAccessibility: 'auto' });
+      expect(active.props.pointerEvents).toBe('auto');
+      expect(active.props.style.opacity).toBe(1);
+    } finally {
+      mockFocused = true;
       platform.restore();
     }
   });
 
   it('does not expose Expo route group names as screen headers', () => {
     render(<RootLayout />);
-
-    expect(mockStack).toHaveBeenCalledWith(
-      expect.objectContaining({
-        screenOptions: expect.objectContaining({ headerShown: false })
-      })
-    );
+    const props = mockStack.mock.calls.at(-1)?.[0] as {
+      screenOptions: (args: { route: { name: string } }) => { headerShown: boolean };
+    };
+    expect(props.screenOptions({ route: { name: '(public)' } }).headerShown).toBe(false);
   });
 
   it('allows the data-free update page while retaining the financial privacy lock', () => {

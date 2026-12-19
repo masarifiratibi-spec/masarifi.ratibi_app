@@ -5,7 +5,8 @@
 import React, { useCallback } from 'react';
 import { recordBenchmarkEvent } from '@/services/platform/benchmark-observability';
 import { Stack, usePathname } from 'expo-router';
-import { Platform } from 'react-native';
+import { Platform, View } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
 
 import { FontGate } from '@/design-system/typography';
 import { AppPrivacyGate } from '@/features/security/AppPrivacyGate';
@@ -152,6 +153,27 @@ function RootStack() {
   ) : <RootNavigator />;
 }
 
+// On Android keep the previous native screen attached under these overviews.
+// Keep the background opaque and explicitly hide inactive screens from touch
+// and accessibility, including while the stack contains preloaded screens.
+const financeOverviews = new Set([
+  'accounts', 'categories', 'budgets/index', 'salary/index', 'obligations/index'
+]);
+
+function AndroidStackScreen({ children }: React.PropsWithChildren) {
+  const focused = useIsFocused();
+  return (
+    <View
+      style={{ flex: 1, opacity: focused ? 1 : 0 }}
+      collapsable={false}
+      pointerEvents={focused ? 'auto' : 'none'}
+      importantForAccessibility={focused ? 'auto' : 'no-hide-descendants'}
+    >
+      {children}
+    </View>
+  );
+}
+
 // The back handler follows every path, but the navigator configuration only
 // depends on the theme. Subscribe to startup readiness only until the launch overlay clears.
 const RootNavigator = React.memo(function RootNavigator() {
@@ -160,17 +182,22 @@ const RootNavigator = React.memo(function RootNavigator() {
 
   return (
     <Stack
-      screenLayout={({ children }) => (
+      screenLayout={({ children, route }) => (
         <ProtectedRouteGate>
           {!visible && <StartupDestinationReady />}
-          {children}
+          {Platform.OS === 'android' && route ? (
+            <AndroidStackScreen>{children}</AndroidStackScreen>
+          ) : children}
         </ProtectedRouteGate>
       )}
-      screenOptions={{
+      screenOptions={({ route }) => ({
         contentStyle: { backgroundColor: theme.colors.surfaces.page },
-        ...(Platform.OS === 'android' ? { animation: 'none' as const } : {}),
-        headerShown: false
-      }}
+        headerShown: false,
+        ...(Platform.OS === 'android' ? {
+          animation: 'none' as const,
+          ...(financeOverviews.has(route.name) ? { presentation: 'transparentModal' as const } : {})
+        } : {})
+      })}
     />
   );
 });
