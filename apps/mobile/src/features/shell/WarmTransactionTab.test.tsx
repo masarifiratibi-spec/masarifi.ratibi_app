@@ -49,7 +49,9 @@ it('waits for visible Home and an idle callback before preloading once', () => {
   advance();
   expect(navigation.preload.mock.calls).toEqual([['transactions'], ['reports']]);
   advance();
-  expect(navigation.preload).toHaveBeenCalledTimes(2);
+  expect(navigation.preload.mock.calls).toEqual([['transactions'], ['reports'], ['more']]);
+  advance();
+  expect(navigation.preload).toHaveBeenCalledTimes(3);
 });
 
 it('cancels when the user navigates away before the idle period', () => {
@@ -69,4 +71,16 @@ it.each(['background', 'ios', 'covered', 'deep link'])('skips %s', (reason) => {
   advance();
   advance();
   expect(navigation.preload).not.toHaveBeenCalled();
+});
+
+it('skips More if the user leaves after the reports preload', () => {
+  const view = render(<WarmTransactionTab initialHome navigation={navigation} />);
+  advance();
+  advance();
+  view.rerender(<WarmTransactionTab initialHome={false} navigation={navigation} />);
+  view.rerender(<WarmTransactionTab initialHome navigation={navigation} />);
+  advance();
+  advance();
+  advance();
+  expect(navigation.preload.mock.calls).toEqual([['transactions'], ['reports']]);
 });

@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { Platform, Pressable, View, StyleSheet } from 'react-native';
+import { Pressable, View, StyleSheet } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { StyledText } from '@/components/StyledText';
@@ -19,16 +19,9 @@ export function FinancialResetCard({ ownerId }: { ownerId: string }) {
   const locale = usePreferenceStore((state) => state.locale);
   useFocusEffect(
     useCallback(() => {
-      const prepare = () => {
-        if (financialResetRuntimeAvailable()) {
-          void queryClient.prefetchQuery(financialResetStateQuery(ownerId));
-        }
-      };
-      if (Platform.OS !== 'android') return prepare();
-      // This card is below the fold. Don't start an optional read while the
-      // previous screen is being removed, or after leaving the menu.
-      const timer = setTimeout(prepare, 350);
-      return () => clearTimeout(timer);
+      if (financialResetRuntimeAvailable()) {
+        void queryClient.prefetchQuery(financialResetStateQuery(ownerId));
+      }
     }, [ownerId, queryClient])
   );
 

@@ -1,5 +1,4 @@
 import React from 'react';
-import { Platform } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -50,21 +49,6 @@ beforeEach(() => {
   jest.mocked(reset.fetchFinancialResetState).mockResolvedValue(ready);
 });
 afterEach(() => client.clear());
-
-it('cancels the optional Android read if More loses focus before the transition finishes', () => {
-  const os = jest.replaceProperty(Platform, 'OS', 'android');
-  jest.useFakeTimers();
-  try {
-    const view = render(card('owner-a'));
-    expect(reset.fetchFinancialResetState).not.toHaveBeenCalled();
-    view.unmount();
-    act(() => { jest.advanceTimersByTime(400); });
-    expect(reset.fetchFinancialResetState).not.toHaveBeenCalled();
-  } finally {
-    jest.useRealTimers();
-    os.restore();
-  }
-});
 
 it('retains the entry when its background request fails and shows a recoverable sheet', async () => {
   jest
