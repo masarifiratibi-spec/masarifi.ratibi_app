@@ -41,6 +41,9 @@ import { useProfilePhoto } from '@/features/settings/profile-photo';
 const SHOW_SECURITY_SETTINGS = true;
 const SHOW_NOTIFICATION_PREFERENCES = true;
 
+const financePaths = ['/budgets', '/accounts', '/categories', '/salary', '/obligations'] as const;
+type FinancePath = (typeof financePaths)[number];
+
 export default function MoreRoute() {
   const loggingOut = useRef(false);
   const signOut = async () => {
@@ -81,6 +84,17 @@ export default function MoreRoute() {
 
   const session = useAppShellStore((state) => state.session);
   const ownerId = session?.status === 'authenticated' ? session.userId : null;
+  // Expo replaces an existing preloaded route with a new key on every
+  // prefetch. Only prepare routes that the menu has not already requested.
+  const prepared = useRef(new Set<FinancePath>());
+  React.useEffect(() => {
+    prepared.current.clear();
+  }, [ownerId]);
+  const openFinance = (path: FinancePath) => {
+    prepared.current.delete(path);
+    router.push(path);
+  };
+
   useFocusEffect(
     useCallback(() => {
       if (!ownerId) return;
@@ -118,10 +132,13 @@ export default function MoreRoute() {
                 session?.status === 'authenticated' && session.userId === ownerId) work();
           }));
         }, delay);
-      const paths = ['/budgets', '/accounts', '/categories'] as const;
+      const paths = financePaths.filter((path) => !prepared.current.has(path));
       const timers = [
         schedule(250, prepareData),
-        ...paths.map((path, index) => schedule(900 + index * 1300, () => router.prefetch(path)))
+        ...paths.map((path, index) => schedule(900 + index * 1300, () => {
+          router.prefetch(path);
+          prepared.current.add(path);
+        }))
       ];
       return () => {
         timers.forEach((timer) => clearTimeout(timer));
@@ -209,7 +226,7 @@ export default function MoreRoute() {
             hideBorder
             onPress={() => {
               beginScreenNavigation('/accounts');
-              router.push('/accounts');
+              openFinance('/accounts');
             }}
           />
           <Divider />
@@ -220,7 +237,7 @@ export default function MoreRoute() {
             iconColor={colorTokens.raw['1F7A5A']}
             showChevron
             hideBorder
-            onPress={() => router.push('/categories')}
+            onPress={() => openFinance('/categories')}
           />
           <Divider />
           <MenuLink
@@ -230,7 +247,7 @@ export default function MoreRoute() {
             iconColor={colorTokens.raw['2E7087']}
             showChevron
             hideBorder
-            onPress={() => router.push('/budgets')}
+            onPress={() => openFinance('/budgets')}
           />
           <Divider />
           <MenuLink
@@ -240,7 +257,7 @@ export default function MoreRoute() {
             iconColor={colorTokens.raw['0F6B58']}
             showChevron
             hideBorder
-            onPress={() => router.push('/salary')}
+            onPress={() => openFinance('/salary')}
           />
           <Divider />
           <MenuLink
@@ -250,7 +267,7 @@ export default function MoreRoute() {
             iconColor={colorTokens.raw['B4473F']}
             showChevron
             hideBorder
-            onPress={() => router.push('/obligations')}
+            onPress={() => openFinance('/obligations')}
           />
         </View>
       </View>

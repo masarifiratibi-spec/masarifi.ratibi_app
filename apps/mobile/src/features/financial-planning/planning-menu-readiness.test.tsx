@@ -40,12 +40,13 @@ jest.mock('expo-secure-store', () => ({
   setItemAsync: jest.fn(async () => undefined),
   deleteItemAsync: jest.fn(async () => undefined)
 }));
+let mockFocusCycle = 0;
 jest.mock('expo-router', () => ({
   router: { prefetch: jest.fn(), push: jest.fn(), navigate: jest.fn(), back: jest.fn() },
   useLocalSearchParams: () => ({}),
   useFocusEffect: (callback: () => void) => {
     const React = jest.requireActual<typeof import('react')>('react');
-    React.useEffect(callback, [callback]);
+    React.useEffect(callback, [callback, mockFocusCycle]);
   }
 }));
 
@@ -207,8 +208,17 @@ it.each([true, false])('only prepares the Android overview while More stays visi
     expect(jest.mocked(router.prefetch).mock.calls).toEqual(stay ? [['/budgets'], ['/accounts']] : []);
     act(() => { jest.advanceTimersByTime(4000); });
     expect(jest.mocked(router.prefetch).mock.calls).toEqual(
-      stay ? [['/budgets'], ['/accounts'], ['/categories']] : []
+      stay ? [['/budgets'], ['/accounts'], ['/categories'], ['/salary'], ['/obligations']] : []
     );
+    if (stay) {
+      jest.mocked(router.prefetch).mockClear();
+      fireEvent.press(screen.getByLabelText(translate('planning.salary.title')));
+      expect(router.push).toHaveBeenLastCalledWith('/salary');
+      mockFocusCycle++;
+      view.rerender(h.wrap(<MoreRoute />));
+      act(() => { jest.advanceTimersByTime(7000); });
+      expect(jest.mocked(router.prefetch).mock.calls).toEqual([['/salary']]);
+    }
   } finally {
     if (stay) view.unmount();
     AppState.currentState = current;
