@@ -1,4 +1,4 @@
-import { useContext } from 'react';
+import { useCallback, useContext, useLayoutEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 import { NavigationContext } from '@react-navigation/native';
 import { router } from 'expo-router';
@@ -7,9 +7,16 @@ import { router } from 'expo-router';
 // without a previous screen still needs the destination-specific fallback.
 export function useOverviewBack(fallback: () => void) {
   const navigation = useContext(NavigationContext);
-  return () => {
+  // Preloaded screens receive a new navigation object when pushed. Keep the
+  // press handler stable while always dispatching against the committed route.
+  const latest = useRef({ navigation, fallback });
+  useLayoutEffect(() => {
+    latest.current = { navigation, fallback };
+  }, [navigation, fallback]);
+  return useCallback(() => {
+    const { navigation, fallback } = latest.current;
     if (Platform.OS === 'android' && navigation?.canGoBack()) navigation.goBack();
     else if (router.canGoBack()) router.back();
     else fallback();
-  };
+  }, []);
 }

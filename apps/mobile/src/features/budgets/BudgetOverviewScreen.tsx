@@ -49,13 +49,17 @@ import { pickAlertingBudgets } from './budget-alert-list';
 import { useBudgets, usePlanningMutation } from './budget-queries';
 
 export function BudgetOverviewScreen({ periodKey, budgetId, alertId }: { periodKey?: string; budgetId?: string; alertId?: string }) {
-  const theme = useTheme();
   const timeZone = usePreferenceStore((state) => state.timeZone);
-  const direction = usePreferenceStore((state) => state.direction);
-  const isRtl = direction === 'rtl';
   const monthStartDay = usePreferenceStore(state => state.monthStartDay);
   periodKey ??= activeBudgetKey(Date.now(), { timeZone, monthStartDay });
   const back = useOverviewBack(() => router.navigate('/more'));
+  return <BudgetOverviewContent back={back} periodKey={periodKey} budgetId={budgetId} alertId={alertId} />;
+}
+
+const BudgetOverviewContent = React.memo(function BudgetOverviewContent({ back, periodKey, budgetId, alertId }: { back: () => void; periodKey: string; budgetId?: string; alertId?: string }) {
+  const theme = useTheme();
+  const direction = usePreferenceStore((state) => state.direction);
+  const isRtl = direction === 'rtl';
   const query = useBudgets(periodKey);
   const { refetch } = query;
   React.useEffect(() => {
@@ -128,7 +132,7 @@ export function BudgetOverviewScreen({ periodKey, budgetId, alertId }: { periodK
       )}
     </PlanningScreen>
   );
-}
+});
 
 // Local drafts are only a recovery option when the list cannot be read.
 function SavedBudgetDrafts() {

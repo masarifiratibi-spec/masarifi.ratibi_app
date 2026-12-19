@@ -96,6 +96,10 @@ function openReceipt(receiptId: string) {
 
 export function SalaryOverviewScreen({ details = false }: { details?: boolean } = {}) {
   const back = useOverviewBack(() => router.replace(details ? '/salary' : '/home'));
+  return <SalaryOverviewContent back={back} details={details} />;
+}
+
+const SalaryOverviewContent = React.memo(function SalaryOverviewContent({ back, details }: { back: () => void; details: boolean }) {
   const [forecastStage, setForecastStage] = useState<SalaryForecastStage>('summary');
   const timeZone = usePreferenceStore((state) => state.timeZone);
   const today = useZonedToday(timeZone);
@@ -546,7 +550,7 @@ export function SalaryOverviewScreen({ details = false }: { details?: boolean } 
       )}
     </PlanningScreen>
   );
-}
+});
 
 const overviewCopy = {
   ar: {

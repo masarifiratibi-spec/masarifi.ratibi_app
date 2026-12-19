@@ -52,6 +52,10 @@ const groupOrder: AccountType[] = [
 
 export function AccountListScreen() {
   const back = useOverviewBack(() => router.replace('/(tabs)/more'));
+  return <AccountListContent back={back} />;
+}
+
+const AccountListContent = React.memo(function AccountListContent({ back }: { back: () => void }) {
   const theme = useTheme();
   const palette = accountScreenColors(theme.colors, theme.mode);
   const [search, setSearch] = useState('');
@@ -462,7 +466,7 @@ export function AccountListScreen() {
       </View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   root: { flex: 1, ...layoutDirectionStyle('ltr') },
