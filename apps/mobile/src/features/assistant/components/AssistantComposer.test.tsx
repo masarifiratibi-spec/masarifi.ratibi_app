@@ -158,3 +158,22 @@ it('preserves a blocked question without dispatching it', () => {
     'سؤال محفوظ'
   );
 });
+
+it('submits once from the keyboard and preserves the draft if delivery throws', async () => {
+  const send = jest.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(true);
+  renderWithProviders(<AssistantComposer onSendMessage={send} />);
+  const input = screen.getByTestId('assistant-composer-input');
+  expect(input).toHaveProp('submitBehavior', 'submit');
+  fireEvent.changeText(input, '  ميزانيتي  ');
+  await act(async () => {
+    fireEvent(input, 'submitEditing');
+    fireEvent.press(screen.getByTestId('assistant-composer-send-button'));
+  });
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(send).toHaveBeenCalledWith('ميزانيتي');
+  expect(input).toHaveProp('value', '  ميزانيتي  ');
+  expect(screen.getByRole('alert')).toBeTruthy();
+  await act(async () => { fireEvent(input, 'submitEditing'); });
+  expect(input).toHaveProp('value', '');
+  expect(screen.queryByRole('alert')).toBeNull();
+});

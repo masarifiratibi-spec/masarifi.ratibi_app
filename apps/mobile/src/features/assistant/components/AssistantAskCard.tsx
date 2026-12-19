@@ -19,6 +19,8 @@ export interface AssistantAskCardProps {
   onAskQuestion: (question: string) => void;
   loading?: boolean;
   canSend?: boolean;
+  conversation?: boolean;
+  editable?: boolean;
 }
 
 export function AssistantAskCard({
@@ -26,35 +28,42 @@ export function AssistantAskCard({
   onChangeText,
   onAskQuestion,
   loading = false,
-  canSend = true
+  canSend = true,
+  conversation = false,
+  editable = !loading
 }: AssistantAskCardProps) {
   const { colors } = useTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const direction = usePreferenceStore((state) => state.direction);
   const locale = usePreferenceStore((state) => state.locale);
-  const disabled = !text.trim() || loading || !canSend;
+  const [focused, setFocused] = React.useState(false);
+  const disabled = !editable || !text.trim() || loading || !canSend;
   const submit = () => {
     if (!disabled) onAskQuestion(text.trim());
   };
   return (
     <View
-      testID="assistant-ask-card"
+      testID={conversation ? 'assistant-composer' : 'assistant-ask-card'}
       style={[
         styles.card,
+        focused && styles.focused,
         { flexDirection: direction === 'rtl' ? 'row-reverse' : 'row' }
       ]}
     >
       <TextInput
-        testID="assistant-ask-input"
+        testID={conversation ? 'assistant-composer-input' : 'assistant-ask-input'}
         value={text}
         onChangeText={onChangeText}
         maxLength={1000}
         multiline
-        editable={!loading}
+        editable={editable}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        submitBehavior="submit"
         returnKeyType="send"
         onSubmitEditing={submit}
         accessibilityLabel={translate('assistant.ask.title')}
-        placeholder={translate('assistant.ask.placeholder')}
+        placeholder={translate(conversation ? 'assistant.chat.placeholder' : 'assistant.ask.placeholder')}
         placeholderTextColor={colors.content.secondary}
         style={[
           styles.input,
@@ -66,7 +75,7 @@ export function AssistantAskCard({
         ]}
       />
       <Pressable
-        testID="assistant-ask-submit-button"
+        testID={conversation ? 'assistant-composer-send-button' : 'assistant-ask-submit-button'}
         onPress={submit}
         disabled={disabled}
         accessibilityLabel={translate('assistant.action.ask')}
@@ -74,7 +83,7 @@ export function AssistantAskCard({
         accessibilityState={{ disabled, busy: loading }}
         style={({ pressed }) => [
           styles.send,
-          disabled && styles.disabled,
+          disabled && !loading && styles.disabled,
           pressed && styles.pressed
         ]}
       >
@@ -106,6 +115,7 @@ const createStyles = (colors: ThemeColors) =>
       minHeight: 64,
       padding: 7
     },
+    focused: { borderColor: colors.borders.focus },
     input: {
       color: colors.content.primary,
       flex: 1,
