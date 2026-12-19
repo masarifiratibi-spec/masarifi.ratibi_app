@@ -254,7 +254,6 @@ function AssistantConversationContent({
   const operation = queries.useAssistantQuestionOperation?.();
   const resume = queries.useResumeAssistantQuestion?.();
   const retry = queries.useRetryAssistantQuestion?.();
-  const [question, setQuestion] = React.useState('');
   const [renameTitle, setRenameTitle] = React.useState('');
   const [confirmingDelete, setConfirmingDelete] = React.useState(false);
   const [responses, setResponses] = React.useState<AssistantResponse[]>([]);
@@ -527,13 +526,20 @@ function AssistantConversationContent({
     });
   };
 
-  const handleReviewAction = (previewId: string) => {
+  const handleReviewAction = React.useCallback((previewId: string) => {
     router.push(`/assistant/${conversationId}/actions/${previewId}`);
-  };
+  }, [conversationId]);
 
-  const handleViewReport = () => {
-    router.push('/reports');
-  };
+  const handleViewReport = React.useCallback(() => router.push('/reports'), []);
+  const renderAction = React.useCallback((previewId: string, fallback: React.ReactNode) => (
+    <AssistantActionPreviewScreen
+      conversationId={conversationId ?? ''}
+      previewId={previewId}
+      inline
+      fallback={fallback}
+      onReviewAction={handleReviewAction}
+    />
+  ), [conversationId, handleReviewAction]);
 
   if (accessDenied)
     return (
@@ -606,15 +612,7 @@ function AssistantConversationContent({
         }
         onSendMessage={handleSendMessage}
         onReviewAction={handleReviewAction}
-        renderAction={(previewId, fallback) => (
-          <AssistantActionPreviewScreen
-            conversationId={conversationId ?? ''}
-            previewId={previewId}
-            inline
-            fallback={fallback}
-            onReviewAction={handleReviewAction}
-          />
-        )}
+        renderAction={renderAction}
         onViewReport={handleViewReport}
         isSending={
           waitingForInitialHistory ||
@@ -635,7 +633,7 @@ function AssistantConversationContent({
             ? translateDynamic((ask.error as { code?: string } | null)?.code === 'traffic_busy' ? 'assistant.state.trafficBusy' : 'assistant.state.error')
             : null
         }
-        onEndReached={() => nextCursor && setCursor(nextCursor)}
+        onLoadOlder={() => nextCursor && setCursor(nextCursor)}
       />
 
       {/* 2. Management Controls & Forms Container */}
@@ -647,19 +645,6 @@ function AssistantConversationContent({
         )}
 
         <View style={styles.srOnly}>
-          <FormField
-            label={translateDynamic('assistant.input.question')}
-            value={question}
-            onChangeText={setQuestion}
-          />
-          <ActionButton
-            label="assistant.action.ask"
-            loading={ask.isPending}
-            onPress={() =>
-              handleSendMessage(question.trim() || 'How can I save?')
-            }
-          />
-
           <SurfaceCard style={styles.manageCard}>
             <FormField
               label={translateDynamic('assistant.input.rename')}

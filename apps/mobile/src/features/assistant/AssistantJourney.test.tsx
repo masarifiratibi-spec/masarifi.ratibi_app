@@ -359,14 +359,14 @@ test('conversation renders structured labels, evidence, limitations, feedback, r
   ).toBeTruthy();
 
   fireEvent.changeText(
-    screen.getByLabelText(t('assistant.input.question')),
+    screen.getByTestId('assistant-composer-input'),
     'How can I save?'
   );
   fireEvent.changeText(
     screen.getByLabelText(t('assistant.input.rename')),
     'Renamed budget help'
   );
-  fireEvent.press(screen.getByText(t('assistant.action.ask')));
+  fireEvent.press(screen.getByTestId('assistant-composer-send-button'));
   fireEvent.press(screen.getByText(t('assistant.action.rename')));
   fireEvent.press(screen.getByText(t('assistant.action.delete')));
   expect(remove).not.toHaveBeenCalled();
@@ -377,7 +377,9 @@ test('conversation renders structured labels, evidence, limitations, feedback, r
   );
   expect(screen.queryByText(t('assistant.feedback.helpful'))).toBeNull();
   fireEvent.press(screen.getByText(t('assistant.feedback.report')));
-  act(() => rendered.UNSAFE_getByType(FlatList).props.onEndReached());
+  const list = rendered.UNSAFE_getByType(FlatList);
+  act(() => list.props.onScrollBeginDrag({ nativeEvent: { contentOffset: { y: 120 } } }));
+  act(() => list.props.onStartReached());
 
   expect(ask).toHaveBeenCalledWith(
     expect.objectContaining({
