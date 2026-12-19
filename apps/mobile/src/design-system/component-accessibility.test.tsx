@@ -87,12 +87,11 @@ describe('public design-system accessibility contract', () => {
       accessibilityElementsHidden: true,
       importantForAccessibility: 'no-hide-descendants'
     });
-    expect(screen.UNSAFE_getAllByType(DesignIcon)[0].props).toMatchObject({
-      decorative: true
-    });
-    expect(
-      screen.getByTestId('decorative-icon', { includeHiddenElements: true })
-    ).toHaveProp('importantForAccessibility', 'no-hide-descendants');
+    const icon = screen.getByTestId('decorative-icon', { includeHiddenElements: true });
+    expect(icon).toHaveProp('accessible', false);
+    expect(icon).toHaveProp('accessibilityElementsHidden', true);
+    expect(icon).toHaveProp('importantForAccessibility', 'no-hide-descendants');
+    expect(screen.queryByRole('image', { name: 'Decorative info' })).toBeNull();
   });
 
   it('exposes chart summary and drill-down as navigable accessibility metadata', () => {
