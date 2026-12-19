@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView, Pressable, StyleSheet, Text } from 'react-native';
+import { View, ScrollView, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
 import { StyledText } from '@/components/StyledText';
 import { translate } from '@/localization/i18n';
 import { usePreferenceStore } from '@/state/preferences';
@@ -20,54 +20,56 @@ export function AssistantFollowUpSuggestions({
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const direction = usePreferenceStore((state) => state.direction);
 
+  const { width, fontScale } = useWindowDimensions();
+  const chipWidth = Math.floor((width - 2 * spacing.md - 2 * spacing.xs) / 3);
+  const wrap = fontScale <= 1.3 && chipWidth >= 94;
   const followUps = [
     {
       id: 'highest',
-      label: translate('assistant.suggestions.highest'),
-      emoji: '📈'
+      label: translate('assistant.suggestions.highest')
     },
     {
       id: 'saving',
-      label: translate('assistant.capabilities.savings'),
-      emoji: '✨'
+      label: translate('assistant.capabilities.savings')
     },
     {
       id: 'summary',
-      label: translate('assistant.suggestions.spending'),
-      emoji: '⏱️'
+      label: translate('assistant.suggestions.spending')
     }
   ];
 
+  const row = [
+    styles.container,
+    direction === 'rtl' ? styles.rtl : styles.ltr
+  ];
+  const chips = followUps.map((item) => (
+    <Pressable
+      key={item.id}
+      testID={`follow-up-${item.id}`}
+      onPress={() => !disabled && onSelectSuggestion(item.label)}
+      disabled={disabled}
+      style={({ pressed }) => [
+        styles.chip,
+        wrap && { width: chipWidth },
+        pressed && styles.chipPressed
+      ]}
+      accessibilityRole="button"
+      accessibilityLabel={item.label}
+    >
+      <StyledText style={styles.chipText}>{item.label}</StyledText>
+    </Pressable>
+  ));
+  // The normal layout fits all three actions without a native scroll container.
+  if (wrap) return <View style={row}>{chips}</View>;
   return (
     <ScrollView
+      keyboardShouldPersistTaps="handled"
       horizontal
       showsHorizontalScrollIndicator={false}
-      contentContainerStyle={[
-        styles.container,
-        {
-          direction: 'ltr',
-          flexDirection: direction === 'rtl' ? 'row-reverse' : 'row'
-        }
-      ]}
+      contentContainerStyle={row}
       style={styles.scrollView}
     >
-      {followUps.map((item) => (
-        <Pressable
-          key={item.id}
-          testID={`follow-up-${item.id}`}
-          onPress={() => !disabled && onSelectSuggestion(item.label)}
-          disabled={disabled}
-          style={({ pressed }) => [
-            styles.chip,
-            pressed && styles.chipPressed
-          ]}
-          accessibilityRole="button"
-          accessibilityLabel={item.label}
-        >
-          <Text style={styles.emoji}>{item.emoji}</Text>
-          <StyledText style={styles.chipText}>{item.label}</StyledText>
-        </Pressable>
-      ))}
+      {chips}
     </ScrollView>
   );
 }
@@ -77,7 +79,10 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexGrow: 0,
     minHeight: 48
   },
+  rtl: { flexDirection: 'row-reverse' },
+  ltr: { flexDirection: 'row' },
   container: {
+    direction: 'ltr',
     alignItems: 'center',
     gap: spacing.xs,
     paddingHorizontal: spacing.md
@@ -87,28 +92,21 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     backgroundColor: colors.surfaces.card,
     borderColor: colors.borders.default,
     minHeight: 48,
-    borderRadius: radius.pill,
+    borderRadius: radius.control,
     borderWidth: 1,
-    flexDirection: 'row',
-    gap: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    shadowColor: colors.effects.shadow,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 3,
-    elevation: 1
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xs,
+    paddingVertical: spacing.xs
   },
   chipPressed: {
     backgroundColor: colors.surfaces.brandSubtle,
     borderColor: colors.content.link
   },
-  emoji: {
-    fontSize: 12
-  },
   chipText: {
     color: colors.content.primary,
-    fontSize: 14,
+    fontSize: 13,
+    lineHeight: 19,
+    textAlign: 'center',
     fontWeight: '600'
   }
 });

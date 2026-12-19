@@ -34,6 +34,7 @@ import type { AssistantAvailability } from './AssistantFunctionalStatus';
 export interface AssistantConversationViewProps {
   conversation?: AssistantConversation | null;
   conversationId: string;
+  creationId?: string;
   responses: readonly AssistantResponse[];
   onSendMessage: AssistantComposerProps['onSendMessage'];
   onReviewAction?: (previewId: string) => void;
@@ -44,19 +45,24 @@ export interface AssistantConversationViewProps {
   onViewReport?: () => void;
   userTurns?: readonly AssistantUserTurn[];
   onBack?: () => void;
+  facts?: string | null;
   functionalStatus?: React.ReactNode;
   availability?: AssistantAvailability | null;
   isSending?: boolean;
   error?: string | null;
-  onEndReached?: () => void;
+  onLoadOlder?: () => void;
   testID?: string;
 }
 
+const Banner = React.memo(AssistantHeaderBanner);
+const Answer = React.memo(AssistantMessageBubble);
+const Question = React.memo(UserMessageBubble);
 const EMPTY_USER_TURNS: readonly AssistantUserTurn[] = [];
 
 export function AssistantConversationView({
   conversation: _conversation,
   conversationId,
+  creationId,
   responses,
   onSendMessage,
   onReviewAction,
@@ -64,11 +70,12 @@ export function AssistantConversationView({
   onViewReport,
   userTurns = EMPTY_USER_TURNS,
   onBack,
+  facts,
   functionalStatus,
   availability,
   isSending = false,
   error,
-  onEndReached,
+  onLoadOlder,
   testID = 'assistant-conversation-view'
 }: AssistantConversationViewProps) {
   const { colors } = useTheme();
@@ -113,7 +120,6 @@ export function AssistantConversationView({
     };
   }, []);
   const flatListRef = useRef<FlatList>(null);
-  const lastResponseId = responses[responses.length - 1]?.id;
   const orderedTurns = useMemo(() => {
     const turns = new Map<
       string,
@@ -153,7 +159,6 @@ export function AssistantConversationView({
     if (labels.size < 2) labels.clear();
     return labels;
   }, [locale, orderedTurns]);
-  const latestTurnId = orderedTurns.at(-1)?.id;
   const waitingForAnswer =
     isSending ||
     orderedTurns.some(
@@ -161,10 +166,10 @@ export function AssistantConversationView({
     );
   // A restored question can block sending while it needs a status check.
   const awaitingCheck = functionalStatus && orderedTurns.at(-1)?.status === 'unknown';
-  const handleBack = () => {
+  const handleBack = React.useCallback(() => {
     if (Keyboard.isVisible()) Keyboard.dismiss();
     else onBack?.();
-  };
+  }, [onBack]);
   useEffect(() => {
     if (!onBack) return;
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -172,19 +177,29 @@ export function AssistantConversationView({
       return true;
     });
     return () => listener.remove();
-  });
+  }, [handleBack, onBack]);
 
-  useEffect(() => {
-    if (orderedTurns.length > 0) {
-      const timer = setTimeout(() => {
-        flatListRef.current?.scrollToEnd({ animated: true });
-      }, 100);
-      return () => clearTimeout(timer);
-    }
-  }, [lastResponseId, latestTurnId, orderedTurns.length]);
+  // New content or a resized keyboard should follow the tail only while
+  // reading it. Prepending history keeps the visible message anchored.
+  const followTail = useRef(true);
+  const readingHistory = useRef(false);
+  React.useLayoutEffect(() => {
+    followTail.current = true;
+    readingHistory.current = false;
+  }, [conversationId]);
+  const alignTail = () => {
+    if (followTail.current && orderedTurns.length)
+      flatListRef.current?.scrollToEnd({ animated: false });
+  };
+  const send = (message: string) => {
+    followTail.current = true;
+    readingHistory.current = false;
+    return onSendMessage(message);
+  };
 
+  const factsTurn = facts ? orderedTurns[0]?.id : undefined;
   // Merge responses into a flat sequence of user questions and AI answers
-  const renderItem = ({
+  const renderItem = React.useCallback(({
     item
   }: {
     item: AssistantUserTurn & { response?: AssistantResponse };
@@ -197,7 +212,7 @@ export function AssistantConversationView({
       )}
       {/* 1. User Question */}
       {item.content && (
-        <UserMessageBubble
+        <Question
           message={item.content}
           status={item.response ? 'completed' : item.status}
           timestamp={
@@ -208,7 +223,7 @@ export function AssistantConversationView({
 
       {/* 2. AI Response Bubble */}
       {item.response ? (
-        <AssistantMessageBubble
+        <Answer
           response={item.response}
           conversationId={conversationId}
           onReviewAction={onReviewAction}
@@ -216,9 +231,13 @@ export function AssistantConversationView({
           onViewReport={onViewReport}
           timestamp={clock.format(item.response.createdAt)}
         />
+      ) : facts && item.id === factsTurn ? (
+        <View testID="assistant-direct-facts" style={[styles.directCard, {backgroundColor: colors.surfaces.card}]}>
+          <StyledText accessibilityLiveRegion="polite" style={{color: colors.content.primary}}>{facts}</StyledText>
+        </View>
       ) : null}
     </View>
-  );
+  ), [clock, facts, factsTurn, colors.content.primary, colors.surfaces.card, colors.content.secondary, conversationId, dayLabels, onReviewAction, onViewReport, renderAction]);
 
   return (
     <KeyboardAvoidingView
@@ -230,7 +249,7 @@ export function AssistantConversationView({
       keyboardVerticalOffset={insets?.top ?? 0}
     >
       {/* 1. Top Sub-Header Identity Banner */}
-      <AssistantHeaderBanner availability={availability} onBack={onBack ? handleBack : undefined} />
+      <Banner availability={availability} onBack={onBack ? handleBack : undefined} />
 
       {/* 2. Chat Conversation List */}
       <FlatList
@@ -241,7 +260,22 @@ export function AssistantConversationView({
         renderItem={renderItem}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
-        onEndReached={onEndReached}
+        onContentSizeChange={alignTail}
+        onLayout={alignTail}
+        onScrollBeginDrag={({ nativeEvent }) => {
+          readingHistory.current = true;
+          if (nativeEvent.contentOffset.y <= 0) onLoadOlder?.();
+        }}
+        onScroll={({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }) => {
+          if (!readingHistory.current) return;
+          const distance = contentSize.height - layoutMeasurement.height - contentOffset.y;
+          followTail.current = distance <= 64;
+        }}
+        scrollEventThrottle={64}
+        onStartReached={() => {
+          if (readingHistory.current) onLoadOlder?.();
+        }}
+        onStartReachedThreshold={0.15}
         keyboardShouldPersistTaps="handled"
         maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
         ListFooterComponent={
@@ -250,7 +284,7 @@ export function AssistantConversationView({
               testID="assistant-thinking-indicator"
               style={styles.thinkingContainer}
             >
-              {waitingForAnswer && !error && !awaitingCheck ? <AssistantTypingIndicator /> : null}
+              {waitingForAnswer && !facts && !error && !awaitingCheck ? <AssistantTypingIndicator /> : null}
               {functionalStatus}
               {error && !functionalStatus ? (
                 <StyledText
@@ -265,19 +299,20 @@ export function AssistantConversationView({
       />
 
       {/* 3. Follow-up suggestions */}
-      {!waitingForAnswer &&
+      {!keyboardVisible && !waitingForAnswer &&
         responses.length > 0 &&
         !responses.at(-1)?.proposedActionIds?.length && (
           <AssistantFollowUpSuggestions
-            onSelectSuggestion={onSendMessage}
+            onSelectSuggestion={send}
             disabled={isSending}
           />
         )}
 
       {/* 4. Bottom Sticky Composer */}
       <AssistantComposer
+        creationId={creationId}
         conversationId={conversationId}
-        onSendMessage={onSendMessage}
+        onSendMessage={send}
         loading={waitingForAnswer}
       />
     </KeyboardAvoidingView>
@@ -298,6 +333,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     width: '100%'
   },
+  directCard: { marginHorizontal: spacing.md, padding: spacing.md, borderRadius: 18 },
   thinkingContainer: {
     alignItems: 'stretch',
     gap: spacing.xs,

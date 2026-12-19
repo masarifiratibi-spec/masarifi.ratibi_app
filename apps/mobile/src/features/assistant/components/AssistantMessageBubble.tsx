@@ -14,8 +14,6 @@ import { fontFamilyForLocale } from '@/design-system/typography';
 import { usePreferenceStore } from '@/state/preferences';
 import { spacing } from '@/design-system/tokens';
 import type { AssistantResponse } from '@/domain/assistant';
-import { colorTokens } from '@/design-system/tokens';
-import { useAssistantFinancialVisibility } from '../useAssistantFinancialVisibility';
 
 export interface AssistantMessageBubbleProps {
   response: AssistantResponse;
@@ -38,11 +36,10 @@ export function AssistantMessageBubble({
 }: AssistantMessageBubbleProps) {
   const direction = usePreferenceStore((state) => state.direction);
   const isRtl = direction === 'rtl';
-  const { hidden, reveal } = useAssistantFinancialVisibility(response.id);
   const { colors, typography } = useTheme();
   const inlineActions = Boolean(renderAction && response.proposedActionIds?.length);
   const numberParts = (text: string, prefix: string) =>
-    text
+    !/\p{N}/u.test(text) ? text : text
       .split(/([+\-−]?\p{N}+(?:[.,٫٬]\p{N}+)*(?:[%٪])?)/gu)
       .map((part, index) =>
         index % 2 === 1 ? (
@@ -85,26 +82,24 @@ export function AssistantMessageBubble({
           { color: colors.content.primary }
         ]}
       >
-        {hidden
-          ? '••••'
-          : translateDynamic(block.key, block.values)
-              .replace(/\uFFFC/gu, '')
-              .split(/(\*\*[^*\r\n]+\*\*)/g)
-              .map((part, partIndex) =>
-                partIndex % 2 === 1 ? (
-                  <Text
-                    key={partIndex}
-                    style={{
-                      fontWeight: '700',
-                      fontFamily: fontFamilyForLocale(currentLocale(), 700)
-                    }}
-                  >
-                    {numberParts(part.slice(2, -2), `${index}-${partIndex}`)}
-                  </Text>
-                ) : (
-                  numberParts(part, `${index}-${partIndex}`)
-                )
-              )}
+        {translateDynamic(block.key, block.values)
+          .replace(/\uFFFC/gu, '')
+          .split(/(\*\*[^*\r\n]+\*\*)/g)
+          .map((part, partIndex) =>
+            partIndex % 2 === 1 ? (
+              <Text
+                key={partIndex}
+                style={{
+                  fontWeight: '700',
+                  fontFamily: fontFamilyForLocale(currentLocale(), 700)
+                }}
+              >
+                {numberParts(part.slice(2, -2), `${index}-${partIndex}`)}
+              </Text>
+            ) : (
+              numberParts(part, `${index}-${partIndex}`)
+            )
+          )}
       </StyledText>
     </View>
   ));
@@ -121,7 +116,7 @@ export function AssistantMessageBubble({
     >
       {/* Bot Avatar */}
       <AssistantBotAvatar
-        size={34}
+        size={30}
         testID="assistant-message-avatar"
         style={styles.avatar}
       />
@@ -141,21 +136,13 @@ export function AssistantMessageBubble({
         {!inlineActions ? textBlocks : null}
 
         {/* Evidence Report Link */}
-        {response.snapshot?.reportReference && onViewReport && !hidden && (
+        {response.snapshot?.reportReference && onViewReport && (
           <ActionButton
             label={translate('assistant.evidence.report')}
             variant="secondary"
             onPress={onViewReport}
           />
         )}
-
-        {hidden && !inlineActions ? (
-          <ActionButton
-            label="assistant.action.revealFinancial"
-            variant="secondary"
-            onPress={reveal}
-          />
-        ) : null}
 
         {/* Proposed Actions */}
         {(response.proposedActionIds ?? []).map((previewId) => renderAction ? <React.Fragment key={previewId}>{renderAction(previewId, textBlocks)}</React.Fragment> : (
@@ -198,17 +185,12 @@ const styles = StyleSheet.create({
     marginTop: 4
   },
   bubble: {
-    borderRadius: 22,
+    borderRadius: 18,
     borderWidth: 1,
     flex: 1,
-    gap: spacing.md,
+    gap: spacing.sm,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-    shadowColor: colorTokens.raw['103F37'],
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 4,
-    elevation: 1
+    paddingVertical: spacing.sm
   },
   bubbleRtl: {
     borderTopRightRadius: 4

@@ -619,6 +619,11 @@ export function createLiveAssistantApiService(
         }
         throw consentRequired();
       }
+      // Legacy gateways mask some domain conflicts. Never treat a generic
+      // conflict alone as proof that a message was not accepted.
+      if (questionRequest && path.endsWith('/messages') && response.status === 409 &&
+          ['INTERNAL_ERROR', 'AI_EVIDENCE_INCOMPLETE', 'AI_CONTEXT_STALE'].includes(String(ownerCode)))
+        throw new AssistantApiError('message_conflict');
       throw new AssistantApiError(
         mapped,
         [],
@@ -938,6 +943,11 @@ export function createLiveAssistantApiService(
       throw error;
     }
   };
+  // Older follow-up chips sent their exact localized question without an intent.
+  // Restrict recovery to these reads. Free text and actions stay unresolved.
+  const knownRead = (question: string, intent?: string) => intent
+    ? ['budget_status', 'spending_summary', 'category_breakdown', 'recent_transactions'].includes(intent)
+    : ['وين يروح راتبي؟', 'Where does my money go?', 'كم صرفت هالشهر؟', 'How much did I spend this month?'].includes(question);
   const accept = async (
     conversationId: string,
     question: string,
@@ -967,6 +977,16 @@ export function createLiveAssistantApiService(
         )
       );
     } catch (error) {
+      // Only read-only questions can take this recovery path. A timeout,
+      // denial or failed status check must leave the original operation intact.
+      if (
+        owner && knownRead(question, intent) &&
+        error instanceof AssistantApiError && error.code === 'message_conflict'
+      ) {
+        const acceptedId = await acceptance(conversationId, operationId, owner);
+        if (acceptedId) return { id: acceptedId };
+        error = new AssistantApiError('question_rejected', [], true);
+      }
       if (
         owner &&
         error instanceof AssistantApiError &&
@@ -1197,6 +1217,18 @@ export function createLiveAssistantApiService(
       const consent = await currentConsent(actor.userId);
       await actor.assertCurrent();
       return consent;
+    },
+    async readFacts(intent, owner, period) {
+      if (!owner || !/^\d{4}-(0[1-9]|1[0-2])$/u.test(period)) return null;
+      const revision = consentRevision;
+      if (consentStore && (await currentConsent(owner)).status !== 'enabled') return null;
+      const permitted = () => revision === consentRevision && !consentChanges.has(owner) && !pendingWithdrawals.has(owner);
+      if (!permitted()) return null;
+      const path = intent === 'budget_status'
+        ? '/api/v1/planning/summary?period=' + period
+        : '/api/v1/transactions?limit=10&status=confirmed';
+      const data = await send('GET', path, undefined, undefined, owner, 5000);
+      return permitted() ? data : null;
     },
     async getAvailability() {
       const row = parse(

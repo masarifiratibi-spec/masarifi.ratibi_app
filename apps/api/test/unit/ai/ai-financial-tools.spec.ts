@@ -461,16 +461,58 @@ describe('AssistantFinancialTools', () => {
     });
   });
 
-  it('answers budget remaining from the Planning owner result', async () => {
-    await expect(
-      tools.resolve(owner, 'budget_status', 'كم باقي من ميزانية المطاعم؟', 'request-id', [
-        'budgets',
-      ]),
-    ).resolves.toMatchObject({
-      answer: 'باقي لك 420 ريال من ميزانية المطاعم.',
-      context: { budgets: [{ remainingMinor: '42000' }] },
+  it('answers a partial budget question without reporting unverified money', async () => {
+    planningService.getPlanningSummary.mockResolvedValueOnce({ ...planning, dataState: 'partial' });
+    const answer = await tools.resolve(owner, 'budget_status', 'كيف ميزانيتي؟', 'request-id', [
+      'budgets',
+    ]);
+    expect(answer.answer).toContain('غير مكتملة');
+    expect(answer).toMatchObject({
+      evidence: [],
+      context: { missingDataReason: 'budget_incomplete', assistantMetadata: { values: [] } },
     });
+    expect(answer.answer).not.toContain('420');
   });
+
+  it('lists each budget separately without aggregating currencies', async () => {
+    const [firstBudget] = planning.budgets;
+    if (!firstBudget) throw new Error('Missing budget fixture');
+    planningService.getPlanningSummary.mockResolvedValueOnce({
+      ...planning,
+      budgets: [
+        ...planning.budgets,
+        { ...firstBudget, name: 'نقل', currencyCode: 'USD', remainingMinor: '1250' },
+      ],
+    });
+    const result = await tools.resolve(owner, 'budget_status', 'كيف ميزانيتي؟', 'request-id', [
+      'budgets',
+    ]);
+    expect(result.answer).toContain('المطاعم');
+    expect(result.answer).toContain('نقل');
+    expect(result.context.budgets).toEqual([
+      { name: 'المطاعم', remainingMinor: '42000', currency: 'SAR' },
+      { name: 'نقل', remainingMinor: '1250', currency: 'USD' },
+    ]);
+  });
+
+  it('distinguishes no budget from a zero balance', async () => {
+    planningService.getPlanningSummary.mockResolvedValueOnce({ ...planning, budgets: [] });
+    await expect(
+      tools.resolve(owner, 'budget_status', 'كيف ميزانيتي؟', 'request-id', ['budgets']),
+    ).resolves.toMatchObject({ context: { missingDataReason: 'budget_missing' }, evidence: [] });
+  });
+
+  it.each(['كم باقي من ميزانية المطاعم؟', 'كيف ميزانيتي؟'])(
+    'answers a single matching budget from the Planning owner result for %s',
+    async (question) => {
+      await expect(
+        tools.resolve(owner, 'budget_status', question, 'request-id', ['budgets']),
+      ).resolves.toMatchObject({
+        answer: 'باقي لك 420 ريال من ميزانية المطاعم.',
+        context: { budgets: [{ remainingMinor: '42000' }] },
+      });
+    },
+  );
 
   it('answers upcoming obligations without provider arithmetic', async () => {
     await expect(

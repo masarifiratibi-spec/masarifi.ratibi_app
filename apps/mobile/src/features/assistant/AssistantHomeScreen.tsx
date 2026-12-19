@@ -1,6 +1,6 @@
 import { useTheme } from '@/state/theme-context';
 import React, { useState } from 'react';
-import { View, StyleSheet, AppState } from 'react-native';
+import { View, StyleSheet, AppState, Platform } from 'react-native';
 import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { AssistantQuestionDisclosure, useQuestionAdmission } from './AssistantQuestionDisclosure';
@@ -28,6 +28,9 @@ import {
 import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
 import { StateView } from '@/design-system/components/feedback/StateView';
 import * as queries from './assistant-queries';
+import { assistantService } from '@/services/assistant-service';
+import { budgetMonth, directText } from '@/services/live/assistant-direct-read';
+import { usePreferenceStore } from '@/state/preferences';
 
 type HomeProps = { initialConversationId?: string; initialQuestion?: string };
 export function AssistantHomeScreen(props: HomeProps) {
@@ -53,13 +56,58 @@ function AssistantHomeContent({
   );
   const [firstTurn, setFirstTurn] = useState<AssistantUserTurn | null>(null);
   const firstDispatching = React.useRef(false);
+  const [facts, setFacts] = useState<string | null>(null);
+  const activeRead = React.useRef<string | null>(null);
+  const recent = React.useRef<Partial<Record<'budget_status' | 'recent_transactions', {
+    period: string; zone: string; at: number; value: Promise<unknown>
+  }>>>({});
+  React.useEffect(() => {
+    const listener = AppState.addEventListener('change', state => {
+      if (state !== 'active') {
+        recent.current = {};
+        activeRead.current = null;
+        setFacts(null);
+      }
+    });
+    return () => { activeRead.current = null; listener.remove(); };
+  }, []);
 
   const [activeConversationId, setActiveConversationId] = useState<
     string | null
   >(initialConversationId ?? null);
 
+  const canRead = availability?.data?.capabilities?.directRead === 'available' && !availability.isError;
+  React.useEffect(() => {
+    if (!canRead) {
+      activeRead.current = null;
+      setFacts(null);
+    }
+  }, [canRead]);
+  const landing = !activeConversationId && !firstTurn && !unresolved;
+  React.useEffect(() => {
+    if (Platform.OS !== 'android' || !landing || !canRead || !originatingOwner || !assistantService.readFacts ||
+        AppState.currentState !== 'active') {
+      recent.current = {};
+      return;
+    }
+    // Only on the landing screen. Keep a single short-lived, owner-scoped read in
+    // memory per chip. No conversation, message or quota operation before a tap.
+    const zone = usePreferenceStore.getState().timeZone;
+    let period: string;
+    try { period = budgetMonth(zone); } catch { return; }
+    const at = Date.now();
+    for (const intent of ['budget_status', 'recent_transactions'] as const) {
+      const value = assistantService.readFacts(intent, originatingOwner, period).catch(() => null);
+      recent.current[intent] = { period, zone, at, value };
+    }
+    const expiry = setTimeout(() => { recent.current = {}; }, 10000);
+    return () => { clearTimeout(expiry); recent.current = {}; };
+  }, [landing, canRead, originatingOwner]);
+
   const createError = createConversation.error as
     { code?: string } | null | undefined;
+  const rejected = createError?.code === 'question_rejected' ||
+    (retry?.error as { code?: string } | null)?.code === 'question_rejected';
   const creationFailed =
     createConversation.isError && createError?.code !== 'still_processing';
 
@@ -85,8 +133,30 @@ function AssistantHomeContent({
       createConversation.isPending
     )
       return false;
+    retry?.reset?.();
+    resume?.reset?.();
     const operationId = `assistant-create-${Date.now()}`;
     firstDispatching.current = true;
+    setFacts(null);
+    activeRead.current = operationId;
+    if (originatingOwner && (intent === 'budget_status' || intent === 'recent_transactions') &&
+        assistantService.readFacts && canRead) {
+      const { locale, timeZone } = usePreferenceStore.getState();
+      // The journal and canonical response still follow the regular send path.
+      void (async () => {
+        const period = budgetMonth(timeZone);
+        const cached = recent.current[intent];
+        const age = cached ? Date.now() - cached.at : Infinity;
+        const warm = cached && cached.period === period && cached.zone === timeZone &&
+          age >= 0 && age < 10000 ? await cached.value : null;
+        if (activeRead.current !== operationId) return;
+        const data = warm ?? await assistantService.readFacts!(intent, originatingOwner, period);
+        if (activeRead.current !== operationId || AppState.currentState !== 'active' ||
+            useAppShellStore.getState().session?.userId !== originatingOwner ||
+            usePreferenceStore.getState().timeZone !== timeZone || period !== budgetMonth(timeZone)) return;
+        setFacts(directText(intent, data, locale, timeZone, period));
+      })().catch(() => undefined);
+    }
     setFirstTurn({
       id: operationId,
       content: question,
@@ -123,15 +193,20 @@ function AssistantHomeContent({
     });
   };
 
+  const returnToLanding = React.useCallback(() => {
+    activeRead.current = null;
+    setFacts(null);
+    setActiveConversationId(null);
+    setFirstTurn(null);
+  }, []);
+
   if (activeConversationId) {
     return (
       <AssistantConversationScreen
         conversationId={activeConversationId}
         initialUserTurn={firstTurn ?? undefined}
-        onBack={() => {
-          setActiveConversationId(null);
-          setFirstTurn(null);
-        }}
+        facts={canRead ? facts : null}
+        onBack={returnToLanding}
       />
     );
   }
@@ -139,30 +214,36 @@ function AssistantHomeContent({
   if (firstTurn)
     return (
       <AssistantConversationView
-        conversationId={operation?.data?.conversationId ?? 'pending-creation'}
+        conversationId={firstTurn.id}
         responses={[]}
+        facts={canRead && (!creationFailed || rejected) ? facts : null}
         userTurns={[
           {
             ...firstTurn,
             status:
-              operation?.data?.phase === 'failed' ? 'failed' : firstTurn.status
+              operation?.data?.operationId === firstTurn.id && operation.data.phase === 'failed'
+                ? 'failed' : firstTurn.status
           }
         ]}
         onSendMessage={handleAskFirstQuestion}
-        onBack={() => setFirstTurn(null)}
+        onBack={returnToLanding}
         availability={availability?.data ?? null}
-        isSending={createConversation.isPending || unresolved}
+        isSending={createConversation.isPending || unresolved || resume?.isPending || retry?.isPending}
         error={
+          rejected ? translateDynamic(facts ? 'assistant.state.notSaved' : 'assistant.state.rejected') :
           creationFailed ? translateDynamic(createError?.code === 'traffic_busy' ? 'assistant.state.trafficBusy' : 'assistant.state.error') : undefined
         }
         functionalStatus={
-          unresolved || creationFailed ? (
+          !rejected && unresolved && !createConversation.isPending ? (
             <AssistantQuestionRecovery
               operation={operation?.data}
               loading={resume?.isPending || retry?.isPending}
               error={creationFailed || resume?.isError || retry?.isError}
               onCheck={() =>
                 resume?.mutate(originatingOwner, {
+                  onSuccess: (result) => {
+                    setActiveConversationId(result.value.conversationId);
+                  },
                   onSettled: () => operation?.refetch()
                 })
               }
@@ -225,6 +306,7 @@ function AssistantHomeContent({
 type ConversationProps = {
   conversationId?: string;
   initialUserTurn?: AssistantUserTurn;
+  facts?: string | null;
   onBack?: () => void;
 };
 export function AssistantConversationScreen(props: ConversationProps) {
@@ -240,6 +322,7 @@ export function AssistantConversationScreen(props: ConversationProps) {
 function AssistantConversationContent({
   conversationId = 'conversation-1',
   initialUserTurn,
+  facts,
   onBack
 }: ConversationProps) {
   const { colors } = useTheme();
@@ -254,11 +337,10 @@ function AssistantConversationContent({
   const operation = queries.useAssistantQuestionOperation?.();
   const resume = queries.useResumeAssistantQuestion?.();
   const retry = queries.useRetryAssistantQuestion?.();
-  const [question, setQuestion] = React.useState('');
   const [renameTitle, setRenameTitle] = React.useState('');
   const [confirmingDelete, setConfirmingDelete] = React.useState(false);
-  const [responses, setResponses] = React.useState<AssistantResponse[]>([]);
-  const [userTurns, setUserTurns] = React.useState<AssistantUserTurn[]>([]);
+  const [retainedResponses, setResponses] = React.useState<AssistantResponse[]>([]);
+  const [retainedTurns, setUserTurns] = React.useState<AssistantUserTurn[]>([]);
   const [optimisticTurn, setOptimisticTurn] =
     React.useState<AssistantUserTurn | null>(null);
   const pendingAcknowledgement = React.useRef<{
@@ -314,17 +396,26 @@ function AssistantConversationContent({
   publicationScope.current = { cursor, accessDenied };
   const conversation = latestData?.conversation ?? data?.conversation;
   const nextCursor = data?.responses.nextCursor ?? null;
-  const pageItems: AssistantResponse[] = [
-    ...(latestData?.responses.items ?? []),
-    ...(cursor ? (data?.responses.items ?? []) : [])
-  ];
-  const pageTurns: AssistantUserTurn[] = [
-    ...(latestData?.userTurns ?? []),
-    ...(cursor ? (data?.userTurns ?? []) : [])
-  ];
-  const pageKey = JSON.stringify([pageItems, pageTurns]);
-  const pageItemsRef = React.useRef({ responses: pageItems, turns: pageTurns });
-  pageItemsRef.current = { responses: pageItems, turns: pageTurns };
+  // Keep the equality check for fresh but equivalent pages. Typing and send
+  // status updates should not serialize the entire history again.
+  const latestItems = latestData?.responses.items;
+  const latestTurns = latestData?.userTurns;
+  const olderItems = cursor ? data?.responses.items : undefined;
+  const olderTurns = cursor ? data?.userTurns : undefined;
+  const incomingPage = React.useMemo(() => {
+    const responses = [...(latestItems ?? []), ...(olderItems ?? [])];
+    const turns = [...(latestTurns ?? []), ...(olderTurns ?? [])];
+    return { responses, turns, key: JSON.stringify([responses, turns]) };
+  }, [latestItems, latestTurns, olderItems, olderTurns]);
+  // Render the first authorized page immediately instead of first committing
+  // an empty list and unmounting the direct answer for a frame.
+  const responses = retainedResponses.length || accessDenied
+    ? retainedResponses : incomingPage.responses;
+  const userTurns = retainedTurns.length || accessDenied
+    ? retainedTurns : incomingPage.turns;
+  const pageKey = incomingPage.key;
+  const pageItemsRef = React.useRef(incomingPage);
+  pageItemsRef.current = incomingPage;
 
   React.useEffect(() => {
     setCursor(undefined);
@@ -363,14 +454,30 @@ function AssistantConversationContent({
     return () => listener.remove();
   }, [refreshHistory, refreshOperation, refreshAvailability]);
 
-  const unresolvedQuestion = Boolean(
-    operation?.data && !['completed', 'failed'].includes(operation.data.phase)
-  );
   const answeredMessageIds = new Set(
     responses.flatMap((response) =>
       response.requestMessageId ? [response.requestMessageId] : []
     )
   );
+  const questionOperation = operation?.data;
+  const answered = Boolean(
+    questionOperation?.conversationId === conversationId &&
+    questionOperation.messageId && answeredMessageIds.has(questionOperation.messageId)
+  );
+  const unresolvedQuestion = Boolean(
+    questionOperation && !answered && !['completed', 'failed'].includes(questionOperation.phase)
+  );
+  // Loading a conversation can settle the journal before its query cache updates.
+  // Re-read the journal once for this reply. Never send the question again.
+  const answeredOperation = answered && questionOperation?.phase === 'accepted'
+    ? questionOperation.operationId : undefined;
+  const rechecked = React.useRef<string | undefined>(undefined);
+  const readOperation = operation?.refetch;
+  React.useEffect(() => {
+    if (!answeredOperation || !readOperation || rechecked.current === answeredOperation) return;
+    rechecked.current = answeredOperation;
+    void readOperation();
+  }, [answeredOperation, readOperation]);
   const optimisticOperation =
     optimisticTurn && operation?.data?.operationId === optimisticTurn.id
       ? operation.data
@@ -382,9 +489,12 @@ function AssistantConversationContent({
     responses.some(
       (response) => response.requestMessageId === optimisticMessageId
     );
-  const recoveryFailed =
-    operation?.data?.phase !== 'completed' &&
-    (resume?.isError || retry?.isError);
+  const rejectedQuestion =
+    (retry?.error as { code?: string } | null)?.code === 'question_rejected' ||
+    (ask.error as { code?: string } | null)?.code === 'question_rejected';
+  const needsRecovery = unresolvedQuestion && !ask.isPending && !rejectedQuestion &&
+    (!questionOperation?.conversationId || questionOperation.conversationId === conversationId);
+  const recoveryFailed = operation?.isError || resume?.isError || retry?.isError || questionSendFailed;
   const restoredTurn: AssistantUserTurn | null =
     operation?.data?.conversationId === conversationId &&
     operation.data.question &&
@@ -457,8 +567,7 @@ function AssistantConversationContent({
       waitingForInitialHistory ||
       pendingAcknowledgement.current ||
       ask.isPending ||
-      (operation?.data &&
-        !['completed', 'failed'].includes(operation.data.phase))
+      unresolvedQuestion
     )
       return false;
     resume?.reset?.();
@@ -527,13 +636,26 @@ function AssistantConversationContent({
     });
   };
 
-  const handleReviewAction = (previewId: string) => {
-    router.push(`/assistant/${conversationId}/actions/${previewId}`);
-  };
+  const handleBack = React.useCallback(() => {
+    if (onBack) onBack();
+    else if (router.canGoBack()) router.back();
+    else router.replace('/assistant');
+  }, [onBack]);
 
-  const handleViewReport = () => {
-    router.push('/reports');
-  };
+  const handleReviewAction = React.useCallback((previewId: string) => {
+    router.push(`/assistant/${conversationId}/actions/${previewId}`);
+  }, [conversationId]);
+
+  const handleViewReport = React.useCallback(() => router.push('/reports'), []);
+  const renderAction = React.useCallback((previewId: string, fallback: React.ReactNode) => (
+    <AssistantActionPreviewScreen
+      conversationId={conversationId ?? ''}
+      previewId={previewId}
+      inline
+      fallback={fallback}
+      onReviewAction={handleReviewAction}
+    />
+  ), [conversationId, handleReviewAction]);
 
   if (accessDenied)
     return (
@@ -549,8 +671,10 @@ function AssistantConversationContent({
       {page.isError ? <FinancialRefreshStatus query={page} /> : null}
       <AssistantConversationView
         conversation={conversation}
+        creationId={initialUserTurn?.id}
         conversationId={conversationId}
         responses={responses}
+        facts={waitingForInitialHistory && !responses.length ? facts : null}
         userTurns={
           optimisticTurn && !optimisticPersisted
             ? [
@@ -568,18 +692,21 @@ function AssistantConversationContent({
               ? [...userTurns, restoredTurn]
               : initialTurns
         }
-        onBack={() => {
-          if (onBack) onBack();
-          else if (router.canGoBack()) router.back();
-          else router.replace('/assistant');
-        }}
+        onBack={handleBack}
         availability={availability?.data ?? null}
         functionalStatus={
-          unresolvedQuestion || operation?.isError || recoveryFailed ? (
+          unresolvedQuestion && questionOperation?.conversationId &&
+          questionOperation.conversationId !== conversationId ? (
+            <ActionButton
+              label="assistant.operation.open"
+              variant="secondary"
+              onPress={() => router.navigate(`/assistant/${questionOperation.conversationId}`)}
+            />
+          ) : needsRecovery ? (
             <AssistantQuestionRecovery
               operation={operation?.data}
               loading={resume?.isPending || retry?.isPending}
-              error={operation?.isError || recoveryFailed || questionSendFailed}
+              error={recoveryFailed}
               onCheck={() => {
                 resume?.mutate(originatingOwner, {
                   onSuccess: () => {
@@ -606,15 +733,7 @@ function AssistantConversationContent({
         }
         onSendMessage={handleSendMessage}
         onReviewAction={handleReviewAction}
-        renderAction={(previewId, fallback) => (
-          <AssistantActionPreviewScreen
-            conversationId={conversationId ?? ''}
-            previewId={previewId}
-            inline
-            fallback={fallback}
-            onReviewAction={handleReviewAction}
-          />
-        )}
+        renderAction={renderAction}
         onViewReport={handleViewReport}
         isSending={
           waitingForInitialHistory ||
@@ -624,18 +743,18 @@ function AssistantConversationContent({
               (id) => !answeredMessageIds.has(id)
             )
           ) ||
-          (unresolvedQuestion &&
-            !answeredMessageIds.has(operation?.data?.messageId ?? ''))
+          unresolvedQuestion
         }
         error={
-          questionSendFailed ||
+          rejectedQuestion ? translateDynamic('assistant.state.rejected') :
+          (questionSendFailed && !answered) ||
           (!hasReadableSnapshot(page) && page.isError) ||
           feedback.isError ||
           data?.failureCode
             ? translateDynamic((ask.error as { code?: string } | null)?.code === 'traffic_busy' ? 'assistant.state.trafficBusy' : 'assistant.state.error')
             : null
         }
-        onEndReached={() => nextCursor && setCursor(nextCursor)}
+        onLoadOlder={() => nextCursor && setCursor(nextCursor)}
       />
 
       {/* 2. Management Controls & Forms Container */}
@@ -647,19 +766,6 @@ function AssistantConversationContent({
         )}
 
         <View style={styles.srOnly}>
-          <FormField
-            label={translateDynamic('assistant.input.question')}
-            value={question}
-            onChangeText={setQuestion}
-          />
-          <ActionButton
-            label="assistant.action.ask"
-            loading={ask.isPending}
-            onPress={() =>
-              handleSendMessage(question.trim() || 'How can I save?')
-            }
-          />
-
           <SurfaceCard style={styles.manageCard}>
             <FormField
               label={translateDynamic('assistant.input.rename')}

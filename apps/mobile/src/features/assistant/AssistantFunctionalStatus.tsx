@@ -1,13 +1,9 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppIcon } from '@/design-system/icons';
-import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
-import { leadingTextStyle } from '@/design-system/direction';
-import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 import { radius, spacing } from '@/design-system/tokens';
-import { translateDynamic as t } from '@/localization/i18n';
 import type { AssistantService } from '@/services/contracts/assistant-notifications-service';
 
 export type AssistantAvailability = Awaited<
@@ -43,19 +39,10 @@ export function AssistantQuestionRecovery({
   onRetry?: () => void;
 }) {
   const { colors } = useTheme();
-  const direction = usePreferenceStore((state) => state.direction);
-  if (
-    !error &&
-    (!operation ||
-      ['accepted', 'completed', 'failed'].includes(operation.phase))
-  )
+  // A failed check alone says nothing about whether a question was saved.
+  if (!operation || operation.phase === 'completed' || operation.phase === 'failed')
     return null;
-  const state =
-    operation?.phase === 'accepted'
-      ? 'pending'
-      : operation?.phase === 'failed'
-        ? 'failed'
-        : 'unknown';
+  if (operation.phase === 'accepted' && !error) return null;
   return (
     <View
       testID="assistant-inline-recovery"
@@ -64,16 +51,6 @@ export function AssistantQuestionRecovery({
         { backgroundColor: colors.surfaces.card, borderColor: colors.borders.default }
       ]}
     >
-      <StyledText
-        style={[styles.explanation, leadingTextStyle(direction)]}
-        accessibilityLiveRegion="polite"
-      >
-        {t(
-          error
-            ? 'assistant.operation.checkFailed'
-            : `assistant.operation.state.${state}`
-        )}
-      </StyledText>
       <ActionButton
         emphasized
         size="large"
@@ -109,6 +86,5 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
     borderWidth: 1,
     gap: spacing.md
-  },
-  explanation: { fontSize: 16, lineHeight: 28, marginBottom: spacing.sm }
+  }
 });

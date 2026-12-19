@@ -2,6 +2,7 @@ import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import {
   AppState,
+  FlatList,
   PixelRatio,
   Pressable,
   Text,
@@ -73,6 +74,32 @@ describe('AssistantConversationView', () => {
     feedback: null,
     createdAt: Date.now()
   };
+
+  it('follows the latest layout without pulling readers away from older messages', () => {
+    const loadOlder = jest.fn();
+    const view = renderWithProviders(
+      <AssistantConversationView conversationId="history" responses={[mockResponse]}
+        onSendMessage={jest.fn()} onLoadOlder={loadOlder} />
+    );
+    const list = view.UNSAFE_getByType(FlatList);
+    const scroll = jest.spyOn(list.instance, 'scrollToEnd').mockImplementation(() => {});
+    list.props.onContentSizeChange(360, 1600);
+    expect(scroll).toHaveBeenCalledTimes(1);
+    list.props.onStartReached();
+    expect(loadOlder).not.toHaveBeenCalled();
+    const event = (y: number) => ({ nativeEvent: {
+      contentOffset: { y }, layoutMeasurement: { height: 600 }, contentSize: { height: 1600 }
+    } });
+    list.props.onScrollBeginDrag(event(1000));
+    list.props.onScroll(event(15));
+    list.props.onStartReached();
+    expect(loadOlder).toHaveBeenCalledTimes(1);
+    list.props.onContentSizeChange(360, 2000);
+    expect(scroll).toHaveBeenCalledTimes(1);
+    list.props.onScroll(event(995));
+    list.props.onLayout();
+    expect(scroll).toHaveBeenCalledTimes(2);
+  });
 
   it('identifies each local date once in a multi-day conversation', () => {
     changeLocale('en');

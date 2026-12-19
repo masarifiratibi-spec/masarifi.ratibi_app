@@ -200,6 +200,24 @@ describe('Assistant Transition & Chat Journey', () => {
     expect(screen.queryByTestId('assistant-ask-card')).toBeNull();
   });
 
+  it('opens the recovered conversation after a successful status check without another send', async () => {
+    const create = jest.fn();
+    const check = jest.fn((_owner, options) => {
+      options.onSuccess({ value: { conversationId: 'conv-101' } });
+    });
+    mockAssistantQueries.useCreateAssistantConversation.mockReturnValue({ mutate: create });
+    mockAssistantQueries.useResumeAssistantQuestion.mockReturnValue({ mutate: check });
+    mockAssistantQueries.useAssistantQuestionOperation.mockReturnValue({
+      data: { phase: 'prepared', operationId: 'existing-operation', question: 'Previous question' }
+    });
+    renderWithProviders(<AssistantHomeScreen />);
+    fireEvent.press(screen.getByTestId('suggestion-card-budget'));
+    fireEvent.press(screen.getByText('التحقق من حالة السؤال'));
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(create).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByTestId('assistant-message-bubble')).toBeTruthy());
+  });
+
   it('DEF-019 keeps the quick question visible through loading and returns Back to the landing', async () => {
     let accepted: ((result: { value: { id: string } }) => void) | undefined;
     mockAssistantQueries.useCreateAssistantConversation.mockReturnValue({
@@ -273,7 +291,7 @@ describe('Assistant Transition & Chat Journey', () => {
     keyboard.mockRestore();
   });
 
-  it('hides the direct financial answer until explicitly revealed', () => {
+  it('shows both sides immediately when balances elsewhere are hidden', () => {
     const conversation = mockAssistantQueries.useAssistantConversation().data;
     const response = conversation.responses.items[0];
     response.blocks = [
@@ -290,9 +308,10 @@ describe('Assistant Transition & Chat Journey', () => {
     );
 
     const answer = within(screen.getByTestId('assistant-message-bubble'));
-    expect(answer.queryByText(/4,250/)).toBeNull();
-    expect(answer.getByText('••••')).toBeTruthy();
-    fireEvent.press(answer.getByText('إظهار التفاصيل المالية'));
+    expect(screen.queryByText('••••')).toBeNull();
+    expect(screen.queryByText('عرض سؤالي')).toBeNull();
+    expect(screen.queryByText('عرض هذا الرد')).toBeNull();
+    expect(within(screen.getByTestId('user-message-bubble')).getByText(response.question)).toBeTruthy();
     expect(answer.getByText(/مصروفاتك المؤكدة هالشهر 4,250 ريال/)).toBeTruthy();
     expect(usePreferenceStore.getState().hideBalances).toBe(true);
   });
@@ -471,6 +490,21 @@ describe('Assistant Transition & Chat Journey', () => {
     expect(screen.queryByTestId('assistant-inline-recovery')).toBeNull();
   });
 
+  it('clears stale recovery once the exact answer arrives and refreshes the journal once', async () => {
+    const refetch = jest.fn();
+    const history = mockAssistantQueries.useAssistantConversation().data;
+    history.responses.items[0].requestMessageId = 'already-answered';
+    mockAssistantQueries.useAssistantQuestionOperation.mockReturnValue({
+      isError: true, refetch,
+      data: { operationId: 'op-1', conversationId: 'conv-101', messageId: 'already-answered', phase: 'accepted' }
+    });
+    mockAssistantQueries.useResumeAssistantQuestion.mockReturnValue({ isError: true });
+    renderWithProviders(<AssistantConversationScreen conversationId="conv-101" />);
+    await waitFor(() => expect(refetch).toHaveBeenCalledTimes(1));
+    expect(screen.queryByTestId('assistant-inline-recovery')).toBeNull();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+  });
+
   it('keeps recovery available for a failed send after a question was accepted', () => {
     mockAssistantQueries.useAssistantQuestionOperation.mockReturnValue({
       data: {
@@ -583,6 +617,17 @@ describe('Assistant Transition & Chat Journey', () => {
       '/assistant/sample-original-conversation'
     );
     expect(create).not.toHaveBeenCalled();
+  });
+
+  it.each(['failed', 'completed', null])('ignores failed status lookups when no question needs recovery (%s)', phase => {
+    mockAssistantQueries.useAssistantQuestionOperation.mockReturnValue({
+      isError: true,
+      data: phase && { operationId: 'earlier', conversationId: 'conv-101', phase }
+    });
+    mockAssistantQueries.useRetryAssistantQuestion.mockReturnValue({ isError: true });
+    renderWithProviders(<AssistantConversationScreen conversationId="conv-101" />);
+    expect(screen.queryByTestId('assistant-inline-recovery')).toBeNull();
+    expect(screen.queryByText('التحقق من حالة السؤال')).toBeNull();
   });
 
   it('does not retain an earlier recovery failure after the original question completed', () => {

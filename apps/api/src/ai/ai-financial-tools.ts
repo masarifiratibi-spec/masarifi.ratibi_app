@@ -114,13 +114,16 @@ export class AssistantFinancialTools {
         resolved.startDate.slice(0, 7) !== localDateAt(new Date(), resolved.timezone).slice(0, 7)
       )
         return unavailable(resolved, 'historical_state_unavailable');
-      const summary = planningRecord(
-        await this.planning.getPlanningSummary(
-          principal,
-          { period: resolved.startDate.slice(0, 7) },
-          requestId,
-        ),
+      const planning = await this.planning.getPlanningSummary(
+        principal,
+        { period: resolved.startDate.slice(0, 7) },
+        requestId,
       );
+      // A known partial projection is a valid answer about coverage. Do not publish
+      // any financial values or mark the incomplete projection as evidence.
+      if (intent === 'budget_status' && record(planning).dataState === 'partial')
+        return unavailable(resolved, 'budget_incomplete');
+      const summary = planningRecord(planning);
       if (intent === 'salary_status' && typeof record(summary.salary).currencyCode === 'string') {
         // Planning date casts use database timezone; confirmed income needs owner-local Reports boundaries.
         const report = await this.reports.getAssistantSummary(principal, resolved, requestId);
@@ -442,9 +445,35 @@ function planningResult(
     );
     const selected = items.filter((item) => includesName(question, String(item.name)));
     const generic =
-      /^(?:كيف ادخاري|ادخاري|كم باقي من ميزانيتي|savings status|budget status)[؟?]?$/iu.test(
+      /^(?:كيف ادخاري|ادخاري|كيف ميزانيتي|كم باقي من ميزانيتي|savings status|budget status|how is my budget)[؟?]?$/iu.test(
         question.trim(),
       );
+    if (intent === 'budget_status') {
+      if (items.some((row) => row.dataState === 'partial'))
+        return unavailable(resolved, 'budget_incomplete');
+      if (generic && items.length === 0) return unavailable(resolved, 'budget_missing');
+      if (generic && items.length > 1) {
+        // Names can coincide with words in the question. Never pick one implicitly.
+        if (items.length > 10) return unavailable(resolved, 'entity_required');
+        const budgets = items.map((row) => ({
+          name: String(row.name),
+          remainingMinor: exact(row.remainingMinor).toString(),
+          currency: String(row.currencyCode),
+        }));
+        return {
+          answer: budgets
+            .map(({ name, remainingMinor, currency }) => {
+              const formatted = money(remainingMinor, currency, resolved.locale);
+              return resolved.locale === 'ar'
+                ? `المتبقي من ميزانية ${name} هو ${formatted}.`
+                : `${name} remaining: ${formatted}.`;
+            })
+            .join('\n'),
+          context: { budgets },
+          evidence: refs,
+        };
+      }
+    }
     const item =
       selected.length === 1 ? selected[0] : generic && items.length === 1 ? items[0] : null;
     if (!item) return unavailable(resolved, 'entity_required');
@@ -637,15 +666,25 @@ function unavailable(
   resolved: ResolvedAssistantContext,
   reason = 'data_incomplete',
 ): FinancialToolResult {
+  const arabic = resolved.locale === 'ar';
+  const missing: Record<string, string> = {
+    budget_incomplete: arabic
+      ? 'بيانات الميزانية غير مكتملة. راجع أسعار الصرف وتفاصيل الميزانية قبل الاعتماد على المتبقي.'
+      : 'Budget data is incomplete. Check exchange rates and budget details before relying on the remaining amount.',
+    budget_missing: arabic
+      ? 'لا توجد ميزانية مطابقة لهذه الفترة والعملة.'
+      : 'No budget matches this period and currency.',
+  };
   return {
     answer:
-      reason === 'liquidity_incomplete'
+      missing[reason] ??
+      (reason === 'liquidity_incomplete'
         ? resolved.locale === 'ar'
           ? 'لا تتوفر بيانات كاملة عن السيولة المتاحة. الدخل ناقص المصروفات لا يساوي رصيدًا متاحًا للشراء.'
           : 'Complete spendable liquidity is unavailable. Income minus expenses is not an available purchase balance.'
         : resolved.locale === 'ar'
           ? 'لا تتوفر بيانات كافية للإجابة بدقة. حدد الفترة أو العملة أو العنصر المطلوب.'
-          : 'There is not enough verified data to answer accurately. Specify the period, currency or entity.',
+          : 'There is not enough verified data to answer accurately. Specify the period, currency or entity.'),
     context: {
       missingDataReason: reason,
       responseLocale: resolved.locale,

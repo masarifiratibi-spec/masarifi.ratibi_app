@@ -50,6 +50,7 @@ function useGreetingName(): string | null {
 
 export function AssistantHero({ now }: { now?: number } = {}) {
   const { colors } = useTheme();
+  usePreferenceStore((state) => state.locale);
   const name = useGreetingName();
   const timeZone = usePreferenceStore((state) => state.timeZone);
   const period = greetingPeriod(now ?? Date.now(), timeZone);
@@ -64,7 +65,7 @@ export function AssistantHero({ now }: { now?: number } = {}) {
   return (
     <View testID="assistant-hero" style={styles.heroContainer}>
       <View style={styles.avatarCircle}>
-        <AssistantBotAvatar size={104} testID="assistant-hero-avatar" />
+        <AssistantBotAvatar size={84} testID="assistant-hero-avatar" />
         <View style={[styles.sparkleDot, styles.sparkleTop]}>
           <SparkleIcon size={16} color={colors.content.link} />
         </View>
@@ -98,17 +99,17 @@ const createStyles = (colors: ThemeColors) =>
     heroContainer: {
       alignItems: 'center',
       backgroundColor: 'transparent',
-      gap: spacing.lg,
+      gap: spacing.sm,
       justifyContent: 'center',
       paddingHorizontal: spacing.lg,
-      paddingVertical: spacing.lg
+      paddingVertical: spacing.sm
     },
     avatarCircle: {
       alignItems: 'center',
-      height: 124,
+      height: 94,
       justifyContent: 'center',
       position: 'relative',
-      width: 136
+      width: 116
     },
     sparkleDot: {
       opacity: 0.35,

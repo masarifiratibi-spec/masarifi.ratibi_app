@@ -173,6 +173,8 @@ const domainErrors: Record<string, { status: number; message: string }> = {
   TRACKING_STORAGE_UNAVAILABLE: { status: 503, message: 'Import storage is unavailable' },
   AI_CONSENT_REQUIRED: { status: 403, message: 'Assistant consent is required' },
   AI_CONSENT_POLICY_STALE: { status: 409, message: 'Assistant consent policy changed' },
+  AI_EVIDENCE_INCOMPLETE: { status: 409, message: 'Assistant data is incomplete' },
+  AI_CONTEXT_STALE: { status: 409, message: 'Assistant data needs refreshing' },
   AI_ACTION_CONFLICT: { status: 409, message: 'AI action changed' },
   AI_UNAVAILABLE: { status: 503, message: 'AI is unavailable' },
   VOICE_AUTOMATIC_UNAVAILABLE: { status: 503, message: 'Voice is unavailable' },

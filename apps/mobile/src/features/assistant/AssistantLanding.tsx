@@ -15,19 +15,22 @@ import { AssistantHero } from './components/AssistantHero';
 import { AssistantAskCard } from './components/AssistantAskCard';
 import { AssistantSuggestedQuestions } from './components/AssistantSuggestedQuestions';
 import { StyledText } from '@/components/StyledText';
-import { currentLocale, translate } from '@/localization/i18n';
+import { translate } from '@/localization/i18n';
 import { type ThemeColors, radius, spacing } from '@/design-system/tokens';
 import type { AssistantQuestionIntent } from '@/services/contracts/assistant-notifications-service';
 import type { AssistantFinancialInsight } from '@/services/contracts/assistant-notifications-service';
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
+import { usePreferenceStore } from '@/state/preferences';
 import { formatMinorAmount } from '@/utils/format-financial-value';
-import { ActionButton } from '@/design-system/components/ActionButton';
 import { useDraftNavigationGuard } from '@/features/shell/useDraftNavigationGuard';
-import { useAssistantFinancialVisibility } from './useAssistantFinancialVisibility';
 import { useAssistantDraft } from './useAssistantDraft';
 import { AssistantDraftStatus } from './AssistantDraftStatus';
 import { sha256 } from '@noble/hashes/sha256';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils';
+
+const Header = React.memo(AssistantLandingHeader);
+const Hero = React.memo(AssistantHero);
+const Suggestions = React.memo(AssistantSuggestedQuestions);
 
 export interface AssistantLandingProps {
   initialQuestion?: string;
@@ -72,15 +75,14 @@ export function AssistantLanding({
       hide.remove();
     };
   }, []);
-  const scope = initialQuestion
-    ? `report:${bytesToHex(sha256(utf8ToBytes(initialQuestion)))}`
-    : 'landing';
+  const scope = React.useMemo(
+    () => initialQuestion
+      ? `report:${bytesToHex(sha256(utf8ToBytes(initialQuestion)))}`
+      : 'landing',
+    [initialQuestion]
+  );
   const draft = useAssistantDraft(scope, initialQuestion);
   const hasUnsentQuestion = Boolean(draft.text.trim());
-  const { hidden, reveal } = useAssistantFinancialVisibility(
-    insight?.id ?? 'no-insight'
-  );
-
   const handleBack = () => {
     if (onBack) {
       onBack();
@@ -115,23 +117,26 @@ export function AssistantLanding({
     if (accepted === true && revision) await draft.discard(revision);
   };
 
-  return (
-    <KeyboardAvoidingView
-      testID="assistant-landing"
-      style={styles.root}
-      behavior="padding"
-      enabled={keyboardVisible}
-      keyboardVerticalOffset={insets?.top ?? 0}
-    >
-      <AssistantLandingHeader
-        onBack={requestClose}
-        onSelectConversation={(id) =>
-          onSelectConversation
-            ? onSelectConversation(id)
-            : router.push(`/assistant/${id}`)
-        }
-      />
+  // Keep static artwork and shortcuts independent of each keystroke.
+  // Always invoke the latest guard and revision-aware submission.
+  const handlers = React.useRef({ requestClose, handleAskQuestion });
+  React.useLayoutEffect(() => {
+    handlers.current = { requestClose, handleAskQuestion };
+  });
+  const close = React.useCallback(() => handlers.current.requestClose(), []);
+  const selectQuestion = React.useCallback(
+    (question: string, intent: AssistantQuestionIntent) => {
+      void handlers.current.handleAskQuestion(question, intent).catch(() => undefined);
+    },
+    []
+  );
+  const selectConversation = React.useCallback((id: string) => {
+    if (onSelectConversation) onSelectConversation(id);
+    else router.push(`/assistant/${id}`);
+  }, [onSelectConversation]);
 
+  const busy = loading || draft.loading;
+  const content = React.useMemo(() => (
       <ScrollView
         contentContainerStyle={[
           styles.scrollContent,
@@ -142,32 +147,9 @@ export function AssistantLanding({
       >
         {!keyboardVisible ? (
           <View style={styles.heroZone}>
-            <AssistantHero />
+            <Hero />
             {insight ? (
-              <SurfaceCard
-                testID="assistant-proactive-insight"
-                style={styles.insightCard}
-              >
-                <StyledText variant="title">
-                  {hidden ? '••••' : insight.budgetName}
-                </StyledText>
-                <StyledText>
-                  {hidden
-                    ? `•••• ${insight.currency}`
-                    : formatMinorAmount(
-                        insight.spentMinor,
-                        insight.currency,
-                        currentLocale()
-                      ).replace('\u00a0', ' ')}
-                </StyledText>
-                {hidden ? (
-                  <ActionButton
-                    label="assistant.action.revealFinancial"
-                    variant="secondary"
-                    onPress={reveal}
-                  />
-                ) : null}
-              </SurfaceCard>
+              <BudgetSummary insight={insight} />
             ) : null}
           </View>
         ) : null}
@@ -181,27 +163,62 @@ export function AssistantLanding({
             </View>
           ) : null}
           {!keyboardVisible ? (
-            <AssistantSuggestedQuestions
-              onSelectQuestion={(question, intent) => {
-                void handleAskQuestion(question, intent).catch(() => undefined);
-              }}
-              disabled={loading || draft.loading}
+            <Suggestions
+              onSelectQuestion={selectQuestion}
+              disabled={busy}
             />
           ) : null}
-          <AssistantDraftStatus draft={draft} />
-          <AssistantAskCard
-            text={draft.text}
-            onChangeText={draft.change}
-            onAskQuestion={(question) => {
-              void handleAskQuestion(question).catch(() => undefined);
-            }}
-            loading={loading || draft.loading}
-          />
         </View>
       </ScrollView>
+  ), [busy, error, insight, keyboardVisible, selectQuestion, styles]);
+
+  return (
+    <KeyboardAvoidingView
+      testID="assistant-landing"
+      style={styles.root}
+      behavior="padding"
+      enabled={keyboardVisible}
+      keyboardVerticalOffset={insets?.top ?? 0}
+    >
+      <Header onBack={close} onSelectConversation={selectConversation} />
+
+      {content}
+      <View style={styles.dock}>
+        <AssistantDraftStatus draft={draft} />
+        <AssistantAskCard
+          text={draft.text}
+          onChangeText={draft.change}
+          onAskQuestion={(question) => {
+            void handleAskQuestion(question).catch(() => undefined);
+          }}
+          loading={loading || draft.loading}
+        />
+      </View>
     </KeyboardAvoidingView>
   );
 }
+
+// Typing does not change the budget or its formatted amount.
+const BudgetSummary = React.memo(function BudgetSummary({
+  insight
+}: { insight: AssistantFinancialInsight }) {
+  const { colors } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors), [colors]);
+  const locale = usePreferenceStore((state) => state.locale);
+  const direction = usePreferenceStore((state) => state.direction);
+  const amount = formatMinorAmount(insight.spentMinor, insight.currency, locale);
+  return (
+    <SurfaceCard testID="assistant-proactive-insight" style={styles.insightCard}>
+      <StyledText variant="caption" style={styles.insightTitle}>
+        assistant.insight.title
+      </StyledText>
+      <View style={[styles.summaryLine, { direction }]}>
+        <StyledText variant="subtitle" style={styles.name}>{insight.budgetName}</StyledText>
+        <StyledText variant="title" style={styles.amount}>{amount.replace('\u00a0', ' ')}</StyledText>
+      </View>
+    </SurfaceCard>
+  );
+});
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
@@ -213,19 +230,20 @@ const createStyles = (colors: ThemeColors) =>
       flexGrow: 1,
       gap: spacing.lg,
       paddingHorizontal: 20,
-      paddingBottom: 48,
+      paddingBottom: spacing.sm,
       paddingTop: spacing.sm
     },
     typingContent: { justifyContent: 'flex-end', paddingBottom: spacing.sm },
     heroZone: {
       flex: 1,
-      minHeight: 240,
+      minHeight: 192,
       justifyContent: 'center',
       gap: spacing.lg,
       width: '100%'
     },
+    dock: { paddingHorizontal: spacing.md, paddingTop: spacing.xs, paddingBottom: spacing.md },
     bottomZone: {
-      gap: 20,
+      gap: spacing.sm,
       width: '100%'
     },
     errorContainer: {
@@ -240,6 +258,16 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 13,
       textAlign: 'center'
     },
+    insightTitle: { color: colors.content.secondary },
+    summaryLine: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      flexWrap: 'wrap',
+      gap: spacing.sm
+    },
+    name: { flexShrink: 1 },
+    amount: { color: colors.content.link, fontVariant: ['tabular-nums'] },
     insightCard: {
       gap: spacing.xs,
       padding: spacing.md

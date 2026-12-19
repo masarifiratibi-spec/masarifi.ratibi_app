@@ -290,6 +290,7 @@ export function useAssistantInsights() {
 }
 
 export function useCreateAssistantConversation() {
+  const client = useQueryClient();
   return useAssistantMutation(
     ({
       question,
@@ -303,7 +304,22 @@ export function useCreateAssistantConversation() {
       intent?: AssistantQuestionIntent;
     }) =>
       assistantService.createConversation({ question, intent }, operationId, ownerId ?? null),
-    'background'
+    'background',
+    (conversation, input) => {
+      const owner = input.ownerId;
+      if (!owner || !conversation.id || useAppShellStore.getState().session?.userId !== owner ||
+          ['background', 'inactive'].includes(AppState.currentState)) return;
+      // Start the first read before mounting the chat and share the in-flight
+      // request with both the screen and operation reconciliation.
+      const queryKey = assistantKeys.conversation(conversation.id, undefined, owner);
+      if (client.getQueryState(queryKey)?.error) return;
+      void client.prefetchQuery({
+        queryKey,
+        queryFn: () => assistantService.getConversation(conversation.id),
+        retry: false,
+        staleTime: 0
+      });
+    }
   );
 }
 
@@ -421,6 +437,9 @@ function useAssistantMutation<TVariables, TValue>(
     mutationFn,
     networkMode,
     onSuccess: async (result, variables) => {
+      // Start the accepted conversation read before optional availability refreshes.
+      const publishEarly = refreshMode === 'background' && !result.affectedScopes.includes('financial.live');
+      if (publishEarly) publishResult?.(result.value, variables);
       const refresh = invalidateAssistantScopes(client, result.affectedScopes);
       // Accepted conversations and validated answers do not wait for optional background reads.
       if (
@@ -429,7 +448,7 @@ function useAssistantMutation<TVariables, TValue>(
       )
         await refresh;
       else void refresh;
-      publishResult?.(result.value, variables);
+      if (!publishEarly) publishResult?.(result.value, variables);
     },
     onError: (error) => {
       const scopes = (error as { affectedScopes?: readonly string[] })

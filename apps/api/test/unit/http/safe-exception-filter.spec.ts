@@ -238,6 +238,8 @@ describe('safeError', () => {
   it.each([
     ['AI_CONSENT_REQUIRED', 403, 'Assistant consent is required'],
     ['AI_CONSENT_POLICY_STALE', 409, 'Assistant consent policy changed'],
+    ['AI_EVIDENCE_INCOMPLETE', 409, 'Assistant data is incomplete'],
+    ['AI_CONTEXT_STALE', 409, 'Assistant data needs refreshing'],
     ['AI_ACTION_CONFLICT', 409, 'AI action changed'],
     ['AI_UNAVAILABLE', 503, 'AI is unavailable'],
     ['AI_TEMPORARILY_UNAVAILABLE', 503, 'AI is temporarily unavailable'],

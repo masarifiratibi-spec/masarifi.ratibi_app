@@ -28,7 +28,7 @@ function emptyDraft(
   };
 }
 
-export function useAssistantDraft(scope: string, initialText = '') {
+export function useAssistantDraft(scope: string, initialText = '', creationId?: string) {
   const owner = useAppShellStore((state) => state.session?.userId ?? null);
   const [state, setState] = useState<DraftState>(() =>
     emptyDraft(owner, scope, initialText)
@@ -54,7 +54,7 @@ export function useAssistantDraft(scope: string, initialText = '') {
     active.current = next;
     setState(next);
     if (owner)
-      void assistantDraftService.load(owner, scope)
+      void assistantDraftService.load(owner, scope, creationId)
         .then((saved) => {
           if (!cancelled)
             setState({ ...next, ...(saved ?? {}), loading: false });
@@ -67,7 +67,7 @@ export function useAssistantDraft(scope: string, initialText = '') {
       cancelled = true;
       mounted.current = false;
     };
-  }, [owner, scope, initialText, retryRestore]);
+  }, [owner, scope, initialText, creationId, retryRestore]);
 
   const persist = async (next: DraftState) => {
     if (!owner) return;
@@ -77,7 +77,11 @@ export function useAssistantDraft(scope: string, initialText = '') {
         revision: next.revision
       });
       if (current() && active.current.revision === next.revision)
-        setState({ ...next, failure: null });
+        setState((prev) =>
+          prev.failure && prev.revision === next.revision
+            ? { ...prev, failure: null }
+            : prev
+        );
     } catch {
       if (current() && active.current.revision === next.revision)
         setState({ ...next, failure: 'save' });

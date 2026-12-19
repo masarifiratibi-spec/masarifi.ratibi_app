@@ -7,6 +7,8 @@ import { changeLocale, translate } from '@/localization/i18n';
 import { ThemeContext } from '@/state/theme-context';
 import { resolveTheme } from '@/design-system/theme';
 import { AssistantLanding } from './AssistantLanding';
+import { usePreferenceStore } from '@/state/preferences';
+import * as values from '@/utils/format-financial-value';
 import * as queries from './assistant-queries';
 
 describe('AssistantLanding', () => {
@@ -15,6 +17,27 @@ describe('AssistantLanding', () => {
   });
 
   afterEach(() => jest.restoreAllMocks());
+
+  it('renders the budget immediately without changing global masking or reformatting on edits', () => {
+    const format = jest.spyOn(values, 'formatMinorAmount');
+    const previous = usePreferenceStore.getState().hideBalances;
+    usePreferenceStore.setState({ hideBalances: true });
+    try {
+      renderWithProviders(<AssistantLanding onAskQuestion={jest.fn()} insight={{
+        id: 'demo', kind: 'budget_threshold', budgetName: 'Test budget',
+        spentMinor: 500, budgetMinor: 600, remainingMinor: 100, currency: 'SAR',
+        utilizationBps: 8333, createdAt: 1, expiresAt: 2
+      }} />);
+      expect(screen.getByText('Test budget')).toBeTruthy();
+      expect(format).toHaveBeenCalled();
+      format.mockClear();
+      fireEvent.changeText(screen.getByTestId('assistant-ask-input'), 'Test draft');
+      expect(format).not.toHaveBeenCalled();
+      expect(usePreferenceStore.getState().hideBalances).toBe(true);
+    } finally {
+      act(() => usePreferenceStore.setState({ hideBalances: previous }));
+    }
+  });
 
   it('opens directly on the question composer without activation controls', () => {
     renderWithProviders(<AssistantLanding onAskQuestion={jest.fn()} />);

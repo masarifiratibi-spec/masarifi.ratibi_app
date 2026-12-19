@@ -264,13 +264,11 @@ const en = {
   'assistant.messageStatus.pending': 'Pending',
   'assistant.messageStatus.failed': 'Failed',
   'assistant.messageStatus.unknown': 'Unconfirmed',
-  'assistant.operation.checkFailed':
-    'Could not check. Your question is saved; check before sending another.',
   'assistant.history.title': 'Conversation history',
   'assistant.history.hiddenTitle': 'Hidden conversation — open to review',
   'assistant.history.loadMore': 'Load more conversations',
   'assistant.history.loadOlder': 'Load older questions',
-  'assistant.action.revealFinancial': 'Show financial details',
+  'assistant.insight.title': 'Budget spending',
   'assistant.feedback.notHelpful': 'Not helpful',
   'assistant.operation.title': 'Question status',
   'assistant.operation.state.pending':
@@ -2027,6 +2025,8 @@ const en = {
   'voice.error.auth_unavailable':
     'Sign-in verification is temporarily unavailable. Try again later.',
   'voice.error.traffic_busy': 'Please wait a moment and try again.',
+  'assistant.state.notSaved': 'Chat could not be saved. These figures come directly from your account.',
+  'assistant.state.rejected': 'Your question was not accepted. Go back to ask a different question.',
   'assistant.state.trafficBusy': 'Please wait a moment and try again.',
   'voice.error.quota_exhausted':
     'Voice analysis has reached its current usage limit. Try again later.',

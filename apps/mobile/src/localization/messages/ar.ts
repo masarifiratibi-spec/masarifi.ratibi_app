@@ -238,13 +238,11 @@ const ar: MessageCatalog = {
   'assistant.messageStatus.pending': 'قيد المعالجة',
   'assistant.messageStatus.failed': 'تعذر الإكمال',
   'assistant.messageStatus.unknown': 'غير مؤكد',
-  'assistant.operation.checkFailed':
-    'تعذّر التحقق. سؤالك محفوظ؛ تحقّق قبل إرسال سؤال آخر.',
   'assistant.history.title': 'سجل المحادثات',
   'assistant.history.hiddenTitle': 'محادثة مخفية — افتحها للمراجعة',
   'assistant.history.loadMore': 'تحميل المزيد من المحادثات',
   'assistant.history.loadOlder': 'تحميل الأسئلة الأقدم',
-  'assistant.action.revealFinancial': 'إظهار التفاصيل المالية',
+  'assistant.insight.title': 'المصروف من الميزانية',
   'assistant.feedback.notHelpful': 'غير مفيد',
   'assistant.operation.title': 'حالة السؤال',
   'assistant.operation.state.pending': 'وصل سؤالك، وبانتظار النتيجة.',
@@ -1965,6 +1963,8 @@ const ar: MessageCatalog = {
   'voice.error.auth_unavailable':
     'التحقق من تسجيل الدخول غير متاح مؤقتًا. حاول لاحقًا.',
   'voice.error.traffic_busy': 'استنى لحظة وحاول تاني.',
+  'assistant.state.notSaved': 'ما انحفظ الرد في المحادثة. المعروض من بيانات حسابك مباشرة.',
+  'assistant.state.rejected': 'ما تم قبول السؤال. تقدر ترجع وتختار سؤال ثاني.',
   'assistant.state.trafficBusy': 'استنى لحظة وحاول تاني.',
   'voice.error.quota_exhausted':
     'وصل التحليل الصوتي إلى حد الاستخدام الحالي. حاول لاحقًا.',
