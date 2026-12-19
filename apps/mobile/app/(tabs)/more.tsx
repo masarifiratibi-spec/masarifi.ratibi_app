@@ -42,7 +42,7 @@ import { useProfilePhoto } from '@/features/settings/profile-photo';
 const SHOW_SECURITY_SETTINGS = true;
 const SHOW_NOTIFICATION_PREFERENCES = true;
 
-const financePaths = ['/budgets', '/accounts', '/categories', '/salary', '/obligations'] as const;
+const financePaths = ['/accounts', '/categories', '/budgets', '/salary', '/obligations'] as const;
 type FinancePath = (typeof financePaths)[number];
 
 export default function MoreRoute() {
