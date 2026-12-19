@@ -63,6 +63,16 @@ it('returns to the existing list after archiving a cash account', async () => {
   await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith('/accounts'));
 });
 
+it('explains that a restored account will be available again', () => {
+  const account = { ...fixtureAccounts[0], type: 'cash' as const, status: 'archived' as const };
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  renderWithQueryData(<AccountDetailScreen id={account.id} />, [
+    [coreFinanceKeys.account(account.id), account]
+  ]);
+  fireEvent.press(screen.getByRole('button', { name: translate('coreFinance.accounts.restore') }));
+  expect(alert.mock.calls[0][1]).toBe(translate('coreFinance.accounts.restoreHelp'));
+});
+
 const originalPlatform = Platform.OS;
 const previousSession = useAppShellStore.getState().session;
 const previousQuiescing = useAppShellStore.getState().logoutQuiescingOwnerId;

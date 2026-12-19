@@ -1443,6 +1443,7 @@ const ar: MessageCatalog = {
   'coreFinance.categories.save': 'حفظ التصنيف',
   'coreFinance.categories.edit': 'تعديل التصنيف',
   'coreFinance.categories.archive': 'أرشفة التصنيف',
+  'coreFinance.categories.restoreHelp': 'سيظهر التصنيف مرة أخرى عند تسجيل المعاملات.',
   'coreFinance.categories.restore': 'استعادة التصنيف',
   'coreFinance.categories.merge': 'دمج في',
   'coreFinance.categories.selectMergeTarget': 'اختر التصنيف الوجهة',

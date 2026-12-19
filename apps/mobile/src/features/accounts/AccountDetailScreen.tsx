@@ -172,9 +172,11 @@ export function AccountDetailScreen({
   const runArchiveAction = () =>
     Alert.alert(
       archiveLabel,
-      translateDynamic('coreFinance.accounts.archiveConfirmNamed', {
-        name: value.name
-      }),
+      value.status === 'archived'
+        ? translate('coreFinance.accounts.restoreHelp')
+        : translateDynamic('coreFinance.accounts.archiveConfirmNamed', {
+            name: value.name
+          }),
       [
         { text: translate('coreFinance.cancel'), style: 'cancel' },
         {
