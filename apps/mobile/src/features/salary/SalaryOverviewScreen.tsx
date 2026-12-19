@@ -1,3 +1,4 @@
+import { useOverviewBack } from '@/features/shell/useOverviewBack';
 import { useNotificationAmountPrivacy } from '@/features/security/use-notification-amount-privacy';
 import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
 import { StyledText } from '@/components/StyledText';
@@ -94,6 +95,7 @@ function openReceipt(receiptId: string) {
 /* ─── Screen ──────────────────────────────────────────────────────────── */
 
 export function SalaryOverviewScreen({ details = false }: { details?: boolean } = {}) {
+  const back = useOverviewBack(() => router.replace(details ? '/salary' : '/home'));
   const [forecastStage, setForecastStage] = useState<SalaryForecastStage>('summary');
   const timeZone = usePreferenceStore((state) => state.timeZone);
   const today = useZonedToday(timeZone);
@@ -351,7 +353,7 @@ export function SalaryOverviewScreen({ details = false }: { details?: boolean } 
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={translate('common.back')}
-                onPress={() => router.canGoBack() ? router.back() : router.replace(details ? '/salary' : '/home')}
+                onPress={back}
                 style={styles.topControl}
               >
                 <DesignIcon name="back" direction={direction} decorative />

@@ -1,3 +1,4 @@
+import { useOverviewBack } from '@/features/shell/useOverviewBack';
 import { formatMonthPeriod } from '@/utils/format-month-period';
 import { activeBudgetKey } from '@/domain/financial-period';
 import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
@@ -44,7 +45,6 @@ import {
 import { BudgetCategoryAlerts } from './BudgetCategoryAlerts';
 import { BudgetForm } from './BudgetForm';
 import { BudgetProgressSummary, budgetProgressView } from './BudgetProgressSummary';
-import { leaveBudgetScreen } from './budget-navigation';
 import { pickAlertingBudgets } from './budget-alert-list';
 import { useBudgets, usePlanningMutation } from './budget-queries';
 
@@ -55,6 +55,7 @@ export function BudgetOverviewScreen({ periodKey, budgetId, alertId }: { periodK
   const isRtl = direction === 'rtl';
   const monthStartDay = usePreferenceStore(state => state.monthStartDay);
   periodKey ??= activeBudgetKey(Date.now(), { timeZone, monthStartDay });
+  const back = useOverviewBack(() => router.navigate('/more'));
   const query = useBudgets(periodKey);
   const { refetch } = query;
   React.useEffect(() => {
@@ -82,7 +83,7 @@ export function BudgetOverviewScreen({ periodKey, budgetId, alertId }: { periodK
       ) : undefined}
       backgroundColor={theme.colors.surfaces.page}
       titleKey="planning.budgets.title"
-      onBack={leaveBudgetScreen}
+      onBack={back}
     >
       <FinancialRefreshStatus query={query} />
       {query.isSuccess && !query.isFetching && budgetId && alertId && !budgets.some(d => d.budget.id === budgetId && d.budget.status === 'active') ?

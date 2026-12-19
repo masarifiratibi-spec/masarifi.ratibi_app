@@ -1,3 +1,4 @@
+import { useOverviewBack } from '@/features/shell/useOverviewBack';
 import React, { useMemo, useState } from 'react';
 import { router } from 'expo-router';
 import {
@@ -50,6 +51,7 @@ const groupOrder: AccountType[] = [
 ];
 
 export function AccountListScreen() {
+  const back = useOverviewBack(() => router.replace('/(tabs)/more'));
   const theme = useTheme();
   const palette = accountScreenColors(theme.colors, theme.mode);
   const [search, setSearch] = useState('');
@@ -126,9 +128,7 @@ export function AccountListScreen() {
         title={translate('appShell.shell.accounts', locale)}
         variant="page"
         direction={direction}
-        onBack={() =>
-          router.canGoBack() ? router.back() : router.replace('/(tabs)/more')
-        }
+        onBack={back}
       />
     </View>
   );

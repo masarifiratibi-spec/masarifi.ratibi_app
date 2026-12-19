@@ -36,21 +36,11 @@ export default function TabsLayout() {
           if (currentName === 'reports') return null;
           const hidden = currentName === 'more';
           if (hidden && Platform.OS !== 'android') return null;
-          const bar = (
-            <AppTabs
-              currentRoute={`/(tabs)/${currentName}`}
-              onSelect={(route) => {
-                beginScreenNavigation(route);
-                if (route === '/assistant') {
-                  router.navigate(route);
-                  return;
-                }
-                navigation.dispatch(
-                  TabActions.jumpTo(route === '/(tabs)/home' ? 'home' : 'transactions')
-                );
-              }}
-            />
-          );
+          const origin = state.routes?.[state.index]?.params as { returnTo?: string } | undefined;
+          const selected = hidden
+            ? origin?.returnTo ?? '/(tabs)/home'
+            : `/(tabs)/${currentName}`;
+          const bar = <PrimaryBar currentRoute={selected} dispatch={navigation.dispatch} />;
           if (Platform.OS !== 'android') return bar;
           return (
             <View style={hidden ? { display: 'none' } : undefined}
@@ -70,3 +60,22 @@ export default function TabsLayout() {
     </ProtectedRouteGate>
   );
 }
+
+const PrimaryBar = React.memo(function PrimaryBar({ currentRoute, dispatch }: {
+  currentRoute: string;
+  dispatch: (action: ReturnType<typeof TabActions.jumpTo>) => void;
+}) {
+  return (
+    <AppTabs
+      currentRoute={currentRoute}
+      onSelect={(route) => {
+        beginScreenNavigation(route);
+        if (route === '/assistant') {
+          router.navigate(route);
+          return;
+        }
+        dispatch(TabActions.jumpTo(route === '/(tabs)/home' ? 'home' : 'transactions'));
+      }}
+    />
+  );
+});
