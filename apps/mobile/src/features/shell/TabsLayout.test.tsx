@@ -1,4 +1,5 @@
 import React from 'react';
+import { Platform } from 'react-native';
 import { TabActions } from '@react-navigation/native';
 import { router } from 'expo-router';
 import { fireEvent, render, screen } from '@testing-library/react-native';
@@ -63,4 +64,22 @@ it('switches sibling tabs locally and keeps the assistant on the root stack', ()
   expect(router.navigate).not.toHaveBeenCalled();
   fireEvent.press(screen.getAllByRole('tab')[1]);
   expect(router.navigate).toHaveBeenCalledWith('/assistant');
+});
+
+it('keeps Android tabs out of touch and accessibility while More is displayed', () => {
+  const os = jest.replaceProperty(Platform, 'OS', 'android');
+  try {
+    mockRouteName = 'more';
+    const view = render(<TabsLayout />);
+    const hidden = view.UNSAFE_getByProps({ importantForAccessibility: 'no-hide-descendants' });
+    expect(hidden.props.pointerEvents).toBe('none');
+    expect(hidden.props.style).toMatchObject({ opacity: 0, position: 'absolute' });
+    expect(screen.queryByRole('tab')).toBeNull();
+    mockRouteName = 'home';
+    view.rerender(<TabsLayout />);
+    expect(screen.getAllByRole('tab')).toHaveLength(3);
+    expect(view.UNSAFE_getByProps({ importantForAccessibility: 'auto', pointerEvents: 'auto' })).toBeTruthy();
+  } finally {
+    os.restore();
+  }
 });

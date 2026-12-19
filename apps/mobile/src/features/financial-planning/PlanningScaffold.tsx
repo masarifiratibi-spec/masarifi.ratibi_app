@@ -2,6 +2,7 @@ import React from 'react';
 import { FlatList, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useFooterKeyboardLift } from '@/design-system/useFooterKeyboardLift';
 
+import { OverviewScrollView, renderOverviewScroll } from '@/components/OverviewScrollView';
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
 import { StateView } from '@/design-system/components/feedback/StateView';
@@ -27,6 +28,7 @@ export function PlanningScreen({
   onBack,
   centeredTitle = false,
   hideHeader = false,
+  readOnlyOverview = false,
   rows,
   footer
 }: {
@@ -38,17 +40,17 @@ export function PlanningScreen({
   onBack?: () => void;
   centeredTitle?: boolean;
   hideHeader?: boolean;
+  /** Only opt in when there are no inline fields, including in the empty state. */
+  readOnlyOverview?: boolean;
   /** Keyed, read-only cards below the header. Forms keep keyboard-aware scrolling. */
   rows?: React.ReactElement[];
   /** Actions pinned under the scrolling content. Opt-in: screens without it are unchanged. */
   footer?: React.ReactNode;
 }) {
   const rtl = usePreferenceStore((state) => state.direction === 'rtl');
-  // A pinned footer rises with the keyboard, so the focused field needs to
-  // clear the footer too, not only the keyboard.
-  const keyboard = useKeyboardAwareScroll(footer ? 128 : undefined);
+  const overview = Platform.OS === 'android' && readOnlyOverview;
   const theme = useTheme();
-  const footerLift = useFooterKeyboardLift(Boolean(footer));
+  const footerLift = useFooterKeyboardLift(Boolean(footer) && !overview);
   const content = (
     <>
       {hideHeader ? null : onBack ? (
@@ -82,6 +84,7 @@ export function PlanningScreen({
   const scroll = Platform.OS === 'android' && rows && rows.length > 3 ? (
     <FlatList
       testID="planning-card-list"
+      renderScrollComponent={overview ? renderOverviewScroll : undefined}
       style={backgroundColor ? { backgroundColor } : undefined}
       contentContainerStyle={styles.stack}
       ListHeaderComponent={<View style={styles.rowStack}>{content}</View>}
@@ -92,21 +95,20 @@ export function PlanningScreen({
       maxToRenderPerBatch={2}
       windowSize={3}
     />
-  ) : (
-    <ScrollView
-      ref={keyboard.scrollRef}
-      {...keyboard.scrollProps}
+  ) : overview ? (
+    <OverviewScrollView
       style={backgroundColor ? { backgroundColor } : undefined}
-      contentContainerStyle={[
-        styles.stack,
-        keyboard.keyboardInset && !footer
-          ? { paddingBottom: spacing.xxl + keyboard.keyboardInset }
-          : null
-      ]}
+      contentContainerStyle={styles.stack}
+      keyboardShouldPersistTaps="handled"
     >
       {content}
       {rows}
-    </ScrollView>
+    </OverviewScrollView>
+  ) : (
+    <PlanningFormScroll backgroundColor={backgroundColor} footer={Boolean(footer)}>
+      {content}
+      {rows}
+    </PlanningFormScroll>
   );
   if (!footer) return scroll;
   return (
@@ -135,6 +137,30 @@ export function PlanningScreen({
         {footer}
       </View>
     </View>
+  );
+}
+
+// Keep the navigation subscription, keyboard listeners and JS scroll events
+// scoped to screens that can actually focus an input.
+function PlanningFormScroll({ backgroundColor, footer, children }: React.PropsWithChildren<{
+  backgroundColor?: string;
+  footer: boolean;
+}>) {
+  const keyboard = useKeyboardAwareScroll(footer ? 128 : undefined);
+  return (
+    <ScrollView
+      ref={keyboard.scrollRef}
+      {...keyboard.scrollProps}
+      style={backgroundColor ? { backgroundColor } : undefined}
+      contentContainerStyle={[
+        styles.stack,
+        keyboard.keyboardInset && !footer
+          ? { paddingBottom: spacing.xxl + keyboard.keyboardInset }
+          : null
+      ]}
+    >
+      {children}
+    </ScrollView>
   );
 }
 

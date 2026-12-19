@@ -1,9 +1,11 @@
+import { CommonActions, NavigationContext, StackActions, TabActions } from '@react-navigation/native';
 import { beginScreenNavigation } from '@/services/platform/screen-performance';
 import React, { useCallback, useRef } from 'react';
-import { Alert, AppState, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, AppState, Platform, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 
+import { OverviewScrollView } from '@/components/OverviewScrollView';
 import { MenuLink } from '@/components/MenuLink';
 import { layoutDirectionStyle, leadingTextStyle } from '@/design-system/direction';
 import { StyledText } from '@/components/StyledText';
@@ -41,7 +43,44 @@ import { useProfilePhoto } from '@/features/settings/profile-photo';
 const SHOW_SECURITY_SETTINGS = true;
 const SHOW_NOTIFICATION_PREFERENCES = true;
 
+const financePaths = ['/accounts', '/categories', '/budgets', '/salary', '/obligations'] as const;
+type FinancePath = (typeof financePaths)[number];
+type IndexParams = { screen: 'index' };
+
+function financeScreen(path: FinancePath) {
+  const nested = path === '/accounts' || path === '/categories';
+  return { name: path.slice(1) + (nested ? '' : '/index'), nested };
+}
+
+// The deletion panel resumes existing requests on mount. Do that only
+// after an actual menu visit, never as part of an idle tab preload.
+function DeletionLinkOnVisit() {
+  const navigation = React.useContext(NavigationContext);
+  const [visited, setVisited] = React.useState(() =>
+    Platform.OS !== 'android' || navigation?.isFocused?.() !== false
+  );
+  useFocusEffect(useCallback(() => { setVisited(true); }, []));
+  return visited ? <AccountDeletionPanel presentation="link" /> : null;
+}
+
 export default function MoreRoute() {
+  const params = useLocalSearchParams<{ returnTo?: string | string[] }>();
+  const returnTo = sanitizePrimaryTabRoute(
+    typeof params.returnTo === 'string' ? params.returnTo : null
+  );
+
+  const navigation = React.useContext(NavigationContext);
+  const goBack = useCallback(() => {
+    if (Platform.OS === 'android' && navigation && returnTo !== '/assistant') {
+      navigation.dispatch(TabActions.jumpTo(returnTo === '/(tabs)/home' ? 'home' : 'transactions'));
+    } else {
+      router.navigate(returnTo);
+    }
+  }, [navigation, returnTo]);
+  return <MoreContent goBack={goBack} />;
+}
+
+const MoreContent = React.memo(function MoreContent({ goBack }: { goBack: () => void }) {
   const loggingOut = useRef(false);
   const signOut = async () => {
     if (loggingOut.current) return;
@@ -63,11 +102,6 @@ export default function MoreRoute() {
   const timeZone = usePreferenceStore((state) => state.timeZone);
   const isRtl = direction === 'rtl';
 
-  const params = useLocalSearchParams<{ returnTo?: string | string[] }>();
-  const returnTo = sanitizePrimaryTabRoute(
-    typeof params.returnTo === 'string' ? params.returnTo : null
-  );
-
   const assistantLabel = translate('appShell.shell.assistant');
   const assistantConsent = useAssistantConsent();
   const assistantAvailability = useAssistantAvailability();
@@ -81,6 +115,45 @@ export default function MoreRoute() {
 
   const session = useAppShellStore((state) => state.session);
   const ownerId = session?.status === 'authenticated' ? session.userId : null;
+  // Expo replaces an existing preloaded route with a new key on every
+  // prefetch. Only prepare routes that the menu has not already requested.
+  // A fresh screen: 'index' object is a second nested navigation request.
+  // Keep each prepared route's params until its first push or an owner change.
+  const prepared = useRef(new Map<FinancePath, IndexParams | undefined>());
+  React.useEffect(() => {
+    prepared.current.clear();
+  }, [ownerId]);
+  const menuNavigation = React.useContext(NavigationContext);
+  // A staged tab can start the same owner-scoped read that opening More
+  // would otherwise start. Keep all route preloads tied to actual focus.
+  React.useEffect(() => {
+    if (!ownerId || Platform.OS !== 'android' || menuNavigation?.isFocused?.() !== false) return;
+    const idle = requestIdleCallback(() => {
+      const current = useAppShellStore.getState().session;
+      const state = menuNavigation.getState();
+      if (AppState.currentState === 'active' && current?.status === 'authenticated' &&
+          current.userId === ownerId && state.routes[state.index]?.name === 'home') {
+        void prefetchAccountList(client, ownerId);
+      }
+    });
+    return () => cancelIdleCallback(idle);
+  }, [client, menuNavigation, ownerId]);
+  const openFinance = (path: FinancePath) => {
+    const indexParams = prepared.current.get(path);
+    prepared.current.delete(path);
+    if (Platform.OS === 'android') {
+      const parent = menuNavigation?.getParent();
+      const stack = parent?.getState();
+      const { name: screen, nested } = financeScreen(path);
+      if (parent && stack?.type === 'stack' && stack.routeNames.includes(screen)) {
+        const params = nested ? indexParams ?? { screen: 'index' } : undefined;
+        parent.dispatch(StackActions.push(screen, params));
+        return;
+      }
+    }
+    router.push(path);
+  };
+
   useFocusEffect(
     useCallback(() => {
       if (!ownerId) return;
@@ -118,16 +191,28 @@ export default function MoreRoute() {
                 session?.status === 'authenticated' && session.userId === ownerId) work();
           }));
         }, delay);
-      const paths = ['/budgets', '/accounts', '/categories'] as const;
+      const paths = financePaths.filter((path) => !prepared.current.has(path));
       const timers = [
         schedule(250, prepareData),
-        ...paths.map((path, index) => schedule(900 + index * 1300, () => router.prefetch(path)))
+        ...paths.map((path, index) => schedule(900 + index * 1300, () => {
+          const { name, nested } = financeScreen(path);
+          const parent = menuNavigation?.getParent();
+          const stack = parent?.getState();
+          if (parent && stack?.type === 'stack' && stack.routeNames.includes(name)) {
+            const params: IndexParams | undefined = nested ? { screen: 'index' } : undefined;
+            prepared.current.set(path, params);
+            parent.dispatch(CommonActions.preload(name, params));
+          } else {
+            router.prefetch(path);
+            prepared.current.set(path, undefined);
+          }
+        }))
       ];
       return () => {
         timers.forEach((timer) => clearTimeout(timer));
         idle.forEach((id) => cancelIdleCallback(id));
       };
-    }, [client, ownerId, timeZone])
+    }, [client, menuNavigation, ownerId, timeZone])
   );
   const profile = useSettingsProfile(Boolean(ownerId));
   const { query: photo } = useProfilePhoto();
@@ -143,7 +228,7 @@ export default function MoreRoute() {
     Array.from(userName.trim())[0]?.toUpperCase() || (isRtl ? '\u0639' : 'M');
 
   return (
-    <ScrollView
+    <OverviewScrollView
       contentContainerStyle={[
         styles.stack,
         { backgroundColor: theme.colors.surfaces.page }
@@ -151,7 +236,7 @@ export default function MoreRoute() {
     >
       <AppBar
         title={translate('appShell.tabs.more', locale)}
-        onBack={() => router.navigate(returnTo)}
+        onBack={goBack}
         direction={direction}
       />
 
@@ -209,7 +294,7 @@ export default function MoreRoute() {
             hideBorder
             onPress={() => {
               beginScreenNavigation('/accounts');
-              router.push('/accounts');
+              openFinance('/accounts');
             }}
           />
           <Divider />
@@ -220,7 +305,7 @@ export default function MoreRoute() {
             iconColor={colorTokens.raw['1F7A5A']}
             showChevron
             hideBorder
-            onPress={() => router.push('/categories')}
+            onPress={() => openFinance('/categories')}
           />
           <Divider />
           <MenuLink
@@ -230,7 +315,7 @@ export default function MoreRoute() {
             iconColor={colorTokens.raw['2E7087']}
             showChevron
             hideBorder
-            onPress={() => router.push('/budgets')}
+            onPress={() => openFinance('/budgets')}
           />
           <Divider />
           <MenuLink
@@ -240,7 +325,7 @@ export default function MoreRoute() {
             iconColor={colorTokens.raw['0F6B58']}
             showChevron
             hideBorder
-            onPress={() => router.push('/salary')}
+            onPress={() => openFinance('/salary')}
           />
           <Divider />
           <MenuLink
@@ -250,7 +335,7 @@ export default function MoreRoute() {
             iconColor={colorTokens.raw['B4473F']}
             showChevron
             hideBorder
-            onPress={() => router.push('/obligations')}
+            onPress={() => openFinance('/obligations')}
           />
         </View>
       </View>
@@ -416,7 +501,7 @@ export default function MoreRoute() {
           />
         </View>
         <View>
-          <AccountDeletionPanel presentation="link" />
+          <DeletionLinkOnVisit key={ownerId} />
           <SocialMediaFooter />
         </View>
         {isFixtureModeEnabled() ? (
@@ -430,9 +515,9 @@ export default function MoreRoute() {
           />
         ) : null}
       </View>
-    </ScrollView>
+    </OverviewScrollView>
   );
-}
+});
 
 function Divider() {
   const theme = useTheme();

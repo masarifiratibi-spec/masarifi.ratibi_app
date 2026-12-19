@@ -414,7 +414,7 @@ export function IconBadge({
   );
 }
 
-export const DesignIcon = AppIcon;
+export const DesignIcon = React.memo(AppIcon);
 
 const styles = StyleSheet.create({
   iconBadge: {

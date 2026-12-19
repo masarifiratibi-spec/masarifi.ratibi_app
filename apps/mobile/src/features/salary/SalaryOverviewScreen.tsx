@@ -1,3 +1,4 @@
+import { useOverviewBack } from '@/features/shell/useOverviewBack';
 import { useNotificationAmountPrivacy } from '@/features/security/use-notification-amount-privacy';
 import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
 import { StyledText } from '@/components/StyledText';
@@ -94,6 +95,11 @@ function openReceipt(receiptId: string) {
 /* ─── Screen ──────────────────────────────────────────────────────────── */
 
 export function SalaryOverviewScreen({ details = false }: { details?: boolean } = {}) {
+  const back = useOverviewBack(() => router.replace(details ? '/salary' : '/home'));
+  return <SalaryOverviewContent back={back} details={details} />;
+}
+
+const SalaryOverviewContent = React.memo(function SalaryOverviewContent({ back, details }: { back: () => void; details: boolean }) {
   const [forecastStage, setForecastStage] = useState<SalaryForecastStage>('summary');
   const timeZone = usePreferenceStore((state) => state.timeZone);
   const today = useZonedToday(timeZone);
@@ -341,6 +347,7 @@ export function SalaryOverviewScreen({ details = false }: { details?: boolean } 
 
   return (
     <PlanningScreen
+      readOnlyOverview
       key={showForecastStage ? 'forecast' : 'overview'}
       titleKey={details ? 'planning.salary.cycleDetails' : 'planning.salary.title'}
       backgroundColor={theme.colors.surfaces.page}
@@ -351,7 +358,9 @@ export function SalaryOverviewScreen({ details = false }: { details?: boolean } 
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={translate('common.back')}
-                onPress={() => router.canGoBack() ? router.back() : router.replace(details ? '/salary' : '/home')}
+                pointerEvents={Platform.OS === 'android' ? 'box-only' : 'auto'}
+                hitSlop={8}
+                onPress={back}
                 style={styles.topControl}
               >
                 <DesignIcon name="back" direction={direction} decorative />
@@ -544,7 +553,7 @@ export function SalaryOverviewScreen({ details = false }: { details?: boolean } 
       )}
     </PlanningScreen>
   );
-}
+});
 
 const overviewCopy = {
   ar: {

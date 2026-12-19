@@ -1,4 +1,5 @@
 import React from 'react';
+import { NavigationContext } from '@react-navigation/native';
 import { AppState, Platform } from 'react-native';
 import { router } from 'expo-router';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
@@ -40,12 +41,14 @@ jest.mock('expo-secure-store', () => ({
   setItemAsync: jest.fn(async () => undefined),
   deleteItemAsync: jest.fn(async () => undefined)
 }));
+const mockFocusCycle = React.createContext(0);
 jest.mock('expo-router', () => ({
   router: { prefetch: jest.fn(), push: jest.fn(), navigate: jest.fn(), back: jest.fn() },
   useLocalSearchParams: () => ({}),
   useFocusEffect: (callback: () => void) => {
     const React = jest.requireActual<typeof import('react')>('react');
-    React.useEffect(callback, [callback]);
+    const cycle = React.useContext(mockFocusCycle);
+    React.useEffect(callback, [callback, cycle]);
   }
 }));
 
@@ -191,7 +194,10 @@ it.each([true, false])('only prepares the Android overview while More stays visi
   };
   const h = fixture();
   const refresh = jest.spyOn(h.client, 'refetchQueries');
-  const view = render(h.wrap(<MoreRoute />));
+  const menu = (cycle: number) => h.wrap(
+    <mockFocusCycle.Provider value={cycle}><MoreRoute /></mockFocusCycle.Provider>
+  );
+  const view = render(menu(0));
   try {
     expect(refresh).not.toHaveBeenCalled();
     expect(router.prefetch).not.toHaveBeenCalled();
@@ -202,16 +208,81 @@ it.each([true, false])('only prepares the Android overview while More stays visi
       { queryKey: ['settings', 'profile'], exact: true, type: 'active', stale: true },
       { cancelRefetch: false }
     );
-    expect(jest.mocked(router.prefetch).mock.calls).toEqual(stay ? [['/budgets']] : []);
+    expect(jest.mocked(router.prefetch).mock.calls).toEqual(stay ? [['/accounts']] : []);
     act(() => { jest.advanceTimersByTime(1500); });
-    expect(jest.mocked(router.prefetch).mock.calls).toEqual(stay ? [['/budgets'], ['/accounts']] : []);
+    expect(jest.mocked(router.prefetch).mock.calls).toEqual(stay ? [['/accounts'], ['/categories']] : []);
     act(() => { jest.advanceTimersByTime(4000); });
     expect(jest.mocked(router.prefetch).mock.calls).toEqual(
-      stay ? [['/budgets'], ['/accounts'], ['/categories']] : []
+      stay ? [['/accounts'], ['/categories'], ['/budgets'], ['/salary'], ['/obligations']] : []
     );
+    if (stay) {
+      jest.mocked(router.prefetch).mockClear();
+      fireEvent.press(screen.getByLabelText(translate('planning.salary.title')));
+      expect(router.push).toHaveBeenLastCalledWith('/salary');
+      view.rerender(menu(1));
+      act(() => { jest.advanceTimersByTime(7000); });
+      expect(jest.mocked(router.prefetch).mock.calls).toEqual([['/salary']]);
+    }
   } finally {
     if (stay) view.unmount();
     AppState.currentState = current;
+    global.requestIdleCallback = idle;
+    global.cancelIdleCallback = cancel;
+    h.client.clear();
+    jest.useRealTimers();
+  }
+});
+
+it('consumes each prepared index once and opens the same flat salary route', () => {
+  jest.useFakeTimers();
+  jest.replaceProperty(Platform, 'OS', 'android');
+  const idle = global.requestIdleCallback;
+  const cancel = global.cancelIdleCallback;
+  const active = AppState.currentState;
+  AppState.currentState = 'active';
+  global.cancelIdleCallback = jest.fn();
+  global.requestIdleCallback = (callback) => {
+    callback({ didTimeout: false, timeRemaining: () => 20 });
+    return 1;
+  };
+  const h = fixture();
+  const stack = {
+    getState: () => ({ type: 'stack', routeNames: ['accounts', 'categories', 'salary/index'] }),
+    dispatch: jest.fn()
+  };
+  const tab = { getParent: () => stack, isFocused: () => true };
+  const view = render(h.wrap(
+    <NavigationContext.Provider value={tab as unknown as React.ContextType<typeof NavigationContext>}>
+      <MoreRoute />
+    </NavigationContext.Provider>
+  ));
+  try {
+    act(() => { jest.advanceTimersByTime(5000); });
+    const [accounts, categories, salary] = stack.dispatch.mock.calls.map(([action]) => action);
+    expect(accounts.payload.params).not.toBe(categories.payload.params);
+    for (const [prepared, name, label] of [
+      [accounts, 'accounts', 'appShell.shell.accounts'],
+      [categories, 'categories', 'coreFinance.action.categories']
+    ] as const) {
+      expect(prepared).toMatchObject({
+        type: 'PRELOAD', payload: { name, params: { screen: 'index' } }
+      });
+      const button = screen.getByLabelText(translate(label));
+      fireEvent.press(button);
+      const pushed = stack.dispatch.mock.lastCall?.[0];
+      expect(pushed).toMatchObject({ type: 'PUSH', payload: { name } });
+      expect(pushed.payload.params).toBe(prepared.payload.params);
+      fireEvent.press(button);
+      expect(stack.dispatch.mock.lastCall?.[0].payload.params).not.toBe(prepared.payload.params);
+    }
+    expect(salary).toMatchObject({ type: 'PRELOAD', payload: { name: 'salary/index' } });
+    fireEvent.press(screen.getByLabelText(translate('planning.salary.title')));
+    expect(stack.dispatch.mock.lastCall?.[0]).toMatchObject({
+      type: 'PUSH', payload: { name: 'salary/index', params: undefined }
+    });
+  } finally {
+    view.unmount();
+    AppState.currentState = active;
     global.requestIdleCallback = idle;
     global.cancelIdleCallback = cancel;
     h.client.clear();

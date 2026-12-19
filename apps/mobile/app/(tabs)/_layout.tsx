@@ -1,3 +1,4 @@
+import { Platform, StyleSheet, View } from 'react-native';
 import { beginScreenNavigation } from '@/services/platform/screen-performance';
 import React from 'react';
 import { TabActions } from '@react-navigation/native';
@@ -22,6 +23,7 @@ export default function TabsLayout() {
                 state.routeNames[state.index] === 'home' &&
                 !state.routes.find((route) => route.name === 'transactions')?.params
               }
+              canPrepareMore={!state.routes.find((route) => route.name === 'more')?.params}
               navigation={navigation}
             />
             <HomePeriodHost isHome={state.routeNames[state.index] === 'home'}>
@@ -32,20 +34,22 @@ export default function TabsLayout() {
         screenOptions={{ headerShown: false }}
         tabBar={({ state, navigation }) => {
           const currentName = state.routeNames[state.index];
-          return currentName === 'reports' || currentName === 'more' ? null : (
-            <AppTabs
-              currentRoute={`/(tabs)/${currentName}`}
-              onSelect={(route) => {
-                beginScreenNavigation(route);
-                if (route === '/assistant') {
-                  router.navigate(route);
-                  return;
-                }
-                navigation.dispatch(
-                  TabActions.jumpTo(route === '/(tabs)/home' ? 'home' : 'transactions')
-                );
-              }}
-            />
+          if (currentName === 'reports') return null;
+          const hidden = currentName === 'more';
+          if (hidden && Platform.OS !== 'android') return null;
+          const origin = state.routes?.[state.index]?.params as { returnTo?: string } | undefined;
+          const selected = hidden
+            ? origin?.returnTo ?? '/(tabs)/home'
+            : `/(tabs)/${currentName}`;
+          const bar = <PrimaryBar currentRoute={selected} dispatch={navigation.dispatch} />;
+          if (Platform.OS !== 'android') return bar;
+          return (
+            <View
+              style={hidden ? styles.inactiveBar : undefined}
+              importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
+              pointerEvents={hidden ? 'none' : 'auto'}>
+              {bar}
+            </View>
           );
         }}
       >
@@ -58,3 +62,28 @@ export default function TabsLayout() {
     </ProtectedRouteGate>
   );
 }
+
+const PrimaryBar = React.memo(function PrimaryBar({ currentRoute, dispatch }: {
+  currentRoute: string;
+  dispatch: (action: ReturnType<typeof TabActions.jumpTo>) => void;
+}) {
+  return (
+    <AppTabs
+      currentRoute={currentRoute}
+      onSelect={(route) => {
+        beginScreenNavigation(route);
+        if (route === '/assistant') {
+          router.navigate(route);
+          return;
+        }
+        dispatch(TabActions.jumpTo(route === '/(tabs)/home' ? 'home' : 'transactions'));
+      }}
+    />
+  );
+});
+
+// Keep the Android bar measured while More uses the full height. Switching
+// tabs can then reuse the same button layout without showing a second bar.
+const styles = StyleSheet.create({
+  inactiveBar: { position: 'absolute', left: 0, right: 0, bottom: 0, opacity: 0 }
+});

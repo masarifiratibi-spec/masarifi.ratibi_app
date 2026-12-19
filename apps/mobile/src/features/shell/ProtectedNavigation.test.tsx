@@ -1,5 +1,6 @@
 import { installBenchmarkEnvironment } from '@/test-utils/benchmark-runtime';
 import React from 'react';
+import { Platform, Text } from 'react-native';
 import { act, render, waitFor } from '@testing-library/react-native';
 
 import { parseDeepLinkDestination, resolveDeepLinkEntry } from './deep-link-controller';
@@ -303,6 +304,34 @@ describe('protected navigation', () => {
 
     expect(mockRedirect).not.toHaveBeenCalled();
     expect(mockStack).toHaveBeenCalled();
+  });
+
+  it('guards both active and prepared Android screens but records the destination only once', () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'android');
+    const pending = jest.fn(async () => undefined);
+    try {
+      mockPathname = '/accounts/account-1/edit';
+      useAppShellStore.setState({ setPendingDestination: pending });
+      const { ProtectedRouteGate, RouteAccessProvider } =
+        jest.requireActual<typeof import('./ProtectedRouteGate')>('./ProtectedRouteGate');
+      const view = render(
+        <RouteAccessProvider>
+          <ProtectedRouteGate><Text>active</Text></ProtectedRouteGate>
+          <ProtectedRouteGate><Text>prepared</Text></ProtectedRouteGate>
+        </RouteAccessProvider>
+      );
+      expect(view.getByText('active')).toBeTruthy();
+      expect(view.getByText('prepared')).toBeTruthy();
+      expect(mockRedirect).not.toHaveBeenCalled();
+      act(() => useAppShellStore.setState({ session: signedOutSession }));
+      expect(view.queryByText('active')).toBeNull();
+      expect(view.queryByText('prepared')).toBeNull();
+      expect(mockRedirect.mock.calls.filter(([p]) => p.href === '/(public)/auth-pending')).toHaveLength(2);
+      expect(pending).toHaveBeenCalledTimes(1);
+      expect(pending).toHaveBeenCalledWith(mockPathname);
+    } finally {
+      os.restore();
+    }
   });
 
   it('keeps protected destinations behind authentication', () => {
@@ -727,7 +756,7 @@ describe('protected navigation', () => {
 });
 
 function RootLayout() {
-  const Component = require('@app/_layout').default;
+  const Component = jest.requireActual<typeof import('@app/_layout')>('@app/_layout').default;
   return <Component />;
 }
 

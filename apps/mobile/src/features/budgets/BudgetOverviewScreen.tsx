@@ -1,3 +1,4 @@
+import { useOverviewBack } from '@/features/shell/useOverviewBack';
 import { formatMonthPeriod } from '@/utils/format-month-period';
 import { activeBudgetKey } from '@/domain/financial-period';
 import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
@@ -44,17 +45,21 @@ import {
 import { BudgetCategoryAlerts } from './BudgetCategoryAlerts';
 import { BudgetForm } from './BudgetForm';
 import { BudgetProgressSummary, budgetProgressView } from './BudgetProgressSummary';
-import { leaveBudgetScreen } from './budget-navigation';
 import { pickAlertingBudgets } from './budget-alert-list';
 import { useBudgets, usePlanningMutation } from './budget-queries';
 
 export function BudgetOverviewScreen({ periodKey, budgetId, alertId }: { periodKey?: string; budgetId?: string; alertId?: string }) {
-  const theme = useTheme();
   const timeZone = usePreferenceStore((state) => state.timeZone);
-  const direction = usePreferenceStore((state) => state.direction);
-  const isRtl = direction === 'rtl';
   const monthStartDay = usePreferenceStore(state => state.monthStartDay);
   periodKey ??= activeBudgetKey(Date.now(), { timeZone, monthStartDay });
+  const back = useOverviewBack(() => router.navigate('/more'));
+  return <BudgetOverviewContent back={back} periodKey={periodKey} budgetId={budgetId} alertId={alertId} />;
+}
+
+const BudgetOverviewContent = React.memo(function BudgetOverviewContent({ back, periodKey, budgetId, alertId }: { back: () => void; periodKey: string; budgetId?: string; alertId?: string }) {
+  const theme = useTheme();
+  const direction = usePreferenceStore((state) => state.direction);
+  const isRtl = direction === 'rtl';
   const query = useBudgets(periodKey);
   const { refetch } = query;
   React.useEffect(() => {
@@ -66,6 +71,7 @@ export function BudgetOverviewScreen({ periodKey, budgetId, alertId }: { periodK
   const featured = active.find(({ budget }) => alertId && budget.id === budgetId) ?? active[0];
   return (
     <PlanningScreen
+      readOnlyOverview={budgets.length > 0}
       rows={!query.isLoading && hasReadableSnapshot(query)
         ? budgets.filter((detail) => detail !== featured).map((detail) => (
             <BudgetCard key={detail.budget.id} detail={detail} />
@@ -82,7 +88,7 @@ export function BudgetOverviewScreen({ periodKey, budgetId, alertId }: { periodK
       ) : undefined}
       backgroundColor={theme.colors.surfaces.page}
       titleKey="planning.budgets.title"
-      onBack={leaveBudgetScreen}
+      onBack={back}
     >
       <FinancialRefreshStatus query={query} />
       {query.isSuccess && !query.isFetching && budgetId && alertId && !budgets.some(d => d.budget.id === budgetId && d.budget.status === 'active') ?
@@ -127,7 +133,7 @@ export function BudgetOverviewScreen({ periodKey, budgetId, alertId }: { periodK
       )}
     </PlanningScreen>
   );
-}
+});
 
 // Local drafts are only a recovery option when the list cannot be read.
 function SavedBudgetDrafts() {

@@ -1,3 +1,4 @@
+import { useOverviewBack } from '@/features/shell/useOverviewBack';
 import React, { useState } from 'react';
 import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefreshStatus';
 import {
@@ -46,6 +47,11 @@ function formatDueDate(value: string) {
 type Filter = 'all' | 'upcoming' | 'completed';
 
 export function ObligationOverviewScreen() {
+  const back = useOverviewBack(() => router.replace('/(tabs)/more'));
+  return <ObligationOverviewContent back={back} />;
+}
+
+const ObligationOverviewContent = React.memo(function ObligationOverviewContent({ back }: { back: () => void }) {
   const query = useObligationsOverview();
   const theme = useTheme();
   const direction = usePreferenceStore((state) => state.direction);
@@ -126,6 +132,7 @@ export function ObligationOverviewScreen() {
 
   return (
     <PlanningScreen
+      readOnlyOverview
       titleKey="planning.obligations.title"
       backgroundColor={theme.colors.surfaces.page}
       hideHeader={!(query.isError && isAuthoritativeReadDenial(query.error))}
@@ -150,9 +157,7 @@ export function ObligationOverviewScreen() {
                 : '—'
             }
             meta={nextMeta}
-            onBack={() =>
-              router.canGoBack() ? router.back() : router.replace('/(tabs)/more')
-            }
+            onBack={back}
             onAction={() => router.push('/obligations/new')}
             testID="obligations-hero"
             variant="overview"
@@ -228,7 +233,7 @@ export function ObligationOverviewScreen() {
       )}
     </PlanningScreen>
   );
-}
+});
 
 function ObligationRow({
   due,

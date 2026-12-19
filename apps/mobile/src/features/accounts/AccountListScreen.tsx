@@ -1,3 +1,5 @@
+import { renderOverviewScroll } from '@/components/OverviewScrollView';
+import { useOverviewBack } from '@/features/shell/useOverviewBack';
 import React, { useMemo, useState } from 'react';
 import { router } from 'expo-router';
 import {
@@ -50,6 +52,11 @@ const groupOrder: AccountType[] = [
 ];
 
 export function AccountListScreen() {
+  const back = useOverviewBack(() => router.replace('/(tabs)/more'));
+  return <AccountListContent back={back} />;
+}
+
+const AccountListContent = React.memo(function AccountListContent({ back }: { back: () => void }) {
   const theme = useTheme();
   const palette = accountScreenColors(theme.colors, theme.mode);
   const [search, setSearch] = useState('');
@@ -126,9 +133,7 @@ export function AccountListScreen() {
         title={translate('appShell.shell.accounts', locale)}
         variant="page"
         direction={direction}
-        onBack={() =>
-          router.canGoBack() ? router.back() : router.replace('/(tabs)/more')
-        }
+        onBack={back}
       />
     </View>
   );
@@ -161,6 +166,7 @@ export function AccountListScreen() {
       {header}
       <SectionList
         sections={sections}
+        renderScrollComponent={Platform.OS === 'android' ? renderOverviewScroll : undefined}
         initialNumToRender={Platform.OS === 'android' ? 6 : 10}
         maxToRenderPerBatch={Platform.OS === 'android' ? 4 : 10}
         keyExtractor={(item) => item.account.id}
@@ -462,7 +468,7 @@ export function AccountListScreen() {
       </View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   root: { flex: 1, ...layoutDirectionStyle('ltr') },

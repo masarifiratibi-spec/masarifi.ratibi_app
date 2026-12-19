@@ -1,4 +1,5 @@
 import React from 'react';
+import { NavigationContext, StackActions, TabActions } from '@react-navigation/native';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { notifyManager } from '@tanstack/react-query';
@@ -574,6 +575,33 @@ describe('navigation journey', () => {
       screen.getByLabelText(translate('appShell.navigation.back'))
     );
     expect(router.navigate).toHaveBeenCalledWith('/(tabs)/transactions');
+  });
+
+  it('uses the Android tab and parent stack for known routes only', () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    const parent = {
+      getState: () => ({ type: 'stack', routeNames: ['accounts', 'salary/index'] }),
+      dispatch: jest.fn()
+    };
+    const tab = { dispatch: jest.fn(), getParent: () => parent };
+    mockSearchParams = { returnTo: '/(tabs)/home' };
+    const view = renderWithProviders(
+      <NavigationContext.Provider value={tab as unknown as React.ContextType<typeof NavigationContext>}>
+        <MoreRoute />
+      </NavigationContext.Provider>
+    );
+    try {
+      fireEvent.press(screen.getByLabelText(translate('appShell.shell.accounts')));
+      expect(parent.dispatch).toHaveBeenCalledWith(StackActions.push('accounts', { screen: 'index' }));
+      fireEvent.press(screen.getByLabelText(translate('planning.salary.title')));
+      expect(parent.dispatch).toHaveBeenCalledWith(StackActions.push('salary/index'));
+      fireEvent.press(screen.getByLabelText(translate('planning.budgets.title')));
+      expect(router.push).toHaveBeenCalledWith('/budgets');
+      fireEvent.press(screen.getByLabelText(translate('appShell.navigation.back')));
+      expect(tab.dispatch).toHaveBeenCalledWith(TabActions.jumpTo('home'));
+    } finally {
+      view.unmount();
+    }
   });
 
   it('returns from More to Home when the origin is missing or invalid', () => {

@@ -7,7 +7,7 @@ import { useAppShellStore } from '@/state/app-shell';
 import { buildPreferences } from '@/domain/foundation';
 import { renderWithProviders } from '@/test-utils/render';
 import { changeLocale } from '@/localization/i18n';
-import { DesignIcon } from '@/design-system/icons';
+import { AppIcon } from '@/design-system/icons';
 
 jest.mock('@/config/mobile-automation', () => ({
   isMobileAutomationEnabled: jest.fn(() => true)
@@ -78,7 +78,7 @@ it.each(['en', 'ar'] as const)('labels the authenticated bell control in %s and 
   expect(control.props.accessibilityLabel).toContain(locale === 'ar' ? 'تفعيل الإشعارات' : 'Enable notifications');
   expect(control.props.accessibilityState.checked).toBe(false);
   expect(usePreferenceStore.getState().returnReminderChoices).toEqual({});
-  expect(view.UNSAFE_getByType(DesignIcon).props.name).toBe('notifications');
+  expect(view.UNSAFE_getByType(AppIcon).props.name).toBe('notifications');
   expect(authenticatedPermission).not.toHaveBeenCalled();
   fireEvent.press(control);
   await waitFor(() => expect(screen.getByRole('switch').props.accessibilityState.checked).toBe(true));

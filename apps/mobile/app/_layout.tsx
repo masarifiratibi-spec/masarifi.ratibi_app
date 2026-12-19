@@ -5,7 +5,8 @@
 import React, { useCallback } from 'react';
 import { recordBenchmarkEvent } from '@/services/platform/benchmark-observability';
 import { Stack, usePathname } from 'expo-router';
-import { Platform } from 'react-native';
+import { Platform, View } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
 
 import { FontGate } from '@/design-system/typography';
 import { AppPrivacyGate } from '@/features/security/AppPrivacyGate';
@@ -17,6 +18,7 @@ import { FoundationProviders } from '@/state/FoundationProviders';
 import { useAppShellStore } from '@/state/app-shell';
 import {
   NotificationResponseRuntime,
+  RouteAccessProvider,
   ProtectedRouteGate
 } from '@/features/shell/ProtectedRouteGate';
 import { useTheme } from '@/state/theme-context';
@@ -144,27 +146,58 @@ function RoutePrivacyGate({ children }: { children: React.ReactNode }) {
 
 function RootStack() {
   useOrphanBackToHome(usePathname());
-  return <RootNavigator />;
+  return Platform.OS === 'android' ? (
+    <RouteAccessProvider>
+      <RootNavigator />
+    </RouteAccessProvider>
+  ) : <RootNavigator />;
+}
+
+// On Android keep the previous native screen attached under these overviews.
+// Keep the background opaque and explicitly hide inactive screens from touch
+// and accessibility, including while the stack contains preloaded screens.
+const financeOverviews = new Set([
+  'accounts', 'categories', 'budgets/index', 'salary/index', 'obligations/index'
+]);
+
+function AndroidStackScreen({ children }: React.PropsWithChildren) {
+  const focused = useIsFocused();
+  return (
+    <View
+      style={{ flex: 1, opacity: focused ? 1 : 0 }}
+      collapsable={false}
+      pointerEvents={focused ? 'auto' : 'none'}
+      importantForAccessibility={focused ? 'auto' : 'no-hide-descendants'}
+    >
+      {children}
+    </View>
+  );
 }
 
 // The back handler follows every path, but the navigator configuration only
-// depends on the theme. Keep the route gates subscribed independently.
+// depends on the theme. Subscribe to startup readiness only until the launch overlay clears.
 const RootNavigator = React.memo(function RootNavigator() {
   const theme = useTheme();
+  const visible = useStartupContentVisible();
 
   return (
     <Stack
-      screenLayout={({ children }) => (
+      screenLayout={({ children, route }) => (
         <ProtectedRouteGate>
-          <StartupDestinationReady />
-          {children}
+          {!visible && <StartupDestinationReady />}
+          {Platform.OS === 'android' && route ? (
+            <AndroidStackScreen>{children}</AndroidStackScreen>
+          ) : children}
         </ProtectedRouteGate>
       )}
-      screenOptions={{
+      screenOptions={({ route }) => ({
         contentStyle: { backgroundColor: theme.colors.surfaces.page },
-        ...(Platform.OS === 'android' ? { animation: 'none' as const } : {}),
-        headerShown: false
-      }}
+        headerShown: false,
+        ...(Platform.OS === 'android' ? {
+          animation: 'none' as const,
+          ...(financeOverviews.has(route.name) ? { presentation: 'transparentModal' as const } : {})
+        } : {})
+      })}
     />
   );
 });

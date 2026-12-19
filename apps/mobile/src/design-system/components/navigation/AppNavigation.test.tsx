@@ -1,4 +1,5 @@
 import React from 'react';
+import { Platform } from 'react-native';
 import { fireEvent } from '@testing-library/react-native';
 
 import { renderWithProviders } from '@/test-utils/render';
@@ -35,6 +36,21 @@ describe('AppNavigation', () => {
       flexDirection: 'row-reverse'
     });
     expect(screen.getByText('Edit')).toBeTruthy();
+  });
+
+  it('handles Android back taps on the whole button including its icon', () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'android');
+    try {
+      const onBack = jest.fn();
+      const screen = renderWithProviders(<AppBar title="Budget" direction="rtl" onBack={onBack} />);
+      const button = screen.getByLabelText(translate('appShell.navigation.back', 'ar'));
+      expect(button.props.pointerEvents).toBe('box-only');
+      expect(button.props.hitSlop).toBe(8);
+      fireEvent.press(button);
+      expect(onBack).toHaveBeenCalledTimes(1);
+    } finally {
+      os.restore();
+    }
   });
 
   it('keeps branded back navigation at the Android minimum touch target', () => {

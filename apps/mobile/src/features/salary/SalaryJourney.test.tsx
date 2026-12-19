@@ -25,6 +25,19 @@ import { SalaryOverviewScreen } from './SalaryOverviewScreen';
 import { SalaryProfileForm } from './SalaryProfileForm';
 import { SalaryReceiptReview } from './SalaryReceiptReview';
 
+it('gives the Android salary back button a single touch target around the arrow', () => {
+  const platform = jest.replaceProperty(Platform, 'OS', 'android');
+  try {
+    const view = renderWithProviders(<SalaryOverviewScreen />);
+    const back = view.getByRole('button', { name: translate('common.back') });
+    expect(back.props.pointerEvents).toBe('box-only');
+    expect(back.props.hitSlop).toBe(8);
+    view.unmount();
+  } finally {
+    platform.restore();
+  }
+});
+
 it('shows salary cards during the initial read without false setup or receipt actions', () => {
   changeLocale('en');
   usePreferenceStore.setState({ hideBalances: false });

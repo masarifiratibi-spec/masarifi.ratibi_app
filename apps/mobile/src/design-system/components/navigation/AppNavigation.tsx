@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { StyledText } from '@/components/StyledText';
 import { layoutDirectionStyle, leadingTextStyle } from '@/design-system/direction';
@@ -45,6 +45,8 @@ export function AppBar({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={backLabel}
+        pointerEvents={Platform.OS === 'android' ? 'box-only' : 'auto'}
+        hitSlop={8}
         onPress={onBack}
         style={[
           styles.action,
