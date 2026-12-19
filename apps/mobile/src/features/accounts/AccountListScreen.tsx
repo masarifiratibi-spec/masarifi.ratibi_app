@@ -1,3 +1,4 @@
+import { renderOverviewScroll } from '@/components/OverviewScrollView';
 import { useOverviewBack } from '@/features/shell/useOverviewBack';
 import React, { useMemo, useState } from 'react';
 import { router } from 'expo-router';
@@ -165,6 +166,7 @@ const AccountListContent = React.memo(function AccountListContent({ back }: { ba
       {header}
       <SectionList
         sections={sections}
+        renderScrollComponent={Platform.OS === 'android' ? renderOverviewScroll : undefined}
         initialNumToRender={Platform.OS === 'android' ? 6 : 10}
         maxToRenderPerBatch={Platform.OS === 'android' ? 4 : 10}
         keyExtractor={(item) => item.account.id}

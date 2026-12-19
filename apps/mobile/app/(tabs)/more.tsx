@@ -1,10 +1,11 @@
 import { CommonActions, NavigationContext, StackActions, TabActions } from '@react-navigation/native';
 import { beginScreenNavigation } from '@/services/platform/screen-performance';
 import React, { useCallback, useRef } from 'react';
-import { Alert, AppState, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, AppState, Platform, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 
+import { OverviewScrollView } from '@/components/OverviewScrollView';
 import { MenuLink } from '@/components/MenuLink';
 import { layoutDirectionStyle, leadingTextStyle } from '@/design-system/direction';
 import { StyledText } from '@/components/StyledText';
@@ -224,7 +225,7 @@ const MoreContent = React.memo(function MoreContent({ goBack }: { goBack: () => 
     Array.from(userName.trim())[0]?.toUpperCase() || (isRtl ? '\u0639' : 'M');
 
   return (
-    <ScrollView
+    <OverviewScrollView
       contentContainerStyle={[
         styles.stack,
         { backgroundColor: theme.colors.surfaces.page }
@@ -511,7 +512,7 @@ const MoreContent = React.memo(function MoreContent({ goBack }: { goBack: () => 
           />
         ) : null}
       </View>
-    </ScrollView>
+    </OverviewScrollView>
   );
 });
 
