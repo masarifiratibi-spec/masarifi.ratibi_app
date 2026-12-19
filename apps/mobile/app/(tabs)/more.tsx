@@ -45,6 +45,12 @@ const SHOW_NOTIFICATION_PREFERENCES = true;
 
 const financePaths = ['/accounts', '/categories', '/budgets', '/salary', '/obligations'] as const;
 type FinancePath = (typeof financePaths)[number];
+type IndexParams = { screen: 'index' };
+
+function financeScreen(path: FinancePath) {
+  const nested = path === '/accounts' || path === '/categories';
+  return { name: path.slice(1) + (nested ? '' : '/index'), nested };
+}
 
 // The deletion panel resumes existing requests on mount. Do that only
 // after an actual menu visit, never as part of an idle tab preload.
@@ -111,12 +117,10 @@ const MoreContent = React.memo(function MoreContent({ goBack }: { goBack: () => 
   const ownerId = session?.status === 'authenticated' ? session.userId : null;
   // Expo replaces an existing preloaded route with a new key on every
   // prefetch. Only prepare routes that the menu has not already requested.
-  const prepared = useRef(new Set<FinancePath>());
-  // A fresh object with screen: 'index' is a second nested navigation
-  // request. Reuse the exact params consumed by this one prepared visit.
-  const preparedAccounts = useRef<{ screen: 'index' } | null>(null);
+  // A fresh screen: 'index' object is a second nested navigation request.
+  // Keep each prepared route's params until its first push or an owner change.
+  const prepared = useRef(new Map<FinancePath, IndexParams | undefined>());
   React.useEffect(() => {
-    preparedAccounts.current = null;
     prepared.current.clear();
   }, [ownerId]);
   const menuNavigation = React.useContext(NavigationContext);
@@ -135,16 +139,14 @@ const MoreContent = React.memo(function MoreContent({ goBack }: { goBack: () => 
     return () => cancelIdleCallback(idle);
   }, [client, menuNavigation, ownerId]);
   const openFinance = (path: FinancePath) => {
-    const accountParams = path === '/accounts' ? preparedAccounts.current : null;
-    if (path === '/accounts') preparedAccounts.current = null;
+    const indexParams = prepared.current.get(path);
     prepared.current.delete(path);
     if (Platform.OS === 'android') {
       const parent = menuNavigation?.getParent();
       const stack = parent?.getState();
-      const nested = path === '/accounts' || path === '/categories';
-      const screen = path.slice(1) + (nested ? '' : '/index');
+      const { name: screen, nested } = financeScreen(path);
       if (parent && stack?.type === 'stack' && stack.routeNames.includes(screen)) {
-        const params = nested ? accountParams ?? { screen: 'index' } : undefined;
+        const params = nested ? indexParams ?? { screen: 'index' } : undefined;
         parent.dispatch(StackActions.push(screen, params));
         return;
       }
@@ -193,16 +195,17 @@ const MoreContent = React.memo(function MoreContent({ goBack }: { goBack: () => 
       const timers = [
         schedule(250, prepareData),
         ...paths.map((path, index) => schedule(900 + index * 1300, () => {
-          const parent = path === '/accounts' ? menuNavigation?.getParent() : undefined;
+          const { name, nested } = financeScreen(path);
+          const parent = menuNavigation?.getParent();
           const stack = parent?.getState();
-          if (parent && stack?.type === 'stack' && stack.routeNames.includes('accounts')) {
-            const params = { screen: 'index' } as const;
-            preparedAccounts.current = params;
-            parent.dispatch(CommonActions.preload('accounts', params));
+          if (parent && stack?.type === 'stack' && stack.routeNames.includes(name)) {
+            const params: IndexParams | undefined = nested ? { screen: 'index' } : undefined;
+            prepared.current.set(path, params);
+            parent.dispatch(CommonActions.preload(name, params));
           } else {
             router.prefetch(path);
+            prepared.current.set(path, undefined);
           }
-          prepared.current.add(path);
         }))
       ];
       return () => {

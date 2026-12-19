@@ -233,7 +233,7 @@ it.each([true, false])('only prepares the Android overview while More stays visi
   }
 });
 
-it('consumes the prepared account index once and never jumps back into a stale detail', () => {
+it('consumes each prepared index once and opens the same flat salary route', () => {
   jest.useFakeTimers();
   jest.replaceProperty(Platform, 'OS', 'android');
   const idle = global.requestIdleCallback;
@@ -247,7 +247,7 @@ it('consumes the prepared account index once and never jumps back into a stale d
   };
   const h = fixture();
   const stack = {
-    getState: () => ({ type: 'stack', routeNames: ['accounts'] }),
+    getState: () => ({ type: 'stack', routeNames: ['accounts', 'categories', 'salary/index'] }),
     dispatch: jest.fn()
   };
   const tab = { getParent: () => stack, isFocused: () => true };
@@ -257,17 +257,29 @@ it('consumes the prepared account index once and never jumps back into a stale d
     </NavigationContext.Provider>
   ));
   try {
-    act(() => { jest.advanceTimersByTime(1000); });
-    const prepared = stack.dispatch.mock.calls[0][0];
-    expect(prepared).toMatchObject({
-      type: 'PRELOAD', payload: { name: 'accounts', params: { screen: 'index' } }
+    act(() => { jest.advanceTimersByTime(5000); });
+    const [accounts, categories, salary] = stack.dispatch.mock.calls.map(([action]) => action);
+    expect(accounts.payload.params).not.toBe(categories.payload.params);
+    for (const [prepared, name, label] of [
+      [accounts, 'accounts', 'appShell.shell.accounts'],
+      [categories, 'categories', 'coreFinance.action.categories']
+    ] as const) {
+      expect(prepared).toMatchObject({
+        type: 'PRELOAD', payload: { name, params: { screen: 'index' } }
+      });
+      const button = screen.getByLabelText(translate(label));
+      fireEvent.press(button);
+      const pushed = stack.dispatch.mock.lastCall?.[0];
+      expect(pushed).toMatchObject({ type: 'PUSH', payload: { name } });
+      expect(pushed.payload.params).toBe(prepared.payload.params);
+      fireEvent.press(button);
+      expect(stack.dispatch.mock.lastCall?.[0].payload.params).not.toBe(prepared.payload.params);
+    }
+    expect(salary).toMatchObject({ type: 'PRELOAD', payload: { name: 'salary/index' } });
+    fireEvent.press(screen.getByLabelText(translate('planning.salary.title')));
+    expect(stack.dispatch.mock.lastCall?.[0]).toMatchObject({
+      type: 'PUSH', payload: { name: 'salary/index', params: undefined }
     });
-    const button = screen.getByLabelText(translate('appShell.shell.accounts'));
-    fireEvent.press(button);
-    expect(stack.dispatch.mock.calls[1][0].type).toBe('PUSH');
-    expect(stack.dispatch.mock.calls[1][0].payload.params).toBe(prepared.payload.params);
-    fireEvent.press(button);
-    expect(stack.dispatch.mock.calls[2][0].payload.params).not.toBe(prepared.payload.params);
   } finally {
     view.unmount();
     AppState.currentState = active;
