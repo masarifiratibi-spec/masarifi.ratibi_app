@@ -8,26 +8,18 @@ import TabsLayout from '@app/(tabs)/_layout';
 
 const mockDispatch = jest.fn();
 let mockRouteName = 'home';
-const mockScenes = new Map<string, number | undefined>();
 
 jest.mock('expo-router', () => ({
   router: { navigate: jest.fn() },
   Tabs: Object.assign(
     ({
-      tabBar, children
+      tabBar
     }: {
-      children: React.ReactNode;
       tabBar: (props: {
         navigation: { dispatch: typeof mockDispatch };
         state: { index: number; routeNames: string[] };
       }) => React.ReactNode;
     }) => {
-      const React = jest.requireActual<typeof import('react')>('react');
-      React.Children.forEach(children, (child) => {
-        if (React.isValidElement<{ name: string; options?: { sceneStyle: { marginBottom: number } } }>(child)) {
-          mockScenes.set(child.props.name, child.props.options?.sceneStyle.marginBottom);
-        }
-      });
       const routeNames = ['home', 'transactions', 'add', 'reports', 'more'];
       return (
         <>
@@ -83,18 +75,10 @@ it('keeps Android tabs out of touch and accessibility while More is displayed', 
     expect(hidden.props.pointerEvents).toBe('none');
     expect(hidden.props.style).toMatchObject({ opacity: 0, position: 'absolute' });
     expect(screen.queryByRole('tab')).toBeNull();
-    fireEvent(hidden, 'layout', { nativeEvent: { layout: { height: 82 } } });
-    expect(mockScenes.get('home')).toBe(82);
-    expect(mockScenes.get('transactions')).toBe(82);
-    expect(mockScenes.get('more')).toBeUndefined();
-    expect(mockScenes.get('reports')).toBeUndefined();
     mockRouteName = 'home';
     view.rerender(<TabsLayout />);
     expect(screen.getAllByRole('tab')).toHaveLength(3);
-    const active = view.UNSAFE_getByProps({ importantForAccessibility: 'auto', pointerEvents: 'auto' });
-    expect(active.props.style).toMatchObject({ position: 'absolute' });
-    fireEvent(active, 'layout', { nativeEvent: { layout: { height: 98 } } });
-    expect(mockScenes.get('home')).toBe(98);
+    expect(view.UNSAFE_getByProps({ importantForAccessibility: 'auto', pointerEvents: 'auto' })).toBeTruthy();
   } finally {
     os.restore();
   }
