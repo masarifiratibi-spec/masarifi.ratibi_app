@@ -107,8 +107,6 @@ export function FoundationProviders({
     const timer = setInterval(() => { if(AppState.currentState === 'active') refresh(); },60_000);
     return () => { clearInterval(timer); stopGate(); stopOwner(); stopReset(); listener.remove(); };
   },[client]);
-  const pathname = usePathname();
-  const insets = React.useContext(SafeAreaInsetsContext);
   const [localReadReady, setLocalReadReady] =
     React.useState(isFixtureModeEnabled);
 
@@ -308,13 +306,6 @@ export function FoundationProviders({
     () => resolveTheme(preference, systemScheme),
     [preference, systemScheme]
   );
-  const obligationHeroVisible =
-    pathname.startsWith('/obligations') &&
-    pathname !== '/obligations/new' &&
-    !pathname.endsWith('/edit');
-  const safeAreaColor = obligationHeroVisible
-    ? resolved.colors.horizon.referenceStart
-    : resolved.colors.background;
   const themeValue: ThemeContextValue = useMemo(
     () => ({ theme: resolved }),
     [resolved]
@@ -340,14 +331,6 @@ export function FoundationProviders({
       <QueryClientProvider client={client}>
         <ThemeContext.Provider value={themeValue}>
           <NavigationThemeProvider value={navigationTheme}>
-            <StatusBar
-              backgroundColor={safeAreaColor}
-              style={
-                obligationHeroVisible || resolved.mode === 'dark'
-                  ? 'light'
-                  : 'dark'
-              }
-            />
             <SensitiveVisibilityProvider>
               <SafeAreaView
                 testID="foundation-direction-root"
@@ -359,24 +342,47 @@ export function FoundationProviders({
               >
                 {children}
                 <LogoutProgressOverlay />
-                {obligationHeroVisible ? (
-                  <View
-                    pointerEvents="none"
-                    style={{
-                      backgroundColor: safeAreaColor,
-                      height: insets?.top ?? 0,
-                      left: 0,
-                      position: 'absolute',
-                      right: 0,
-                      top: 0
-                    }}
-                  />
-                ) : null}
+                <RouteStatusBar resolved={resolved} />
               </SafeAreaView>
             </SensitiveVisibilityProvider>
           </NavigationThemeProvider>
         </ThemeContext.Provider>
       </QueryClientProvider>
     </LocalReadCacheReady.Provider>
+  );
+}
+
+// Only the status bar and its inset depend on the current route. Keep the
+// global theme, query and privacy providers out of the navigation update.
+function RouteStatusBar({ resolved }: { resolved: ResolvedTheme }) {
+  const pathname = usePathname();
+  const insets = React.useContext(SafeAreaInsetsContext);
+  const obligationHeroVisible =
+    pathname.startsWith('/obligations') &&
+    pathname !== '/obligations/new' &&
+    !pathname.endsWith('/edit');
+  const safeAreaColor = obligationHeroVisible
+    ? resolved.colors.horizon.referenceStart
+    : resolved.colors.background;
+  return (
+    <>
+      <StatusBar
+        backgroundColor={safeAreaColor}
+        style={obligationHeroVisible || resolved.mode === 'dark' ? 'light' : 'dark'}
+      />
+      {obligationHeroVisible ? (
+        <View
+          pointerEvents="none"
+          style={{
+            backgroundColor: safeAreaColor,
+            height: insets?.top ?? 0,
+            left: 0,
+            position: 'absolute',
+            right: 0,
+            top: 0
+          }}
+        />
+      ) : null}
+    </>
   );
 }

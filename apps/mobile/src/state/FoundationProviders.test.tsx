@@ -19,6 +19,7 @@ import {
 
 const mockNavigationTheme = jest.fn();
 let mockPathname = '/';
+const mockRouteContext = React.createContext<string | null>(null);
 let mockSystemScheme: 'light' | 'dark' = 'light';
 jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
   __esModule: true,
@@ -26,7 +27,7 @@ jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
 }));
 
 jest.mock('expo-router', () => ({
-  usePathname: () => mockPathname
+  usePathname: () => require('react').useContext(mockRouteContext) ?? mockPathname
 }));
 
 jest.mock('@react-navigation/native', () => ({
@@ -308,6 +309,26 @@ it('follows live OS theme changes while preserving a saved app override', () => 
     expect.objectContaining({ dark: false })
   );
   view.unmount();
+});
+
+it('updates the obligation inset without rendering the navigation theme again', () => {
+  const tree = (
+    <SafeAreaInsetsContext.Provider value={{ bottom: 0, left: 0, right: 0, top: 24 }}>
+      <FoundationProviders><Text>Content</Text></FoundationProviders>
+    </SafeAreaInsetsContext.Provider>
+  );
+  const at = (path: string) => (
+    <mockRouteContext.Provider value={path}>{tree}</mockRouteContext.Provider>
+  );
+  const view = render(at('/more'));
+  mockNavigationTheme.mockClear();
+  view.rerender(at('/obligations'));
+  expect(screen.UNSAFE_getByProps({ pointerEvents: 'none' }).props.style.height).toBe(24);
+  for (const path of ['/obligations/new', '/obligations/1/edit', '/more', '/home']) {
+    view.rerender(at(path));
+    expect(screen.UNSAFE_queryByProps({ pointerEvents: 'none' })).toBeNull();
+  }
+  expect(mockNavigationTheme).not.toHaveBeenCalled();
 });
 
 it('uses the obligation reference color behind the safe area on detail routes', () => {
