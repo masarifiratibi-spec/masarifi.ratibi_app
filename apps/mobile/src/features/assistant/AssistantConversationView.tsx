@@ -45,6 +45,7 @@ export interface AssistantConversationViewProps {
   onViewReport?: () => void;
   userTurns?: readonly AssistantUserTurn[];
   onBack?: () => void;
+  completedReply?: Pick<AssistantResponse, 'id' | 'blocks'>;
   facts?: string | null;
   functionalStatus?: React.ReactNode;
   availability?: AssistantAvailability | null;
@@ -70,6 +71,7 @@ export function AssistantConversationView({
   onViewReport,
   userTurns = EMPTY_USER_TURNS,
   onBack,
+  completedReply,
   facts,
   functionalStatus,
   availability,
@@ -197,7 +199,7 @@ export function AssistantConversationView({
     return onSendMessage(message);
   };
 
-  const factsTurn = facts ? orderedTurns[0]?.id : undefined;
+  const factsTurn = facts || completedReply ? orderedTurns[0]?.id : undefined;
   // Merge responses into a flat sequence of user questions and AI answers
   const renderItem = React.useCallback(({
     item
@@ -214,7 +216,7 @@ export function AssistantConversationView({
       {item.content && (
         <Question
           message={item.content}
-          status={item.response ? 'completed' : item.status}
+          status={item.response || (completedReply && item.id === factsTurn) ? 'completed' : item.status}
           timestamp={
             item.createdAt > 0 ? clock.format(item.createdAt) : undefined
           }
@@ -231,13 +233,15 @@ export function AssistantConversationView({
           onViewReport={onViewReport}
           timestamp={clock.format(item.response.createdAt)}
         />
+      ) : completedReply && item.id === factsTurn ? (
+        <Answer response={completedReply} />
       ) : facts && item.id === factsTurn ? (
         <View testID="assistant-direct-facts" style={[styles.directCard, {backgroundColor: colors.surfaces.card}]}>
           <StyledText accessibilityLiveRegion="polite" style={{color: colors.content.primary}}>{facts}</StyledText>
         </View>
       ) : null}
     </View>
-  ), [clock, facts, factsTurn, colors.content.primary, colors.surfaces.card, colors.content.secondary, conversationId, dayLabels, onReviewAction, onViewReport, renderAction]);
+  ), [clock, completedReply, facts, factsTurn, colors.content.primary, colors.surfaces.card, colors.content.secondary, conversationId, dayLabels, onReviewAction, onViewReport, renderAction]);
 
   return (
     <KeyboardAvoidingView
@@ -279,12 +283,12 @@ export function AssistantConversationView({
         keyboardShouldPersistTaps="handled"
         maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
         ListFooterComponent={
-          waitingForAnswer || error || functionalStatus ? (
+          (waitingForAnswer && !completedReply) || error || functionalStatus ? (
             <View
               testID="assistant-thinking-indicator"
               style={styles.thinkingContainer}
             >
-              {waitingForAnswer && !facts && !error && !awaitingCheck ? <AssistantTypingIndicator /> : null}
+              {waitingForAnswer && !completedReply && !facts && !error && !awaitingCheck ? <AssistantTypingIndicator /> : null}
               {functionalStatus}
               {error && !functionalStatus ? (
                 <StyledText

@@ -260,7 +260,9 @@ export interface AssistantService {
     input: { question: string; intent?: AssistantQuestionIntent },
     operationId: string,
     ownerId?: string | null
-  ): Promise<MutationResult<AssistantConversation>>;
+  ): Promise<MutationResult<AssistantConversation> & {
+    completedReply?: Pick<AssistantResponse, 'id' | 'blocks'>;
+  }>;
   getConversation(
     id: string,
     cursor?: string

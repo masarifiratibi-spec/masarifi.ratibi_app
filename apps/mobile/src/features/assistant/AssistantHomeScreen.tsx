@@ -56,6 +56,7 @@ function AssistantHomeContent({
   );
   const [firstTurn, setFirstTurn] = useState<AssistantUserTurn | null>(null);
   const firstDispatching = React.useRef(false);
+  const [completedReply, setCompletedReply] = useState<ConversationProps['completedReply']>();
   const [facts, setFacts] = useState<string | null>(null);
   const activeRead = React.useRef<string | null>(null);
   const recent = React.useRef<Partial<Record<'budget_status' | 'recent_transactions', {
@@ -66,6 +67,7 @@ function AssistantHomeContent({
       if (state !== 'active') {
         recent.current = {};
         activeRead.current = null;
+        setCompletedReply(undefined);
         setFacts(null);
       }
     });
@@ -80,6 +82,7 @@ function AssistantHomeContent({
   React.useEffect(() => {
     if (!canRead) {
       activeRead.current = null;
+      setCompletedReply(undefined);
       setFacts(null);
     }
   }, [canRead]);
@@ -167,7 +170,12 @@ function AssistantHomeContent({
       createConversation.mutate(
         { question, intent, operationId, ownerId: originatingOwner },
         {
-          onSuccess: (result: { value: { id: string } }) => {
+          onSuccess: (result: { value: { id: string }; completedReply?: ConversationProps['completedReply'] }) => {
+            if (result.completedReply && activeRead.current === operationId && originatingOwner &&
+                useAppShellStore.getState().session?.userId === originatingOwner &&
+                AppState.currentState === 'active') {
+              setCompletedReply(result.completedReply);
+            }
             setActiveConversationId(result.value.id);
             resolve(true);
           },
@@ -196,6 +204,7 @@ function AssistantHomeContent({
   const returnToLanding = React.useCallback(() => {
     activeRead.current = null;
     setFacts(null);
+    setCompletedReply(undefined);
     setActiveConversationId(null);
     setFirstTurn(null);
   }, []);
@@ -205,6 +214,7 @@ function AssistantHomeContent({
       <AssistantConversationScreen
         conversationId={activeConversationId}
         initialUserTurn={firstTurn ?? undefined}
+        completedReply={canRead ? completedReply : undefined}
         facts={canRead ? facts : null}
         onBack={returnToLanding}
       />
@@ -306,6 +316,7 @@ function AssistantHomeContent({
 type ConversationProps = {
   conversationId?: string;
   initialUserTurn?: AssistantUserTurn;
+  completedReply?: Pick<AssistantResponse, 'id' | 'blocks'>;
   facts?: string | null;
   onBack?: () => void;
 };
@@ -322,6 +333,7 @@ export function AssistantConversationScreen(props: ConversationProps) {
 function AssistantConversationContent({
   conversationId = 'conversation-1',
   initialUserTurn,
+  completedReply,
   facts,
   onBack
 }: ConversationProps) {
@@ -674,6 +686,7 @@ function AssistantConversationContent({
         creationId={initialUserTurn?.id}
         conversationId={conversationId}
         responses={responses}
+        completedReply={waitingForInitialHistory && !accessDenied && !responses.length ? completedReply : undefined}
         facts={waitingForInitialHistory && !responses.length ? facts : null}
         userTurns={
           optimisticTurn && !optimisticPersisted
