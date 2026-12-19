@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { emptyTransactionFilters, matchesFilters } from '@/domain/core-finance';
@@ -75,8 +75,20 @@ export function useHomeTodayActivity(accountId: string | null) {
         reconcileDay();
         return;
       }
-      refresh();
-    }, [refresh, reconcileDay])
+      if (reconcileDay()) return;
+      // Revalidate a readable snapshot just after the tab transition. A missing
+      // or invalidated day must still load immediately, including after edits.
+      if (Platform.OS === 'android') {
+        const state = client.getQueryState([
+          'core-finance', 'transactions', 'home-today', timeZone, filters
+        ]);
+        if (state?.status === 'success' && !state.isInvalidated) {
+          const timer = setTimeout(refresh, 200);
+          return () => clearTimeout(timer);
+        }
+      }
+      void refetch({ cancelRefetch: false });
+    }, [client, filters, refetch, refresh, reconcileDay, timeZone])
   );
   useEffect(() => {
     const listener = AppState.addEventListener('change', (state) => {
