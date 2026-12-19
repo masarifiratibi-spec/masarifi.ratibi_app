@@ -30,7 +30,7 @@ export default function TabsLayout() {
             </HomePeriodHost>
           </InitialHomeLoadingBoundary>
         )}
-        screenOptions={{ headerShown: false, freezeOnBlur: Platform.OS === 'android' }}
+        screenOptions={{ headerShown: false }}
         tabBar={({ state, navigation }) => {
           const currentName = state.routeNames[state.index];
           if (currentName === 'reports') return null;
