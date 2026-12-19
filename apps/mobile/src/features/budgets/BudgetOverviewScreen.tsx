@@ -71,6 +71,7 @@ const BudgetOverviewContent = React.memo(function BudgetOverviewContent({ back, 
   const featured = active.find(({ budget }) => alertId && budget.id === budgetId) ?? active[0];
   return (
     <PlanningScreen
+      readOnlyOverview={budgets.length > 0}
       rows={!query.isLoading && hasReadableSnapshot(query)
         ? budgets.filter((detail) => detail !== featured).map((detail) => (
             <BudgetCard key={detail.budget.id} detail={detail} />

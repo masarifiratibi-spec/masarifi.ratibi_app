@@ -132,6 +132,7 @@ const ObligationOverviewContent = React.memo(function ObligationOverviewContent(
 
   return (
     <PlanningScreen
+      readOnlyOverview
       titleKey="planning.obligations.title"
       backgroundColor={theme.colors.surfaces.page}
       hideHeader={!(query.isError && isAuthoritativeReadDenial(query.error))}

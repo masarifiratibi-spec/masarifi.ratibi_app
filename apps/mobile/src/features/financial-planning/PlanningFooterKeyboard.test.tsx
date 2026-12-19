@@ -1,9 +1,34 @@
 import React from 'react';
-import { Dimensions, Keyboard, StyleSheet, Text } from 'react-native';
+import { Dimensions, Keyboard, Platform, ScrollView, StyleSheet, Text } from 'react-native';
 import { act } from '@testing-library/react-native';
 
 import { renderWithProviders } from '@/test-utils/render';
 import { PlanningScreen } from './PlanningScaffold';
+
+it.each(['android', 'ios'] as const)('keeps keyboard scrolling for forms on %s', (os) => {
+  const platform = jest.replaceProperty(Platform, 'OS', os);
+  try {
+    const page = (readOnly: boolean) => (
+      <PlanningScreen titleKey="planning.salary.title" readOnlyOverview={readOnly}>
+        <Text>Body</Text>
+      </PlanningScreen>
+    );
+    const view = renderWithProviders(page(true));
+    const scroll = () => view.UNSAFE_getByType(ScrollView).props;
+    if (os === 'android') {
+      expect(scroll().onScroll).toBeUndefined();
+      expect(scroll().showsVerticalScrollIndicator).toBe(false);
+    } else {
+      expect(scroll().onScroll).toEqual(expect.any(Function));
+    }
+    view.unmount();
+    const form = renderWithProviders(page(false)).UNSAFE_getByType(ScrollView);
+    expect(form.props.onScroll).toEqual(expect.any(Function));
+    expect(form.props.keyboardShouldPersistTaps).toBe('handled');
+  } finally {
+    platform.restore();
+  }
+});
 
 type KeyboardListener = (event: { endCoordinates: { screenY: number; height: number } }) => void;
 

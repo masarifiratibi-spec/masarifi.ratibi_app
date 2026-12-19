@@ -347,6 +347,7 @@ const SalaryOverviewContent = React.memo(function SalaryOverviewContent({ back, 
 
   return (
     <PlanningScreen
+      readOnlyOverview
       key={showForecastStage ? 'forecast' : 'overview'}
       titleKey={details ? 'planning.salary.cycleDetails' : 'planning.salary.title'}
       backgroundColor={theme.colors.surfaces.page}
