@@ -11,6 +11,11 @@ import { ProtectedRouteGate } from '@/features/shell/ProtectedRouteGate';
 import { InitialHomeLoadingBoundary } from '@/features/shell/InitialHomeLoadingBoundary';
 
 export default function TabsLayout() {
+  const [barHeight, setBarHeight] = React.useState(0);
+  const primaryOptions = React.useMemo(
+    () => barHeight ? { sceneStyle: { marginBottom: barHeight } } : undefined,
+    [barHeight]
+  );
   return (
     <ProtectedRouteGate>
       <Tabs
@@ -45,7 +50,8 @@ export default function TabsLayout() {
           if (Platform.OS !== 'android') return bar;
           return (
             <View
-              style={hidden ? styles.inactiveBar : undefined}
+              onLayout={(event) => setBarHeight(event.nativeEvent.layout.height)}
+              style={hidden ? styles.inactiveBar : barHeight ? styles.dockedBar : undefined}
               importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
               pointerEvents={hidden ? 'none' : 'auto'}>
               {bar}
@@ -53,9 +59,9 @@ export default function TabsLayout() {
           );
         }}
       >
-        <Tabs.Screen name="home" />
-        <Tabs.Screen name="transactions" />
-        <Tabs.Screen name="add" />
+        <Tabs.Screen name="home" options={primaryOptions} />
+        <Tabs.Screen name="transactions" options={primaryOptions} />
+        <Tabs.Screen name="add" options={primaryOptions} />
         <Tabs.Screen name="reports" />
         <Tabs.Screen name="more" />
       </Tabs>
@@ -82,8 +88,10 @@ const PrimaryBar = React.memo(function PrimaryBar({ currentRoute, dispatch }: {
   );
 });
 
-// Keep the Android bar measured while More uses the full height. Switching
-// tabs can then reuse the same button layout without showing a second bar.
+// Once measured, reserve space inside the primary scenes. Switching to
+// full-height More no longer resizes every retained Android tab.
+const dock = { position: 'absolute', left: 0, right: 0, bottom: 0 } as const;
 const styles = StyleSheet.create({
-  inactiveBar: { position: 'absolute', left: 0, right: 0, bottom: 0, opacity: 0 }
+  dockedBar: dock,
+  inactiveBar: { ...dock, opacity: 0 }
 });
