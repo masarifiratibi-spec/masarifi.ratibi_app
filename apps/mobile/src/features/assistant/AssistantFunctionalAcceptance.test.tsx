@@ -263,6 +263,8 @@ it('keeps typing dots through queue and processing, replacing them with the answ
   );
   expect(screen.queryByRole('progressbar')).toBeNull();
   expect(screen.getByText('Sample expenses 270.00 SAR')).toBeTruthy();
+  fireEvent.press(screen.getByText(t('assistant.answer.hide')));
+  expect(screen.queryByText('Sample expenses 270.00 SAR')).toBeNull();
 });
 
 it('uses typing dots during initial submission even with an accepted recovery footer', () => {
@@ -311,6 +313,8 @@ it('masks financial prose and reveals locally without altering global masking', 
   expect(screen.queryByText('Sample expenses 270.00 SAR')).toBeNull();
   fireEvent.press(screen.getByText(t('assistant.action.revealFinancial')));
   expect(screen.getByText('Sample expenses 270.00 SAR')).toBeTruthy();
+  fireEvent.press(screen.getByText(t('assistant.answer.hide')));
+  expect(screen.queryByText('Sample expenses 270.00 SAR')).toBeNull();
   expect(usePreferenceStore.getState().hideBalances).toBe(true);
 });
 

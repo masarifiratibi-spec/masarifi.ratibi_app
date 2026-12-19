@@ -8,7 +8,7 @@ export function useAssistantFinancialVisibility(key: string) {
   const [revealedKey, setRevealedKey] = useState<string | null>(null);
   useEffect(() => {
     setRevealedKey(null);
-  }, [hideBalances]);
+  }, [hideBalances, key]);
   useEffect(() => {
     const listener = AppState.addEventListener('change', (state) => {
       if (state !== 'active') setRevealedKey(null);
@@ -17,6 +17,8 @@ export function useAssistantFinancialVisibility(key: string) {
   }, []);
   return {
     hidden: hideBalances && revealedKey !== key,
+    canHide: hideBalances && revealedKey === key,
+    hide: () => setRevealedKey(null),
     reveal: () => setRevealedKey(key)
   };
 }

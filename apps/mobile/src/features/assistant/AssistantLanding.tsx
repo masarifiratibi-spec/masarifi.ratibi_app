@@ -77,7 +77,7 @@ export function AssistantLanding({
     : 'landing';
   const draft = useAssistantDraft(scope, initialQuestion);
   const hasUnsentQuestion = Boolean(draft.text.trim());
-  const { hidden, reveal } = useAssistantFinancialVisibility(
+  const { hidden, reveal, canHide, hide } = useAssistantFinancialVisibility(
     insight?.id ?? 'no-insight'
   );
 
@@ -148,23 +148,22 @@ export function AssistantLanding({
                 testID="assistant-proactive-insight"
                 style={styles.insightCard}
               >
-                <StyledText variant="title">
-                  {hidden ? '••••' : insight.budgetName}
+                <StyledText variant="subtitle" style={styles.insightTitle}>
+                  assistant.insight.title
                 </StyledText>
-                <StyledText>
-                  {hidden
-                    ? `•••• ${insight.currency}`
-                    : formatMinorAmount(
-                        insight.spentMinor,
-                        insight.currency,
-                        currentLocale()
-                      ).replace('\u00a0', ' ')}
-                </StyledText>
-                {hidden ? (
+                {!hidden && (
+                  <>
+                    <StyledText style={styles.insightTitle}>{insight.budgetName}</StyledText>
+                    <StyledText variant="title" style={styles.insightTitle}>
+                      {formatMinorAmount(insight.spentMinor, insight.currency, currentLocale()).replace('\u00a0', ' ')}
+                    </StyledText>
+                  </>
+                )}
+                {hidden || canHide ? (
                   <ActionButton
-                    label="assistant.action.revealFinancial"
+                    label={hidden ? 'assistant.insight.show' : 'assistant.insight.hide'}
                     variant="secondary"
-                    onPress={reveal}
+                    onPress={hidden ? reveal : hide}
                   />
                 ) : null}
               </SurfaceCard>
@@ -240,6 +239,7 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 13,
       textAlign: 'center'
     },
+    insightTitle: { textAlign: 'center' },
     insightCard: {
       gap: spacing.xs,
       padding: spacing.md

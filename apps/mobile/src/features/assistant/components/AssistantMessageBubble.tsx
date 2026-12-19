@@ -38,7 +38,7 @@ export function AssistantMessageBubble({
 }: AssistantMessageBubbleProps) {
   const direction = usePreferenceStore((state) => state.direction);
   const isRtl = direction === 'rtl';
-  const { hidden, reveal } = useAssistantFinancialVisibility(response.id);
+  const { hidden, reveal, canHide, hide } = useAssistantFinancialVisibility(response.id);
   const { colors, typography } = useTheme();
   const inlineActions = Boolean(renderAction && response.proposedActionIds?.length);
   const numberParts = (text: string, prefix: string) =>
@@ -149,11 +149,11 @@ export function AssistantMessageBubble({
           />
         )}
 
-        {hidden && !inlineActions ? (
+        {(hidden || canHide) && !inlineActions ? (
           <ActionButton
-            label="assistant.action.revealFinancial"
+            label={hidden ? 'assistant.action.revealFinancial' : 'assistant.answer.hide'}
             variant="secondary"
-            onPress={reveal}
+            onPress={hidden ? reveal : hide}
           />
         ) : null}
 

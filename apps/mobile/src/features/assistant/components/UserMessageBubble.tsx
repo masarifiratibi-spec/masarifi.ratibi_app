@@ -28,7 +28,7 @@ export function UserMessageBubble({
     : colors.iconBadges.warning;
   const direction = usePreferenceStore((state) => state.direction);
   const isRtl = direction === 'rtl';
-  const { hidden, reveal } = useAssistantFinancialVisibility(
+  const { hidden, reveal, canHide, hide } = useAssistantFinancialVisibility(
     `${message}:${timestamp}`
   );
 
@@ -61,11 +61,11 @@ export function UserMessageBubble({
         >
           {hidden ? '••••' : message}
         </StyledText>
-        {hidden ? (
+        {hidden || canHide ? (
           <ActionButton
-            label="assistant.action.revealFinancial"
+            label={hidden ? 'assistant.question.show' : 'assistant.question.hide'}
             variant="secondary"
-            onPress={reveal}
+            onPress={hidden ? reveal : hide}
           />
         ) : null}
 

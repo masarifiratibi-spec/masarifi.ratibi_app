@@ -292,7 +292,7 @@ describe('Assistant Transition & Chat Journey', () => {
     const answer = within(screen.getByTestId('assistant-message-bubble'));
     expect(answer.queryByText(/4,250/)).toBeNull();
     expect(answer.getByText('••••')).toBeTruthy();
-    fireEvent.press(answer.getByText('إظهار التفاصيل المالية'));
+    fireEvent.press(answer.getByText('عرض هذا الرد'));
     expect(answer.getByText(/مصروفاتك المؤكدة هالشهر 4,250 ريال/)).toBeTruthy();
     expect(usePreferenceStore.getState().hideBalances).toBe(true);
   });
