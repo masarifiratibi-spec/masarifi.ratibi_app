@@ -207,12 +207,12 @@ it.each([true, false])('only prepares the Android overview while More stays visi
       { queryKey: ['settings', 'profile'], exact: true, type: 'active', stale: true },
       { cancelRefetch: false }
     );
-    expect(jest.mocked(router.prefetch).mock.calls).toEqual(stay ? [['/accounts']] : []);
+    expect(jest.mocked(router.prefetch).mock.calls).toEqual(stay ? [['/budgets']] : []);
     act(() => { jest.advanceTimersByTime(1500); });
-    expect(jest.mocked(router.prefetch).mock.calls).toEqual(stay ? [['/accounts'], ['/categories']] : []);
+    expect(jest.mocked(router.prefetch).mock.calls).toEqual(stay ? [['/budgets'], ['/accounts']] : []);
     act(() => { jest.advanceTimersByTime(4000); });
     expect(jest.mocked(router.prefetch).mock.calls).toEqual(
-      stay ? [['/accounts'], ['/categories'], ['/budgets'], ['/salary'], ['/obligations']] : []
+      stay ? [['/budgets'], ['/accounts'], ['/categories'], ['/salary'], ['/obligations']] : []
     );
     if (stay) {
       jest.mocked(router.prefetch).mockClear();
