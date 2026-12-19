@@ -8,6 +8,7 @@ import { ThemeContext } from '@/state/theme-context';
 import { resolveTheme } from '@/design-system/theme';
 import { AssistantLanding } from './AssistantLanding';
 import { usePreferenceStore } from '@/state/preferences';
+import * as values from '@/utils/format-financial-value';
 import * as queries from './assistant-queries';
 
 describe('AssistantLanding', () => {
@@ -18,6 +19,7 @@ describe('AssistantLanding', () => {
   afterEach(() => jest.restoreAllMocks());
 
   it('only reveals this budget on demand and allows masking it again', () => {
+    const format = jest.spyOn(values, 'formatMinorAmount');
     const previous = usePreferenceStore.getState().hideBalances;
     usePreferenceStore.setState({ hideBalances: true });
     try {
@@ -29,6 +31,10 @@ describe('AssistantLanding', () => {
       expect(screen.queryByText('Test budget')).toBeNull();
       fireEvent.press(screen.getByText(translate('assistant.insight.show')));
       expect(screen.getByText('Test budget')).toBeTruthy();
+      expect(format).toHaveBeenCalled();
+      format.mockClear();
+      fireEvent.changeText(screen.getByTestId('assistant-ask-input'), 'Test draft');
+      expect(format).not.toHaveBeenCalled();
       fireEvent.press(screen.getByText(translate('assistant.insight.hide')));
       expect(screen.queryByText('Test budget')).toBeNull();
       expect(usePreferenceStore.getState().hideBalances).toBe(true);

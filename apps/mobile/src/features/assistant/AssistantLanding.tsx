@@ -84,10 +84,6 @@ export function AssistantLanding({
   );
   const draft = useAssistantDraft(scope, initialQuestion);
   const hasUnsentQuestion = Boolean(draft.text.trim());
-  const { hidden, reveal, canHide, hide } = useAssistantFinancialVisibility(
-    insight?.id ?? 'no-insight'
-  );
-
   const handleBack = () => {
     if (onBack) {
       onBack();
@@ -140,16 +136,8 @@ export function AssistantLanding({
     else router.push(`/assistant/${id}`);
   }, [onSelectConversation]);
 
-  return (
-    <KeyboardAvoidingView
-      testID="assistant-landing"
-      style={styles.root}
-      behavior="padding"
-      enabled={keyboardVisible}
-      keyboardVerticalOffset={insets?.top ?? 0}
-    >
-      <Header onBack={close} onSelectConversation={selectConversation} />
-
+  const busy = loading || draft.loading;
+  const content = React.useMemo(() => (
       <ScrollView
         contentContainerStyle={[
           styles.scrollContent,
@@ -162,29 +150,7 @@ export function AssistantLanding({
           <View style={styles.heroZone}>
             <Hero />
             {insight ? (
-              <SurfaceCard
-                testID="assistant-proactive-insight"
-                style={styles.insightCard}
-              >
-                <StyledText variant="subtitle" style={styles.insightTitle}>
-                  assistant.insight.title
-                </StyledText>
-                {!hidden && (
-                  <>
-                    <StyledText style={styles.insightTitle}>{insight.budgetName}</StyledText>
-                    <StyledText variant="title" style={styles.insightTitle}>
-                      {formatMinorAmount(insight.spentMinor, insight.currency, currentLocale()).replace('\u00a0', ' ')}
-                    </StyledText>
-                  </>
-                )}
-                {hidden || canHide ? (
-                  <ActionButton
-                    label={hidden ? 'assistant.insight.show' : 'assistant.insight.hide'}
-                    variant="secondary"
-                    onPress={hidden ? reveal : hide}
-                  />
-                ) : null}
-              </SurfaceCard>
+              <BudgetSummary insight={insight} />
             ) : null}
           </View>
         ) : null}
@@ -200,11 +166,24 @@ export function AssistantLanding({
           {!keyboardVisible ? (
             <Suggestions
               onSelectQuestion={selectQuestion}
-              disabled={loading || draft.loading}
+              disabled={busy}
             />
           ) : null}
         </View>
       </ScrollView>
+  ), [busy, error, insight, keyboardVisible, selectQuestion, styles]);
+
+  return (
+    <KeyboardAvoidingView
+      testID="assistant-landing"
+      style={styles.root}
+      behavior="padding"
+      enabled={keyboardVisible}
+      keyboardVerticalOffset={insets?.top ?? 0}
+    >
+      <Header onBack={close} onSelectConversation={selectConversation} />
+
+      {content}
       <View style={styles.dock}>
         <AssistantDraftStatus draft={draft} />
         <AssistantAskCard
@@ -219,6 +198,43 @@ export function AssistantLanding({
     </KeyboardAvoidingView>
   );
 }
+
+// The amount formatter and privacy controls do not depend on draft edits.
+const BudgetSummary = React.memo(function BudgetSummary({
+  insight
+}: { insight: AssistantFinancialInsight }) {
+  const { colors } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors), [colors]);
+  const { hidden, reveal, canHide, hide } = useAssistantFinancialVisibility(
+    insight.id
+  );
+
+  return (
+    <SurfaceCard
+      testID="assistant-proactive-insight"
+      style={styles.insightCard}
+    >
+      <StyledText variant="subtitle" style={styles.insightTitle}>
+        assistant.insight.title
+      </StyledText>
+      {!hidden && (
+        <>
+          <StyledText style={styles.insightTitle}>{insight.budgetName}</StyledText>
+          <StyledText variant="title" style={styles.insightTitle}>
+            {formatMinorAmount(insight.spentMinor, insight.currency, currentLocale()).replace('\u00a0', ' ')}
+          </StyledText>
+        </>
+      )}
+      {hidden || canHide ? (
+        <ActionButton
+          label={hidden ? 'assistant.insight.show' : 'assistant.insight.hide'}
+          variant="secondary"
+          onPress={hidden ? reveal : hide}
+        />
+      ) : null}
+    </SurfaceCard>
+  );
+});
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({

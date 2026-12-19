@@ -2098,3 +2098,27 @@ it('does not scan conversations when a direct response lookup is missing or forb
     expect(request).toHaveBeenCalledTimes(1);
   }
 });
+
+it.each([
+  { status: 404, phase: 'failed' },
+  { status: 403, phase: 'created' },
+  { status: 503, phase: 'created' },
+  { status: 200, phase: 'accepted' }
+])('reconciles a masked read conflict by original key after a $status check', async ({ status, phase }) => {
+  const journal = createMemoryAssistantJournal();
+  const key = 'sample-read-conflict-001';
+  const request = jest.fn()
+    .mockResolvedValueOnce(json(conversation))
+    .mockResolvedValueOnce(json({ code: 'INTERNAL_ERROR' }, 409))
+    .mockResolvedValueOnce(json(status === 200 ? { id: id(2), status: 'queued' } : { code: 'NOT_FOUND' }, status));
+  const service = createLiveAssistantApiService({
+    baseUrl: 'https://api.test', token: async () => 'owner', journal, request
+  });
+  const run = service.createConversation({ question: 'Budget?', intent: 'budget_status' }, key);
+  if (status === 200) await expect(run).resolves.toMatchObject({ value: { id: id(1) } });
+  else if (status === 404) await expect(run).rejects.toMatchObject({ code: 'question_rejected' });
+  else await expect(run).rejects.toBeTruthy();
+  expect(request.mock.calls.map((call) => call[1].method)).toEqual(['POST', 'POST', 'GET']);
+  expect(request.mock.calls[2][1].headers['Idempotency-Key']).toBe(key + '-message');
+  expect(await service.readQuestionOperation!()).toMatchObject({ phase, operationId: key });
+});

@@ -60,6 +60,8 @@ function AssistantHomeContent({
 
   const createError = createConversation.error as
     { code?: string } | null | undefined;
+  const rejected = createError?.code === 'question_rejected' ||
+    (retry?.error as { code?: string } | null)?.code === 'question_rejected';
   const creationFailed =
     createConversation.isError && createError?.code !== 'still_processing';
 
@@ -85,6 +87,8 @@ function AssistantHomeContent({
       createConversation.isPending
     )
       return false;
+    retry?.reset?.();
+    resume?.reset?.();
     const operationId = `assistant-create-${Date.now()}`;
     firstDispatching.current = true;
     setFirstTurn({
@@ -123,15 +127,17 @@ function AssistantHomeContent({
     });
   };
 
+  const returnToLanding = React.useCallback(() => {
+    setActiveConversationId(null);
+    setFirstTurn(null);
+  }, []);
+
   if (activeConversationId) {
     return (
       <AssistantConversationScreen
         conversationId={activeConversationId}
         initialUserTurn={firstTurn ?? undefined}
-        onBack={() => {
-          setActiveConversationId(null);
-          setFirstTurn(null);
-        }}
+        onBack={returnToLanding}
       />
     );
   }
@@ -149,20 +155,24 @@ function AssistantHomeContent({
           }
         ]}
         onSendMessage={handleAskFirstQuestion}
-        onBack={() => setFirstTurn(null)}
+        onBack={returnToLanding}
         availability={availability?.data ?? null}
-        isSending={createConversation.isPending || unresolved}
+        isSending={createConversation.isPending || unresolved || resume?.isPending || retry?.isPending}
         error={
+          rejected ? translateDynamic('assistant.state.rejected') :
           creationFailed ? translateDynamic(createError?.code === 'traffic_busy' ? 'assistant.state.trafficBusy' : 'assistant.state.error') : undefined
         }
         functionalStatus={
-          unresolved || creationFailed ? (
+          !rejected && (unresolved || creationFailed) ? (
             <AssistantQuestionRecovery
               operation={operation?.data}
               loading={resume?.isPending || retry?.isPending}
               error={creationFailed || resume?.isError || retry?.isError}
               onCheck={() =>
                 resume?.mutate(originatingOwner, {
+                  onSuccess: (result) => {
+                    setActiveConversationId(result.value.conversationId);
+                  },
                   onSettled: () => operation?.refetch()
                 })
               }
@@ -381,7 +391,11 @@ function AssistantConversationContent({
     responses.some(
       (response) => response.requestMessageId === optimisticMessageId
     );
+  const rejectedQuestion =
+    (retry?.error as { code?: string } | null)?.code === 'question_rejected' ||
+    (ask.error as { code?: string } | null)?.code === 'question_rejected';
   const recoveryFailed =
+    !rejectedQuestion &&
     operation?.data?.phase !== 'completed' &&
     (resume?.isError || retry?.isError);
   const restoredTurn: AssistantUserTurn | null =
@@ -526,6 +540,12 @@ function AssistantConversationContent({
     });
   };
 
+  const handleBack = React.useCallback(() => {
+    if (onBack) onBack();
+    else if (router.canGoBack()) router.back();
+    else router.replace('/assistant');
+  }, [onBack]);
+
   const handleReviewAction = React.useCallback((previewId: string) => {
     router.push(`/assistant/${conversationId}/actions/${previewId}`);
   }, [conversationId]);
@@ -575,11 +595,7 @@ function AssistantConversationContent({
               ? [...userTurns, restoredTurn]
               : initialTurns
         }
-        onBack={() => {
-          if (onBack) onBack();
-          else if (router.canGoBack()) router.back();
-          else router.replace('/assistant');
-        }}
+        onBack={handleBack}
         availability={availability?.data ?? null}
         functionalStatus={
           unresolvedQuestion || operation?.isError || recoveryFailed ? (
@@ -627,6 +643,7 @@ function AssistantConversationContent({
             !answeredMessageIds.has(operation?.data?.messageId ?? ''))
         }
         error={
+          rejectedQuestion ? translateDynamic('assistant.state.rejected') :
           questionSendFailed ||
           (!hasReadableSnapshot(page) && page.isError) ||
           feedback.isError ||

@@ -2033,6 +2033,7 @@ const en = {
   'voice.error.auth_unavailable':
     'Sign-in verification is temporarily unavailable. Try again later.',
   'voice.error.traffic_busy': 'Please wait a moment and try again.',
+  'assistant.state.rejected': 'Your question was not accepted. Go back to ask a different question.',
   'assistant.state.trafficBusy': 'Please wait a moment and try again.',
   'voice.error.quota_exhausted':
     'Voice analysis has reached its current usage limit. Try again later.',

@@ -619,6 +619,10 @@ export function createLiveAssistantApiService(
         }
         throw consentRequired();
       }
+      // Legacy gateways mask some domain conflicts. Never treat a generic
+      // conflict alone as proof that a message was not accepted.
+      if (questionRequest && path.endsWith('/messages') && response.status === 409 && ownerCode === 'INTERNAL_ERROR')
+        throw new AssistantApiError('message_conflict');
       throw new AssistantApiError(
         mapped,
         [],
@@ -967,6 +971,17 @@ export function createLiveAssistantApiService(
         )
       );
     } catch (error) {
+      // Only read-only questions can take this recovery path. A timeout,
+      // denial or failed status check must leave the original operation intact.
+      if (
+        owner && intent &&
+        ['budget_status', 'spending_summary', 'category_breakdown', 'recent_transactions'].includes(intent) &&
+        error instanceof AssistantApiError && error.code === 'message_conflict'
+      ) {
+        const acceptedId = await acceptance(conversationId, operationId, owner);
+        if (acceptedId) return { id: acceptedId };
+        error = new AssistantApiError('question_rejected', [], true);
+      }
       if (
         owner &&
         error instanceof AssistantApiError &&

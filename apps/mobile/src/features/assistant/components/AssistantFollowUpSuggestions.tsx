@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
+import { View, ScrollView, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
 import { StyledText } from '@/components/StyledText';
 import { translate } from '@/localization/i18n';
 import { usePreferenceStore } from '@/state/preferences';
@@ -38,37 +38,38 @@ export function AssistantFollowUpSuggestions({
     }
   ];
 
+  const row = [
+    styles.container,
+    direction === 'rtl' ? styles.rtl : styles.ltr
+  ];
+  const chips = followUps.map((item) => (
+    <Pressable
+      key={item.id}
+      testID={`follow-up-${item.id}`}
+      onPress={() => !disabled && onSelectSuggestion(item.label)}
+      disabled={disabled}
+      style={({ pressed }) => [
+        styles.chip,
+        wrap && { width: chipWidth },
+        pressed && styles.chipPressed
+      ]}
+      accessibilityRole="button"
+      accessibilityLabel={item.label}
+    >
+      <StyledText style={styles.chipText}>{item.label}</StyledText>
+    </Pressable>
+  ));
+  // The normal layout fits all three actions without a native scroll container.
+  if (wrap) return <View style={row}>{chips}</View>;
   return (
     <ScrollView
       keyboardShouldPersistTaps="handled"
       horizontal
       showsHorizontalScrollIndicator={false}
-      contentContainerStyle={[
-        styles.container,
-        {
-          direction: 'ltr',
-          flexDirection: direction === 'rtl' ? 'row-reverse' : 'row'
-        }
-      ]}
+      contentContainerStyle={row}
       style={styles.scrollView}
     >
-      {followUps.map((item) => (
-        <Pressable
-          key={item.id}
-          testID={`follow-up-${item.id}`}
-          onPress={() => !disabled && onSelectSuggestion(item.label)}
-          disabled={disabled}
-          style={({ pressed }) => [
-            styles.chip,
-            wrap && { width: chipWidth },
-            pressed && styles.chipPressed
-          ]}
-          accessibilityRole="button"
-          accessibilityLabel={item.label}
-        >
-          <StyledText style={styles.chipText}>{item.label}</StyledText>
-        </Pressable>
-      ))}
+      {chips}
     </ScrollView>
   );
 }
@@ -78,7 +79,10 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexGrow: 0,
     minHeight: 48
   },
+  rtl: { flexDirection: 'row-reverse' },
+  ltr: { flexDirection: 'row' },
   container: {
+    direction: 'ltr',
     alignItems: 'center',
     gap: spacing.xs,
     paddingHorizontal: spacing.md

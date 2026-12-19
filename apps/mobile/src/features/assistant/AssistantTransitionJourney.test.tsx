@@ -200,6 +200,24 @@ describe('Assistant Transition & Chat Journey', () => {
     expect(screen.queryByTestId('assistant-ask-card')).toBeNull();
   });
 
+  it('opens the recovered conversation after a successful status check without another send', async () => {
+    const create = jest.fn();
+    const check = jest.fn((_owner, options) => {
+      options.onSuccess({ value: { conversationId: 'conv-101' } });
+    });
+    mockAssistantQueries.useCreateAssistantConversation.mockReturnValue({ mutate: create });
+    mockAssistantQueries.useResumeAssistantQuestion.mockReturnValue({ mutate: check });
+    mockAssistantQueries.useAssistantQuestionOperation.mockReturnValue({
+      data: { phase: 'prepared', operationId: 'existing-operation', question: 'Previous question' }
+    });
+    renderWithProviders(<AssistantHomeScreen />);
+    fireEvent.press(screen.getByTestId('suggestion-card-budget'));
+    fireEvent.press(screen.getByText('التحقق من حالة السؤال'));
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(create).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByTestId('assistant-message-bubble')).toBeTruthy());
+  });
+
   it('DEF-019 keeps the quick question visible through loading and returns Back to the landing', async () => {
     let accepted: ((result: { value: { id: string } }) => void) | undefined;
     mockAssistantQueries.useCreateAssistantConversation.mockReturnValue({

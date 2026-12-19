@@ -442,7 +442,7 @@ function planningResult(
     );
     const selected = items.filter((item) => includesName(question, String(item.name)));
     const generic =
-      /^(?:كيف ادخاري|ادخاري|كم باقي من ميزانيتي|savings status|budget status)[؟?]?$/iu.test(
+      /^(?:كيف ادخاري|ادخاري|كيف ميزانيتي|كم باقي من ميزانيتي|savings status|budget status)[؟?]?$/iu.test(
         question.trim(),
       );
     const item =

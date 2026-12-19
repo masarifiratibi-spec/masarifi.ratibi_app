@@ -461,16 +461,17 @@ describe('AssistantFinancialTools', () => {
     });
   });
 
-  it('answers budget remaining from the Planning owner result', async () => {
-    await expect(
-      tools.resolve(owner, 'budget_status', 'كم باقي من ميزانية المطاعم؟', 'request-id', [
-        'budgets',
-      ]),
-    ).resolves.toMatchObject({
-      answer: 'باقي لك 420 ريال من ميزانية المطاعم.',
-      context: { budgets: [{ remainingMinor: '42000' }] },
-    });
-  });
+  it.each(['كم باقي من ميزانية المطاعم؟', 'كيف ميزانيتي؟'])(
+    'answers a single matching budget from the Planning owner result for %s',
+    async (question) => {
+      await expect(
+        tools.resolve(owner, 'budget_status', question, 'request-id', ['budgets']),
+      ).resolves.toMatchObject({
+        answer: 'باقي لك 420 ريال من ميزانية المطاعم.',
+        context: { budgets: [{ remainingMinor: '42000' }] },
+      });
+    },
+  );
 
   it('answers upcoming obligations without provider arithmetic', async () => {
     await expect(

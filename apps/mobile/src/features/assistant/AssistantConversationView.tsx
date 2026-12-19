@@ -53,6 +53,7 @@ export interface AssistantConversationViewProps {
   testID?: string;
 }
 
+const Banner = React.memo(AssistantHeaderBanner);
 const Answer = React.memo(AssistantMessageBubble);
 const Question = React.memo(UserMessageBubble);
 const EMPTY_USER_TURNS: readonly AssistantUserTurn[] = [];
@@ -163,10 +164,10 @@ export function AssistantConversationView({
     );
   // A restored question can block sending while it needs a status check.
   const awaitingCheck = functionalStatus && orderedTurns.at(-1)?.status === 'unknown';
-  const handleBack = () => {
+  const handleBack = React.useCallback(() => {
     if (Keyboard.isVisible()) Keyboard.dismiss();
     else onBack?.();
-  };
+  }, [onBack]);
   useEffect(() => {
     if (!onBack) return;
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -174,7 +175,7 @@ export function AssistantConversationView({
       return true;
     });
     return () => listener.remove();
-  });
+  }, [handleBack, onBack]);
 
   // New content or a resized keyboard should follow the tail only while
   // reading it. Prepending history keeps the visible message anchored.
@@ -195,7 +196,7 @@ export function AssistantConversationView({
   };
 
   // Merge responses into a flat sequence of user questions and AI answers
-  const renderItem = ({
+  const renderItem = React.useCallback(({
     item
   }: {
     item: AssistantUserTurn & { response?: AssistantResponse };
@@ -229,7 +230,7 @@ export function AssistantConversationView({
         />
       ) : null}
     </View>
-  );
+  ), [clock, colors.content.secondary, conversationId, dayLabels, onReviewAction, onViewReport, renderAction]);
 
   return (
     <KeyboardAvoidingView
@@ -241,7 +242,7 @@ export function AssistantConversationView({
       keyboardVerticalOffset={insets?.top ?? 0}
     >
       {/* 1. Top Sub-Header Identity Banner */}
-      <AssistantHeaderBanner availability={availability} onBack={onBack ? handleBack : undefined} />
+      <Banner availability={availability} onBack={onBack ? handleBack : undefined} />
 
       {/* 2. Chat Conversation List */}
       <FlatList
