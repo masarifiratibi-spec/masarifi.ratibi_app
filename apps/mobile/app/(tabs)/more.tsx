@@ -99,15 +99,12 @@ const MoreContent = React.memo(function MoreContent({ goBack }: { goBack: () => 
   const ownerId = session?.status === 'authenticated' ? session.userId : null;
   // Expo replaces an existing preloaded route with a new key on every
   // prefetch. Only prepare routes that the menu has not already requested.
-  const lastOpened = useRef<FinancePath | null>(null);
   const prepared = useRef(new Set<FinancePath>());
   React.useEffect(() => {
     prepared.current.clear();
-    lastOpened.current = null;
   }, [ownerId]);
   const menuNavigation = React.useContext(NavigationContext);
   const openFinance = (path: FinancePath) => {
-    lastOpened.current = path;
     prepared.current.delete(path);
     if (Platform.OS === 'android') {
       const parent = menuNavigation?.getParent();
@@ -160,14 +157,8 @@ const MoreContent = React.memo(function MoreContent({ goBack }: { goBack: () => 
           }));
         }, delay);
       const paths = financePaths.filter((path) => !prepared.current.has(path));
-      // Give unvisited screens idle time before rebuilding the one just popped.
-      const recent = lastOpened.current;
-      if (recent && paths.includes(recent)) {
-        paths.splice(paths.indexOf(recent), 1);
-        paths.push(recent);
-      }
       const timers = [
-        schedule(450, prepareData),
+        schedule(250, prepareData),
         ...paths.map((path, index) => schedule(900 + index * 1300, () => {
           router.prefetch(path);
           prepared.current.add(path);

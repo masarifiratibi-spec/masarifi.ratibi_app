@@ -12,7 +12,6 @@ import {
   Pressable,
   StyleSheet,
   View,
-  type ViewStyle,
   type AccessibilityProps
 } from 'react-native';
 
@@ -54,21 +53,6 @@ export const MenuLink = forwardRef<View, MenuLinkProps>(function MenuLink(
   const direction = usePreferenceStore((state) => state.direction);
   const isRtl = direction === 'rtl';
 
-  // Native feedback avoids rerendering the row on touch down and release.
-  const nativeFeedback = Platform.OS === 'android' && !!onPress && hideBorder && !accessory;
-  const rowStyle: ViewStyle[] = [
-    styles.row,
-    styles.physicalLtr,
-    {
-      backgroundColor: hideBorder ? 'transparent' : theme.colors.surface,
-      borderColor: hideBorder ? 'transparent' : theme.colors.border,
-      borderWidth: hideBorder ? 0 : StyleSheet.hairlineWidth,
-      borderRadius: hideBorder ? 0 : radius.control,
-      flexDirection: isRtl ? 'row-reverse' : 'row',
-      minHeight: Math.max(48, minTouchTarget)
-    }
-  ];
-
   return (
     <Pressable
       ref={ref}
@@ -77,9 +61,17 @@ export const MenuLink = forwardRef<View, MenuLinkProps>(function MenuLink(
       {...a11y}
       accessibilityRole={a11y.accessibilityRole ?? 'link'}
       accessibilityLabel={a11y.accessibilityLabel ?? (subtitle ? `${label}, ${subtitle}` : label)}
-      android_ripple={nativeFeedback ? { color: theme.colors.surfaceMuted } : undefined}
-      style={nativeFeedback ? rowStyle : ({ pressed }) => [
-        rowStyle,
+      style={({ pressed }) => [
+        styles.row,
+        styles.physicalLtr,
+        {
+          backgroundColor: hideBorder ? 'transparent' : theme.colors.surface,
+          borderColor: hideBorder ? 'transparent' : theme.colors.border,
+          borderWidth: hideBorder ? 0 : StyleSheet.hairlineWidth,
+          borderRadius: hideBorder ? 0 : radius.control,
+          flexDirection: isRtl ? 'row-reverse' : 'row',
+          minHeight: Math.max(48, minTouchTarget)
+        },
         pressed && { backgroundColor: theme.colors.surfaceMuted }
       ]}
     >
