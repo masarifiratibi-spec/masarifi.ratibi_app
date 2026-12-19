@@ -1,3 +1,4 @@
+import { NavigationContext, StackActions, TabActions } from '@react-navigation/native';
 import { beginScreenNavigation } from '@/services/platform/screen-performance';
 import React, { useCallback, useRef } from 'react';
 import { Alert, AppState, Platform, ScrollView, StyleSheet, View } from 'react-native';
@@ -45,6 +46,23 @@ const financePaths = ['/budgets', '/accounts', '/categories', '/salary', '/oblig
 type FinancePath = (typeof financePaths)[number];
 
 export default function MoreRoute() {
+  const params = useLocalSearchParams<{ returnTo?: string | string[] }>();
+  const returnTo = sanitizePrimaryTabRoute(
+    typeof params.returnTo === 'string' ? params.returnTo : null
+  );
+
+  const navigation = React.useContext(NavigationContext);
+  const goBack = useCallback(() => {
+    if (Platform.OS === 'android' && navigation && returnTo !== '/assistant') {
+      navigation.dispatch(TabActions.jumpTo(returnTo === '/(tabs)/home' ? 'home' : 'transactions'));
+    } else {
+      router.navigate(returnTo);
+    }
+  }, [navigation, returnTo]);
+  return <MoreContent goBack={goBack} />;
+}
+
+const MoreContent = React.memo(function MoreContent({ goBack }: { goBack: () => void }) {
   const loggingOut = useRef(false);
   const signOut = async () => {
     if (loggingOut.current) return;
@@ -66,11 +84,6 @@ export default function MoreRoute() {
   const timeZone = usePreferenceStore((state) => state.timeZone);
   const isRtl = direction === 'rtl';
 
-  const params = useLocalSearchParams<{ returnTo?: string | string[] }>();
-  const returnTo = sanitizePrimaryTabRoute(
-    typeof params.returnTo === 'string' ? params.returnTo : null
-  );
-
   const assistantLabel = translate('appShell.shell.assistant');
   const assistantConsent = useAssistantConsent();
   const assistantAvailability = useAssistantAvailability();
@@ -90,8 +103,19 @@ export default function MoreRoute() {
   React.useEffect(() => {
     prepared.current.clear();
   }, [ownerId]);
+  const menuNavigation = React.useContext(NavigationContext);
   const openFinance = (path: FinancePath) => {
     prepared.current.delete(path);
+    if (Platform.OS === 'android') {
+      const parent = menuNavigation?.getParent();
+      const stack = parent?.getState();
+      const nested = path === '/accounts' || path === '/categories';
+      const screen = path.slice(1) + (nested ? '' : '/index');
+      if (parent && stack?.type === 'stack' && stack.routeNames.includes(screen)) {
+        parent.dispatch(StackActions.push(screen, nested ? { screen: 'index' } : undefined));
+        return;
+      }
+    }
     router.push(path);
   };
 
@@ -168,7 +192,7 @@ export default function MoreRoute() {
     >
       <AppBar
         title={translate('appShell.tabs.more', locale)}
-        onBack={() => router.navigate(returnTo)}
+        onBack={goBack}
         direction={direction}
       />
 
@@ -449,7 +473,7 @@ export default function MoreRoute() {
       </View>
     </ScrollView>
   );
-}
+});
 
 function Divider() {
   const theme = useTheme();

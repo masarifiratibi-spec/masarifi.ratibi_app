@@ -1,3 +1,4 @@
+import { Platform, View } from 'react-native';
 import { beginScreenNavigation } from '@/services/platform/screen-performance';
 import React from 'react';
 import { TabActions } from '@react-navigation/native';
@@ -32,7 +33,10 @@ export default function TabsLayout() {
         screenOptions={{ headerShown: false }}
         tabBar={({ state, navigation }) => {
           const currentName = state.routeNames[state.index];
-          return currentName === 'reports' || currentName === 'more' ? null : (
+          if (currentName === 'reports') return null;
+          const hidden = currentName === 'more';
+          if (hidden && Platform.OS !== 'android') return null;
+          const bar = (
             <AppTabs
               currentRoute={`/(tabs)/${currentName}`}
               onSelect={(route) => {
@@ -46,6 +50,14 @@ export default function TabsLayout() {
                 );
               }}
             />
+          );
+          if (Platform.OS !== 'android') return bar;
+          return (
+            <View style={hidden ? { display: 'none' } : undefined}
+              importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
+              pointerEvents={hidden ? 'none' : 'auto'}>
+              {bar}
+            </View>
           );
         }}
       >

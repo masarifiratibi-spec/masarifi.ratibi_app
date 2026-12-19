@@ -1,3 +1,4 @@
+import { NavigationContext, TabActions } from '@react-navigation/native';
 import { beginScreenNavigation } from '@/services/platform/screen-performance';
 import React from 'react';
 import { Image, Platform, Pressable, StyleSheet, View } from 'react-native';
@@ -33,6 +34,7 @@ export function PrimaryShellHeader({
   onBack?: () => void;
   children: React.ReactNode;
 }) {
+  const navigation = React.useContext(NavigationContext);
   const theme = useTheme();
   const direction = usePreferenceStore((state) => state.direction);
   const locale = usePreferenceStore((state) => state.locale);
@@ -134,12 +136,13 @@ export function PrimaryShellHeader({
           accessibilityLabel={moreLabel}
           accessibilityRole="button"
           pointerEvents={Platform.OS === 'android' ? 'box-only' : 'auto'}
-          onPress={() =>
-            router.push({
-              pathname: '/(tabs)/more',
-              params: { returnTo: origin }
-            })
-          }
+          onPress={() => {
+            if (Platform.OS === 'android' && navigation?.getState()?.type === 'tab') {
+              navigation.dispatch(TabActions.jumpTo('more', { returnTo: origin }));
+            } else {
+              router.push({ pathname: '/(tabs)/more', params: { returnTo: origin } });
+            }
+          }}
           style={styles.action}
         >
           <View
