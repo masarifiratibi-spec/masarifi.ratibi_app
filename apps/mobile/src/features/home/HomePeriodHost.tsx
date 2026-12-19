@@ -113,7 +113,6 @@ export function HomePeriodHost({
     <OpenHomePeriod.Provider value={present}>
       <View
         collapsable={false}
-        renderToHardwareTextureAndroid={selection !== null}
         style={styles.tabs}
         testID="period-host-tabs"
         pointerEvents={open ? 'none' : 'auto'}

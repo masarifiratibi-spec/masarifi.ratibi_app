@@ -143,6 +143,7 @@ it('prepares presets without taking focus or replacing an active custom draft', 
   }
   renderWithProviders(<HomePeriodHost isHome><Warm /><Trigger /></HomePeriodHost>);
   act(prepare);
+  expect(screen.getByTestId('period-host-tabs').props.renderToHardwareTextureAndroid).not.toBe(true);
   expect(screen.getByTestId('period-host-tabs').props.pointerEvents).toBe('auto');
   expect(screen.queryByTestId('date-period-option-today')).toBeNull();
   expect(screen.getByTestId('date-period-option-today', { includeHiddenElements: true })).toBeTruthy();
