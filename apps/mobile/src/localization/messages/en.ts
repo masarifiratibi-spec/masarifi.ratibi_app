@@ -1494,6 +1494,7 @@ const en = {
   'coreFinance.categories.save': 'Save category',
   'coreFinance.categories.edit': 'Edit category',
   'coreFinance.categories.archive': 'Archive category',
+  'coreFinance.categories.restoreHelp': 'This category will be available again when recording transactions.',
   'coreFinance.categories.restore': 'Restore category',
   'coreFinance.categories.merge': 'Merge into',
   'coreFinance.categories.selectMergeTarget': 'Select destination category',

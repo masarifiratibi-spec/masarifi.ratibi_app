@@ -142,7 +142,9 @@ export function CategoryListScreen() {
         resolvedLocale === 'ar' ? category.labelAr : category.labelEn;
       const hasLinkedTransactions = preview.linkedTransactionCount > 0;
       Alert.alert(
-        translate('coreFinance.categories.deleteCategory'),
+        hasLinkedTransactions
+          ? translate('coreFinance.categories.archive')
+          : translate('coreFinance.categories.deleteCategory'),
         hasLinkedTransactions
           ? translateDynamic('coreFinance.categories.archiveConfirmNamed', {
               name: categoryLabel,

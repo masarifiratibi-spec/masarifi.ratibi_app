@@ -107,14 +107,6 @@ export function BudgetForm({
   const [saved, setSaved] = useState(false);
   const monthBudgets = useBudgets(periodKey);
   const previousBudgets = useBudgets(previousPeriod(periodKey));
-  const save = usePlanningMutation(
-    (input: Parameters<typeof financialPlanningService.saveBudget>[0]) =>
-      financialPlanningService.saveBudget(
-        input,
-        `budget:${budgetId || input.periodKey}:${Date.now()}`
-      )
-  );
-
   const { draftReady, discardDraft, hasRestoredDraft } = usePlanningFormDraft({
     id: `planning-form-budget:${budgetId || 'new'}`,
     kind: 'budget',
@@ -158,6 +150,18 @@ export function BudgetForm({
     },
     onError: () => setError(translate('planning.state.error'))
   });
+
+  const save = usePlanningMutation(
+    async (input: Parameters<typeof financialPlanningService.saveBudget>[0]) => {
+      const result = await financialPlanningService.saveBudget(
+        input,
+        `budget:${budgetId || input.periodKey}:${Date.now()}`
+      );
+      // Refreshing the list can unmount the embedded form before onSuccess runs.
+      await discardDraft().catch(() => setError(translate('planning.state.error')));
+      return result;
+    }
+  );
 
   useEffect(() => {
     if (!existing.data || hasRestoredDraft) return;
@@ -353,14 +357,15 @@ export function BudgetForm({
         onSuccess: ({ value: budget }) => {
           setSaved(true);
           setError(undefined);
-          void discardDraft();
           if (embedded && budget.periodKey === initialPeriodKey) {
             onSaved?.();
           } else {
-            router.replace({
-              pathname: '/budgets',
+            const destination = {
+              pathname: '/budgets' as const,
               params: { periodKey: budget.periodKey }
-            });
+            };
+            if (embedded) router.replace(destination);
+            else router.dismissTo(destination);
           }
         },
         onError: (cause) =>

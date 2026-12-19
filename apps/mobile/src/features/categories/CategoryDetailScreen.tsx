@@ -87,10 +87,12 @@ export function CategoryDetailScreen({ id }: { id: string }) {
   const confirmLifecycle = (preview: CategoryUsagePreview) => {
     Alert.alert(
       lifecycleLabel,
-      translateDynamic('coreFinance.categories.archiveConfirmNamed', {
-        name: categoryLabel,
-        count: String(preview.linkedTransactionCount)
-      }),
+      category.status === 'archived'
+        ? translate('coreFinance.categories.restoreHelp')
+        : translateDynamic('coreFinance.categories.archiveConfirmNamed', {
+            name: categoryLabel,
+            count: String(preview.linkedTransactionCount)
+          }),
       [
         { text: translate('coreFinance.cancel'), style: 'cancel' },
         {
@@ -111,7 +113,7 @@ export function CategoryDetailScreen({ id }: { id: string }) {
                   client,
                   result.affectedScopes
                 );
-                router.replace('/categories');
+                router.dismissTo('/categories');
               } catch {
                 setActionError(translate('coreFinance.state.error'));
               } finally {
@@ -170,7 +172,7 @@ export function CategoryDetailScreen({ id }: { id: string }) {
                   client,
                   result.affectedScopes
                 );
-                router.replace('/categories');
+                router.dismissTo('/categories');
               } catch {
                 setActionError(translate('coreFinance.state.error'));
               } finally {

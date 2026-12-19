@@ -361,7 +361,7 @@ export function ObligationDetailScreen({
                 unavailable={item.status === 'archived' || query.isError}
                 onArchived={() => {
                   setMoreOpen(false);
-                  router.replace('/obligations');
+                  router.dismissTo('/obligations');
                 }}
                 renderMenu={(archiveRow) => (
                   <>

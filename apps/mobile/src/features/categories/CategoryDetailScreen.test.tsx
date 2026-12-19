@@ -15,7 +15,7 @@ import {
 import { CategoryDetailScreen } from './CategoryDetailScreen';
 
 jest.mock('expo-router', () => ({
-  router: { back: jest.fn(), push: jest.fn(), replace: jest.fn() }
+  router: { back: jest.fn(), push: jest.fn(), dismissTo: jest.fn() }
 }));
 
 const customCategory = {
@@ -82,6 +82,19 @@ it('fetches and shows canonical usage before changing category lifecycle', async
   await waitFor(() => expect(alert).toHaveBeenCalled());
   expect(alert.mock.calls[0]?.[1]).toContain('3');
   expect(setStatus).not.toHaveBeenCalled();
+});
+
+it('describes restoring an archived category', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());
+  alert.mockClear();
+  jest.spyOn(categoryLifecycleService, 'getCategoryUsage')
+    .mockResolvedValue({ linkedTransactionCount: 3, version: 7 });
+  renderWithQueryData(<CategoryDetailScreen id={archivedTarget.id} />, [
+    [coreFinanceKeys.categories(true), categories]
+  ]);
+  fireEvent.press(screen.getByText(translate('coreFinance.categories.restore')));
+  await waitFor(() => expect(alert).toHaveBeenCalled());
+  expect(alert.mock.calls[0][1]).toBe(translate('coreFinance.categories.restoreHelp'));
 });
 
 it('keeps editing available from custom category details', () => {

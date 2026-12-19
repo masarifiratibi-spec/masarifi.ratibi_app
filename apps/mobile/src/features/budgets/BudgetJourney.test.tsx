@@ -25,7 +25,7 @@ import { FinancialPlanningError } from '@/domain/financial-planning';
 import { BudgetTransactionsScreen } from './BudgetTransactionsScreen';
 
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), replace: jest.fn() }
+  router: { push: jest.fn(), replace: jest.fn(), dismissTo: jest.fn() }
 }));
 
 beforeEach(() => jest.clearAllMocks());
@@ -249,7 +249,7 @@ it('saves a limit entered for the displayed default category without requiring t
   fireEvent.changeText(form.getByLabelText('Category limit'), '125');
   fireEvent.press(form.getByText('Save'));
   expect(await form.findByText('Saved')).toBeTruthy();
-  expect(router.replace).toHaveBeenCalledWith({
+  expect(router.dismissTo).toHaveBeenCalledWith({
     pathname: '/budgets',
     params: { periodKey: '2042-09' }
   });
@@ -265,6 +265,7 @@ it('shows a budget created in the current month on the same overview', async () 
   const clock = jest
     .spyOn(Date, 'now')
     .mockReturnValue(Date.UTC(2043, 5, 15, 12));
+  const discard = jest.spyOn(financialPlanningService, 'discardDraft');
   const view = renderWithProviders(<BudgetOverviewScreen />);
   try {
     fireEvent.changeText(
@@ -275,10 +276,33 @@ it('shows a budget created in the current month on the same overview', async () 
     fireEvent.changeText(view.getByLabelText('Expense limit'), '150');
     fireEvent.press(view.getByText('Save'));
     expect(await view.findByText('Current month expenses')).toBeTruthy();
+    await waitFor(() => expect(discard).toHaveBeenCalledWith('planning-form-budget:new'));
     expect(router.replace).not.toHaveBeenCalled();
   } finally {
     view.unmount();
+    discard.mockRestore();
     clock.mockRestore();
+  }
+});
+
+it('clears the saved budget draft even when the form unmounts during save', async () => {
+  changeLocale('en');
+  const view = renderWithProviders(<BudgetForm initialPeriodKey="2046-05" />);
+  const save = financialPlanningService.saveBudget.bind(financialPlanningService);
+  const mutation = jest.spyOn(financialPlanningService, 'saveBudget').mockImplementationOnce(async (...args) => {
+    const result = await save(...args);
+    view.unmount();
+    return result;
+  });
+  const discard = jest.spyOn(financialPlanningService, 'discardDraft');
+  try {
+    fireEvent.changeText(await view.findByLabelText('Budget name'), 'Saved before refresh');
+    fireEvent.changeText(view.getByLabelText('Expense limit'), '123');
+    fireEvent.press(view.getByText('Save'));
+    await waitFor(() => expect(discard).toHaveBeenCalledWith('planning-form-budget:new'));
+  } finally {
+    mutation.mockRestore();
+    discard.mockRestore();
   }
 });
 
@@ -317,7 +341,7 @@ it('opens the confirmed month after moving an existing budget', async () => {
   fireEvent.press(form.getByRole('button', { name: 'January 2045' }));
   fireEvent.press(form.getByText('Save'));
   await waitFor(() =>
-    expect(router.replace).toHaveBeenCalledWith({
+    expect(router.dismissTo).toHaveBeenCalledWith({
       pathname: '/budgets',
       params: { periodKey: '2045-01' }
     })

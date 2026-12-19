@@ -161,6 +161,9 @@ it('deletes an unused custom category after confirmation', async () => {
     { stopPropagation: jest.fn() }
   );
   await waitFor(() => expect(alert).toHaveBeenCalled());
+  expect(alert.mock.calls.at(-1)?.[0]).toBe(
+    translate('coreFinance.categories.deleteCategory')
+  );
   const confirm = alert.mock.calls
     .at(-1)?.[2]
     ?.find((button) => button.style === 'destructive');
@@ -204,6 +207,9 @@ it('offers archiving instead of deleting a category linked to transactions', asy
   );
   await waitFor(() => expect(alert).toHaveBeenCalled());
 
+  expect(alert.mock.calls.at(-1)?.[0]).toBe(
+    translate('coreFinance.categories.archive')
+  );
   expect(alert.mock.calls.at(-1)?.[1]).toContain('3');
   expect(alert.mock.calls.at(-1)?.[2]?.at(-1)?.text).toBe(
     translate('coreFinance.categories.archive')

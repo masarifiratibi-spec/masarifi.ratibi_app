@@ -162,8 +162,7 @@ export function AccountDetailScreen({
           ? await coreFinanceService.restoreAccount(id)
           : await coreFinanceService.archiveAccount(id);
       await invalidateCoreFinanceScopes(client, result.affectedScopes);
-      if (value.type === 'credit_card') router.dismissTo('/accounts');
-      else router.replace('/accounts');
+      router.dismissTo('/accounts');
     } catch {
       setActionError(translate('coreFinance.state.error'));
     } finally {
@@ -173,9 +172,11 @@ export function AccountDetailScreen({
   const runArchiveAction = () =>
     Alert.alert(
       archiveLabel,
-      translateDynamic('coreFinance.accounts.archiveConfirmNamed', {
-        name: value.name
-      }),
+      value.status === 'archived'
+        ? translate('coreFinance.accounts.restoreHelp')
+        : translateDynamic('coreFinance.accounts.archiveConfirmNamed', {
+            name: value.name
+          }),
       [
         { text: translate('coreFinance.cancel'), style: 'cancel' },
         {
