@@ -22,6 +22,11 @@ import {
 } from './InitialHomeLoadingBoundary';
 
 jest.unmock('expo-router');
+// The pre-hydrated authenticated sessions below already own their storage.
+jest.mock('@/storage/database', () => ({
+  ...jest.requireActual('@/storage/database'),
+  isDatabaseOwnerUnbound: () => false
+}));
 jest.unmock('@react-navigation/native');
 let mockInitialFontsReady = true;
 let mockReleaseFonts = () => {};

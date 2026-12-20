@@ -14,6 +14,7 @@ import { resolvePlatformPath } from '@/features/onboarding/platform-path';
 import type { AuthService } from '@/services/contracts/app-shell-service';
 import type { SettingsService } from '@/services/contracts/assistant-notifications-service';
 import { settingsService } from '@/services/mocks/subscription-settings-service';
+import { isDatabaseOwnerUnbound } from '@/storage/database';
 import { useAppShellStore } from '@/state/app-shell';
 import { usePreferenceStore } from '@/state/preferences';
 import { measurePerformance } from '@/services/platform/performance-timing';
@@ -138,7 +139,8 @@ async function restoreCurrentSession(
     const currentSession = useAppShellStore.getState().session;
     if (
       currentSession?.status !== 'authenticated' ||
-      currentSession.userId !== session.userId
+      currentSession.userId !== session.userId ||
+      (resolveClientMode() === 'live' && isDatabaseOwnerUnbound())
     )
       await useAppShellStore.getState().authenticate(session, isCurrent);
     else {

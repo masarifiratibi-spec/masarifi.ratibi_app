@@ -45,6 +45,7 @@ jest.mock('expo-crypto', () => ({
 }));
 // Native database erasure is the I/O boundary; protected admission storage is real.
 jest.mock('@/storage/database', () => ({
+  isDatabaseOwnerUnbound: () => mockSelectedDatabaseOwner === null,
   configureDatabaseOwner: async (ownerId: string) => { mockSelectedDatabaseOwner = ownerId; mockDatabaseSelections.push(ownerId); },
   clearDatabaseOwner: jest.fn(async () => undefined),
   hasQuarantinedOwnerDatabase: async () => false,

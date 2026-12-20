@@ -175,6 +175,11 @@ export async function hasQuarantinedOwnerDatabase(
   return (await quarantinedDatabaseName(hash)) !== null;
 }
 
+/** A cached session alone does not establish a live database binding. */
+export function isDatabaseOwnerUnbound(): boolean {
+  return databaseOwnerId === null && databaseOwnerHash === null;
+}
+
 export async function configureDatabaseOwner(userId: string): Promise<void> {
   return withTransactionDraftWrite(async () => {
     assertDatabaseOwner(userId);
