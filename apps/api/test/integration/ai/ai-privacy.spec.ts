@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { AiPrivacyHandler } from '../../../src/ai/ai-privacy.handler';
 import type { ExportEntry } from '../../../src/security/privacy-handlers';
 import { createLivePool, describeLiveDatabase } from '../../live-database';
@@ -78,6 +80,10 @@ describeLiveDatabase('AI privacy export and deletion', () => {
   });
   afterAll(async () => {
     await pool.onModuleDestroy();
+  });
+
+  it('restricts retention to expired versions without active holds', async () => {
+    await pool.query(readFileSync(resolve(__dirname, 'retention-worker.sql'), 'utf8'));
   });
 
   it('exports equal-timestamp rows without cursor loss and deletes owner AI data restartably', async () => {

@@ -104,9 +104,7 @@ export class AiPrivacyHandler implements PrivacyDomainHandler {
     return this.worker(async (client) => {
       const rows = (
         await client.query<{ id: string; last_message_at: Date; version: string }>(
-          `select id,last_message_at,version from public.assistant_conversations
-           where last_message_at<$1 and ($2::uuid is null or id>$2::uuid)
-           order by id limit $3`,
+          'select id,last_message_at,version from private.ai_retention_page($1,$2::uuid,$3)',
           [before, cursor, limit + 1],
         )
       ).rows;
@@ -128,11 +126,11 @@ export class AiPrivacyHandler implements PrivacyDomainHandler {
     if (mode !== 'delete')
       return { deletedCount: 0, anonymizedCount: 0, retainedCount: 1, policyIds: [] };
     const deletedCount = await this.worker(async (client) => {
-      const result = await client.query(
-        'delete from public.assistant_conversations where id=$1::uuid and version=$2',
+      const result = await client.query<{ removed: number }>(
+        'select private.ai_retention_delete($1::uuid,$2::bigint) as removed',
         [candidate.resourceId, candidate.version],
       );
-      return result.rowCount ?? 0;
+      return result.rows[0]?.removed ?? 0;
     });
     return { deletedCount, anonymizedCount: 0, retainedCount: 0, policyIds: [] };
   }
