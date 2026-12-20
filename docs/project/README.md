@@ -1,10 +1,10 @@
-> **تحديث توحيد الفروع — 28 نوفمبر 2026:** المرجع المستهدف للكود هو `main` مع فروع عمل مؤقتة. نسخة التوحيد قيد التأهيل في `codex/unify-platforms-on-main`؛ لا تعتبرها منشورة أو مدمجة قبل مراجعة [سجل القبول](single-main-acceptance.md). تعليمات الفروع الثلاثة والأرقام أدناه سجل تاريخي، وتُستبدل للعمل الجديد بـ[طريقة العمل والإصدار](release-workflow.md). [النسخ المنشورة المرصودة](deployed-versions.md) مستقلة عن حالة الكود.
+> اتدمج توحيد Android وiOS في [طلب الدمج 10](https://github.com/masarifiratibi-spec/masarifi.ratibi_app/pull/10) يوم 28 نوفمبر 2026. ابدأ الشغل الجديد من `main` واتّبع [طريقة العمل والإصدار](release-workflow.md). [النسخ المنشورة المرصودة](deployed-versions.md) مستقلة عن حالة الكود.
 
 # Masarifi maintained project guide
 
 Start with the [release workflow](release-workflow.md), [acceptance gates](single-main-acceptance.md), [approved source inputs](single-main-inputs.md), and [candidate path decisions](single-main-decisions.csv). The approved target is one permanent `main` source branch for API, Admin, Android and iOS, with temporary feature branches.
 
-Consolidation is being qualified in [draft PR 10](https://github.com/masarifiratibi-spec/masarifi.ratibi_app/pull/10), from `codex/unify-platforms-on-main`. Until its acceptance gates pass and its tree is promoted, main remains the qualified baseline `81736959`. Do not infer a deployment from this PR or a successful source check. Historical operating, Play and iOS refs are preserved recovery references, not default destinations for new work after consolidation.
+[PR 10](https://github.com/masarifiratibi-spec/masarifi.ratibi_app/pull/10) merged at `9eea02a0` on 2026-11-28. The old operating, Play and iOS heads are recovery references. The [consolidation receipt](single-main-acceptance.md) distinguishes integrated sources from release evidence.
 
 The candidate preserves current API runtime, Admin, packages, SQL, ops and Docker content. The API workflow-policy test and branch-governance document are updated for main. Mobile combines Android production Firebase configuration with Apple authentication, consent and Shortcuts. Zod stays on major 3. Android keeps its existing assistant and deletion flow; Apple-only consent keeps its future-review comment.
 

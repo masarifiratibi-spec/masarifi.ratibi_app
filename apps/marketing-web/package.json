@@ -1,0 +1,25 @@
+{
+  "name": "@masarifi/marketing-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "test": "npm run build && playwright test"
+  },
+  "dependencies": {
+    "astro": "^7.4.13"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.62.0"
+  },
+  "overrides": {
+    "svgo": {
+      "css-what": "8.1.0"
+    }
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

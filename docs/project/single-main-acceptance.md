@@ -1,4 +1,12 @@
-# Single-main acceptance — work in progress
+# Single-main source acceptance
+
+GitHub reports [PR 10](https://github.com/masarifiratibi-spec/masarifi.ratibi_app/pull/10) merged on 2026-11-28 at `9eea02a099fc62a6dedd0596be189e4523e2c8ad`. This commit is an ancestor of `d83b8eec`. Both remote release heads still match the pinned [source inputs](single-main-inputs.md). All 321 iOS and 22 Play path differences from the original baseline are covered by the [decision log](single-main-decisions.csv).
+
+The unified source retains the production Android Firebase configuration and Apple Store identity, authentication, Shortcuts and additional assistant consent. The two old iOS-only review files were superseded by shared owner-checked paging in `f2df85c7`. Restoring them would duplicate that flow. The Android startup notification change is covered by `BootstrapNavigation.test.tsx` following `ca96459d`.
+
+This source review does not establish a device upgrade, distribution signing, deployment or store availability.
+
+## Original pre-merge receipt
 
 Baseline: `81736959a41833e235701182729383b1987ad66a`.
 Candidate: `codex/unify-platforms-on-main`, [draft PR 10](https://github.com/masarifiratibi-spec/masarifi.ratibi_app/pull/10) (not yet promoted).

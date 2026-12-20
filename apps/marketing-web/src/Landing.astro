@@ -1,0 +1,341 @@
+---
+import './site.css';
+import StoreLinks from './StoreLinks.astro';
+const { lang } = Astro.props;
+const ar = lang === 'ar';
+const t = (a: string, b: string) => (ar ? a : b);
+const brand = t('مصاريفي وراتبي', 'Masarifi & Ratibi');
+const title = t(
+  'من يوم ينزل راتبك، تعرف وين يروح',
+  'See where your salary goes, starting on payday',
+);
+const desc = t(
+  'على أندرويد، فعّل التقاط رسائل البنك عشان مصاريفي وراتبي يلقط عملياتك. واسأل المساعد الذكي «كم صرفت على المطاعم هالشهر؟»',
+  'On Android, turn on bank message capture to pick up transactions. Then ask the smart assistant, “How much did I spend at restaurants this month?”',
+);
+const start = t('جرّب الجولة', 'Try the app');
+const more = t('شوف التطبيق', 'See the app');
+const photo = (name: string) => '/images/tour/' + name + '-' + lang + '.webp';
+const money = (n: number) =>
+  ar
+    ? new Intl.NumberFormat('ar-SA-u-nu-arab').format(n) + ' ريال'
+    : 'SAR ' + n.toLocaleString('en-US');
+const demoScreens = [
+  [
+    'coffee',
+    'coffee',
+    t('إضافة مصروف · قهوة اليوم', 'Add an expense · Today’s coffee'),
+    t('سجّل القهوة بـ١٨ ريال', 'Log coffee · SAR 18'),
+    'logged',
+  ],
+  [
+    'logged',
+    'salary',
+    t('بعد تسجيل القهوة، باقي لك ٤٬٦٣٢ ريال', 'After your coffee, you have SAR 4,632 left'),
+    t('شوف تقرير الشهر', 'See this month’s report'),
+    'report',
+  ],
+  [
+    'report',
+    'report-overview',
+    t('تقرير الشهر · مصاريفك ٢٬٣٦٨ ريال', 'Monthly report · SAR 2,368 spent'),
+    t('اسأل عن المطاعم', 'Ask about restaurants'),
+    'answer',
+  ],
+  [
+    'answer',
+    'answer',
+    t('المساعد الذكي · صرف المطاعم ٧١٨ ريال', 'Smart assistant · SAR 718 spent at restaurants'),
+    t('أعد الجولة', 'Replay the demo'),
+    'coffee',
+  ],
+];
+const shots = [
+  [
+    'salary',
+    t('كم باقي لك هالشهر؟', 'How much do you have left this month?'),
+    t(
+      'في شاشة الراتب، تشوف كم صرفت وكم حجزت لالتزاماتك وكم باقي لك.',
+      'Your salary summary shows what you’ve spent, what you’ve set aside for bills, and what’s left.',
+    ),
+    t(
+      'باقي من الراتب ٤٬٦٣٢ ريال بعد المصاريف والالتزامات.',
+      'SAR 4,632 left after spending and bills.',
+    ),
+  ],
+  [
+    'report',
+    t('كيف كان صرفك هالشهر؟', 'How did your spending look this month?'),
+    t(
+      'شوف دخلك ومصاريفك هالشهر وتابع التغيّر على الرسم البياني.',
+      'See your monthly income and expenses and follow the trend on the chart.',
+    ),
+    t(
+      'صفحة التقارير تعرض الرسم البياني وملخص الدخل والمصروفات.',
+      'Reports overview with the trend chart, income and expenses.',
+    ),
+  ],
+];
+---
+
+<!doctype html>
+<html lang={lang} dir={ar ? 'rtl' : 'ltr'}>
+  <head
+    ><meta charset="utf-8" /><meta
+      name="viewport"
+      content="width=device-width,initial-scale=1"
+    /><meta name="theme-color" content="#f9faf6" /><title>
+      {brand} — {t('تابع راتبك ومصاريفك', 'Track your salary and spending')}
+    </title><meta name="description" content={desc} /><meta
+      property="og:title"
+      content={title}
+    /><meta property="og:description" content={desc} /><meta
+      property="og:image"
+      content={photo('hero')}
+    /><link rel="icon" href="/app-icon.png" /></head
+  >
+  <body id="top"
+    ><header>
+      <nav class="wrap">
+        <a href={ar ? '/' : '/en/'} class="brand"
+          ><img src="/images/brand-mark.webp" alt="" />{brand}</a
+        >
+        <details class="mobile-nav">
+          <summary aria-label={t('القائمة', 'Menu')}>☰</summary><div>
+            <a href="#capture">{t('كيف يشتغل', 'How it works')}</a><a href="#assistant"
+              >{t('المساعد الذكي', 'Smart assistant')}</a
+            ><a href="#inside">{more}</a><a href="#faq">{t('الأسئلة الشائعة', 'FAQ')}</a>
+          </div>
+        </details>
+        <div class="links">
+          <a href="#capture">{t('كيف يشتغل', 'How it works')}</a><a href="#assistant"
+            >{t('المساعد الذكي', 'Smart assistant')}</a
+          ><a href="#inside">{more}</a><a href="#faq">{t('الأسئلة الشائعة', 'FAQ')}</a>
+        </div>
+        <div class="navlinks">
+          <a class="language" href={ar ? '/en/' : '/'} lang={ar ? 'en' : 'ar'}
+            >{t('English', 'العربية')}</a
+          ><button class="cta" data-start>{start}</button>
+        </div>
+      </nav>
+    </header>
+    <main>
+      <section class="hero wrap">
+        <div class="copy">
+          <h1>
+            {t('من يوم ينزل راتبك،', 'See where your salary goes,')}
+            <em>{t('تعرف وين يروح', 'starting on payday')}</em>
+          </h1><p>{desc}</p><StoreLinks />
+        </div>
+        <div class="stage" id="tour">
+          <div class="orbit" aria-hidden="true"></div><div class="phone">
+            <picture id="cover"
+              ><source media="(max-width:639px)" srcset={photo('home')} /><img
+                class="cover"
+                fetchpriority="high"
+                src={photo('hero')}
+                alt={t(
+                  'الرئيسية في مصاريفي وراتبي تعرض الرصيد وقهوة اليوم',
+                  'Masarifi & Ratibi home showing the balance and today’s coffee',
+                )}
+              /></picture
+            >
+            <div id="panel" hidden>
+              {
+                demoScreens.map(([step, asset, label, action, next]) => (
+                  <section data-step={step} hidden>
+                    <img
+                      class="tour-screen"
+                      src={photo(asset)}
+                      width="300"
+                      height="613"
+                      loading="lazy"
+                      alt={label}
+                    />
+                    <div class="tour-controls">
+                      <small>{t('جولة توضيحية', 'Sample walkthrough')}</small>
+                      <h2 tabindex="-1">{label}</h2>
+                      <button data-next={next}>{action}</button>
+                      <button class="plain" data-next="home">
+                        {t('رجوع للرئيسية', 'Back to home')}
+                      </button>
+                    </div>
+                  </section>
+                ))
+              }
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="capture" class="band muted">
+        <div class="wrap split">
+          <div>
+            <h2>
+              {t('توصلك رسالة البنك.', 'Your bank sends a message.')}
+              <em>{t('وتظهر العملية.', 'Your purchase shows up.')}</em>
+            </h2><p>
+              {
+                t(
+                  'على أندرويد، اختر الرسائل اللي تبي تتابعها واسمح للتطبيق يلتقط منها عمليات الشراء.',
+                  'On Android, choose the bank messages to track and let the app capture purchases from them.',
+                )
+              }
+            </p><dl class="receipt">
+              <div><dt>{t('المبلغ اللي دفعته', 'Amount paid')}</dt><dd>{money(18)}</dd></div>
+              <div>
+                <dt>{t('العملية', 'Purchase')}</dt><dd>{t('قهوة اليوم', 'Today’s coffee')}</dd>
+              </div>
+              <div>
+                <dt>{t('تصنيف المصروف', 'Category')}</dt><dd>{t('المطاعم', 'Restaurants')}</dd>
+              </div>
+            </dl><button class="capture-action" data-start
+              >{t('جرّب تسجّل القهوة', 'Try logging the coffee')}
+              <span aria-hidden="true">{ar ? '←' : '→'}</span></button>
+          </div>
+          <figure class="cafe">
+            <img
+              src="/images/saudi-cafe.webp"
+              width="460"
+              height="575"
+              loading="lazy"
+              alt={t('رجل سعودي يطالع جواله في المقهى', 'A Saudi man checking his phone at a café')}
+            /><figcaption>
+              <img src="/images/brand-mark.webp" alt="" /><span
+                >{t('التقاط رسائل البنك', 'Bank message capture')}<b
+                  >{t('قهوة اليوم · ١٨ ريال', 'Today’s coffee · SAR 18')}</b
+                ></span>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+      <section class="band">
+        <div class="wrap split">
+          <div>
+            <h2>{shots[0][1]}</h2><p>{shots[0][2]}</p><ul>
+              <li>{t('راتب هالدورة', 'Salary this cycle')} · {money(8000)}</li><li>
+                {t('المحجوز للالتزامات', 'Set aside for bills')} · {money(1000)}
+              </li><li>{t('باقي من راتبك', 'Left from your salary')} · {money(4632)}</li>
+            </ul>
+          </div><img class="feature-phone" loading="lazy" src={photo('salary')} alt={shots[0][3]} />
+        </div>
+      </section>
+      <section class="statement">
+        <h2>
+          {t('من يوم ينزل راتبك،', 'From payday on,')}
+          <em>{t('تعرف وين يروح.', 'see where it goes.')}</em>
+        </h2>
+      </section>
+      <section id="assistant" class="band">
+        <div class="wrap">
+          <div class="split ai">
+            <div>
+              <small>{t('المساعد الذكي', 'Smart assistant')}</small><h2>
+                {t('عندك سؤال', 'Have a question')}
+                <em>{t('عن صرفك؟', 'about spending?')}</em>
+              </h2><p>
+                {
+                  t(
+                    'اسأل المساعد عن مصاريفك وخذ الإجابة من عملياتك المسجّلة. جرّب سؤال المطاعم من جولة هالشهر.',
+                    'Ask about your spending and get an answer based on your recorded transactions. Try the restaurant question in this month’s demo.',
+                  )
+                }
+              </p><button class="question" data-ask
+                >{
+                  t('كم صرفت على المطاعم هالشهر؟', 'How much went to restaurants this month?')
+                }</button>
+            </div><img
+              class="feature-phone"
+              src={photo('answer')}
+              loading="lazy"
+              alt={demoScreens[3][2]}
+              width="300"
+              height="613"
+            />
+          </div>
+        </div>
+      </section>
+      <section id="inside" class="band muted">
+        <div class="wrap">
+          <h2>{t('مصاريفي وراتبي من داخل', 'Inside Masarifi & Ratibi')}</h2><div class="tabs">
+            {
+              shots.map(([key], i) => (
+                <button data-tab={key} aria-pressed={i === 0 ? 'true' : 'false'}>
+                  {key === 'salary' ? t('الراتب', 'Salary') : t('تقرير الشهر', 'Monthly report')}
+                </button>
+              ))
+            }
+          </div>{
+            shots.map(([key, heading, copy, alt], i) => (
+              <div class="split" data-feature={key} hidden={i !== 0}>
+                <>
+                  <div>
+                    <>
+                      <h2>{heading}</h2>
+                      <p>{copy}</p>
+                      <small>
+                        {t('الأرقام المعروضة للتوضيح.', 'Figures shown are sample data.')}
+                      </small>
+                    </>
+                  </div>
+                  <img
+                    class="feature-phone"
+                    src={photo(key === 'report' ? 'report-overview' : key)}
+                    alt={alt}
+                    loading="lazy"
+                  />
+                </>
+              </div>
+            ))
+          }
+        </div>
+      </section>
+      <section class="band" id="faq">
+        <div class="narrow">
+          <h2>{t('الأسئلة الشائعة', 'Questions')}</h2>{
+            [
+              [
+                t('كيف أفعّل التقاط الرسائل؟', 'How do I enable message capture?'),
+                t(
+                  'على أندرويد، اختر رسائل البنك اللي تبي تتابعها واسمح للتطبيق بقراءتها.',
+                  'On Android, select the bank messages to track and grant the app permission to read them.',
+                ),
+              ],
+              [
+                t('وش أقدر أسأل المساعد؟', 'What can I ask the assistant?'),
+                t(
+                  'اسأله عن صرفك حسب التصنيف، مثل كم صرفت على المطاعم هالشهر.',
+                  'Ask about spending by category, such as how much you spent at restaurants this month.',
+                ),
+              ],
+              [
+                t('وش الأرقام اللي أشوفها في الجولة؟', 'What data does the demo use?'),
+                t(
+                  'الجولة تستخدم أرقام توضيحية لشهر واحد. تقدر تعيدها متى ما تبي.',
+                  'The demo uses one month of sample data. You can replay it at any time.',
+                ),
+              ],
+            ].map(([q, a]) => (
+              <details>
+                <>
+                  <summary>{q}</summary>
+                  <p>{a}</p>
+                </>
+              </details>
+            ))
+          }
+        </div>
+      </section>
+      <section class="statement">
+        <h2>{title}</h2><StoreLinks
+          qrLabel={t('امسح الرمز لتحميل التطبيق على الآيفون', 'Scan to download on iPhone')}
+        />
+      </section>
+    </main><footer>
+      <div class="wrap">
+        <a class="brand" href="#top"><img src="/images/brand-mark.webp" alt="" />{brand}</a><a
+          href="#faq">{t('الأسئلة الشائعة', 'FAQ')}</a>
+      </div>
+    </footer>
+    <script src="./tour.ts"></script></body>
+</html>
