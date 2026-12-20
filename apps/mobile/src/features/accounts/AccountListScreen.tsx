@@ -28,6 +28,7 @@ import {
 import { useScreenPerformance } from '@/features/shell/useScreenPerformance';
 import { translate } from '@/localization/i18n';
 import {
+  accountCardLabel,
   accountsListCopy,
   accountListStatuses,
   activeAccountCount,
@@ -98,7 +99,8 @@ const AccountListContent = React.memo(function AccountListContent({ back }: { ba
       ({ account }) =>
         (account.status ?? 'active') === status &&
         (account.name.toLocaleLowerCase(locale).includes(searchTerm) ||
-          Boolean(account.lastFour?.includes(searchTerm)))
+          Boolean(account.lastFour?.includes(searchTerm)) ||
+          accountCardLabel(account.type, locale)?.toLocaleLowerCase(locale).includes(searchTerm))
     );
     return groupOrder
       .map((type) => ({

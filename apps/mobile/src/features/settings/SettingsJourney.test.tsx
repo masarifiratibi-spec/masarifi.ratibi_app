@@ -2,7 +2,9 @@ import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
-import { renderWithProviders } from '@/test-utils/render';
+import { coreFinanceKeys } from '@/features/core-finance/core-finance-queries';
+import { fixtureAccounts } from '@/test-utils/core-finance-fixtures';
+import { renderWithProviders, renderWithQueryData } from '@/test-utils/render';
 import { changeLocale, translateDynamic as t } from '@/localization/i18n';
 import { usePreferenceStore } from '@/state/preferences';
 
@@ -236,6 +238,31 @@ test('application settings renders language, weekStart, currency, monthStart and
       selected: true
     })
   ).toBeTruthy();
+});
+
+test('shows the card type in the default account menu and after choosing a card', () => {
+  const previous = usePreferenceStore.getState().defaultAccountId;
+  const cards = [
+    { ...fixtureAccounts[0], name: 'Visa', id: 'debit', type: 'debit_card', currencyCode: 'SAR' },
+    { ...fixtureAccounts[0], name: 'Visa', id: 'credit', type: 'credit_card', currencyCode: 'SAR' }
+  ];
+  const view = renderWithQueryData(<ApplicationSettingsScreen />, [
+    [coreFinanceKeys.accounts(true), cards]
+  ]);
+  try {
+    fireEvent.press(screen.getByRole('button', {
+      name: new RegExp(t('settings.application.defaultAccount')), expanded: false
+    }));
+    expect(screen.getByText('Debit card · SAR')).toBeOnTheScreen();
+    expect(screen.getByText('Credit card · SAR')).toBeOnTheScreen();
+    fireEvent.press(screen.getByLabelText('Visa, Credit card · SAR'));
+    expect(usePreferenceStore.getState().defaultAccountId).toBe('credit');
+    expect(screen.getByText(/Credit card · SAR/)).toBeOnTheScreen();
+    expect(screen.queryByText('Debit card · SAR')).toBeNull();
+  } finally {
+    view.unmount();
+    usePreferenceStore.setState({ defaultAccountId: previous });
+  }
 });
 
 test('anchors Arabic application settings to the physical right edge', () => {

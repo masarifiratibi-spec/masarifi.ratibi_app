@@ -50,10 +50,15 @@ export function AccountScopeSheet({
     router.push('/accounts');
   };
 
+  // The inline host is already inside the root safe area. Android modals
+  // also exclude the navigation bar unless navigationBarTranslucent is set.
+  const bottomSafe = inline || Platform.OS === 'android';
+
   return (
     <AppSheet
       inline={inline}
       appearance="menu"
+      bottomPadding={bottomSafe ? spacing.xs : undefined}
       animationType={Platform.OS === 'android' ? 'none' : 'slide'}
       title={translate('coreFinance.home.accountScope.title')}
       visible={visible}
@@ -72,7 +77,7 @@ export function AccountScopeSheet({
         />
 
         {/* 2. Search & Account List */}
-        <View style={styles.pickerContainer}>
+        <View testID="account-scope-list-region" style={styles.pickerContainer}>
           <AccountScopePicker
             selectedId={selectedAccountId ?? undefined}
             onSelect={(account) => choose(account.id)}
@@ -221,6 +226,9 @@ function AllAccountsOption({
 
 const styles = StyleSheet.create({
   container: {
+    // Let only the list give up space when the sheet hits its height limit.
+    flexShrink: 1,
+    minHeight: 0,
     gap: spacing.sm,
     paddingTop: spacing.xs
   },
@@ -259,6 +267,7 @@ const styles = StyleSheet.create({
   },
   pickerContainer: {
     flexShrink: 1,
+    minHeight: 0,
     maxHeight: 440
   },
   manageCard: {
@@ -282,6 +291,8 @@ const styles = StyleSheet.create({
     fontWeight: '700'
   },
   cancelButton: {
+    alignSelf: 'center',
+    paddingHorizontal: spacing.xl,
     alignItems: 'center',
     backgroundColor: 'transparent',
     justifyContent: 'center',

@@ -10,7 +10,8 @@ import { translateDynamic } from '@/localization/i18n';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 
-import { accountTypeMetadata } from './AccountTypeHeroCard';
+import { accountCardKind } from '@/localization/messages/accounts-list';
+import { accountTypeMetadata, AccountTypeTitle } from './AccountTypeHeroCard';
 
 export const accountTypeOptions = [
   accountTypeMetadata.bank,
@@ -142,13 +143,16 @@ export function AccountTypeSelectionScreen({
         {accountTypeOptions.map((option) => {
           const title = t(option.titleKey);
           const desc = t(option.descKey);
+          const spokenTitle = locale === 'ar' && accountCardKind(option.type)
+            ? title + ' (' + translateDynamic(option.titleKey, {}, 'en') + ')'
+            : title;
 
           return (
             <Pressable
               key={option.type}
               testID={`account-type-card-${option.type}`}
               accessibilityRole="button"
-              accessibilityLabel={`${title}, ${desc}`}
+              accessibilityLabel={`${spokenTitle}, ${desc}`}
               onPress={() => onSelectType(option.type)}
               style={({ pressed }) => [
                 styles.card,
@@ -195,17 +199,7 @@ export function AccountTypeSelectionScreen({
                     { alignItems: isRtl ? 'flex-end' : 'flex-start' }
                   ]}
                 >
-                  <StyledText
-                    style={[
-                      styles.cardTitle,
-                      {
-                        textAlign: isRtl ? 'right' : 'left',
-                        writingDirection: direction
-                      }
-                    ]}
-                  >
-                    {title}
-                  </StyledText>
+                  <AccountTypeTitle option={option} />
                   <StyledText
                     style={[
                       styles.cardDesc,
@@ -324,10 +318,6 @@ const styles = StyleSheet.create({
   textContainer: {
     flex: 1,
     gap: spacing.xs
-  },
-  cardTitle: {
-    fontSize: 16,
-    fontWeight: '700'
   },
   cardDesc: {
     fontSize: 15,

@@ -1,6 +1,19 @@
 import type { AccountType } from '@/domain/core-finance';
 import type { Locale } from '@/domain/foundation';
 
+export function accountCardKind(type: AccountType) {
+  if (type === 'credit_card') return 'Credit';
+  if (type === 'debit_card') return 'Debit';
+  return undefined;
+}
+
+export function accountCardLabel(type: AccountType, locale: Locale) {
+  const kind = accountCardKind(type);
+  if (!kind) return undefined;
+  if (locale === 'en') return `${kind} card`;
+  return kind === 'Credit' ? 'بطاقة ائتمان (Credit)' : 'بطاقة خصم (Debit)';
+}
+
 export const accountListStatuses = ['active', 'archived', 'closed'] as const;
 export type AccountListStatus = (typeof accountListStatuses)[number];
 

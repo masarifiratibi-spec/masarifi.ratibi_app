@@ -40,6 +40,24 @@ it('renders account identity, status, and a single selectable row action', () =>
   });
 });
 
+it.each([
+  ['debit_card', 'بطاقة خصم', 'Debit'],
+  ['credit_card', 'بطاقة ائتمان', 'Credit']
+] as const)('shows the Arabic name and a separate Latin mark for %s', (type, title, mark) => {
+  changeLocale('ar');
+  const account = { ...fixtureAccounts[0], type, isDefault: false, lastFour: null };
+  const view = renderWithProviders(
+    <AccountRow presentation={projectAccount(account)} groupedPosition="only" />
+  );
+  try {
+    expect(screen.getByText(title)).toBeOnTheScreen();
+    expect(screen.getByText(mark)).toHaveStyle({ writingDirection: 'ltr' });
+  } finally {
+    view.unmount();
+    changeLocale('en');
+  }
+});
+
 it('announces hidden account balance state without exposing the value', () => {
   const account = fixtureAccounts[0];
 

@@ -16,6 +16,8 @@ import {
   radius,
   spacing
 } from '@/design-system/tokens';
+import { AccountCardBadge } from './AccountCardBadge';
+import { accountCardKind, accountCardLabel } from '@/localization/messages/accounts-list';
 import { translate } from '@/localization/i18n';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
@@ -82,9 +84,9 @@ export function AccountRow({
   const stackBalance =
     !groupedPosition &&
     (largeText || width / fontScale < 350 || groupedBalance.length > 12);
-  const typeLabel = translate(
-    `coreFinance.accountType.${account.type}` as never
-  );
+  const markText = locale === 'ar' ? accountCardKind(account.type) : undefined;
+  const cardLabel = accountCardLabel(account.type, locale);
+  const typeLabel = translate(`coreFinance.accountType.${account.type}`, locale);
   const accountIdentifier = account.lastFour
     ? `•••• ${account.lastFour}`
     : null;
@@ -97,7 +99,7 @@ export function AccountRow({
       testID="account-row"
       accessibilityLabel={[
         account.name,
-        typeLabel,
+        cardLabel ?? typeLabel,
         accountIdentifier,
         announcedBalance,
         status
@@ -196,35 +198,38 @@ export function AccountRow({
             {account.name}
           </Text>
 
-          <Text
-            numberOfLines={largeText || stackBalance ? undefined : groupedPosition ? 1 : 2}
-            style={[
-              styles.meta,
-              groupedPosition && styles.groupedMeta,
-              {
-                color: theme.colors.content.secondary,
-                fontFamily: groupedPosition
-                  ? editorialFontFamilyForLocale(locale, 400)
-                  : undefined,
-                textAlign: isRtl ? 'right' : 'left',
-                writingDirection: direction
-              }
-            ]}
-          >
-            {typeLabel}
-            {accountIdentifier ? (
-              <>
-                {' · '}
-                <Text
-                  testID="account-row-meta-identifier"
-                  style={styles.ltrText}
-                >
-                  {accountIdentifier}
-                </Text>
-              </>
-            ) : null}
-            {groupedPosition && status ? ` · ${status}` : ''}
-          </Text>
+          <View style={markText ? styles.cardMeta : undefined}>
+            <Text
+              numberOfLines={largeText || stackBalance || cardLabel ? undefined : groupedPosition ? 1 : 2}
+              style={[
+                styles.meta,
+                groupedPosition && styles.groupedMeta,
+                {
+                  color: theme.colors.content.secondary,
+                  fontFamily: groupedPosition
+                    ? editorialFontFamilyForLocale(locale, 400)
+                    : undefined,
+                  textAlign: isRtl ? 'right' : 'left',
+                  writingDirection: direction
+                }
+              ]}
+            >
+              {typeLabel}
+              {accountIdentifier ? (
+                <>
+                  {' · '}
+                  <Text
+                    testID="account-row-meta-identifier"
+                    style={styles.ltrText}
+                  >
+                    {accountIdentifier}
+                  </Text>
+                </>
+              ) : null}
+              {groupedPosition && status ? ` · ${status}` : ''}
+            </Text>
+            {markText ? <AccountCardBadge kind={markText} /> : null}
+          </View>
 
           {/* Default account indicator */}
           {!groupedPosition && isDefault ? (
@@ -355,6 +360,14 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     lineHeight: 24
+  },
+  cardMeta: {
+    flexDirection: 'row-reverse',
+    flexWrap: 'wrap',
+    maxWidth: '100%',
+    alignItems: 'center',
+    columnGap: 6,
+    rowGap: 3
   },
   meta: {
     color: colorTokens.ink['500'],
