@@ -18,7 +18,7 @@ describe('AI conversation retention', () => {
       .mockResolvedValueOnce(undefined)
       .mockResolvedValueOnce(undefined)
       .mockResolvedValueOnce(undefined)
-      .mockResolvedValueOnce({ rowCount: 1 })
+      .mockResolvedValueOnce({ rows: [{ removed: 1 }] })
       .mockResolvedValueOnce(undefined);
     const pool = {
       withClient: (action: (client: { query: typeof query }) => unknown) => action({ query }),
@@ -40,7 +40,7 @@ describe('AI conversation retention', () => {
       deletedCount: 1,
     });
     expect(query).toHaveBeenCalledWith(
-      'delete from public.assistant_conversations where id=$1::uuid and version=$2',
+      'select private.ai_retention_delete($1::uuid,$2::bigint) as removed',
       ['99000000-0000-4000-8000-000000000001', 3],
     );
   });
