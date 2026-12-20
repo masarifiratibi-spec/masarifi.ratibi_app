@@ -146,6 +146,18 @@ describeLiveDatabase('Voice offline journey through real boundaries', () => {
       "update private.ai_feature_routes set enabled=true where workload='voice_transcription'",
     );
     epoch = await prepareFixtureVoiceEpoch(pool);
+    // PostgreSQL can activate the epoch between two JS clock ticks. Do not record
+    // an earlier timestamp or relax the server's recording window to hide it.
+    const started = await pool.query<{ earliest: string }>(
+      'select ceil(extract(epoch from started_at)*1000)::bigint::text earliest from private.staging_voice_epochs where id=$1',
+      [epoch.id],
+    );
+    const earliest = Number(started.rows[0]?.earliest);
+    if (!Number.isSafeInteger(earliest) || earliest > Date.now() + 1000)
+      throw new Error('VOICE_FIXTURE_CLOCK_INVALID');
+    for (let i = 0; i < 50 && Date.now() < earliest; i++)
+      await new Promise((resolve) => setTimeout(resolve, 2));
+    if (Date.now() < earliest) throw new Error('VOICE_FIXTURE_CLOCK_BEHIND');
   });
   afterAll(async () => {
     await epoch?.close();

@@ -24,7 +24,11 @@ describeLocal('immediate deletion committed receipts on the owned local database
   let repository: SecurityRepository;
   let values: Record<string, unknown>;
   const networkHash = 'a'.repeat(64);
-  const clerk = { revokeUserSessions: jest.fn(), deleteIdentityUser: jest.fn() };
+  const clerk = {
+    assertAppleDeletionPrepared: jest.fn().mockResolvedValue(undefined),
+    revokeUserSessions: jest.fn(),
+    deleteIdentityUser: jest.fn(),
+  };
 
   beforeAll(async () => {
     if (!localUrl) throw new Error('OWNED_LOCAL_DELETION_DATABASE_REQUIRED');
