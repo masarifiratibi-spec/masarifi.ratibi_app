@@ -48,6 +48,8 @@ it('uses a grouped account list without search and with quiet footer actions', (
     seed
   );
 
+  expect(screen.getByTestId('account-scope-sheet')).toHaveStyle({ flexShrink: 1, minHeight: 0 });
+  expect(screen.getByTestId('account-scope-list-region')).toHaveStyle({ flexShrink: 1, minHeight: 0 });
   expect(screen.queryByTestId('account-search-field')).toBeNull();
   expect(screen.queryByTestId('account-search-input')).toBeNull();
   expect(screen.getByTestId('account-scope-all')).toHaveStyle({
@@ -135,6 +137,7 @@ it('marks the current selection and allows manage accounts navigation and cancel
 });
 
 it('cancel button dismisses the sheet without changing selection', () => {
+  useCoreFinanceViewState.getState().selectAccount('account-wallet');
   const onDismiss = jest.fn();
   renderWithQueryData(
     <AccountScopeSheet visible onDismiss={onDismiss} />,
@@ -142,6 +145,7 @@ it('cancel button dismisses the sheet without changing selection', () => {
   );
 
   fireEvent.press(screen.getByTestId('account-scope-cancel-button'));
+  expect(useCoreFinanceViewState.getState().selectedAccountId).toBe('account-wallet');
   expect(onDismiss).toHaveBeenCalledTimes(1);
 });
 

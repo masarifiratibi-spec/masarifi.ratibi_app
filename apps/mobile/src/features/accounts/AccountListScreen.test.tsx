@@ -152,6 +152,32 @@ it('groups active accounts by type and switches between archived and closed acco
   expect(screen.getByText('2 active accounts')).toBeOnTheScreen();
 });
 
+it('distinguishes cards with the same name and searches by card type in Arabic', () => {
+  changeLocale('ar');
+  const cards = [
+    { ...fixtureAccounts[0], name: 'Visa', id: 'd', type: 'debit_card', isDefault: true },
+    { ...fixtureAccounts[0], name: 'Visa', id: 'c', type: 'credit_card', isDefault: false }
+  ];
+  const view = renderWithQueryData(<AccountListScreen />, [
+    [coreFinanceKeys.accounts(true), cards],
+    [coreFinanceKeys.accountBalances(true), []]
+  ]);
+  try {
+    expect(screen.getByText('Credit')).toBeOnTheScreen();
+    expect(screen.getByText('Debit')).toBeOnTheScreen();
+    expect(screen.getByText(translate('coreFinance.accounts.default'))).toBeOnTheScreen();
+    fireEvent.changeText(screen.getByTestId('accounts-list-search'), 'debit');
+    expect(screen.getByText('Debit')).toBeOnTheScreen();
+    expect(screen.queryByText('Credit')).toBeNull();
+    fireEvent.changeText(screen.getByTestId('accounts-list-search'), 'ائتمان');
+    expect(screen.getByText('Credit')).toBeOnTheScreen();
+    expect(screen.queryByText('Debit')).toBeNull();
+  } finally {
+    view.unmount();
+    changeLocale('en');
+  }
+});
+
 it('conceals signed balances in both the row and the total', () => {
   changeLocale('en');
   usePreferenceStore.setState({ hideBalances: true });

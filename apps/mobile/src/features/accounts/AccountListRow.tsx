@@ -10,6 +10,8 @@ import {
 import { layoutDirectionStyle } from '@/design-system/direction';
 import { accountScreenColors } from '@/design-system/tokens';
 import { editorialFontFamilyForLocale } from '@/design-system/typography';
+import { AccountCardBadge } from './AccountCardBadge';
+import { accountCardKind, accountCardLabel } from '@/localization/messages/accounts-list';
 import { translate } from '@/localization/i18n';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
@@ -62,6 +64,9 @@ export function AccountListRow({
     : balanceMinor === null
       ? translate('coreFinance.accounts.balanceUnknown', locale)
       : formatMinorAmount(balanceMinor, account.currencyCode, locale);
+  const markText = locale === 'ar' ? accountCardKind(account.type) : undefined;
+  const cardLabel = accountCardLabel(account.type, locale);
+  const typeLabel = translate(`coreFinance.accountType.${account.type}`, locale);
   const metadata = [maskedNumber, defaultLabel].filter(Boolean);
   return (
     <Pressable
@@ -69,7 +74,7 @@ export function AccountListRow({
       accessibilityRole="button"
       accessibilityLabel={[
         account.name,
-        translate(`coreFinance.accountType.${account.type}`, locale),
+        cardLabel ?? typeLabel,
         ...metadata,
         spokenBalance
       ]
@@ -125,8 +130,20 @@ export function AccountListRow({
           >
             {account.name}
           </Text>
-          {metadata.length ? (
+          {cardLabel || metadata.length ? (
             <View style={[styles.meta, { flexDirection: row }]}>
+              {cardLabel ? (
+                <Text style={{
+                  color: palette.secondary,
+                  fontFamily: editorialFontFamilyForLocale(locale, 400),
+                  fontSize: 13,
+                  lineHeight: 21,
+                  writingDirection: direction
+                }}>
+                  {typeLabel}
+                </Text>
+              ) : null}
+              {markText ? <AccountCardBadge kind={markText} /> : null}
               {metadata.map((label) => (
                 <Text
                   key={label}
@@ -184,5 +201,5 @@ const styles = StyleSheet.create({
   identity: { minWidth: 0, maxWidth: '100%' },
   expand: { flex: 1 },
   balance: { maxWidth: '61%' },
-  meta: { columnGap: 5, flexWrap: 'wrap' }
+  meta: { columnGap: 6, rowGap: 3, flexWrap: 'wrap', alignItems: 'center', maxWidth: '100%' }
 });

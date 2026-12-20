@@ -72,7 +72,7 @@ export function AccountScopeSheet({
         />
 
         {/* 2. Search & Account List */}
-        <View style={styles.pickerContainer}>
+        <View testID="account-scope-list-region" style={styles.pickerContainer}>
           <AccountScopePicker
             selectedId={selectedAccountId ?? undefined}
             onSelect={(account) => choose(account.id)}
@@ -221,6 +221,9 @@ function AllAccountsOption({
 
 const styles = StyleSheet.create({
   container: {
+    // Let only the list give up space when the sheet hits its height limit.
+    flexShrink: 1,
+    minHeight: 0,
     gap: spacing.sm,
     paddingTop: spacing.xs
   },
@@ -259,6 +262,7 @@ const styles = StyleSheet.create({
   },
   pickerContainer: {
     flexShrink: 1,
+    minHeight: 0,
     maxHeight: 440
   },
   manageCard: {

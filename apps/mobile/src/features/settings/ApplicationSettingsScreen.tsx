@@ -9,6 +9,7 @@ import { ActionButton } from '@/design-system/components/ActionButton';
 import { AppBar } from '@/design-system/components/navigation/AppNavigation';
 import { DesignIcon } from '@/design-system/icons';
 import { radius, spacing } from '@/design-system/tokens';
+import { accountCardLabel } from '@/localization/messages/accounts-list';
 import { translateDynamic } from '@/localization/i18n';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
@@ -48,6 +49,9 @@ export function ApplicationSettingsScreen() {
   const accountsQuery = useAccounts(true);
   const accounts: Account[] = accountsQuery.data ?? [];
   const selectedAccount = accounts.find((acc) => acc.id === defaultAccountId);
+  const accountDetails = (account: Account) =>
+    [accountCardLabel(account.type, locale), account.currencyCode].filter(Boolean).join(' · ');
+  const selectedDetails = selectedAccount ? accountDetails(selectedAccount) : '';
 
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
@@ -406,8 +410,9 @@ export function ApplicationSettingsScreen() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`${t('settings.application.defaultAccount')} ${
-                selectedAccount?.name ??
-                t('settings.application.defaultAccount.placeholder')
+                selectedAccount
+                  ? `${selectedAccount.name}, ${selectedDetails}`
+                  : t('settings.application.defaultAccount.placeholder')
               }`}
               accessibilityState={{ expanded: isDropdownOpen }}
               onPress={() => setIsDropdownOpen(!isDropdownOpen)}
@@ -472,7 +477,7 @@ export function ApplicationSettingsScreen() {
                         { color: theme.colors.content.secondary }
                       ]}
                     >
-                      {selectedAccount.currencyCode}
+                      {selectedDetails}
                       {selectedAccount.lastFour
                         ? ` · ****${selectedAccount.lastFour}`
                         : ''}
@@ -547,11 +552,12 @@ export function ApplicationSettingsScreen() {
                 {/* Options: List of user accounts */}
                 {accounts.map((acc) => {
                   const isSelected = acc.id === defaultAccountId;
+                  const details = accountDetails(acc);
                   return (
                     <Pressable
                       key={acc.id}
                       accessibilityRole="button"
-                      accessibilityLabel={`${acc.name}, ${acc.currencyCode}`}
+                      accessibilityLabel={`${acc.name}, ${details}`}
                       accessibilityState={{ selected: isSelected }}
                       onPress={() => {
                         update({ defaultAccountId: acc.id });
@@ -590,7 +596,7 @@ export function ApplicationSettingsScreen() {
                             { color: theme.colors.content.secondary }
                           ]}
                         >
-                          {acc.currencyCode}
+                          {details}
                         </StyledText>
                       </View>
                       {isSelected ? (
