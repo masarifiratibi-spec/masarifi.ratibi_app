@@ -48,8 +48,23 @@ import {
   registerRuntimeUserDataReset,
   resetRuntimeIdentityData
 } from '@/storage/runtime-user-data-reset';
-import { clearDatabaseOwner, configureDatabaseOwner } from '@/storage/database';
+import {
+  clearDatabaseOwner,
+  configureDatabaseOwner,
+  isDatabaseOwnerUnbound
+} from '@/storage/database';
 import { clearLegacySmsImportQueue } from '@/storage/sms-import-queue';
+
+export function canReuseShellSession(
+  current: AuthenticationSession | null,
+  restored: AuthenticationSession
+): boolean {
+  return (
+    current?.status === 'authenticated' &&
+    current.userId === restored.userId &&
+    (resolveClientMode() !== 'live' || !isDatabaseOwnerUnbound())
+  );
+}
 
 interface AppShellState {
   logoutInProgressOwnerId: string | null;

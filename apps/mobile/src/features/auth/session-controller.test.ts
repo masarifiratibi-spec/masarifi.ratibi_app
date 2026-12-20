@@ -6,6 +6,7 @@ import type { AuthService } from '@/services/contracts/app-shell-service';
 import { useAppShellStore } from '@/state/app-shell';
 import { usePreferenceStore } from '@/state/preferences';
 import { registerRuntimeIdentityReset } from '@/storage/runtime-user-data-reset';
+import * as database from '@/storage/database';
 import { loadPreferences, savePreferences } from '@/storage/secure-preferences';
 
 import {
@@ -94,6 +95,40 @@ afterAll(() => {
 });
 
 describe('session-controller', () => {
+  it('repeats authentication before reading a matching live session with no database owner', async () => {
+    delete process.env.EXPO_PUBLIC_DEMO_MODE;
+    process.env.EXPO_PUBLIC_CLIENT_MODE = 'live';
+    const session = { ...authenticatedSession, userId: 'user_offline_restore' };
+    const auth = createMockAuthService();
+    const previous = useAppShellStore.getState().authenticate;
+    const calls: string[] = [];
+    const unbound = jest.spyOn(database, 'isDatabaseOwnerUnbound').mockReturnValue(true);
+    const authenticate = jest.fn(async () => {
+      calls.push('authenticate');
+    });
+    useAppShellStore.setState({ session, authenticate, profileSetupStatus: 'error' });
+    try {
+      await restoreAppShellSession(
+        { ...auth, restoreSession: async () => session },
+        () => true,
+        {
+          getProfileSetup: async () => {
+            calls.push('read');
+            throw new HttpError('provider_unavailable', 503);
+          }
+        }
+      );
+      expect(calls).toEqual(['authenticate', 'read']);
+      expect(authenticate).toHaveBeenCalledWith(session, expect.any(Function));
+      expect(useAppShellStore.getState().profileSetupStatus).toBe('error');
+    } finally {
+      unbound.mockRestore();
+      useAppShellStore.setState({ authenticate: previous });
+      delete process.env.EXPO_PUBLIC_CLIENT_MODE;
+      process.env.EXPO_PUBLIC_DEMO_MODE = '1';
+    }
+  });
+
   it.each([
     ['AED', 0],
     ['SAR', 1]
@@ -244,6 +279,7 @@ describe('session-controller', () => {
   it('retains owner-scoped state when active session metadata changes during Retry', async () => {
     process.env.EXPO_PUBLIC_CLIENT_MODE = 'live';
     const previous = { ...authenticatedSession, userId: 'user_live_retry' };
+    await database.configureDatabaseOwner(previous.userId);
     useAppShellStore.setState({
       hydrated: true,
       session: previous,
@@ -267,6 +303,7 @@ describe('session-controller', () => {
       expect(reset).not.toHaveBeenCalled();
     } finally {
       unregister();
+      await database.clearDatabaseOwner();
     }
   });
   it('hands live Google completion to the provider without resetting private owner state', async () => {
@@ -344,6 +381,7 @@ describe('session-controller', () => {
       expiresAt: 4_000_003_600_000,
       restoration: 'restored'
     };
+    await database.configureDatabaseOwner(session.userId!);
     useAppShellStore.setState({
       hydrated: true,
       session,
@@ -355,12 +393,15 @@ describe('session-controller', () => {
       restoreSession: jest.fn(async () => session)
     } as unknown as AuthService;
 
-    await restoreAppShellSession(auth, () => true, {
-      getProfileSetup: jest.fn(async () => aedProfileSetup)
-    });
-
-    expect(resetIdentity).not.toHaveBeenCalled();
-    unregister();
+    try {
+      await restoreAppShellSession(auth, () => true, {
+        getProfileSetup: jest.fn(async () => aedProfileSetup)
+      });
+      expect(resetIdentity).not.toHaveBeenCalled();
+    } finally {
+      unregister();
+      await database.clearDatabaseOwner();
+    }
   });
 
   it('restores the server profile currency into local preferences', async () => {
