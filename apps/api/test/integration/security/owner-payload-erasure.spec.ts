@@ -221,6 +221,28 @@ suite('request-bound owner payload erasure on the owned local fixture', () => {
     await client.query('rollback to unlocked');
   });
 
+  it('erases the frozen owner salary check and retains the other owner check', async () => {
+    await client.query('set local role masarifi_migration');
+    await client.query('insert into private.daily_salary_limit_checks(user_id) values($1),($2)', [
+      owner,
+      other,
+    ]);
+    await client.query('set local role masarifi_worker');
+    await client.query('select private.freeze_account_deletion_owner($1,$2)', [request, owner]);
+    await client.query('select private.prepare_account_owner_erasure($1,$2)', [request, owner]);
+    await client.query('select * from private.lock_account_erasure_objects($1,$2)', [
+      request,
+      owner,
+    ]);
+    await client.query('select private.erase_account_owner_payload($1,$2)', [request, owner]);
+    await client.query('reset role');
+    const checks = await client.query(
+      'select user_id from private.daily_salary_limit_checks where user_id in ($1,$2)',
+      [owner, other],
+    );
+    expect(checks.rows).toEqual([{ user_id: other }]);
+  });
+
   it('removes replacement-linked planning history and owner categories while preserving system categories', async () => {
     await client.query('set local role masarifi_migration');
     const ids = Array.from({ length: 9 }, () => randomUUID());

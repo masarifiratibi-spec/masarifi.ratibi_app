@@ -18,6 +18,7 @@ describeLocal('identity deletion with the real local worker role', () => {
   let pool: PoolService;
   let subject: string;
   const clerk = {
+    assertAppleDeletionPrepared: jest.fn().mockResolvedValue(undefined),
     revokeSession: jest.fn(),
     revokeUserSessions: jest.fn(),
     deleteIdentityUser: jest.fn(),
