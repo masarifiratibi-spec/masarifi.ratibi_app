@@ -161,6 +161,8 @@ describeLiveDatabase('migration application', () => {
       'ai_queue_full',
       'ai_quota_policy',
       'ai_quota_snapshot',
+      'ai_retention_delete',
+      'ai_retention_page',
       'ai_route_is_compliant',
       'ai_start_processing',
       'ai_workload_available',
