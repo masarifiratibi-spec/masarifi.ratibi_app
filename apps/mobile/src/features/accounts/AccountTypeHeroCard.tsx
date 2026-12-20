@@ -7,6 +7,8 @@ import { type AppIconName, DesignIcon } from '@/design-system/icons';
 import { radius, spacing } from '@/design-system/tokens';
 import type { AccountType } from '@/domain/core-finance';
 import { translateDynamic } from '@/localization/i18n';
+import { accountCardKind } from '@/localization/messages/accounts-list';
+import { AccountCardBadge } from './AccountCardBadge';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 import { colorTokens } from '@/design-system/tokens';
@@ -55,6 +57,28 @@ export const accountTypeMetadata: Record<string, AccountTypeInfo> = {
   }
 };
 
+export function AccountTypeTitle({ option }: { option: AccountTypeInfo }) {
+  const direction = usePreferenceStore((state) => state.direction);
+  const locale = usePreferenceStore((state) => state.locale);
+  const kind = locale === 'ar' ? accountCardKind(option.type) : undefined;
+
+  return (
+    <View style={[styles.titleRow, { direction }]}>
+      <StyledText
+        style={[
+          styles.title,
+          { textAlign: direction === 'rtl' ? 'right' : 'left', writingDirection: direction }
+        ]}
+      >
+        {translateDynamic(option.titleKey, {}, locale)}
+      </StyledText>
+      {kind ? (
+        <AccountCardBadge kind={kind} label={translateDynamic(option.titleKey, {}, 'en')} />
+      ) : null}
+    </View>
+  );
+}
+
 export function AccountTypeHeroCard({ type }: { type: AccountType }) {
   const theme = useTheme();
   const direction = usePreferenceStore((state) => state.direction);
@@ -96,17 +120,7 @@ export function AccountTypeHeroCard({ type }: { type: AccountType }) {
           { alignItems: isRtl ? 'flex-end' : 'flex-start' }
         ]}
       >
-        <StyledText
-          style={[
-            styles.title,
-            {
-              textAlign: isRtl ? 'right' : 'left',
-              writingDirection: direction
-            }
-          ]}
-        >
-          {title}
-        </StyledText>
+        <AccountTypeTitle option={meta} />
         <StyledText
           style={[
             styles.desc,
@@ -147,6 +161,12 @@ const styles = StyleSheet.create({
   },
   textContainer: {
     flex: 1,
+    gap: spacing.xs
+  },
+  titleRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
     gap: spacing.xs
   },
   title: {

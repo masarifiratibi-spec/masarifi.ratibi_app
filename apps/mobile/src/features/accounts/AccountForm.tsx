@@ -37,6 +37,7 @@ import { useTheme } from '@/state/theme-context';
 import { coreFinanceService } from '@/services/mocks/core-finance-service';
 import { invalidateCoreFinanceScopes } from '@/features/core-finance/core-finance-queries';
 
+import { AccountCardBadge } from './AccountCardBadge';
 import { AccountTypeHeroCard } from './AccountTypeHeroCard';
 import { AccountSettingCard } from './AccountSettingCard';
 import { CardEducationCard } from './CardEducationCard';
@@ -424,13 +425,21 @@ export function AccountForm({
             </Pressable>
 
             {directCardCreation && !isEditing ? (
-              <StyledText
-                accessibilityRole="header"
-                variant="subtitle"
-                style={[styles.mainTitle, styles.directTitle, leadingTextStyle(direction)]}
-              >
-                {t('coreFinance.accounts.addCreditCard')}
-              </StyledText>
+              <View style={[styles.directTitle, { direction }]}>
+                <StyledText
+                  accessibilityRole="header"
+                  variant="subtitle"
+                  style={[styles.mainTitle, leadingTextStyle(direction)]}
+                >
+                  {t('coreFinance.accounts.addCreditCard')}
+                </StyledText>
+                {locale === 'ar' ? (
+                  <AccountCardBadge
+                    kind="Credit"
+                    label={translate('coreFinance.accounts.typeSelect.credit_card', 'en')}
+                  />
+                ) : null}
+              </View>
             ) : (
               <Text style={[styles.stepLabel, leadingTextStyle(direction), { color: theme.colors.textSecondary }]}>
                 {isEditing ? account?.name : t('coreFinance.accounts.step2Of2')}
@@ -804,7 +813,14 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     paddingHorizontal: 4
   },
-  directTitle: { flex: 1, marginHorizontal: spacing.sm },
+  directTitle: {
+    flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginHorizontal: spacing.sm
+  },
   mainTitle: {
     fontSize: 22,
     lineHeight: 32,

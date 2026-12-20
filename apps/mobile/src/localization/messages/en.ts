@@ -1431,7 +1431,7 @@ const en = {
     'Spends straight from its balance. Includes salary and prepaid cards.',
   'coreFinance.accounts.typeSelect.credit_card': 'Credit Card',
   'coreFinance.accounts.typeSelect.credit_card.desc':
-    'Tracks spending against your credit limit.',
+    'Spend up to your credit limit and pay later.',
   'coreFinance.accounts.typeSelect.cash': 'Cash',
   'coreFinance.accounts.typeSelect.cash.desc':
     'No bank or SMS – you record it yourself.',

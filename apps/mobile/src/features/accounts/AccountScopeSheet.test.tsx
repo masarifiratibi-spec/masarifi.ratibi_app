@@ -3,6 +3,7 @@ import { Modal, Platform } from 'react-native';
 import { fireEvent, screen, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
+import { spacing } from '@/design-system/tokens';
 import { coreFinanceKeys } from '@/features/core-finance/core-finance-queries';
 import { changeLocale, translate } from '@/localization/i18n';
 import { useCoreFinanceViewState } from '@/state/core-finance-view-state';
@@ -25,6 +26,15 @@ beforeEach(() => {
   useCoreFinanceViewState.getState().clearFilters();
   useCoreFinanceViewState.getState().selectAccount(null);
   jest.mocked(router.push).mockClear();
+});
+
+it('uses the space already reserved by the inline host for system navigation', () => {
+  renderWithQueryData(<AccountScopeSheet visible inline onDismiss={jest.fn()} />, seed);
+  expect(screen.getByTestId('app-sheet-menu')).toHaveStyle({ paddingBottom: spacing.xs });
+  expect(screen.getByTestId('account-scope-cancel-button')).toHaveStyle({
+    alignSelf: 'center',
+    minHeight: 48
+  });
 });
 
 it('offers All Accounts plus active accounts and hides archived ones', () => {

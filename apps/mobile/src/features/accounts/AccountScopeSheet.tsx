@@ -50,10 +50,15 @@ export function AccountScopeSheet({
     router.push('/accounts');
   };
 
+  // The inline host is already inside the root safe area. Android modals
+  // also exclude the navigation bar unless navigationBarTranslucent is set.
+  const bottomSafe = inline || Platform.OS === 'android';
+
   return (
     <AppSheet
       inline={inline}
       appearance="menu"
+      bottomPadding={bottomSafe ? spacing.xs : undefined}
       animationType={Platform.OS === 'android' ? 'none' : 'slide'}
       title={translate('coreFinance.home.accountScope.title')}
       visible={visible}
@@ -286,6 +291,8 @@ const styles = StyleSheet.create({
     fontWeight: '700'
   },
   cancelButton: {
+    alignSelf: 'center',
+    paddingHorizontal: spacing.xl,
     alignItems: 'center',
     backgroundColor: 'transparent',
     justifyContent: 'center',

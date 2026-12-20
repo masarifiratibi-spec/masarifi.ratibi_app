@@ -26,6 +26,7 @@ export function AppSheet({
   inline = false,
   title,
   titleStyle,
+  bottomPadding,
   visible,
   onDismiss,
   animationType = 'slide',
@@ -36,6 +37,7 @@ export function AppSheet({
   inline?: boolean;
   title: string;
   titleStyle?: StyleProp<TextStyle>;
+  bottomPadding?: number;
   visible: boolean;
   onDismiss: () => void;
   animationType?: 'none' | 'slide' | 'fade';
@@ -119,7 +121,7 @@ export function AppSheet({
             backgroundColor: menu ? theme.colors.horizon.sheet : theme.colors.surface,
             borderColor: menu ? theme.colors.horizon.sheetBorder : theme.colors.border,
             direction,
-            paddingBottom: Math.max(spacing.xl, (insets?.bottom ?? 0) + spacing.md)
+            paddingBottom: bottomPadding ?? Math.max(spacing.xl, (insets?.bottom ?? 0) + spacing.md)
           },
           menu && { transform: [{ translateY }] }
         ]}

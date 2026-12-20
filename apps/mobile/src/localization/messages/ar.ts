@@ -1377,10 +1377,10 @@ const ar: MessageCatalog = {
     'حساب بنكي للإيداع والتحويل.',
   'coreFinance.accounts.typeSelect.debit_card': glossary.debitCard,
   'coreFinance.accounts.typeSelect.debit_card.desc':
-    'تصرف من رصيدها مباشرة. تشمل بطاقات الراتب والبطاقات مسبقة الدفع.',
+    'تُخصم المشتريات فورًا من رصيدك المتاح. تشمل بطاقات الراتب ومسبقة الدفع.',
   'coreFinance.accounts.typeSelect.credit_card': glossary.creditCard,
   'coreFinance.accounts.typeSelect.credit_card.desc':
-    'يتابع الإنفاق مقارنةً بالحد الائتماني.',
+    'تشتري ضمن حدّك الائتماني وتسدّد المبلغ لاحقًا.',
   'coreFinance.accounts.typeSelect.cash': glossary.cashAccount,
   'coreFinance.accounts.typeSelect.cash.desc':
     'حساب بدون بنك أو رسائل؛ تسجّل معاملاته بنفسك.',

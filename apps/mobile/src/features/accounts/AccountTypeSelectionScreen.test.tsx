@@ -1,7 +1,7 @@
 import React from 'react';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 
-import { translate } from '@/localization/i18n';
+import { changeLocale, currentLocale, translate } from '@/localization/i18n';
 import { coreFinanceService } from '@/services/mocks/core-finance-service';
 import { fixtureAccounts } from '@/test-utils/core-finance-fixtures';
 import { usePreferenceStore } from '@/state/preferences';
@@ -20,6 +20,40 @@ jest.mock('expo-router', () => ({
 }));
 
 describe('AccountTypeSelectionScreen', () => {
+  it.each([
+    ['debit_card', 'بطاقة خصم', 'Debit Card'],
+    ['credit_card', 'بطاقة ائتمانية', 'Credit Card']
+  ])('identifies %s in Arabic before and after choosing it', (type, title, badge) => {
+    const locale = currentLocale();
+    changeLocale('ar');
+    const view = renderWithProviders(<NewAccountRoute />);
+    try {
+      const card = screen.getByTestId('account-type-card-' + type);
+      expect(within(card).getByText(title)).toBeTruthy();
+      expect(within(card).getByText(badge)).toBeTruthy();
+      expect(card.props.accessibilityLabel).toContain(title + ' (' + badge + ')');
+      fireEvent.press(card);
+      expect(screen.queryByTestId('account-type-card-' + type)).toBeNull();
+      expect(screen.getByText(badge)).toBeTruthy();
+    } finally {
+      view.unmount();
+      changeLocale(locale);
+    }
+  });
+
+  it('shows each English card name just once', () => {
+    const locale = currentLocale();
+    changeLocale('en');
+    const view = renderWithProviders(<AccountTypeSelectionScreen onSelectType={jest.fn()} />);
+    try {
+      expect(screen.getAllByText('Debit Card')).toHaveLength(1);
+      expect(screen.getAllByText('Credit Card')).toHaveLength(1);
+    } finally {
+      view.unmount();
+      changeLocale(locale);
+    }
+  });
+
   it('keeps the heading and account types readable in dark mode', () => {
     const { theme } = usePreferenceStore.getState();
     usePreferenceStore.setState({ theme: 'dark' });
