@@ -14,8 +14,7 @@ import { resolvePlatformPath } from '@/features/onboarding/platform-path';
 import type { AuthService } from '@/services/contracts/app-shell-service';
 import type { SettingsService } from '@/services/contracts/assistant-notifications-service';
 import { settingsService } from '@/services/mocks/subscription-settings-service';
-import { isDatabaseOwnerUnbound } from '@/storage/database';
-import { useAppShellStore } from '@/state/app-shell';
+import { canReuseShellSession, useAppShellStore } from '@/state/app-shell';
 import { usePreferenceStore } from '@/state/preferences';
 import { measurePerformance } from '@/services/platform/performance-timing';
 import {
@@ -137,11 +136,7 @@ async function restoreCurrentSession(
     };
     if (!(await admitted(true))) return;
     const currentSession = useAppShellStore.getState().session;
-    if (
-      currentSession?.status !== 'authenticated' ||
-      currentSession.userId !== session.userId ||
-      (resolveClientMode() === 'live' && isDatabaseOwnerUnbound())
-    )
+    if (!canReuseShellSession(currentSession, session))
       await useAppShellStore.getState().authenticate(session, isCurrent);
     else {
       const tracking = useTrackingAdmission.getState();
