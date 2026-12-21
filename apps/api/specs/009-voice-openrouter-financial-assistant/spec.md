@@ -839,3 +839,9 @@ data-collection, price, token, or retry parameters.
 
 Verification listed in this document is required evidence, not a claim that it
 has already been executed.
+
+## Relative days in voice batches (SPEC-BE-009, 2026-12-21)
+
+An explicit or shared reference to yesterday in Arabic or English must use the previous calendar day in the recording offset, even on a later retry. Preserve absolute dates and omitted-date behavior. Reject ambiguous dates. No transcript, new account data, or additional customer metadata.
+
+Track the candidate prompt and output schema together as revision `voice-v3-relative-day-1`. Keep the wire contract at v3. A change in evaluated content requires a new revision and evaluation. Live acceptance requires approved synthetic audio and a qualified provider route.

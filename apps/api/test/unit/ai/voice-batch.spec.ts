@@ -1,4 +1,10 @@
-import { decideVoiceBatch, parseVoiceBatchProviderOutput } from '../../../src/ai/voice-batch';
+import { createHash } from 'node:crypto';
+import {
+  decideVoiceBatch,
+  parseVoiceBatchProviderOutput,
+  VOICE_BATCH_OUTPUT_SCHEMA,
+  VOICE_BATCH_PROMPT,
+} from '../../../src/ai/voice-batch';
 
 const context = {
   recordedAt: '2026-10-03T21:30:00.000Z',
@@ -51,6 +57,76 @@ const compactEvent = (patch = {}) => ({
   i: true,
   q: 1,
   ...patch,
+});
+
+describe('Recording-local relative days', () => {
+  it('pins prompt and output schema revision voice-v3-relative-day-1', () => {
+    const content = JSON.stringify([VOICE_BATCH_PROMPT, VOICE_BATCH_OUTPUT_SCHEMA]);
+    expect(createHash('sha256').update(content).digest('hex')).toBe(
+      'd2d26a6f372cdf98dc34a4f47f1f87b052a45b9c98d03d89e17dc7f6d4192c97',
+    );
+  });
+
+  beforeEach(() => {
+    jest.useFakeTimers({ now: new Date('2027-01-02T12:00:00Z') });
+  });
+  afterEach(() => jest.useRealTimers());
+
+  const extract = (d: string, language = 'ar') =>
+    parseVoiceBatchProviderOutput({
+      complete: true,
+      language,
+      events: [compactEvent({ a: '700', w: language === 'ar' ? 'سبعة ريالات' : 'seven', d })],
+    });
+
+  it.each([
+    ['ar', 'e:أمس', '2026-12-21T09:09:00.000Z', -180, '2026-12-19T21:00:00.000Z'],
+    ['ar', 'e:امبارح', '2026-12-31T21:02:00.000Z', -180, '2026-12-30T21:00:00.000Z'],
+    ['ar', 's:البارحة', '2024-03-01T11:00:00.000Z', -180, '2024-02-28T21:00:00.000Z'],
+    ['en', 'e:yesterday', '2026-10-02T01:15:00.000Z', 300, '2026-09-30T05:00:00.000Z'],
+    ['en', 's:yesterday', '2026-01-01T00:01:00.000Z', 0, '2025-12-31T00:00:00.000Z'],
+  ] as const)(
+    'resolves %s %s with the original recording clock',
+    (language, d, recordedAt, offset, expected) => {
+      const input = extract(d, language);
+      const captured = { ...context, recordedAt, timezoneOffsetMinutes: offset };
+      const decisions = decideVoiceBatch(input, captured);
+      expect(decisions).toMatchObject([
+        { status: 'eligible', command: { amountMinor: 700, occurredAt: expected } },
+      ]);
+      jest.setSystemTime(new Date('2027-01-05T12:00:00Z'));
+      expect(decideVoiceBatch(input, captured)).toEqual(decisions);
+    },
+  );
+
+  it.each(['أمس', 'امس', 'امبارح', 'إمبارح', 'مبارح', 'البارح', 'البارحة'])(
+    'resolves the prompt example %s for a shared date',
+    (word) => {
+      expect(VOICE_BATCH_PROMPT).toContain(word);
+      expect(decideVoiceBatch(extract('s:' + word), context)).toMatchObject([
+        { status: 'eligible', command: { occurredAt: '2026-10-02T21:00:00.000Z' } },
+      ]);
+    },
+  );
+
+  it.each(['o:yesterday', 'a:أمس', 'e:أمس أو اليوم', 'e:before yesterday', 'e:2026-02-29'])(
+    'does not default malformed or uncertain date %s to today',
+    (d) => {
+      expect(decideVoiceBatch(extract(d), context)).toEqual([
+        { status: 'skipped', reason: 'invalid_date' },
+      ]);
+    },
+  );
+
+  it('deduplicates one occurrence expressed with relative and absolute dates', () => {
+    const input = parseVoiceBatchProviderOutput(
+      batch([compactEvent({ d: 'e:yesterday' }), compactEvent({ d: 'e:2026-10-03' })]),
+    );
+    expect(decideVoiceBatch(input, context).map((item) => item.status)).toEqual([
+      'eligible',
+      'skipped',
+    ]);
+  });
 });
 
 describe('Voice expense Shopping fallback', () => {
