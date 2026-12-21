@@ -22,6 +22,11 @@ const mockAssistantQueries = jest.requireMock<Record<string, jest.Mock>>(
   './assistant-queries'
 );
 
+// Give each draft a revision, as on the device.
+jest.mock('expo-crypto', () => ({
+  ...jest.requireActual('expo-crypto'),
+  randomUUID: jest.requireActual<typeof import('node:crypto')>('node:crypto').randomUUID
+}));
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn() },
   useLocalSearchParams: () => mockAssistantRouteParams
@@ -31,6 +36,9 @@ jest.mock('./assistant-queries', () => ({
   useAssistantInsights: jest.fn(),
   useSetAssistantConsent: jest.fn(),
   useCreateAssistantConversation: jest.fn(),
+  useAssistantQuestionOperation: jest.fn(),
+  useResumeAssistantQuestion: jest.fn(),
+  useRetryAssistantQuestion: jest.fn(),
   useAssistantConversations: jest.fn(),
   useAssistantConversation: jest.fn(),
   useAskAssistant: jest.fn(),
@@ -47,6 +55,9 @@ beforeEach(() => {
     (key) => delete mockAssistantRouteParams[key]
   );
   changeLocale('en');
+  mockAssistantQueries.useAssistantQuestionOperation.mockReturnValue({ data: null });
+  mockAssistantQueries.useResumeAssistantQuestion.mockReturnValue({});
+  mockAssistantQueries.useRetryAssistantQuestion.mockReturnValue({});
   mockAssistantQueries.useAssistantConsent.mockReturnValue({
     data: { status: 'enabled', version: 1 },
     isLoading: false,
@@ -83,6 +94,85 @@ beforeEach(() => {
   mockAssistantQueries.useAssistantFeedback.mockReturnValue({
     mutate: jest.fn()
   });
+});
+
+test.each([true, false])('returning to a report question after acceptance=%s', async (accepted) => {
+  const prompt = 'Compare this period. SAR. All accounts.';
+  const create = jest.fn((_input, options) => {
+    if (accepted) options.onSuccess({ value: conversation() });
+    else options.onError({ code: 'offline' });
+    options.onSettled();
+  });
+  mockAssistantQueries.useCreateAssistantConversation.mockReturnValue({ mutate: create });
+  renderWithProviders(<AssistantHomeScreen initialQuestion={prompt} />);
+  expect(screen.getByTestId('assistant-ask-input')).toHaveProp('value', prompt);
+  await act(async () => { fireEvent.press(screen.getByTestId('assistant-ask-submit-button')); });
+  fireEvent.press(screen.getByRole('button', { name: t('appShell.navigation.back') }));
+  await waitFor(() =>
+    expect(screen.getByTestId('assistant-ask-input')).toHaveProp('value', accepted ? '' : prompt)
+  );
+  expect(create).toHaveBeenCalledTimes(1);
+});
+
+test.each([
+  ['check', true],
+  ['retrySame', true],
+  ['check', false]
+] as const)('report recovery through %s with matching operation=%s', async (action, matches) => {
+  const prompt = 'Compare this period';
+  const operation = { data: null as null | { operationId: string; phase: string }, refetch: jest.fn() };
+  const create = jest.fn(({ operationId }, options) => {
+    operation.data = { operationId: matches ? operationId : 'other', phase: 'created' };
+    options.onError({ code: 'still_processing' });
+    options.onSettled();
+  });
+  const recover = jest.fn((_owner, options) => {
+    operation.data = null;
+    options.onSuccess({ value: { conversationId: conversation().id } });
+    options.onSettled?.();
+  });
+  mockAssistantQueries.useAssistantQuestionOperation.mockReturnValue(operation);
+  mockAssistantQueries.useCreateAssistantConversation.mockReturnValue({ mutate: create });
+  mockAssistantQueries.useResumeAssistantQuestion.mockReturnValue({ mutate: recover });
+  mockAssistantQueries.useRetryAssistantQuestion.mockReturnValue({ mutate: recover });
+  renderWithProviders(<AssistantHomeScreen initialQuestion={prompt} />);
+  await act(async () => { fireEvent.press(screen.getByTestId('assistant-ask-submit-button')); });
+  await act(async () => { fireEvent.press(screen.getByText(t(`assistant.operation.${action}`))); });
+  fireEvent.press(screen.getByRole('button', { name: t('appShell.navigation.back') }));
+  await waitFor(() =>
+    expect(screen.getByTestId('assistant-ask-input')).toHaveProp('value', matches ? '' : prompt)
+  );
+  expect(create).toHaveBeenCalledTimes(1);
+  expect(recover).toHaveBeenCalledTimes(1);
+});
+
+test('returning after a report send still restores a newer edit from the same draft scope', async () => {
+  const previous = useAppShellStore.getState().session;
+  const load = jest.spyOn(assistantDraftService, 'load').mockResolvedValue(null);
+  const discard = jest.spyOn(assistantDraftService, 'discard').mockResolvedValue(undefined);
+  useAppShellStore.setState({ session: { ...previous, userId: 'user_test' } as NonNullable<typeof previous> });
+  try {
+    const create = jest.fn((_input, options) => {
+      options.onSuccess({ value: conversation() });
+      options.onSettled();
+    });
+    mockAssistantQueries.useCreateAssistantConversation.mockReturnValue({ mutate: create });
+    renderWithProviders(<AssistantHomeScreen initialQuestion="Compare this period" />);
+    await waitFor(() => expect(screen.getByTestId('assistant-ask-submit-button')).toBeEnabled());
+    await act(async () => { fireEvent.press(screen.getByTestId('assistant-ask-submit-button')); });
+    const scope = load.mock.calls[0][1];
+    expect(scope).toMatch(/^report:/);
+    expect(discard).toHaveBeenCalledWith('user_test', scope, expect.any(String));
+    load.mockResolvedValue({ text: 'Newer question', revision: 'newer' });
+    fireEvent.press(screen.getByRole('button', { name: t('appShell.navigation.back') }));
+    await waitFor(() =>
+      expect(screen.getByTestId('assistant-ask-input')).toHaveProp('value', 'Newer question')
+    );
+    expect(load.mock.calls.at(-1)?.[1]).toBe(scope);
+    expect(create).toHaveBeenCalledTimes(1);
+  } finally {
+    useAppShellStore.setState({ session: previous });
+  }
 });
 
 test('report entry prepares the scoped question without automatically sending or enabling consent', () => {
