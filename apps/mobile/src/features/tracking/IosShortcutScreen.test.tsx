@@ -11,6 +11,7 @@ import {
   readBankSmsSetup,
   refreshEnabledBankSms
 } from '@/services/platform/bank-sms-setup.ios';
+import { scheduleBankSmsRefresh } from '@/services/platform/bank-sms-refresh.ios';
 import { phoneNotificationService } from '@/services/platform/phone-notification-service';
 import { usePreferenceStore } from '@/state/preferences';
 import { renderWithProviders } from '@/test-utils/render';
@@ -574,4 +575,21 @@ it('shows a recovery route after an empty check without finishing setup or chang
     screen.queryByText(translate('tracking.bankSms.checkedWaiting'))
   ).toBeNull();
   expect(screen.getByRole('button', { name: 'Done' })).toBeOnTheScreen();
+});
+
+it('shows a newly published account after the initial empty read without a second tap', async () => {
+  const status = { enabled: true, pending: 0, setupCompleted: false };
+  readStatus.mockResolvedValue({ ...status, accounts: [] });
+  renderWithProviders(<IosShortcutScreen />);
+  await screen.findByText(translate('tracking.bankSms.needsAccount'));
+  const cancel = scheduleBankSmsRefresh(async () => {
+    readStatus.mockResolvedValue({ ...status, accounts: [eligible] });
+  });
+  try {
+    await screen.findByText('QA Bank');
+    expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
+    expect(enable).not.toHaveBeenCalled();
+  } finally {
+    cancel();
+  }
 });

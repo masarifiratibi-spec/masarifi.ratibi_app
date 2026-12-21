@@ -66,10 +66,10 @@ function readStatus(current: Awaited<ReturnType<typeof scope>>, detail: 'summary
 
 export async function readBankSmsSetup(detail: 'summary' | 'configuration' = 'configuration') {
   const current = await scope();
-  const state = await readStatus(current, detail);
-  const setupCompleted = await createAppShellStorage()
-    .loadTrackingHomeCardDismissed()
-    .catch(() => false);
+  const [state, setupCompleted] = await Promise.all([
+    readStatus(current, detail),
+    createAppShellStorage().loadTrackingHomeCardDismissed().catch(() => false)
+  ]);
   await current.assertCurrent();
   return { ...state, setupCompleted };
 }

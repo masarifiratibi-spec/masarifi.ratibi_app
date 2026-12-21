@@ -417,3 +417,20 @@ test('checks the shared Saudi, Emirati, and Egyptian fixtures against enrolled a
     assert.deepEqual(result && [result.kind, result.accountId], expected[fixture.id] ?? null, fixture.id);
   }
 });
+
+test('a warm classifier uses fresh routing and clears previous regex input even on failure', () => {
+  const context = vm.createContext({});
+  vm.runInContext(bundleBankSmsParser(root), context);
+  const message = 'Purchase SAR 2.73 at QA SHOP account XX2727 Ref: QA271221';
+  const classify = routing => context.masarifiClassifyBankSms(
+    message, captureAt, 'Asia/Riyadh', routing
+  );
+  const account = { type: 'bank', currency: 'SAR', automaticRouting: true, accountEnding: '2727' };
+  const route = id => ({ accounts: [{ ...account, id }] });
+  assert.equal(classify(route('first')).accountId, 'first');
+  assert.equal(vm.runInContext('RegExp.input', context), '');
+  assert.equal(classify({ accounts: [] }), null);
+  assert.throws(() => classify({ accounts: null }));
+  assert.equal(vm.runInContext('RegExp.input', context), '');
+  assert.equal(classify(route('second')).accountId, 'second');
+});

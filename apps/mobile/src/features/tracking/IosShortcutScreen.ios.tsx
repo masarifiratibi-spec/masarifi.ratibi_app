@@ -26,6 +26,8 @@ import {
   translateDynamic,
   type MessageKey
 } from '@/localization/i18n';
+import { watchBankSmsSetup } from '@/services/platform/bank-sms-refresh.ios';
+import { subscribeTrackingSaves } from '@/services/tracking-save-events';
 import { phoneNotificationService } from '@/services/platform/phone-notification-service';
 import {
   completeBankSmsSetup,
@@ -200,6 +202,12 @@ function ShortcutSetup() {
       void refresh();
       void refreshNotice();
     };
+    // AppState can fire before the account refresh finishes. Re-read after
+    // publication, and on a confirmed save, without resetting draft links.
+    const stopWatching = watchBankSmsSetup(() => { void refresh(); });
+    const stopSaves = subscribeTrackingSaves(({ ownerId }) => {
+      if (ownerId === useAppShellStore.getState().session?.userId) void refresh();
+    });
     reload();
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') reload();
@@ -207,6 +215,8 @@ function ShortcutSetup() {
     return () => {
       requests.revision++;
       requests.noticeRevision++;
+      stopWatching();
+      stopSaves();
       subscription.remove();
     };
   }, [refresh, refreshNotice, requests]);
