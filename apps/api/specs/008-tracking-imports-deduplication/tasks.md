@@ -346,3 +346,10 @@ gate may be skipped. SPEC-BE-009 and later work is prohibited.
 - [x] Reject blocked claimed items without creating review or ledger side effects.
 - [x] Preserve global consent, fencing, replay, and enabled-account behavior.
 - [x] Record independent review, pushed SHA, and successful remote CI evidence.
+
+## 2026-12-21 Held Android SMS replay (SPEC-BE-008)
+
+- [x] Reproduce with and without a matching wallet on disposable main using two competing workers.
+- [x] Add supabase/migrations/20261221090000_tracking_held_sms_replay.sql and update supabase/migration-checksums.sha256.
+- [x] Run supabase/tests/008_held_sms_replay.test.sql in a rollback transaction on a disposable database and on Testing.
+- [x] Verify scope, fencing, competing workers, review replay, same-amount controls and preserved permissions. See [qualification notes](evidence/held-sms-20261221.md).
