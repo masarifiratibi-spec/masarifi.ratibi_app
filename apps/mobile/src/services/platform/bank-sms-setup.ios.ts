@@ -103,9 +103,10 @@ export async function verifyPendingBankSms(epoch: string) {
 
 export async function completeBankSmsSetup() {
   const current = await scope();
-  const state = await readStatus(current, 'summary');
+  const state = await readStatus(current, 'configuration');
   await current.assertCurrent();
-  if (!state.enabled) throw Error('bank_sms_unavailable');
+  if (!state.enabled || !state.accounts?.some((account) => account.automaticRouting))
+    throw Error('bank_sms_unavailable');
   await createAppShellStorage().saveTrackingHomeCardDismissed(true);
   await current.assertCurrent();
 }

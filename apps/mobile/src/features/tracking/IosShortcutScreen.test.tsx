@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { Linking, Platform } from 'react-native';
 import { router } from 'expo-router';
 import IosShortcutScreen from './IosShortcutScreen.ios';
@@ -8,18 +8,36 @@ import {
   completeBankSmsSetup,
   disableBankSms,
   enableBankSms,
-  readBankSmsSetup
+  readBankSmsSetup,
+  refreshEnabledBankSms
 } from '@/services/platform/bank-sms-setup.ios';
 import { phoneNotificationService } from '@/services/platform/phone-notification-service';
 import { usePreferenceStore } from '@/state/preferences';
 import { renderWithProviders } from '@/test-utils/render';
 
+let mockFocus: () => void;
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
+  useFocusEffect: (callback: () => void) => {
+    const React = jest.requireActual<typeof import('react')>('react');
+    React.useEffect(() => {
+      mockFocus = callback;
+      callback();
+    }, [callback]);
+  }
+}));
+
 jest.mock('@/services/platform/bank-sms-setup.ios', () => ({
   completeBankSmsSetup: jest.fn(),
   disableBankSms: jest.fn(),
   enableBankSms: jest.fn(),
+  refreshEnabledBankSms: jest.fn(),
   readBankSmsSetup: jest.fn()
 }));
+const eligible = {
+  id: 'bank', name: 'QA Bank', kind: 'account', type: 'bank',
+  currency: 'SAR', automaticRouting: true
+};
 const readStatus = jest.mocked(readBankSmsSetup);
 const enable = jest.mocked(enableBankSms);
 const disable = jest.mocked(disableBankSms);
@@ -62,7 +80,7 @@ it('requests notifications independently of recording and keeps the complete Sho
   expect(allowAlerts).toHaveBeenCalledTimes(1);
   expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
   readStatus.mockResolvedValue({
-    enabled: true,
+    enabled: true, accounts: [eligible],
     pending: 0,
     setupCompleted: false
   });
@@ -115,7 +133,7 @@ it('requests notifications independently of recording and keeps the complete Sho
   fireEvent.press(screen.getByRole('button', { name: 'Next' }));
   await screen.findByRole('button', { name: 'Open Shortcuts' });
   readStatus.mockResolvedValueOnce({
-    enabled: true,
+    enabled: true, accounts: [eligible],
     setupCompleted: false,
     pending: 0,
     outcome: 'saved'
@@ -173,7 +191,7 @@ it('identifies a partial account suffix before submitting settings', async () =>
 
 it('opens Settings after permanent denial without blocking capture setup', async () => {
   readStatus.mockResolvedValue({
-    enabled: true,
+    enabled: true, accounts: [eligible],
     pending: 0,
     setupCompleted: false
   });
@@ -193,7 +211,7 @@ it('opens Settings after permanent denial without blocking capture setup', async
 
 it('starts from stage one for returning users and keeps consent reversible there', async () => {
   readStatus.mockResolvedValue({
-    enabled: true,
+    enabled: true, accounts: [eligible],
     pending: 0,
     setupCompleted: false,
     lastSaved: Date.UTC(2026, 10, 17),
@@ -230,7 +248,7 @@ it('starts from stage one for returning users and keeps consent reversible there
 it('retries a failed setup read without hiding the notification button or granting consent', async () => {
   readStatus
     .mockRejectedValueOnce(new Error('unavailable'))
-    .mockResolvedValue({ enabled: true, pending: 0, setupCompleted: false });
+    .mockResolvedValue({ enabled: true, accounts: [eligible], pending: 0, setupCompleted: false });
   renderWithProviders(<IosShortcutScreen />);
   const retry = await screen.findByRole('button', { name: 'Try again' });
   expect(
@@ -249,7 +267,7 @@ it('retries a failed setup read without hiding the notification button or granti
 it('keeps the older iOS Automation-tab instructions and Run Immediately option', async () => {
   jest.spyOn(Platform, 'Version', 'get').mockReturnValue('18.0');
   readStatus.mockResolvedValue({
-    enabled: true,
+    enabled: true, accounts: [eligible],
     pending: 0,
     setupCompleted: false
   });
@@ -390,14 +408,56 @@ it('explains how to add an eligible destination when none can be selected', asyn
   });
   renderWithProviders(<IosShortcutScreen />);
   await screen.findByText(
-    'Turn on automatic tracking for a bank or card account in Accounts.'
+    translate('tracking.bankSms.noTrackingAccounts')
   );
   expect(screen.queryByRole('button', { name: /^Account or card/ })).toBeNull();
   const open = jest.spyOn(router, 'push').mockImplementation(() => undefined);
   fireEvent.press(screen.getByRole('button', { name: 'Open Accounts' }));
   expect(open).toHaveBeenCalledWith('/accounts');
   expect(enable).not.toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+  expect(screen.queryByText(translate('tracking.bankSms.readyHint'))).toBeNull();
+  readStatus.mockResolvedValue({ enabled: true, accounts: [eligible], pending: 0, setupCompleted: false });
+  act(() => mockFocus());
+  await screen.findByText('QA Bank');
+  expect(refreshEnabledBankSms).toHaveBeenCalled();
+  expect(enable).not.toHaveBeenCalled();
   expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
+});
+
+it('retries a failed account refresh in Arabic without changing consent', async () => {
+  changeLocale('ar');
+  usePreferenceStore.setState({ theme: 'dark' });
+  const status = { enabled: true, pending: 0, setupCompleted: true };
+  readStatus.mockResolvedValue({
+    ...status,
+    accounts: [{ ...eligible, type: 'cash', automaticRouting: false }]
+  });
+  jest.mocked(refreshEnabledBankSms).mockRejectedValueOnce(new Error('offline'));
+  renderWithProviders(<IosShortcutScreen />);
+  const retry = { name: translate('tracking.bankSms.refreshAccounts') };
+  fireEvent.press(await screen.findByRole('button', retry));
+  await screen.findByText(translate('tracking.bankSms.setupFailed'));
+  const next = { name: translate('tracking.bankSms.next') };
+  expect(screen.getByRole('button', next)).toBeDisabled();
+  readStatus.mockResolvedValue({ ...status, accounts: [eligible] });
+  fireEvent.press(screen.getByRole('button', retry));
+  await screen.findByText('QA Bank');
+  expect(screen.getByRole('button', next)).toBeEnabled();
+  expect(enable).not.toHaveBeenCalled();
+  expect(disable).not.toHaveBeenCalled();
+});
+
+it('stays on setup if automatic routing is lost while saving', async () => {
+  const status = { enabled: true, pending: 0, setupCompleted: false };
+  readStatus.mockResolvedValue({ ...status, accounts: [eligible] });
+  renderWithProviders(<IosShortcutScreen />);
+  await screen.findByText('QA Bank');
+  readStatus.mockResolvedValue({ ...status, accounts: [{ ...eligible, automaticRouting: false }] });
+  fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+  await screen.findByText(translate('tracking.bankSms.needsAccount'));
+  expect(screen.queryByRole('button', { name: 'Open Shortcuts' })).toBeNull();
+  expect(completeBankSmsSetup).not.toHaveBeenCalled();
 });
 
 it.each([
@@ -409,7 +469,7 @@ it.each([
   'keeps the guide available when a previous save is followed by %j',
   async (latest, key) => {
     readStatus.mockResolvedValue({
-      enabled: true,
+      enabled: true, accounts: [eligible],
       pending: 0,
       setupCompleted: true,
       lastSaved: Date.UTC(2026, 10, 17),
@@ -434,7 +494,7 @@ it.each([
 it('keeps the selected instruction when opening Shortcuts and offers English labels without changing the app language', async () => {
   changeLocale('ar');
   readStatus.mockResolvedValue({
-    enabled: true,
+    enabled: true, accounts: [eligible],
     pending: 0,
     setupCompleted: false
   });
@@ -472,7 +532,7 @@ it('keeps the selected instruction when opening Shortcuts and offers English lab
 
 it('shows a recovery route after an empty check without finishing setup or changing permissions', async () => {
   readStatus.mockResolvedValue({
-    enabled: true,
+    enabled: true, accounts: [eligible],
     pending: 0,
     setupCompleted: false
   });
@@ -493,7 +553,7 @@ it('shows a recovery route after an empty check without finishing setup or chang
   expect(disable).not.toHaveBeenCalled();
   const lastSaved = Date.UTC(2026, 11, 12, 12, 45);
   readStatus.mockResolvedValueOnce({
-    enabled: true,
+    enabled: true, accounts: [eligible],
     pending: 0,
     setupCompleted: false,
     outcome: 'saved',

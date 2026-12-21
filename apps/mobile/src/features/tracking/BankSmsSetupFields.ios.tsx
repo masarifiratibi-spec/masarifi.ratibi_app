@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { router } from 'expo-router';
 import {
   ActionSheetIOS,
   Pressable,
@@ -32,12 +31,14 @@ export function BankSmsSetupFields({
   value,
   onChange,
   onExpand,
+  onManageAccounts,
   disabled
 }: {
   setup: Setup;
   value?: BankSmsConfiguration;
   onChange: (configuration: BankSmsConfiguration) => void;
   onExpand: () => void;
+  onManageAccounts: () => void;
   disabled: boolean;
 }) {
   const direction = usePreferenceStore((state) => state.direction);
@@ -145,7 +146,7 @@ export function BankSmsSetupFields({
             variant="secondary"
             label="tracking.bankSms.manageAccounts"
             disabled={disabled}
-            onPress={() => router.push('/accounts')}
+            onPress={onManageAccounts}
           />
         </>
       )}
