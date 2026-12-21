@@ -313,3 +313,9 @@ Add one private assertion and reuse it from import preparation, finalization,
 and the ledger posting trigger. A preference race is therefore checked both
 before proposal/review creation and at the transactional financial boundary;
 the existing worker converts the stable block into a terminal rejected item.
+
+## 2026-12-21 Held Android SMS replay (SPEC-BE-008)
+
+Check the locked session and fence before applying the owner-scoped predicate. Match source key or the nonempty device, native and revision digests within Android SMS. Use the existing session and item indexes and worker-only preparation function. Do not grant roles, create real holds, change the poller, release a backlog or write to held rows. Gate on the existing preparation body and permissions. Rehearse with transactional rollback on Testing. Before any promotion require replay, fresh-item and ownership checks plus a rollback receipt. If the candidate fails, roll back its transaction and leave the original hold active.
+
+Resolve the optional relation by its fixed qualified name, bind owner and session parameters, and check existence without collecting held IDs. Match both SMS sessions by exact source key across versions. Require the same component for the Android transport fallback. Measure the update on a disposable fixture with one and many holds.
