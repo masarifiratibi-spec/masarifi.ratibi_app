@@ -354,3 +354,4 @@ gate may be skipped. SPEC-BE-009 and later work is prohibited.
 - [x] Run supabase/tests/008_held_sms_replay.test.sql in a rollback transaction on a disposable database and on Testing.
 - [x] Verify scope, fencing, competing workers, review replay, same-amount controls and preserved permissions. See [qualification notes](evidence/held-sms-20261221.md).
 - [x] Exercise ordinary session preparation before provisioning a synthetic hold, then verify mixed-session processing and rollback again on Testing.
+- [x] Verify matching v1 and v3 keys in both directions, separate fees, role privileges and indexed query plans. Repeat the rollback-only worker flow on Testing.

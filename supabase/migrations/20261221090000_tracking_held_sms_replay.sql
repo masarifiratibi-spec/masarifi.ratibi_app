@@ -26,38 +26,39 @@ declare
     <<held_sms>>
     declare
       hold_table regclass := to_regclass('private.legacy_sms_hold');
-      held_ids uuid[];
+      session_held boolean;
     begin
-      -- This operational table is absent on ordinary installations. Resolve
-      -- its fixed, schema-qualified name at runtime and bind the owner as data.
+      -- The operational relation is optional. Only its fixed qualified name
+      -- is interpolated. All owner and session values are bound parameters.
       if hold_table is not null then
-        execute format(
-          'select array_agg(h.session_id) from %s h
-           join public.import_sessions hs on hs.id=h.session_id where hs.user_id=$1',
-          hold_table
-        ) into held_ids using s.user_id;
-      end if;
-      if s.id=any(held_ids) then
-        raise exception using errcode='40001',message='IMPORT_LEASE_STALE';
-      end if;
-      if held_ids is not null then
-        -- No amount, merchant or time heuristics. Never touch a held item.
-        -- Keep the submitted payload intact, including items near its size limit.
-        update public.import_items x set status='rejected'
-        where x.user_id=s.user_id and x.session_id=s.id and x.status='parsed'
-          and x.normalized_payload#>>'{transport,channel}'='android_sms'
-          and exists (
-            select from public.import_items held
-            where held.session_id=any(held_ids) and held.user_id=x.user_id and held.session_id<>x.session_id
-              and held.normalized_payload#>>'{transport,channel}'='android_sms'
-              and (held.source_item_key=x.source_item_key or (
-                held.normalized_payload#>>'{transport,deviceId}' =
-                  nullif(x.normalized_payload#>>'{transport,deviceId}','')
-                and held.normalized_payload#>>'{transport,nativeIdDigest}' =
-                  nullif(x.normalized_payload#>>'{transport,nativeIdDigest}','')
-                and held.normalized_payload#>>'{transport,revisionDigest}' =
-                  nullif(x.normalized_payload#>>'{transport,revisionDigest}','')
-              )));
+        execute format('select exists(select from %s where session_id=$1)',hold_table)
+          into session_held using s.id;
+        if session_held then
+          raise exception using errcode='40001',message='IMPORT_LEASE_STALE';
+        end if;
+        -- Version 1 SMS has no transport. Later versions can use the same
+        -- transport for distinct principal and fee movements.
+        execute format($match$
+          update public.import_items x set status='rejected'
+          where x.user_id=$1 and x.session_id=$2 and x.status='parsed'
+            and exists (
+              select from %s h
+              join public.import_sessions hs on hs.id=h.session_id
+              join public.import_items held on held.session_id=hs.id and held.user_id=hs.user_id
+              where hs.user_id=$1 and hs.source_type='sms' and hs.id<>$2
+                and (held.source_item_key=x.source_item_key or (
+                  x.normalized_payload#>>'{transport,channel}'='android_sms'
+                  and held.normalized_payload#>>'{transport,channel}'='android_sms'
+                  and coalesce(held.normalized_payload#>>'{metadata,movementComponent}','single') =
+                      coalesce(x.normalized_payload#>>'{metadata,movementComponent}','single')
+                  and held.normalized_payload#>>'{transport,deviceId}' =
+                      nullif(x.normalized_payload#>>'{transport,deviceId}','')
+                  and held.normalized_payload#>>'{transport,nativeIdDigest}' =
+                      nullif(x.normalized_payload#>>'{transport,nativeIdDigest}','')
+                  and held.normalized_payload#>>'{transport,revisionDigest}' =
+                      nullif(x.normalized_payload#>>'{transport,revisionDigest}','')
+                )))
+        $match$,hold_table) using s.user_id,s.id;
       end if;
     end held_sms;
   end if;

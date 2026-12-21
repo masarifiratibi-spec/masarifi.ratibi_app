@@ -817,3 +817,5 @@ Verification listed here is required evidence, not a claim that it has run.
 ## 2026-12-21 Held Android SMS replay (SPEC-BE-008)
 
 When an owner submits copies of held Android SMS items in a new batch, suppress only the copies before review or posting. The held session, its attempts and items must remain unchanged. A distinct message with the same amount and another owner's item must remain eligible. Keep ordinary installations without a hold table compatible.
+
+An exact source key remains valid across SMS schema versions, including v1 without transport. A shared device, native ID and revision only identify a replay within the same movement component. Preserve a distinct fee when its principal is held.
