@@ -4,19 +4,26 @@ set local lock_timeout='300ms';
 set local statement_timeout='3s';
 set local transaction_timeout='8s';
 select '1..1';
+-- The fixture runs inside a rollback-only transaction, including its role membership.
+do $role$
+begin
+  if not pg_has_role(current_user, 'masarifi_migration', 'SET') then
+    grant masarifi_migration to current_user with set true, inherit false;
+  end if;
+end $role$;
+set local role masarifi_migration;
 do $pre$
 begin
   if to_regclass('private.legacy_sms_hold') is not null then
     raise exception 'FIXTURE_REQUIRES_NO_HOLD';
   end if;
 end $pre$;
-set local role masarifi_migration;
 create table private.legacy_sms_hold(session_id uuid primary key references public.import_sessions(id) on delete cascade);
 revoke all on private.legacy_sms_hold from public,anon,authenticated,service_role,masarifi_api,masarifi_worker;
 alter table private.legacy_sms_hold enable row level security;
 alter table private.legacy_sms_hold force row level security;
 create policy held_fixture_read on private.legacy_sms_hold for select to masarifi_migration using(true);
-reset role;
+create policy held_fixture_insert on private.legacy_sms_hold for insert to masarifi_migration with check(true);
 
 do $fixture$
 declare
@@ -71,5 +78,6 @@ begin
     raise exception 'SMS_REPLAY_ISOLATION_FAILED';
   end if;
 end $fixture$;
+reset role;
 select 'ok 1 - held copies excluded, distinct identities eligible and owner, lease and original protected';
 rollback;
