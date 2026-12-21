@@ -298,3 +298,7 @@ does not consume quota or provider cost twice.
 | Violation | Why Required | Approved By | Follow-up |
 | --------- | ------------ | ----------- | --------- |
 | None      | N/A          | N/A         | N/A       |
+
+## Relative days in voice batches (SPEC-BE-009, 2026-12-21)
+
+Extend the existing compact date value in the voice batch worker. Have the provider flag the relative day explicitly and resolve it against the immutable recording context before ledger validation. Preserve the strict envelope, date bounds, duplicates and account rules. No database or mobile changes. Roll back by restoring the prior worker after draining, without replaying events. Qualify live audio separately.

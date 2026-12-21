@@ -215,7 +215,13 @@ it.each(
                           : allSkipped
                             ? [compact({ a: '17000', w: 'سبعة عشر ريالًا سعوديًا' })]
                             : [
-                                compact({ s: 2, b: 'e:ACCOUNT-2', a: '2000', w: '20' }),
+                                compact({
+                                  s: 2,
+                                  b: 'e:ACCOUNT-2',
+                                  a: '2000',
+                                  w: '20',
+                                  d: 'e:yesterday',
+                                }),
                                 compact(),
                                 compact({ s: 3, k: 'i', a: '-10000', w: '100', b: 'o:', g: '' }),
                                 compact({ s: 4, a: '' }),
@@ -262,11 +268,21 @@ it.each(
             : [
                 {
                   status: 'eligible',
-                  command: { kind: 'expense', amountMinor: 1000, accountId: cash },
+                  command: {
+                    kind: 'expense',
+                    amountMinor: 1000,
+                    accountId: cash,
+                    occurredAt: '2026-10-10T10:00:00.000Z',
+                  },
                 },
                 {
                   status: 'eligible',
-                  command: { kind: 'expense', amountMinor: 2000, accountId: bank },
+                  command: {
+                    kind: 'expense',
+                    amountMinor: 2000,
+                    accountId: bank,
+                    occurredAt: '2026-10-08T21:00:00.000Z',
+                  },
                 },
                 {
                   status: 'eligible',
@@ -275,6 +291,7 @@ it.each(
                 { status: 'skipped', reason: 'missing_amount' },
               ],
       );
+      expect(request).toContain('e:yesterday');
       expect(request).toContain('النقدية / Cash');
       expect(request).toContain('الراجحي / Al Rajhi');
       expect(records()).toEqual(

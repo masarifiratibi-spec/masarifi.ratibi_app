@@ -53,6 +53,58 @@ const compactEvent = (patch = {}) => ({
   ...patch,
 });
 
+describe('Recording-local relative days', () => {
+  beforeEach(() => {
+    jest.useFakeTimers({ now: new Date('2027-01-02T12:00:00Z') });
+  });
+  afterEach(() => jest.useRealTimers());
+
+  const extract = (d: string, language = 'ar') =>
+    parseVoiceBatchProviderOutput({
+      complete: true,
+      language,
+      events: [compactEvent({ a: '700', w: language === 'ar' ? 'سبعة ريالات' : 'seven', d })],
+    });
+
+  it.each([
+    ['ar', 'e:أمس', '2026-12-21T09:09:00.000Z', -180, '2026-12-19T21:00:00.000Z'],
+    ['ar', 'e:امبارح', '2026-12-31T21:02:00.000Z', -180, '2026-12-30T21:00:00.000Z'],
+    ['ar', 's:البارحة', '2024-03-01T11:00:00.000Z', -180, '2024-02-28T21:00:00.000Z'],
+    ['en', 'e:yesterday', '2026-10-02T01:15:00.000Z', 300, '2026-09-30T05:00:00.000Z'],
+    ['en', 's:yesterday', '2026-01-01T00:01:00.000Z', 0, '2025-12-31T00:00:00.000Z'],
+  ] as const)(
+    'resolves %s %s with the original recording clock',
+    (language, d, recordedAt, offset, expected) => {
+      const input = extract(d, language);
+      const captured = { ...context, recordedAt, timezoneOffsetMinutes: offset };
+      const decisions = decideVoiceBatch(input, captured);
+      expect(decisions).toMatchObject([
+        { status: 'eligible', command: { amountMinor: 700, occurredAt: expected } },
+      ]);
+      jest.setSystemTime(new Date('2027-01-05T12:00:00Z'));
+      expect(decideVoiceBatch(input, captured)).toEqual(decisions);
+    },
+  );
+
+  it.each(['o:yesterday', 'a:أمس', 'e:أمس أو اليوم', 'e:before yesterday', 'e:2026-02-29'])(
+    'does not default malformed or uncertain date %s to today',
+    (d) =>
+      expect(decideVoiceBatch(extract(d), context)).toEqual([
+        { status: 'skipped', reason: 'invalid_date' },
+      ]),
+  );
+
+  it('deduplicates one occurrence expressed with relative and absolute dates', () => {
+    const input = parseVoiceBatchProviderOutput(
+      batch([compactEvent({ d: 'e:yesterday' }), compactEvent({ d: 'e:2026-10-03' })]),
+    );
+    expect(decideVoiceBatch(input, context).map((item) => item.status)).toEqual([
+      'eligible',
+      'skipped',
+    ]);
+  });
+});
+
 describe('Voice expense Shopping fallback', () => {
   const shopping = {
     alias: 'CATEGORY-6',
