@@ -292,4 +292,4 @@ existing local canonical data and attempt-embedded snapshots cover the approved 
 
 ## 2026-12-21 live report refresh
 
-Use the existing owner-scoped live report query and its normal read-only recovery path. Request a fresh read on mount even when the shared client considers cached data fresh indefinitely. Keep retries, cancellation, offline recovery and immutable exports unchanged. This adds one read when revisiting a cached report. It does not poll the foreground or write a transaction. No platform adapters or new dependencies.
+Pass navigation focus from the tab to the owner-scoped live report query. Disable that read while preloaded or inactive. Give it zero stale time so mounting or returning to a retained tab rechecks the cached month once. Keep retries, cancellation, offline recovery and immutable exports unchanged. No new polling, writes or dependencies.

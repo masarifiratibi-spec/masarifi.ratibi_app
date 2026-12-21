@@ -11,13 +11,14 @@ const input = { kind: 'monthly' as const, anchorDate: '2026-10-29' as const, tim
 const report = buildFinancialReport({ period: resolveReportPeriod({ ...input, now: Date.now() }), transactions: [], categories: [], currencyCode: 'SAR' });
 const local = { ...report, dataState: 'offline' as const, localData: { pendingSyncCount: 0, excludedCount: 0, empty: true } };
 const owner = (userId: string) => ({ userId, status: 'authenticated' as const, restoration: 'restored' as const, method: 'google' as const, issuedAt: 1, expiresAt: 9999999999999 });
-function setup() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+function setup(cached?: typeof report, focused = true) {
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false, gcTime: Infinity } } });
   const wrapper = ({ children }: PropsWithChildren) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-  return { client, ...renderHook(() => {
-    const result = useReport(input);
-    return { data: result.data, isError: result.isError };
-  }, { wrapper }) };
+  if (cached) client.setQueryData(reportKeys.live(input, 'owner-A'), cached);
+  return { client, ...renderHook(({ active }: { active: boolean }) => {
+    const { data, isError } = useReport(input, active);
+    return { data, isError };
+  }, { wrapper, initialProps: { active: focused } }) };
 }
 beforeAll(() => notifyManager.setNotifyFunction(callback => act(callback)));
 afterAll(() => notifyManager.setNotifyFunction(callback => callback()));
@@ -25,12 +26,6 @@ beforeEach(() => { jest.mocked(reportsService.getReport).mockReset(); useAppShel
 afterEach(() => { cleanup(); jest.useRealTimers(); useAppShellStore.setState({ session: null }); });
 
 test('reopening a cached month reads the latest total without switching periods', async () => {
-  const client = new QueryClient({
-    defaultOptions: { queries: { staleTime: Infinity, gcTime: Infinity, retry: false } }
-  });
-  const wrapper = ({ children }: PropsWithChildren) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
-  );
   const monthly = (minorUnits: number) => ({
     ...report,
     summary: {
@@ -40,18 +35,50 @@ test('reopening a cached month reads the latest total without switching periods'
   });
   const cached = monthly(9434);
   const latest = monthly(10134);
-  client.setQueryData(reportKeys.live(input, 'owner-A'), cached);
   jest.mocked(reportsService.getReport).mockResolvedValue(latest);
-  const view = renderHook(() => useReport(input), { wrapper });
+  const view = setup(cached);
   try {
     expect(view.result.current.data).toEqual(cached);
     await waitFor(() => expect(view.result.current.data).toEqual(latest));
-    view.rerender({});
+    view.rerender({ active: true });
     expect(reportsService.getReport).toHaveBeenCalledTimes(1);
     expect(jest.mocked(reportsService.getReport).mock.calls[0]?.[0]).toEqual(input);
   } finally {
     view.unmount();
-    client.clear();
+    view.client.clear();
+  }
+});
+
+test('rechecks a retained tab once on return without refreshing on each render', async () => {
+  const latest = { ...report, summary: { ...report.summary, expense: { status: 'available' as const, value: money(10134, 'SAR') } } };
+  jest.mocked(reportsService.getReport).mockResolvedValueOnce(report).mockResolvedValue(latest);
+  const view = setup();
+  try {
+    await waitFor(() => expect(view.result.current.data).toEqual(report));
+    view.rerender({ active: false });
+    expect(reportsService.getReport).toHaveBeenCalledTimes(1);
+    view.rerender({ active: true });
+    await waitFor(() => expect(view.result.current.data).toEqual(latest));
+    view.rerender({ active: true });
+    expect(reportsService.getReport).toHaveBeenCalledTimes(2);
+    expect(jest.mocked(reportsService.getReport).mock.calls[1]?.[0]).toEqual(input);
+  } finally {
+    view.unmount();
+    view.client.clear();
+  }
+});
+
+test('preloading the inactive tab waits for focus to read the month', async () => {
+  jest.mocked(reportsService.getReport).mockResolvedValue(report);
+  const view = setup(undefined, false);
+  try {
+    expect(reportsService.getReport).not.toHaveBeenCalled();
+    view.rerender({ active: true });
+    await waitFor(() => expect(view.result.current.data).toEqual(report));
+    expect(reportsService.getReport).toHaveBeenCalledTimes(1);
+  } finally {
+    view.unmount();
+    view.client.clear();
   }
 });
 
