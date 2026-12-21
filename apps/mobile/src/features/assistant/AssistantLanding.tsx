@@ -34,9 +34,11 @@ const Suggestions = React.memo(AssistantSuggestedQuestions);
 
 export interface AssistantLandingProps {
   initialQuestion?: string;
+  submittedReportScope?: string;
   onAskQuestion: (
     question: string,
-    intent?: AssistantQuestionIntent
+    intent?: AssistantQuestionIntent,
+    reportDraft?: { scope: string; revision: string }
   ) => void | Promise<boolean>;
   insight?: AssistantFinancialInsight;
   conversations?: readonly { id: string; title: string }[];
@@ -48,6 +50,7 @@ export interface AssistantLandingProps {
 
 export function AssistantLanding({
   initialQuestion,
+  submittedReportScope,
   onAskQuestion,
   insight,
   loading = false,
@@ -81,7 +84,8 @@ export function AssistantLanding({
       : 'landing',
     [initialQuestion]
   );
-  const draft = useAssistantDraft(scope, initialQuestion);
+  // Keep the same storage scope so any newer saved revision still wins.
+  const draft = useAssistantDraft(scope, scope === submittedReportScope ? '' : initialQuestion);
   const hasUnsentQuestion = Boolean(draft.text.trim());
   const handleBack = () => {
     if (onBack) {
@@ -110,6 +114,11 @@ export function AssistantLanding({
     intent?: AssistantQuestionIntent
   ) => {
     const revision = question === draft.text.trim() ? draft.revision : null;
+    if (initialQuestion && revision) {
+      // The owner screen can also confirm this operation after recovery.
+      await onAskQuestion(question, intent, { scope, revision });
+      return;
+    }
     const accepted =
       intent === undefined
         ? await onAskQuestion(question)

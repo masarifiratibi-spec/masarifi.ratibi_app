@@ -395,3 +395,7 @@ local notification behavior; an in-app-only fake cannot satisfy those approved r
 Remote push, task management, event bus, AI/payment/support SDKs, assistant/report caches,
 Markdown, date libraries, duplicate stores, attachments, and generic frameworks are intentionally
 omitted.
+
+## 2026-12-21 Report question on return (SPEC-009)
+
+Track the operation ID, report scope and draft revision in the owner-keyed assistant screen. On matching success, including recovery, remember the submitted scope and discard only that revision. Suppress the initial text on return while keeping the same draft lookup. Keep admission, consent, provider calls and navigation unchanged.

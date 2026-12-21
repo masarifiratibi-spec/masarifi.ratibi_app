@@ -29,6 +29,7 @@ import { FinancialRefreshStatus } from '@/features/core-finance/FinancialRefresh
 import { StateView } from '@/design-system/components/feedback/StateView';
 import * as queries from './assistant-queries';
 import { assistantService } from '@/services/assistant-service';
+import { assistantDraftService } from '@/services/assistant-draft-service';
 import { budgetMonth, directText } from '@/services/live/assistant-direct-read';
 import { usePreferenceStore } from '@/state/preferences';
 
@@ -55,6 +56,26 @@ function AssistantHomeContent({
     operation?.data && !['completed', 'failed'].includes(operation.data.phase)
   );
   const [firstTurn, setFirstTurn] = useState<AssistantUserTurn | null>(null);
+  const [submittedReportScope, setSubmittedReportScope] = useState<string>();
+  const pendingReport = React.useRef<{
+    operationId: string;
+    scope: string;
+    revision: string;
+  } | null>(null);
+  const acceptReport = React.useCallback((id?: string) => {
+    const pending = pendingReport.current;
+    if (!pending || pending.operationId !== id ||
+        (useAppShellStore.getState().session?.userId ?? null) !== originatingOwner) return;
+    pendingReport.current = null;
+    setSubmittedReportScope(pending.scope);
+    if (originatingOwner)
+      void assistantDraftService.discard(originatingOwner, pending.scope, pending.revision)
+        .catch(() => undefined);
+  }, [originatingOwner]);
+  const recoveryId = operation?.data?.operationId;
+  React.useEffect(() => {
+    if (operation?.data?.phase === 'completed') acceptReport(recoveryId);
+  }, [operation?.data?.phase, recoveryId, acceptReport]);
   const firstDispatching = React.useRef(false);
   const [completedReply, setCompletedReply] = useState<ConversationProps['completedReply']>();
   const [facts, setFacts] = useState<string | null>(null);
@@ -116,7 +137,8 @@ function AssistantHomeContent({
 
   const handleAskFirstQuestion = async (
     question: string,
-    intent?: AssistantQuestionIntent
+    intent?: AssistantQuestionIntent,
+    reportDraft?: { scope: string; revision: string }
   ): Promise<boolean> => {
     if (!admitQuestion()) return false;
     if (unresolved) {
@@ -139,6 +161,7 @@ function AssistantHomeContent({
     retry?.reset?.();
     resume?.reset?.();
     const operationId = `assistant-create-${Date.now()}`;
+    if (reportDraft) pendingReport.current = { operationId, ...reportDraft };
     firstDispatching.current = true;
     setFacts(null);
     activeRead.current = operationId;
@@ -176,6 +199,7 @@ function AssistantHomeContent({
                 AppState.currentState === 'active') {
               setCompletedReply(result.completedReply);
             }
+            acceptReport(operationId);
             setActiveConversationId(result.value.id);
             resolve(true);
           },
@@ -252,6 +276,7 @@ function AssistantHomeContent({
               onCheck={() =>
                 resume?.mutate(originatingOwner, {
                   onSuccess: (result) => {
+                    acceptReport(recoveryId);
                     setActiveConversationId(result.value.conversationId);
                   },
                   onSettled: () => operation?.refetch()
@@ -260,6 +285,7 @@ function AssistantHomeContent({
               onRetry={() =>
                 admitQuestion() && retry?.mutate(originatingOwner, {
                   onSuccess: (result) => {
+                    acceptReport(recoveryId);
                     setActiveConversationId(result.value.conversationId);
                   }
                 })
@@ -299,6 +325,7 @@ function AssistantHomeContent({
       {/* Main Landing Experience matching Reference 1 */}
       <AssistantLanding
         initialQuestion={initialQuestion}
+        submittedReportScope={submittedReportScope}
         onAskQuestion={handleAskFirstQuestion}
         insight={insights.data?.[0]}
         onSelectConversation={(id) => {

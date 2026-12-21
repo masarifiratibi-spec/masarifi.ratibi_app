@@ -385,3 +385,9 @@ Setup -> Foundation -> US1 -> US2 --\
 - Routes render feature screens only. They do not access SQLite, calculate finance, execute provider work, or claim external success.
 - Reuse existing Query, Zustand preference, form, design-system, formatter, privacy, and mutation-result patterns; add no event bus, Markdown renderer, remote provider SDK, or second feature-entity store.
 - Stop any task that requests a push token, provider credential, direct AI/payment/support/export/account endpoint, or reports unavailable native evidence as passed.
+
+## 2026-12-21 Report question on return (SPEC-009)
+
+- [x] Cover return after acceptance and rejection, one explicit send, and restoration of a newer revision in the original report scope in AssistantJourney.test.tsx.
+- [x] Reproduce the stale prefill after Check and Retry. Verify both matching outcomes and an unrelated operation. The combined local report, assistant, navigation and draft selection passed 471 tests in 47 suites. TypeScript and changed-file lint passed.
+- [ ] Verify the qualified client on a physical device with synthetic data. Check successful return, rejected send and a new visit without resending automatically.

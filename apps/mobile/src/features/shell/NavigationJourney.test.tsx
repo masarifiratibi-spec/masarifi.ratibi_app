@@ -28,6 +28,21 @@ import { ProfileScreen } from '@/features/settings/ProfileScreen';
 import { PrimaryShellHeader } from '@/features/shell/PrimaryShellHeader';
 
 let mockSearchParams: { returnTo?: string } = {};
+
+function renderFocusedReportsTab() {
+  const navigation = {
+    isFocused: () => true,
+    addListener: () => () => undefined
+  };
+  return renderWithProviders(
+    <NavigationContext.Provider
+      value={navigation as unknown as React.ContextType<typeof NavigationContext>}
+    >
+      <ReportsRoute />
+    </NavigationContext.Provider>
+  );
+}
+
 const mockClerkName = jest.fn(() => null as string | null);
 jest.mock('@clerk/expo', () => ({
   getClerkInstance: () => ({
@@ -384,7 +399,7 @@ describe('navigation journey', () => {
     ).toBeOnTheScreen();
     add.unmount();
 
-    const reports = renderWithProviders(<ReportsRoute />);
+    const reports = renderFocusedReportsTab();
     expect(
       screen.getByText(translate('reports.analytics.title'))
     ).toBeOnTheScreen();
@@ -569,7 +584,7 @@ describe('navigation journey', () => {
 
   it('returns from Reports to its sanitized primary origin', () => {
     mockSearchParams = { returnTo: '/(tabs)/transactions' };
-    renderWithProviders(<ReportsRoute />);
+    renderFocusedReportsTab();
 
     fireEvent.press(
       screen.getByLabelText(translate('appShell.navigation.back'))

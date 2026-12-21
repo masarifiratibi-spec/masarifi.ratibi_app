@@ -77,7 +77,10 @@ const timeframeOptions: readonly ReportTimeframe[] = [
   'week', 'month', 'quarter', 'year', 'all'
 ];
 
-export function ReportsScreen({ onBack }: { onBack?: () => void } = {}) {
+export function ReportsScreen({
+  onBack,
+  focused = true
+}: { onBack?: () => void; focused?: boolean } = {}) {
   const anchorDate = useReportAnchorDate();
   const theme = useTheme();
   const locale = usePreferenceStore((state) => state.locale);
@@ -117,7 +120,7 @@ export function ReportsScreen({ onBack }: { onBack?: () => void } = {}) {
     currencyCode,
     accountIds
   );
-  const reportQuery = useReport(reportInput);
+  const reportQuery = useReport(reportInput, focused);
   const trendQuery = useNetWorthTrend({
     accountIds,
     anchorDate,

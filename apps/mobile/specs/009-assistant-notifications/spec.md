@@ -628,3 +628,7 @@ outside scope.
   use minimal user-reviewed references rather than files or unrestricted financial data.
 - Notification lists and assistant conversation histories are validated with up to 1,000
   representative items in Core V1; higher volumes require a later measured scale decision.
+
+## 2026-12-21 Report question on return (SPEC-009)
+
+A report may prefill one question for explicit submission. On return from an accepted send in the same visit, leave the field empty unless the owner saved a newer draft. A failed submission must preserve the text. Keep normal landing drafts separate.
