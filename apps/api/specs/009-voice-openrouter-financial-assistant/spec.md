@@ -845,3 +845,7 @@ has already been executed.
 An explicit or shared reference to yesterday in Arabic or English must use the previous calendar day in the recording offset, even on a later retry. Preserve absolute dates and omitted-date behavior. Reject ambiguous dates. No transcript, new account data, or additional customer metadata.
 
 Track the candidate prompt and output schema together as revision `voice-v3-relative-day-1`. Keep the wire contract at v3. A change in evaluated content requires a new revision and evaluation. Live acceptance requires approved synthetic audio and a qualified provider route.
+
+## Dialect amounts (2026-12-21)
+
+Revision `voice-v3-dialect-amount-1` retains the v3 wire schema. Preserve literal Arabic amount words and distinguish ten, eleven, twelve, thirteen and thirty. Skip unclear or clipped amounts and conflicting evidence. An internally consistent mishearing remains possible. Evaluate synthetic recordings in Testing before promotion.
