@@ -302,3 +302,5 @@ does not consume quota or provider cost twice.
 ## Relative days in voice batches (SPEC-BE-009, 2026-12-21)
 
 Extend the existing compact date value in the voice batch worker. Have the provider flag the relative day explicitly and resolve it against the immutable recording context before ledger validation. Preserve the strict envelope, date bounds, duplicates and account rules. No database or mobile changes. Roll back by restoring the prior worker after draining, without replaying events. Qualify live audio separately.
+
+Use the same Arabic vocabulary in the prompt and the resolver. Identify `voice-v3-relative-day-1` by SHA256 of the UTF-8 JSON array of the rendered prompt and schema. Pin the digest and exercise every named Arabic form in voice-batch.spec.ts. The evaluation covers deterministic responses and leaves live model evaluation open.

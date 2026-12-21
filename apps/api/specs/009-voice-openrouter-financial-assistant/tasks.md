@@ -298,5 +298,6 @@ named provider/release action is proven genuinely external.
 - [x] Test relative dates, offsets, year and leap boundaries, source conflicts and duplicate occurrences in apps/api/test/unit/ai/voice-batch.spec.ts.
 - [x] Update apps/api/src/ai/voice-batch.ts and run regression tests, including mixed dates through the mocked gateway in voice-multi-event-worker.spec.ts.
 - [ ] Verify live provider extraction in Testing and on a physical device before release.
+- [x] On base `d971d78a7ba011bd0121d76c5527fccc0c47436f`, pin the rendered prompt and schema as `voice-v3-relative-day-1` with SHA256 `d2d26a6f372cdf98dc34a4f47f1f87b052a45b9c98d03d89e17dc7f6d4192c97`. The rendered pair is unchanged from `3234c29b`. From apps/api run `npm run test:unit -- --testPathPatterns=test/unit/ai/ --ci`. All 983 tests in 56 suites passed after including the canary and quota-test dependencies in the isolated checkout. This receipt covers the local evaluation only.
 
 Six cases failed against the previous date handling. The updated unit selection passed 386 tests in 21 suites. A separate combined run including these tests, tracking and voice integration passed 873 tests in 51 suites using PostgreSQL 17.6 and the isolated SMS migration candidate 8a3b3342. No live provider was used. If the provider omits a spoken date entirely, the server cannot recover it from the omitted field.

@@ -1,4 +1,10 @@
-import { decideVoiceBatch, parseVoiceBatchProviderOutput } from '../../../src/ai/voice-batch';
+import { createHash } from 'node:crypto';
+import {
+  decideVoiceBatch,
+  parseVoiceBatchProviderOutput,
+  VOICE_BATCH_OUTPUT_SCHEMA,
+  VOICE_BATCH_PROMPT,
+} from '../../../src/ai/voice-batch';
 
 const context = {
   recordedAt: '2026-10-03T21:30:00.000Z',
@@ -54,6 +60,13 @@ const compactEvent = (patch = {}) => ({
 });
 
 describe('Recording-local relative days', () => {
+  it('pins prompt and output schema revision voice-v3-relative-day-1', () => {
+    const content = JSON.stringify([VOICE_BATCH_PROMPT, VOICE_BATCH_OUTPUT_SCHEMA]);
+    expect(createHash('sha256').update(content).digest('hex')).toBe(
+      'd2d26a6f372cdf98dc34a4f47f1f87b052a45b9c98d03d89e17dc7f6d4192c97',
+    );
+  });
+
   beforeEach(() => {
     jest.useFakeTimers({ now: new Date('2027-01-02T12:00:00Z') });
   });
@@ -83,6 +96,16 @@ describe('Recording-local relative days', () => {
       ]);
       jest.setSystemTime(new Date('2027-01-05T12:00:00Z'));
       expect(decideVoiceBatch(input, captured)).toEqual(decisions);
+    },
+  );
+
+  it.each(['أمس', 'امس', 'امبارح', 'إمبارح', 'مبارح', 'البارح', 'البارحة'])(
+    'resolves the prompt example %s for a shared date',
+    (word) => {
+      expect(VOICE_BATCH_PROMPT).toContain(word);
+      expect(decideVoiceBatch(extract('s:' + word), context)).toMatchObject([
+        { status: 'eligible', command: { occurredAt: '2026-10-02T21:00:00.000Z' } },
+      ]);
     },
   );
 
