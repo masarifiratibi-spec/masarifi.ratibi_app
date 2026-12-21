@@ -88,10 +88,11 @@ describe('Recording-local relative days', () => {
 
   it.each(['o:yesterday', 'a:أمس', 'e:أمس أو اليوم', 'e:before yesterday', 'e:2026-02-29'])(
     'does not default malformed or uncertain date %s to today',
-    (d) =>
+    (d) => {
       expect(decideVoiceBatch(extract(d), context)).toEqual([
         { status: 'skipped', reason: 'invalid_date' },
-      ]),
+      ]);
+    },
   );
 
   it('deduplicates one occurrence expressed with relative and absolute dates', () => {
