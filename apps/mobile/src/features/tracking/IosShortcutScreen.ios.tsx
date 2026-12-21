@@ -39,7 +39,7 @@ import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 import type { BankSmsConfiguration } from '@/services/platform/bank-sms-bridge.ios';
 import { BankSmsGuide } from './BankSmsGuide.ios';
-import { BankSmsSetupFields } from './BankSmsSetupFields.ios';
+import { BankSmsSetupFields, hasMatchingDigits } from './BankSmsSetupFields.ios';
 
 const steps = [
   {
@@ -100,6 +100,9 @@ function ShortcutSetup() {
   const [error, setError] = useState<MessageKey>();
   const enabled = typeof status === 'object' && status.enabled;
   const ready = enabled && status.accounts?.some((account) => account.automaticRouting);
+  const hasMatch = ready && status.accounts?.some(
+    (account) => account.automaticRouting && hasMatchingDigits(account, configuration)
+  );
   const incompleteEnding = Object.values(configuration?.links ?? {}).some(
     ({ accountEnding }) => Boolean(accountEnding && accountEnding.length !== 4)
   );
@@ -129,6 +132,7 @@ function ShortcutSetup() {
   );
   const showGuide = step === lastStep && (!confirmed || reviewGuide);
   const stillWaiting = checked && receiptKey === 'tracking.bankSms.waiting';
+  const savedId = confirmed ? receipt?.lastTransactionId : undefined;
   const savedAt = confirmed ? receipt?.lastSaved : undefined;
   const savedTime =
     savedAt && Number.isFinite(new Date(savedAt).getTime())
@@ -343,6 +347,14 @@ function ShortcutSetup() {
             })}
           </StyledText>
         )}
+        {savedId && (
+          <ActionButton
+            variant="secondary"
+            label="tracking.bankSms.reviewSaved"
+            disabled={busy}
+            onPress={() => router.push(`/transactions/${savedId}`)}
+          />
+        )}
         {stillWaiting && (
           <StyledText style={muted}>tracking.bankSms.waitingHelp</StyledText>
         )}
@@ -441,14 +453,16 @@ function ShortcutSetup() {
                       : step === 0 && ready
                       ? incompleteEnding
                         ? 'tracking.bankSms.invalidAccountHint'
-                        : 'tracking.bankSms.readyHint'
+                        : !hasMatch
+                          ? 'tracking.bankSms.matchHint'
+                          : 'tracking.bankSms.readyHint'
                       : current.description
                   )}
                 </StyledText>
               </>
             ) : null}
           </View>
-          {step === 0 || confirmed ? statusCard : null}
+          {statusCard}
           {step === 0 ? (
             <View style={styles.preparation}>
               <SurfaceCard
@@ -620,7 +634,6 @@ function ShortcutSetup() {
               )}
             </>
           )}
-          {step === lastStep && !confirmed ? statusCard : null}
           {showGuide && ready && (
             <ActionButton
               variant="secondary"

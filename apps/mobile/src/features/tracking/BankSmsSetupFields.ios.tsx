@@ -26,6 +26,14 @@ import type { readBankSmsSetup } from '@/services/platform/bank-sms-setup.ios';
 import { usePreferenceStore } from '@/state/preferences';
 
 type Setup = Awaited<ReturnType<typeof readBankSmsSetup>>;
+export function hasMatchingDigits(
+  account: BankSmsAccountChoice,
+  value?: BankSmsConfiguration
+) {
+  const link = value?.links?.[account.id] ?? account;
+  return account.lastFour?.length === 4 || link.accountEnding?.length === 4;
+}
+
 export function BankSmsSetupFields({
   setup,
   value,
@@ -125,6 +133,11 @@ export function BankSmsSetupFields({
             >
               {displayed?.name ?? translate('tracking.bankSms.chooseAccount')}
             </StyledText>
+            {displayed && (
+              <StyledText variant="caption" style={{ color: colors.textSecondary }}>
+                {displayed.currency}
+              </StyledText>
+            )}
           </View>
           <View style={single && account ? styles.expanded : undefined}>
             <DesignIcon
@@ -152,7 +165,13 @@ export function BankSmsSetupFields({
       )}
       {linked.length > 0 && (
         <StyledText variant="caption" style={{ color: colors.textSecondary }}>
-          tracking.bankSms.accountOptional
+          {translate(
+            !displayed
+              ? 'tracking.bankSms.chooseMatchingAccount'
+              : hasMatchingDigits(displayed, value)
+                ? 'tracking.bankSms.accountOptional'
+                : 'tracking.bankSms.addMatchingDigits'
+          )}
         </StyledText>
       )}
       {choosing && (
@@ -171,7 +190,7 @@ export function BankSmsSetupFields({
               <Pressable
                 key={choice.id}
                 accessibilityRole="button"
-                accessibilityLabel={choice.name}
+                accessibilityLabel={[choice.name, choice.currency].join(', ')}
                 accessibilityState={{ selected: choice.id === editing }}
                 style={[
                   styles.choice,
@@ -196,6 +215,7 @@ export function BankSmsSetupFields({
                   >
                     {[
                       choice.currency,
+                      !hasMatchingDigits(choice, value) && translate('tracking.bankSms.missingDigits'),
                       choice.lastFour && `•••• ${choice.lastFour}`
                     ]
                       .filter(Boolean)

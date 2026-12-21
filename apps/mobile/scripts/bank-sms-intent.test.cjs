@@ -56,6 +56,31 @@ test('the parser exposes separate stable identities for two purchases with diffe
   assert.notEqual(parse(text.replace('QA0001', 'QA0002')).referenceIdentity, first.referenceIdentity);
 });
 
+test('replayed account messages resolve to the same destination and identity only with unique matching digits', () => {
+  const context = vm.createContext({});
+  vm.runInContext(bundleBankSmsParser(root), context);
+  const message = 'Purchase SAR 2.73 at QA SHOP account XX2727 Ref: QA271221';
+  const target = { id: 'QA27', type: 'bank', currency: 'SAR', automaticRouting: true };
+  const other = { ...target, id: 'other', accountEnding: '8888' };
+  const linked = { ...target, accountEnding: '2727' };
+  const parse = (accounts, at = captureAt) => context.masarifiClassifyBankSms(
+    message, at, 'Asia/Riyadh', {
+      accounts, categories: [{ id: 'shopping', kind: 'expense' }],
+      preferences: { expenseId: 'shopping' }
+    }
+  );
+  assert.equal(parse([target]), null);
+  assert.equal(parse([linked, { ...other, accountEnding: '2727' }]), null);
+  const first = parse([other, linked]);
+  const replay = parse([linked, other], captureAt + 60000);
+  assert.equal(first.accountId, 'QA27');
+  assert.equal(first.amountMinor, 273);
+  assert.ok(first.textIdentity && first.referenceIdentity);
+  assert.equal(replay.accountId, first.accountId);
+  assert.equal(replay.textIdentity, first.textIdentity);
+  assert.equal(replay.referenceIdentity, first.referenceIdentity);
+});
+
 test('an explicit non-debit prevents a purchase posting and a fee waiver keeps the purchase', () => {
   const context = vm.createContext({});
   vm.runInContext(bundleBankSmsParser(root), context);

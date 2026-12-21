@@ -186,6 +186,7 @@ it('identifies a partial account suffix before submitting settings', async () =>
     screen.queryByText(translate('tracking.bankSms.readyHint'))
   ).toBeNull();
   fireEvent.changeText(field, '١٢٣٤');
+  expect(screen.getByText(translate('tracking.bankSms.readyHint'))).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
 });
 
@@ -364,13 +365,13 @@ it('lists only eligible destinations, cancels without changing the draft and pre
     fireEvent.press(screen.getByRole('button', { name: /^Account or card/ }));
   await screen.findByRole('button', { name: /^Account or card/ });
   open();
-  expect(screen.queryByRole('button', { name: 'My cash' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /My cash/ })).toBeNull();
   fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
   expect(
     screen.queryByLabelText('Last four bank account digits (optional)')
   ).toBeNull();
   open();
-  fireEvent.press(screen.getByRole('button', { name: 'My card' }));
+  fireEvent.press(screen.getByRole('button', { name: 'My card, SAR' }));
   expect(screen.getByText(/8765/)).toBeOnTheScreen();
   expect(
     screen.getByRole('button', { name: /Cash account for withdrawals/ })
@@ -420,6 +421,8 @@ it('explains how to add an eligible destination when none can be selected', asyn
   readStatus.mockResolvedValue({ enabled: true, accounts: [eligible], pending: 0, setupCompleted: false });
   act(() => mockFocus());
   await screen.findByText('QA Bank');
+  expect(screen.getByText(translate('tracking.bankSms.matchHint'))).toBeOnTheScreen();
+  expect(screen.getByText(translate('tracking.bankSms.addMatchingDigits'))).toBeOnTheScreen();
   expect(refreshEnabledBankSms).toHaveBeenCalled();
   expect(enable).not.toHaveBeenCalled();
   expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
@@ -473,6 +476,7 @@ it.each([
       pending: 0,
       setupCompleted: true,
       lastSaved: Date.UTC(2026, 10, 17),
+      lastTransactionId: 'older-save',
       ...latest
     });
     renderWithProviders(<IosShortcutScreen />);
@@ -484,6 +488,7 @@ it.each([
     ).toBeNull();
     expect(screen.getByText(translate(key))).toBeOnTheScreen();
     expect(screen.queryByText(/Last saved/)).toBeNull();
+    expect(screen.queryByText(translate('tracking.bankSms.reviewSaved'))).toBeNull();
     expect(
       screen.queryByText(translate('tracking.bankSms.checkedWaiting'))
     ).toBeNull();
@@ -557,10 +562,13 @@ it('shows a recovery route after an empty check without finishing setup or chang
     pending: 0,
     setupCompleted: false,
     outcome: 'saved',
-    lastSaved
+    lastSaved,
+    lastTransactionId: 'qa-saved'
   });
   fireEvent.press(screen.getByRole('button', { name: 'Check status' }));
   await screen.findByText(/Last saved .*2026/);
+  fireEvent.press(screen.getByRole('button', { name: translate('tracking.bankSms.reviewSaved') }));
+  expect(router.push).toHaveBeenCalledWith('/transactions/qa-saved');
   expect(screen.queryByText('Review message setup')).toBeNull();
   expect(
     screen.queryByText(translate('tracking.bankSms.checkedWaiting'))
