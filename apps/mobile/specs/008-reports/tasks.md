@@ -359,3 +359,9 @@ Task T071: 10,000-record performance test in src/features/reports/reports-perfor
 - [X] T091 Localize every report state/action, remove hard-coded user-facing strings, preserve masked accessibility output, and verify RTL, focus order, 200% text, reduced motion, and 44x44 controls per FR-022, FR-023, FR-041, FR-043, and FR-044 (partial)
 - [X] T092 CRITICAL Restrict detailed output rows to the selected report period and preserve the structural data allowlist per FR-028 and FR-048 (contradicts)
 - [X] T093 Replace superficial report journey assertions with behavior coverage, eliminate React act/open-handle warnings, rerun the full quickstart matrix, and align task/evidence status with actual native availability per Verification requirements (partial)
+
+## 2026-12-21 live report refresh
+
+- [X] Reproduce a stale monthly total with the production query freshness setting in report-read-recovery.test.tsx. Check a single refresh with unchanged filters.
+- [X] Update useReport in report-queries.ts to revalidate cached totals on mount.
+- [ ] Check the new build on physical devices after two postings without changing the month. Test offline recovery and owner changes. Keep release acceptance open until verified.

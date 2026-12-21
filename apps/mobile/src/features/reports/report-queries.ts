@@ -64,6 +64,9 @@ export function useReport(input: ReportQuery) {
   return useQuery({
     queryKey: reportKeys.live(input, owner),
     queryFn: ({ signal }) => reportsService.getReport(input, { signal }),
+    // A background posting can finish without invalidating this cached month.
+    // Recheck it on entry even when the shared query client uses infinite freshness.
+    refetchOnMount: 'always',
     // Read-only recovery replaces the local projection; it never submits or resumes mutations.
     refetchInterval: (query) =>
       query.state.data?.dataState === 'offline'

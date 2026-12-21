@@ -289,3 +289,7 @@ specified. No gate failed and no exception is required.
 No constitution violation or new dependency requires justification. A separate report cache,
 snapshot table, file adapter, provider contract, or background scheduler is intentionally omitted;
 existing local canonical data and attempt-embedded snapshots cover the approved frontend scope.
+
+## 2026-12-21 live report refresh
+
+Use the existing owner-scoped live report query and its normal read-only recovery path. Request a fresh read on mount even when the shared client considers cached data fresh indefinitely. Keep retries, cancellation, offline recovery and immutable exports unchanged. This adds one read when revisiting a cached report. It does not poll the foreground or write a transaction. No platform adapters or new dependencies.

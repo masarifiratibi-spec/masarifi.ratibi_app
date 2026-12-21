@@ -1,10 +1,10 @@
 import React, { type PropsWithChildren } from 'react';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react-native';
 import { notifyManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { buildFinancialReport, resolveReportPeriod } from '@/domain/reports';
+import { buildFinancialReport, money, resolveReportPeriod } from '@/domain/reports';
 import { reportsService } from '@/services/reports-service';
 import { useAppShellStore } from '@/state/app-shell';
-import { useReport } from './report-queries';
+import { reportKeys, useReport } from './report-queries';
 
 jest.mock('@/services/reports-service', () => ({ reportsService: { getReport: jest.fn() } }));
 const input = { kind: 'monthly' as const, anchorDate: '2026-10-29' as const, timeZone: 'Asia/Riyadh', currencyCode: 'SAR', accountIds: ['account-A'] };
@@ -23,6 +23,37 @@ beforeAll(() => notifyManager.setNotifyFunction(callback => act(callback)));
 afterAll(() => notifyManager.setNotifyFunction(callback => callback()));
 beforeEach(() => { jest.mocked(reportsService.getReport).mockReset(); useAppShellStore.setState({ session: owner('owner-A') }); });
 afterEach(() => { cleanup(); jest.useRealTimers(); useAppShellStore.setState({ session: null }); });
+
+test('reopening a cached month reads the latest total without switching periods', async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { staleTime: Infinity, gcTime: Infinity, retry: false } }
+  });
+  const wrapper = ({ children }: PropsWithChildren) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const monthly = (minorUnits: number) => ({
+    ...report,
+    summary: {
+      ...report.summary,
+      expense: { status: 'available' as const, value: money(minorUnits, 'SAR') }
+    }
+  });
+  const cached = monthly(9434);
+  const latest = monthly(10134);
+  client.setQueryData(reportKeys.live(input, 'owner-A'), cached);
+  jest.mocked(reportsService.getReport).mockResolvedValue(latest);
+  const view = renderHook(() => useReport(input), { wrapper });
+  try {
+    expect(view.result.current.data).toEqual(cached);
+    await waitFor(() => expect(view.result.current.data).toEqual(latest));
+    view.rerender({});
+    expect(reportsService.getReport).toHaveBeenCalledTimes(1);
+    expect(jest.mocked(reportsService.getReport).mock.calls[0]?.[0]).toEqual(input);
+  } finally {
+    view.unmount();
+    client.clear();
+  }
+});
 
 test('automatically replaces the local projection with the recovered server read without changing the selected scope', async () => {
   jest.useFakeTimers();
