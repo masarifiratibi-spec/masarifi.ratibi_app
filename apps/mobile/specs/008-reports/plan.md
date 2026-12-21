@@ -293,3 +293,5 @@ existing local canonical data and attempt-embedded snapshots cover the approved 
 ## 2026-12-21 live report refresh
 
 Pass navigation focus from the tab to the owner-scoped live report query. Disable that read while preloaded or inactive. Give it zero stale time so mounting or returning to a retained tab rechecks the cached month once. Keep retries, cancellation, offline recovery and immutable exports unchanged. No new polling, writes or dependencies.
+
+Detach the inactive observer so React Query can cancel an abandoned request when there are no other observers. Resolve a selected cycle end to local today only while that cycle is active. Retain the stored selection across midnight. Use the existing financial period boundaries and timezone clock.

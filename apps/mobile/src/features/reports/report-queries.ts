@@ -67,6 +67,8 @@ export function useReport(input: ReportQuery, focused = true) {
     // A retained or preloaded tab can miss a background posting. Re-enable
     // the stale read on focus even when the shared cache never expires.
     enabled: focused,
+    // Detach on blur so an obsolete in-flight read can be cancelled.
+    subscribed: focused,
     staleTime: 0,
     // Read-only recovery replaces the local projection; it never submits or resumes mutations.
     refetchInterval: (query) =>

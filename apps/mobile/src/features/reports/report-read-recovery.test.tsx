@@ -68,6 +68,24 @@ test('rechecks a retained tab once on return without refreshing on each render',
   }
 });
 
+test('a read started before leaving cannot replace the newer amount on return', async () => {
+  let complete!: (value: typeof report) => void;
+  const pending = new Promise<typeof report>((resolve) => { complete = resolve; });
+  jest.mocked(reportsService.getReport).mockReturnValueOnce(pending).mockResolvedValue(report);
+  const view = setup();
+  try {
+    expect(reportsService.getReport).toHaveBeenCalledTimes(1);
+    view.rerender({ active: false });
+    view.rerender({ active: true });
+    await act(async () => { complete(local); await pending; });
+    await waitFor(() => expect(view.result.current.data).toEqual(report));
+    expect(reportsService.getReport).toHaveBeenCalledTimes(2);
+  } finally {
+    view.unmount();
+    view.client.clear();
+  }
+});
+
 test('preloading the inactive tab waits for focus to read the month', async () => {
   jest.mocked(reportsService.getReport).mockResolvedValue(report);
   const view = setup(undefined, false);

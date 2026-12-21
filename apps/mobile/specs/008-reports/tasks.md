@@ -365,4 +365,5 @@ Task T071: 10,000-record performance test in src/features/reports/reports-perfor
 - [X] Reproduce a stale monthly total with the production query freshness setting in report-read-recovery.test.tsx. Check a single refresh with unchanged filters.
 - [X] Update useReport in report-queries.ts to revalidate cached totals on mount.
 - [X] Cover inactive preload and a retained tab losing and regaining focus, with a single read on return and no new request on rerender. On base d971d78a, the report, recovery, voice batch and core finance selection passed 217 tests across 28 suites.
+- [X] Reproduce the future week shown after reselecting the active month. Check calendar and custom cycles, midnight, explicit selections, abandoned requests, and tab navigation. The expanded selection passed 246 tests in 29 suites, plus type and changed-file lint checks.
 - [ ] Check the new build on physical devices after two postings without changing the month. Test offline recovery and owner changes. Keep release acceptance open until verified.

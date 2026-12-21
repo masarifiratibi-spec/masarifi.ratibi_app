@@ -499,3 +499,5 @@ scanning are outside scope.
 ## 2026-12-21 live report refresh
 
 When reopening the live monthly report on either platform, recheck the amount for the same owner, accounts, currency, and period. If a prior posting did not invalidate a saved total, the current amount must replace it without changing months. Preserve offline, denied and masked states. No changes to deliveries, historical exports, financial records or interface text.
+
+After reselecting the current cycle, end the running net-worth trend at the local day, including when the cycle starts on a custom day. Keep historical and future selections explicit. An older pending read from the previous visit must not overwrite the result on return.
