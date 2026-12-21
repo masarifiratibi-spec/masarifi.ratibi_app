@@ -218,6 +218,31 @@ describe('protected navigation', () => {
     });
   });
 
+  it('keeps the public navigator and its history mounted when opening legal documents', () => {
+    useAppShellStore.setState({ session: signedOutSession, privacyLock: null });
+    const { ProtectedRouteGate, RouteAccessProvider } =
+      jest.requireActual<typeof import('./ProtectedRouteGate')>('./ProtectedRouteGate');
+    const unmount = jest.fn();
+    function PublicNavigator() {
+      React.useEffect(() => () => { unmount(); }, []);
+      return <Text>public stack</Text>;
+    }
+    const at = (pathname: string) => (
+      <mockPathContext.Provider value={pathname}>
+        <RouteAccessProvider>
+          <ProtectedRouteGate><PublicNavigator /></ProtectedRouteGate>
+        </RouteAccessProvider>
+      </mockPathContext.Provider>
+    );
+    const view = render(at('/auth-pending'));
+    expect(view.getByText('public stack')).toBeTruthy();
+    view.rerender(at('/legal'));
+    expect(view.getByText('public stack')).toBeTruthy();
+    view.rerender(at('/auth-pending'));
+    expect(mockRedirect).not.toHaveBeenCalled();
+    expect(unmount).not.toHaveBeenCalled();
+  });
+
   it('routes a signed-out protected root to the Clerk placeholder', () => {
     useAppShellStore.setState({ session: signedOutSession, privacyLock: null });
 

@@ -111,7 +111,15 @@ function LocalRouteAccessGate({ children }: { children: ReactNode }) {
 
 function RouteAccessGate({ access, children }: { access: RouteAccess; children: ReactNode }) {
   const { publicReadOnlyRoute, gate, pathname, destination, hydrated, preferencesHydrated } = access;
-  if (publicReadOnlyRoute) return <>{children}</>;
+  // Keep the nested navigator in the same React child slot across /legal.
+  // Remounting it loses the selected document and the sign-in back stack.
+  const content = (measurement: ReactNode) => (
+    <>
+      {measurement}
+      {children}
+    </>
+  );
+  if (publicReadOnlyRoute) return content(null);
   if (!gate && (pathname === '/auth-pending' || pathname === '/welcome')) {
     return <Redirect href="/" />;
   }
@@ -141,21 +149,18 @@ function RouteAccessGate({ access, children }: { access: RouteAccess; children: 
     preferencesHydrated &&
     gate !== '/' &&
     !['/', '/index', '/auth-pending', '/welcome'].includes(pathname);
-  return (
-    <>
-      {canMeasureProtectedRoute ? (
-        <ProtectedRouteMeasurement
-          category={
-            pathname === '/security/unlock'
-              ? 'unlock'
-              : pathname === '/home'
-                ? 'home'
-                : 'other'
-          }
-        />
-      ) : null}
-      {children}
-    </>
+  return content(
+    canMeasureProtectedRoute ? (
+      <ProtectedRouteMeasurement
+        category={
+          pathname === '/security/unlock'
+            ? 'unlock'
+            : pathname === '/home'
+              ? 'home'
+              : 'other'
+        }
+      />
+    ) : null
   );
 }
 
