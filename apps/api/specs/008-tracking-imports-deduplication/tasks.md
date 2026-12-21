@@ -353,3 +353,4 @@ gate may be skipped. SPEC-BE-009 and later work is prohibited.
 - [x] Add supabase/migrations/20261221090000_tracking_held_sms_replay.sql and update supabase/migration-checksums.sha256.
 - [x] Run supabase/tests/008_held_sms_replay.test.sql in a rollback transaction on a disposable database and on Testing.
 - [x] Verify scope, fencing, competing workers, review replay, same-amount controls and preserved permissions. See [qualification notes](evidence/held-sms-20261221.md).
+- [x] Exercise ordinary session preparation before provisioning a synthetic hold, then verify mixed-session processing and rollback again on Testing.

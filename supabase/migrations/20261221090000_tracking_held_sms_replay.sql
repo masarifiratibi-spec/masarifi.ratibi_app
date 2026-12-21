@@ -22,28 +22,44 @@ declare
   definition text;
   anchor constant text := 'for i in select * from public.import_items where session_id=s.id and status=''parsed''';
   guard_sql constant text := $guard$
-  if s.source_type='sms' and to_regclass('private.legacy_sms_hold') is not null then
-    if exists(select from private.legacy_sms_hold h where h.session_id=s.id) then
-      raise exception using errcode='40001',message='IMPORT_LEASE_STALE';
-    end if;
-    -- No amount, merchant or time heuristics. Never touch a held item.
-    -- Keep the submitted payload intact, including items near its size limit.
-    update public.import_items x set status='rejected'
-    where x.user_id=s.user_id and x.session_id=s.id and x.status='parsed'
-      and x.normalized_payload#>>'{transport,channel}'='android_sms'
-      and exists (
-        select from private.legacy_sms_hold h
-        join public.import_items held on held.session_id=h.session_id
-        where held.user_id=x.user_id and held.session_id<>x.session_id
-          and held.normalized_payload#>>'{transport,channel}'='android_sms'
-          and (held.source_item_key=x.source_item_key or (
-            held.normalized_payload#>>'{transport,deviceId}' =
-              nullif(x.normalized_payload#>>'{transport,deviceId}','')
-            and held.normalized_payload#>>'{transport,nativeIdDigest}' =
-              nullif(x.normalized_payload#>>'{transport,nativeIdDigest}','')
-            and held.normalized_payload#>>'{transport,revisionDigest}' =
-              nullif(x.normalized_payload#>>'{transport,revisionDigest}','')
-          )));
+  if s.source_type='sms' then
+    <<held_sms>>
+    declare
+      hold_table regclass := to_regclass('private.legacy_sms_hold');
+      held_ids uuid[];
+    begin
+      -- This operational table is absent on ordinary installations. Resolve
+      -- its fixed, schema-qualified name at runtime and bind the owner as data.
+      if hold_table is not null then
+        execute format(
+          'select array_agg(h.session_id) from %s h
+           join public.import_sessions hs on hs.id=h.session_id where hs.user_id=$1',
+          hold_table
+        ) into held_ids using s.user_id;
+      end if;
+      if s.id=any(held_ids) then
+        raise exception using errcode='40001',message='IMPORT_LEASE_STALE';
+      end if;
+      if held_ids is not null then
+        -- No amount, merchant or time heuristics. Never touch a held item.
+        -- Keep the submitted payload intact, including items near its size limit.
+        update public.import_items x set status='rejected'
+        where x.user_id=s.user_id and x.session_id=s.id and x.status='parsed'
+          and x.normalized_payload#>>'{transport,channel}'='android_sms'
+          and exists (
+            select from public.import_items held
+            where held.session_id=any(held_ids) and held.user_id=x.user_id and held.session_id<>x.session_id
+              and held.normalized_payload#>>'{transport,channel}'='android_sms'
+              and (held.source_item_key=x.source_item_key or (
+                held.normalized_payload#>>'{transport,deviceId}' =
+                  nullif(x.normalized_payload#>>'{transport,deviceId}','')
+                and held.normalized_payload#>>'{transport,nativeIdDigest}' =
+                  nullif(x.normalized_payload#>>'{transport,nativeIdDigest}','')
+                and held.normalized_payload#>>'{transport,revisionDigest}' =
+                  nullif(x.normalized_payload#>>'{transport,revisionDigest}','')
+              )));
+      end if;
+    end held_sms;
   end if;
   $guard$;
 begin

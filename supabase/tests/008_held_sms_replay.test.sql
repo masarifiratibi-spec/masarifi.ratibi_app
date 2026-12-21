@@ -13,9 +13,25 @@ begin
 end $role$;
 set local role masarifi_migration;
 do $pre$
+declare
+  owner_id text:='sms_no_hold_'||gen_random_uuid();
+  sid uuid:=gen_random_uuid();
+  fence uuid:=gen_random_uuid();
 begin
   if to_regclass('private.legacy_sms_hold') is not null then
     raise exception 'FIXTURE_REQUIRES_NO_HOLD';
+  end if;
+  insert into public.profiles(id,status) values(owner_id,'active');
+  insert into public.import_sessions(id,user_id,source_type,schema_version,request_hash,item_count,
+    status,claim_token,claimed_by,lease_until)
+    values(sid,owner_id,'sms',3,repeat('4',64),1,'processing',fence,'sms-fixture',now()+interval '1 minute');
+  insert into public.import_items(user_id,session_id,source_item_key,normalized_hash,source_hash,
+                                  amount_minor,normalized_payload,status)
+    values(owner_id,sid,'ordinary',repeat('d',64),repeat('e',64),-150,
+           '{"transport":{"channel":"android_sms"}}','parsed');
+  perform private.prepare_import_session(sid,fence);
+  if not exists(select from public.import_items where session_id=sid and status='parsed') then
+    raise exception 'ORDINARY_SMS_REJECTED';
   end if;
 end $pre$;
 create table private.legacy_sms_hold(session_id uuid primary key references public.import_sessions(id) on delete cascade);
