@@ -372,7 +372,7 @@ describeLiveDatabase('nominal default-account tracking', () => {
       ).rows[0]?.n,
     ).toBe(0);
   });
-  it('records 50 EGP as numerical 50 SAR on the existing cash default with Shopping', async () => {
+  it('records 50 EGP as numerical 50 SAR on the existing cash default with Other expense', async () => {
     const result = await capture('تم دفع خمسين جنيه');
     expect(result.items[0]?.status).toBe('accepted');
     expect(
@@ -387,7 +387,7 @@ describeLiveDatabase('nominal default-account tracking', () => {
         kind: 'expense',
         amount: '5000',
         currency: 'SAR',
-        category: '04000000-0000-4000-8000-000000000006',
+        category: '04000000-0000-4000-8000-000000000020',
         effect: '-5000',
         account,
       },
@@ -420,7 +420,10 @@ describeLiveDatabase('nominal default-account tracking', () => {
         kind: incoming ? 'income' : 'expense',
         effect: incoming ? '5000' : '-5000',
       });
-      if (incoming) expect(rows[0]?.category).not.toBe('04000000-0000-4000-8000-000000000006');
+      if (incoming) {
+        expect(rows[0]?.category).not.toBe('04000000-0000-4000-8000-000000000006');
+        expect(rows[0]?.category).not.toBe('04000000-0000-4000-8000-000000000020');
+      }
     },
   );
   it('keeps independent equal SMS movements separate', async () => {
