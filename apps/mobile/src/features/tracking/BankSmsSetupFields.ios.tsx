@@ -68,7 +68,7 @@ export function BankSmsSetupFields({
     setEditing(account ? undefined : linked[0].id);
     if (!account) onExpand();
   };
-  const draft = value ?? {
+  const draft: BankSmsConfiguration = value ?? {
     links: Object.fromEntries(
       accounts.map(({ id, accountEnding, issuer, cashAccountId }) => [
         id,
@@ -110,6 +110,28 @@ export function BankSmsSetupFields({
   );
   return (
     <SurfaceCard style={styles.card}>
+      {[...new Set(linked.map((choice) => choice.currency))].map((currency) => {
+        const peers = linked.filter((choice) => choice.currency === currency);
+        if (peers.length < 2) return null;
+        const defaults = draft.purchaseAccounts ?? setup.preferences?.purchaseAccounts;
+        const selected = defaults?.[currency] ?? setup.preferences?.defaultAccountId;
+        return (
+          <PickerField
+            key={currency}
+            label={translate('tracking.bankSms.purchaseAccount') + ' · ' + currency}
+            value={peers.find((choice) => choice.id === selected)?.name}
+            placeholder={translate('tracking.bankSms.chooseAccount')}
+            disabled={disabled}
+            onPress={() => pick(
+              peers.map((choice) => choice.name),
+              (index) => onChange({
+                ...draft,
+                purchaseAccounts: { ...defaults, [currency]: peers[index].id }
+              })
+            )}
+          />
+        );
+      })}
       {linked.length ? (
         <Pressable
           accessibilityRole="button"

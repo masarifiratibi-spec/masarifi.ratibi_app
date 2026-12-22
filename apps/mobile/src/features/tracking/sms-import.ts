@@ -2,6 +2,7 @@ import * as Crypto from 'expo-crypto';
 import {
   discoverFinancialMessage,
   discoverNominalTrackingMessage,
+  suggestReviewDirection,
   defaultSnapshot,
   normalizeFinancialText,
   type RuleSnapshot
@@ -186,11 +187,24 @@ export async function prepareFinancialMessageImport(
       const nominal = discovery as ReturnType<
         typeof discoverNominalTrackingMessage
       >;
+      // Server reviews cover submitted movements. Only unsent live items need
+      // a local review marker. Historical diagnostics are never reprocessed.
+      const suggestion = !nominal.strong && nominal.eligibleSource && !options.captureMode &&
+        classification.disposition !== 'ignore' && classification.status === 'unknown' &&
+        classification.amountMinor && classification.currency &&
+        !/\bbalance\b|الرصيد|رصيد/iu.test(normalizedBody)
+        ? suggestReviewDirection(normalizedBody) : null;
+      const keywordOnly = nominal.customRuleKeys.length > 0 &&
+        classification.status === 'unknown' && classification.disposition !== 'ignore' &&
+        !nominal.balanceObservations.length && nominal.sourceAmountDecimal !== null;
+      const localReview = !options.captureMode && nominal.eligibleSource && !nominal.movements &&
+        (keywordOnly || Boolean(suggestion) || (nominal.strong && nominal.sourceAmountDecimal === null &&
+          !['failed', 'administrative', 'rejected'].includes(classification.status)));
       const needsReview = nominal.strong && !nominal.movements &&
         (nominal.sourceAmountDecimal === null ||
           classification.status !== 'completed' ||
           classification.disposition !== 'capture_candidate');
-      if (needsReview || nominal.balanceObservations.length) {
+      if (needsReview || localReview || nominal.balanceObservations.length) {
         const reasons = needsReview
           ? classification.reasonCodes.length
             ? classification.reasonCodes
@@ -200,8 +214,9 @@ export async function prepareFinancialMessageImport(
           sourceItemKey: key,
           sourceChannel: channel,
           receivedAt,
-          sourceText: (needsReview ? body : nominal.balanceObservations.join('\n')).slice(0, 8000),
-          reasonCodes: nominal.balanceObservations.length ? [...reasons, 'reported_balance'] : reasons
+          sourceText: localReview ? '' : (needsReview ? body : nominal.balanceObservations.join('\n')).slice(0, 8000),
+          reasonCodes: localReview ? ['local_review', suggestion || (keywordOnly ? 'uncertain' : 'amount'), ...reasons].slice(0, 32) :
+            nominal.balanceObservations.length ? [...reasons, 'reported_balance'] : reasons
         });
       }
       // Never use available credit, a receipt timestamp or a default account as evidence.
@@ -232,7 +247,7 @@ export async function prepareFinancialMessageImport(
           });
         }
       }
-      if (!nominal.strong || !nominal.eligibleSource) {
+      if (keywordOnly || !nominal.strong || !nominal.eligibleSource) {
         result.skippedFingerprints.push(key);
         consume();
         continue;

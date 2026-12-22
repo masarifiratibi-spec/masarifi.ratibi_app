@@ -56,7 +56,7 @@ test('the parser exposes separate stable identities for two purchases with diffe
   assert.notEqual(parse(text.replace('QA0001', 'QA0002')).referenceIdentity, first.referenceIdentity);
 });
 
-test('replayed account messages resolve to the same destination and identity only with unique matching digits', () => {
+test('replayed account messages resolve to the same destination and identity using the default regardless of digits', () => {
   const context = vm.createContext({});
   vm.runInContext(bundleBankSmsParser(root), context);
   const message = 'Purchase SAR 2.73 at QA SHOP account XX2727 Ref: QA271221';
@@ -66,11 +66,11 @@ test('replayed account messages resolve to the same destination and identity onl
   const parse = (accounts, at = captureAt) => context.masarifiClassifyBankSms(
     message, at, 'Asia/Riyadh', {
       accounts, categories: [{ id: 'shopping', kind: 'expense' }],
-      preferences: { expenseId: 'shopping' }
+      preferences: { defaultAccountId: 'QA27', expenseId: 'shopping' }
     }
   );
-  assert.equal(parse([target]), null);
-  assert.equal(parse([linked, { ...other, accountEnding: '2727' }]), null);
+  assert.equal(parse([target]).accountId, target.id);
+  assert.equal(parse([linked, { ...other, accountEnding: '2727' }]).accountId, target.id);
   const first = parse([other, linked]);
   const replay = parse([linked, other], captureAt + 60000);
   assert.equal(first.accountId, 'QA27');
@@ -230,21 +230,22 @@ test('routes same-currency card messages before delivery, with bank, role and sh
   const route = (text, options = {}) => context.masarifiClassifyBankSms(
     text, captureAt, 'Asia/Riyadh', { accounts: [a, b], ...options }
   )?.accountId ?? null;
-  assert.equal(route(purchase), 'a');
-  assert.equal(route(arabic), 'b');
+  assert.equal(route(purchase), null);
+  assert.equal(route(purchase, { preferences: { defaultAccountId: 'b' } }), 'b');
+  assert.equal(route(arabic, { preferences: { defaultAccountId: 'a' } }), 'a');
   assert.equal(route(arabic, { accountId: 'a' }), null);
   assert.equal(route('QABETA ' + purchase), null);
   assert.equal(route(purchase.replace('SAR', 'USD')), null);
   assert.equal(route(purchase.replace('card XX4242', '')), null);
   assert.equal(route(purchase, { accounts: [a, { ...b, lastFour: '4242' }] }), null);
-  assert.equal(route('QAALFA ' + purchase, { accounts: [a, { ...b, lastFour: '4242' }] }), 'a');
+  assert.equal(route('QAALFA ' + purchase, { accounts: [a, { ...b, lastFour: '4242' }] }), null);
   assert.equal(route(purchase, { accounts: [{ ...a, automaticRouting: false }] }), null);
   assert.equal(route(salary), null);
   assert.equal(route(salary, { accountId: 'a', accountEnding: '7373' }), 'a');
   assert.equal(route(salary, { accountId: 'a', accountEnding: '٧٣٧٣' }), 'a');
   assert.equal(route(salary, { accountId: 'a', accountEnding: '4242' }), null);
   assert.equal(route(purchase, { accountId: 'a', accountEnding: '4242' }), null);
-  assert.equal(route(purchase, { accounts: [{ id: 'old', currency: 'SAR' }], accountId: 'old' }), 'old');
+  assert.equal(route(purchase, { accounts: [{ id: 'old', currency: 'SAR' }], accountId: 'old' }), null);
 });
 
 test('routes configured Shortcuts with only SMS text, including accounting-specific paths', () => {
@@ -261,7 +262,7 @@ test('routes configured Shortcuts with only SMS text, including accounting-speci
     ...['expense', 'fee', 'restaurant'].map(id => ({ id, kind: 'expense' })),
     ...['income', 'salary'].map(id => ({ id, kind: 'income' }))
   ];
-  const preferences = { expenseId: 'expense', incomeId: 'income', feeId: 'fee', salaryId: 'salary', merchants: { 'qa cafe': 'restaurant', 'أرامكو': 'fee' } };
+  const preferences = { defaultAccountId: 'bank', expenseId: 'expense', incomeId: 'income', feeId: 'fee', salaryId: 'salary', merchants: { 'qa cafe': 'restaurant', 'أرامكو': 'fee' } };
   const parse = (text, overrides = {}) => context.masarifiClassifyBankSms(
     text, captureAt, 'Asia/Riyadh', { accounts, categories, preferences, ...overrides }
   );
@@ -281,13 +282,15 @@ test('routes configured Shortcuts with only SMS text, including accounting-speci
   assert.equal(purchase.bankReference, 'QA00001');
   const recast = route('QAALFA Purchase SAR 12.34 at QA Cafe card XX4242 account XX7373 Ref: qa00001', 'expense', 'bank', 'restaurant');
   const fresh = route('QAALFA Purchase SAR 12.34 at QA Cafe card XX4242 Ref: QA00999', 'expense', 'bank', 'restaurant');
-  const unrelated = route('QABETA Purchase SAR 12.34 at QA Cafe card XX8181 Ref: QA00001', 'expense', 'other', 'restaurant');
+  const unrelated = parse('QABETA Purchase SAR 12.34 at QA Cafe card XX8181 Ref: QA00001',
+    { preferences: { ...preferences, defaultAccountId: 'other' } });
+  assert.equal(unrelated.accountId, 'other');
   assert.equal(purchase.stableReferenceIdentity, recast.stableReferenceIdentity);
   assert.notEqual(purchase.stableReferenceIdentity, fresh.stableReferenceIdentity);
   assert.notEqual(purchase.stableReferenceIdentity, unrelated.stableReferenceIdentity);
-  route('QABETA شراء بمبلغ ١٢٫٣٤ SAR لدى متجر تجريبي بطاقة XX٨١٨١', 'expense', 'other', 'expense');
+  route('QABETA شراء بمبلغ ١٢٫٣٤ SAR لدى متجر تجريبي بطاقة XX٨١٨١', 'expense', 'bank', 'expense');
   route('QAALFA شراء SAR 18.41 لدى أرامكو بطاقة XX4242', 'expense', 'bank', 'fee');
-  route('QAUAE Card purchase AED 12.34 at QA SHOP card XX4242', 'expense', 'uae', 'expense');
+  assert.equal(parse('QAUAE Card purchase AED 12.34 at QA SHOP card XX4242', { preferences: { ...preferences, defaultAccountId: 'uae' } }).accountId, 'uae');
   route('QAUAE Bill payment AED 12.34 from account XX4242', 'expense', 'uae', 'expense');
   route('Bill payment SAR 12.34 using card XX4242', 'expense', 'bank', 'expense');
   route('Bill payment SAR 12.34 from account XX7373 to card XX8181', 'expense', 'bank', 'expense');
@@ -310,18 +313,20 @@ test('routes configured Shortcuts with only SMS text, including accounting-speci
   assert.equal(refund.originalReference, purchase.bankReference);
   route('Reversal SAR 12.34 to card XX4242 original reference QA00001 Ref: QA00006', 'reversal', 'bank');
 
-  for (const expectedSkip of [
+  for (const text of [
     'QABETA Purchase SAR 12.34 at QA SHOP card XX4242',
     'Purchase SAR 12.34 at QA SHOP',
+    'Purchase SAR 12.34 card 1111111142429999',
+    'Purchase SAR 12.34 card 4242-1234-8888-9999',
+    'Purchase SAR 12.34 card 4242 123456 19999',
+    'Purchase SAR 12.34 card 4242 **** **** 9999'
+  ]) route(text, 'expense', 'bank', 'expense');
+  for (const expectedSkip of [
     'Cash deposit EGP 19.22 to account XX4242',
     'Bill payment SAR 12.34 to account XX7373',
     'Bill payment SAR 12.34 for account XX7373',
     'Bill payment SAR 12.34 to card XX4242',
     'Bill payment SAR 12.34 for card XX4242',
-    'Purchase SAR 12.34 card 1111111142429999',
-    'Purchase SAR 12.34 card 4242-1234-8888-9999',
-    'Purchase SAR 12.34 card 4242 123456 19999',
-    'Purchase SAR 12.34 card 4242 **** **** 9999',
     'Purchase SAR 12.34 card XX4242 has not been processed',
     'Purchase SAR 12.34 card XX4242 has not been approved',
     'Purchase SAR 12.34 card XX4242 not yet approved',
@@ -435,14 +440,14 @@ test('a warm classifier uses fresh routing and clears previous regex input even 
   assert.equal(classify(route('second')).accountId, 'second');
 });
 
-test('routes a mada Apple Pay POS suffix only to its unique matching card', () => {
+test('routes keyword-triggered purchases without requiring card digits', () => {
   const classify = vm.runInNewContext(bundleBankSmsParser(root));
   const card = { id: 'qa-card', currency: 'SAR', automaticRouting: true,
     type: 'bank', lastFour: '1234' };
   const bank = { id: 'qa-bank', currency: 'SAR', automaticRouting: true,
     type: 'bank', accountEnding: '1234' };
   const message = 'شراء SAR 2.50 مدى POS ابل-باي *1234\nمن QA STORE*\n11:12 12-22-2026';
-  const run = (text, accounts = [bank, card], overrides = {}) =>
+  const run = (text, accounts = [card], overrides = {}) =>
     classify(text, Date.UTC(2026, 11, 22, 9), 'Asia/Riyadh', { accounts, ...overrides });
   for (const text of [message, message.replace('ابل-باي *', 'أبل باي\n*'),
     message.replace('ابل-باي', 'Apple Pay'), message.replace('1234', '١٢٣٤'),
@@ -455,6 +460,39 @@ test('routes a mada Apple Pay POS suffix only to its unique matching card', () =
     assert.equal(result.textIdentity, run(text).textIdentity);
   }
   const plain = 'شراء SAR 0.01 مدى POS ابل-باي 1234\nمن QA STORE';
+  const enrolled = { categories: [{ id: 'qa-expense', kind: 'expense' }],
+    preferences: { expenseId: 'qa-expense' } };
+  const trailingMask = 'شراء 2.50 SAR مدى POS ابل-باي 1234*\nمن QA STORE*\n11:12 12-22-2026';
+  for (const suffix of ['1234*', '*9876', '', '****', '١٢٣٤', '1234 5678']) {
+    const text = trailingMask.replace('1234*', suffix);
+    const preferences = { ...enrolled.preferences, defaultAccountId: bank.id };
+    const routed = run(text, [card, bank], { ...enrolled, preferences });
+    assert.equal(routed?.accountId, bank.id, suffix);
+    assert.equal(routed.amountMinor, 250);
+    assert.equal(run(text, [card, bank], { ...enrolled, preferences: {
+      ...preferences, purchaseAccounts: { SAR: card.id }
+    } })?.accountId, card.id);
+  }
+  for (const variant of [
+    trailingMask,
+    trailingMask.replace('1234', '١٢٣٤'),
+    message.replace('*1234', '*\u200f1234'),
+    message.replace('SAR 2.50', 'بـ2.50 SAR'),
+    message.replace('SAR 2.50', 'ب٢٫٥٠ SAR')
+  ]) {
+    const parsed = run(variant, [card], enrolled);
+    assert.equal(parsed?.accountId, card.id, variant);
+    assert.equal(parsed.amountMinor, 250, variant);
+    assert.equal(parsed.applePay, true);
+    assert.equal(parsed.kind, 'expense');
+    assert.equal(parsed.categoryId, 'qa-expense');
+    assert.equal(run(variant, [card, { ...card, id: 'other' }], enrolled), null);
+    assert.equal(run(variant.replace(/1234|١٢٣٤/, '9876'), [card], enrolled)?.accountId, card.id);
+    assert.equal(run('تم رفض ' + variant, [card], enrolled), null);
+  }
+  for (const invalid of ['12345*', '1234*5678', '1234* 5678', '1234.00*', '1234*A']) {
+    assert.equal(run(trailingMask.replace('1234*', invalid), [card], enrolled)?.accountId, card.id, invalid);
+  }
   for (const variant of [
     plain, 'شراء 0.01 SAR لدى متجر مدى 1234',
     'شراء SAR 0.01 أبل باي ١٢٣٤ عند متجر',
@@ -466,27 +504,51 @@ test('routes a mada Apple Pay POS suffix only to its unique matching card', () =
     assert.equal(run(variant)?.amountMinor, 1, variant);
   }
   assert.equal(run('SAR 0.01'), null);
-  assert.equal(run('Purchase SAR 0.01 at QA STORE Ref: 1234'), null);
-  assert.equal(run('Purchase SAR 0.01 at QA STORE Visa 1234.00'), null);
+  assert.equal(run('Purchase SAR 0.01 at QA STORE Ref: 1234')?.accountId, card.id);
+  assert.equal(run('Purchase SAR 0.01 at QA STORE Visa 1234.00')?.accountId, card.id);
   assert.equal(run(plain)?.amountMinor, 1);
   assert.equal(run(plain)?.cardEnding, '1234');
   assert.equal(run(plain)?.applePay, true);
   assert.equal(run('Purchase SAR 0.01 at QA SHOP Visa: 1234')?.applePay, false);
-  assert.equal(run(plain, [bank]), null);
+  assert.equal(run(plain, [bank])?.accountId, bank.id);
   assert.equal(run(plain, [card, { ...card, id: 'other' }]), null);
   for (const number of ['12345', '1234.00', '1234 5678', '1234A', '4444']) {
-    assert.equal(run(plain.replace('1234', number)), null);
+    assert.equal(run(plain.replace('1234', number))?.accountId, card.id);
   }
   assert.equal(run('OTP 987654 ' + plain), null);
   assert.equal(run('تم رفض ' + plain), null);
-  assert.equal(run(message + ' مدى POS ابل-باي *9876'), null);
-  assert.equal(run(message + ' بطاقة *9876'), null);
-  assert.equal(run(message, [bank]), null);
-  assert.equal(run(message, [bank], { accountId: bank.id }), null);
+  assert.equal(run(message + ' مدى POS ابل-باي *9876')?.accountId, card.id);
+  assert.equal(run(message + ' بطاقة *9876')?.accountId, card.id);
+  assert.equal(run(message, [bank])?.accountId, bank.id);
+  assert.equal(run(message, [bank], { accountId: bank.id })?.accountId, bank.id);
   assert.equal(run(message, [card, { ...card, id: 'other' }]), null);
   assert.equal(run(message, [{ ...card, automaticRouting: false }]), null);
-  assert.equal(run(message.replace('1234', '4444')), null);
-  assert.equal(run(message.replace('1234', '12345')), null);
+  assert.equal(run(message.replace('1234', '4444'))?.accountId, card.id);
+  assert.equal(run(message.replace('1234', '12345'))?.accountId, card.id);
   assert.equal(run('تم رفض ' + message), null);
   assert.equal(run('OTP 987654 ' + message), null);
+});
+
+test('native review retains financial failures only and never posts excluded texts', () => {
+  const parse = vm.runInNewContext(bundleBankSmsParser(root));
+  const account = { id:'bank', type:'bank', currency:'SAR', automaticRouting:true };
+  const routing = { accounts:[account], categories:[{id:'other',kind:'expense',nameAr:'أخرى'},
+    {id:'income',kind:'income',nameEn:'Other income'}], reviewEnabled:true };
+  const run = (text, extra) => parse(text, captureAt, 'Asia/Riyadh', { ...routing, ...extra });
+  for (const text of ['OTP 123456 purchase SAR 45', 'Declined purchase SAR 45', 'Your balance SAR 42',
+    'Offer: purchase SAR 12.34 to get a discount', 'تم رفض شراء 12 SAR', 'SAR', 'تم رفض شراء SAR 20']) assert.equal(run(text), null, text);
+  for (const body of ['تحويل مبلغ 30 SAR', 'Apple Pay SAR 3.50', 'تنفيذ بمبلغ 100 SAR', 'اجراء مالي SAR 9.20']) {
+    assert.equal(run(body)?.reviewReason, 'uncertain', body);
+    assert.equal(run(body)?.accountId, undefined);
+  }
+  assert.equal(run('Purchasse SAR 42 at QA STORE').reviewReason, 'outgoing');
+  assert.equal(run('Depositt SAR 42').reviewReason, 'incoming');
+  assert.equal(run('Purchase SAR 42 at QA STORE').categoryId, 'other');
+  assert.equal(run('Salary SAR 42 credited').accountId, 'bank');
+  assert.equal(run('Purchase SAR 42 at QA STORE', {accounts:[]}).reviewReason, 'destination');
+  assert.equal(run('Cash withdrawal SAR 45 via ATM').reviewReason, 'counterparty');
+  assert.equal(run('Purchase SAR 10 and SAR 15').reviewReason, 'amount');
+  assert.equal(run('Refund SAR 45').reviewReason, 'original');
+  assert.equal(run('Cash withdrawal SAR 45 via ATM', {accounts:[{...account,cashAccountId:'cash'},
+    {id:'cash',currency:'SAR',type:'cash'}]}).destinationAccountId, 'cash');
 });

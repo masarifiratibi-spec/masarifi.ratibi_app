@@ -4,6 +4,21 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class FinancialDiscoveryPolicyTest {
+  @Test fun configuredKeywordsRetainUnknownBankMovementsForReviewOnly() {
+    val config = org.json.JSONObject(javaClass.getResource("/financial-discovery-policy.json")!!.readText())
+      .put("nominal", true).put("sourceAdmissionPolicy", "financial_content_v1")
+      .put("custom", org.json.JSONArray().put(org.json.JSONObject().put("phrase", "mytxn"))
+        .put(org.json.JSONObject().put("phrase", "otherbank")))
+    val policy = FinancialDiscoveryPolicy.parse(config.toString())!!
+    for (channel in listOf("android_sms", "android_notification")) {
+      assertTrue(policy.isFinancial("MYTXN SAR 23.50", "unknown", channel))
+      assertTrue(policy.isFinancial("otherbank SAR 23.50", "unknown", channel))
+      assertFalse(policy.isFinancial("otherbank hello", "unknown", channel))
+      assertFalse(policy.isFinancial("OTP 123456 MYTXN SAR 23.50", "unknown", channel))
+      assertFalse(policy.isFinancial("Offer MYTXN SAR 23.50", "unknown", channel))
+    }
+  }
+
   @Test fun samsungLabelledReceiptsRespectThePublishedSourceAndOptOut() {
     val policy = policy()
     val wallet = "com.samsung.android.spay"

@@ -6,6 +6,7 @@ import { announceBankSmsSetup } from './bank-sms-refresh.ios';
 import { currentLocale, translate } from '@/localization/i18n';
 import { supportsAutomaticTrackingAccountType } from '@/domain/core-finance';
 import { getCurrencyMinorUnitScale } from '@/domain/currencies';
+import { usePreferenceStore } from '@/state/preferences';
 import { useAppShellStore } from '@/state/app-shell';
 import { captureTrackingAdmission } from '@/state/tracking-admission';
 import { createAppShellStorage } from '@/storage/app-shell-storage';
@@ -73,6 +74,13 @@ export async function readBankSmsSetup(detail: 'summary' | 'configuration' = 'co
   ]);
   await current.assertCurrent();
   return { ...state, setupCompleted };
+}
+
+export async function updateBankSmsItem(id: string, dismiss: boolean) {
+  const current = await scope();
+  await current.assertCurrent();
+  await current.native.updateLocalItem(current.owner, current.anchor, id, dismiss);
+  await current.assertCurrent();
 }
 
 export function subscribeBankSmsVerification(listener: () => void) {
@@ -166,9 +174,9 @@ async function publishBankSms(
   assertRequested: () => void
 ) {
   await current.assertCurrent();
-  const revision = await current.native.revision();
-  const previous = await current.native.status(current.owner, current.anchor);
-  if (refreshOnly && !previous.enabled) return;
+  let revision = await current.native.revision();
+  let previous = await current.native.status(current.owner, current.anchor);
+  if (refreshOnly && !previous.enabled && !previous.canResume) return;
   const actor = await captureLiveClerkIdentity();
   if (actor.userId !== current.owner || actor.sessionId !== current.anchor)
     throw Error('bank_sms_session_changed');
@@ -184,6 +192,14 @@ async function publishBankSms(
   };
   const { generation } = await reconcileFinancialReset(current.owner);
   await current.assertCurrent();
+  if (previous.canResume) {
+    assertRequested();
+    await current.native.resumeSession(current.owner, current.anchor, generation);
+    await current.assertCurrent();
+    revision = await current.native.revision();
+    previous = await current.native.status(current.owner, current.anchor);
+    if (!previous.enabled) throw Error('bank_sms_session_changed');
+  }
   const accounts = createLiveAccountService({ assertActor });
   const categories = createLiveCategoryLifecycleService({ assertActor });
   const [accountRows, categoryRows, merchantPreferences] = await Promise.all([
@@ -214,12 +230,18 @@ async function publishBankSms(
     const choices = activeCategories.filter(
       (category) => category.financialType === kind
     );
+    const other = choices.find((choice) =>
+      ['other', 'other-expense', 'other-income'].includes(choice.systemKey ?? choice.id) ||
+      /^(?:other|others|miscellaneous|أخرى|اخرى)$/iu.test(choice.labelEn?.trim() ?? '') ||
+      /^(?:أخرى|اخرى)$/u.test(choice.labelAr?.trim() ?? '')
+    );
     const category =
       choices.find(
-        (choice) => categories.serverCategoryId(choice.id) === selected
+        (choice) => categories.serverCategoryId(choice.id) === selected &&
+          !(key === 'other-expense' && other && (choice.systemKey ?? choice.id) === 'shopping')
       ) ??
       choices.find((choice) => choice.systemKey === key || choice.id === key) ??
-      choices[0];
+      other ?? (choices.length === 1 ? choices[0] : undefined);
     return category ? categories.serverCategoryId(category.id) : undefined;
   };
   const merchants = Object.fromEntries(
@@ -250,7 +272,11 @@ async function publishBankSms(
       notificationLocale: locale,
       refreshOnly,
       preferences: {
-        expenseId: categoryId('expense', 'shopping', defaults?.expenseId),
+        purchaseAccounts: defaults.purchaseAccounts,
+        defaultAccountId: activeAccounts.find(
+          (account) => account.id === usePreferenceStore.getState().defaultAccountId
+        )?.id,
+        expenseId: categoryId('expense', 'other-expense', defaults?.expenseId),
         incomeId: categoryId('income', 'other-income', defaults?.incomeId),
         salaryId: categoryId('income', 'salary', defaults?.salaryId),
         feeId: categoryId('expense', 'fees', defaults?.feeId),

@@ -18,6 +18,8 @@ struct BankSmsTarget: Codable, Equatable {
 }
 
 struct BankSmsPreferences: Codable, Equatable {
+  var purchaseAccounts: [String: String]? = nil
+  var defaultAccountId: String? = nil
   let expenseId: String?
   let incomeId: String?
   let feeId: String?
@@ -27,10 +29,10 @@ struct BankSmsPreferences: Codable, Equatable {
 
 struct BankSmsEnrollment: Codable, Equatable {
   let owner: String
-  let session: String
+  var session: String
   let publishableKey: String
   let generation: Int
-  let epoch: UUID
+  var epoch: UUID
   let accounts: [BankSmsTarget]
   let categories: [BankSmsTarget]
   let preferences: BankSmsPreferences?
@@ -118,6 +120,7 @@ struct BankSmsDelivery: Codable {
   var pending: BankSmsCommand?
   // A missing field in pre-upgrade data means the request may have been sent.
   var writeAttempted: Bool? = false
+  var reviewReason: String? = nil
   var receiptOnly: Bool? = nil
   var needsVerification: Bool? = nil
   var pendingNotice: BankSmsPendingNotice? = nil
@@ -174,10 +177,28 @@ struct BankSmsState: Codable {
   var lastTransactionId: UUID?
   var lastSummary: BankSmsSummary?
 
+  // A reference identifies a bank event. Text alone only identifies a burst
+  // of deliveries from overlapping automations, not an entire day's purchases.
+  func isRepeatedText(_ digest: String, at now: Date) -> Bool {
+    deliveries.contains {
+      $0.textDigest == digest && now.timeIntervalSince($0.created) >= 0 &&
+        now.timeIntervalSince($0.created) < 90
+    }
+  }
+
+  mutating func review(_ digest: String, reason: String, at now: Date) {
+    guard !isRepeatedText(digest, at: now) else { return }
+    guard deliveries.count < 4096 else { outcome = "capacity"; return }
+    deliveries.append(BankSmsDelivery(key: UUID(), textDigest: digest, referenceDigest: nil,
+      expires: now.addingTimeInterval(30 * 86400), created: now, pending: nil, reviewReason: reason))
+    outcome = "skipped"
+  }
+
   mutating func expirePending(before cutoff: Date) -> Bool {
     var changed = false
     for index in deliveries.indices where deliveries[index].created <= cutoff {
       if deliveries[index].pending != nil {
+        deliveries[index].reviewReason = deliveries[index].writeAttempted == false ? "expired" : "verify"
         deliveries[index].pending = nil
         outcome = "expired"
         changed = true

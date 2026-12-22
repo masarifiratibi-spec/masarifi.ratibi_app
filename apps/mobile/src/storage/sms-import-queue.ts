@@ -196,6 +196,13 @@ export class SmsImportQueue {
     });
   }
 
+  dismissLocalReview(ownerId: string, key: string) {
+    return this.update(ownerId, (state) => {
+      state.diagnostics = state.diagnostics?.filter((item) =>
+        item.sourceItemKey !== key || !item.reasonCodes.includes('local_review'));
+    });
+  }
+
   retainDiagnostics(
     ownerId: string,
     records: readonly TrackingDiagnostic[]

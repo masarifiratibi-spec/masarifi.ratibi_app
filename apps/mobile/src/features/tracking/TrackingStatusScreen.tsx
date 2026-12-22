@@ -20,6 +20,7 @@ import {
   View
 } from 'react-native';
 
+import { AndroidTrackingItems } from './AndroidTrackingItems';
 import { StyledText } from '@/components/StyledText';
 import { layoutDirectionStyle, leadingTextStyle } from '@/design-system/direction';
 import { AppBar } from '@/design-system/components/navigation/AppNavigation';
@@ -656,6 +657,7 @@ function TrackingStatusContent() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+        {Platform.OS === 'android' && ownerId && <AndroidTrackingItems key={ownerId} ownerId={ownerId} revision={syncState.status} />}
         {pendingConsent && !Object.keys(sourceIntents).length ? (
           <SurfaceCard style={styles.card}>
             <StyledText accessibilityRole="alert">

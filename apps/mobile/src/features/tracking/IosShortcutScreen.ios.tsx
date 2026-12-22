@@ -31,6 +31,7 @@ import { watchBankSmsSetup } from '@/services/platform/bank-sms-refresh.ios';
 import { subscribeTrackingSaves } from '@/services/tracking-save-events';
 import { phoneNotificationService } from '@/services/platform/phone-notification-service';
 import {
+  updateBankSmsItem,
   completeBankSmsSetup,
   disableBankSms,
   enableBankSms,
@@ -43,9 +44,10 @@ import { useAppShellStore } from '@/state/app-shell';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 import type { BankSmsConfiguration } from '@/services/platform/bank-sms-bridge.ios';
+import { LocalTrackingItems } from './LocalTrackingItems';
 import { BankSmsFilters, type FilterDraft } from './BankSmsFilters.ios';
 import { BankSmsGuide } from './BankSmsGuide.ios';
-import { BankSmsSetupFields, hasMatchingDigits } from './BankSmsSetupFields.ios';
+import { BankSmsSetupFields } from './BankSmsSetupFields.ios';
 
 const steps = [
   {
@@ -114,9 +116,6 @@ function ShortcutSetup() {
   const [error, setError] = useState<MessageKey>();
   const enabled = typeof status === 'object' && status.enabled;
   const ready = enabled && status.accounts?.some((account) => account.automaticRouting);
-  const hasMatch = ready && status.accounts?.some(
-    (account) => account.automaticRouting && hasMatchingDigits(account, configuration)
-  );
   const incompleteEnding = Object.values(configuration?.links ?? {}).some(
     ({ accountEnding }) => Boolean(accountEnding && accountEnding.length !== 4)
   );
@@ -514,9 +513,7 @@ function ShortcutSetup() {
                       : step === 0 && ready
                       ? incompleteEnding
                         ? 'tracking.bankSms.invalidAccountHint'
-                        : !hasMatch
-                          ? 'tracking.bankSms.matchHint'
-                          : 'tracking.bankSms.readyHint'
+                        : 'tracking.bankSms.readyHint'
                       : current.description
                   )}
                 </StyledText>
@@ -544,6 +541,13 @@ function ShortcutSetup() {
               </SurfaceCard>
               {typeof status === 'object' && status.enabled ? (
                 <View ref={accountSection} collapsable={false}>
+                  <LocalTrackingItems
+                    items={status.localItems ?? []}
+                    onUpdate={async (item) => {
+                      await updateBankSmsItem(item.id, !item.pending);
+                      await refresh();
+                    }}
+                  />
                   <BankSmsSetupFields
                     onManageAccounts={openAccounts}
                     onExpand={() => reveal(accountSection)}

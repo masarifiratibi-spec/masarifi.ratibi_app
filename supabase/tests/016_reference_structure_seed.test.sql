@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(31);
+select plan(32);
 
 select has_table('public','currencies','currencies exist');
 select has_table('public','supported_countries','countries exist');
@@ -26,7 +26,10 @@ select has_index('public','accounts','accounts_active_default_uq','one active de
 select has_index('public','exchange_rates','exchange_rates_pair_effective_idx','rate lookup index exists');
 select is((select count(*)::integer from public.currencies),12,'12 executable currencies seeded');
 select is((select count(*)::integer from public.supported_countries),11,'11 ISO countries seeded');
-select is((select count(*)::integer from public.categories where user_id is null),19,'19 system categories seeded');
+select is((select count(*)::integer from public.categories where user_id is null),20,'20 system categories seeded');
+select is((select count(*)::integer from public.categories where user_id is null
+  and kind='expense' and system_key='other-expense' and label_ar='أخرى'
+  and active and deleted_at is null),1,'one active Other expense fallback');
 select is((select count(*)::integer from public.permissions where key in ('reference.read','reference.write')),2,'two reference permissions seeded');
 grant masarifi_migration to current_user with inherit true, set true;
 set local role masarifi_migration;

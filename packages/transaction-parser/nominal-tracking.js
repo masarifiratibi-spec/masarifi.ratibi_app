@@ -199,6 +199,38 @@ function decimalToMinor(value, scale) {
 }
 
 module.exports = (parser) => {
+  // Lazy 1-nearest-neighbour model. Only bundled labels are exemplars;
+  // message features never leave memory and never authorize a ledger write.
+  let examples;
+  function suggestReviewDirection(text) {
+    // A monetary notification can identify the payment rail but omit direction.
+    // Keep it for the owner. Never infer a debit or credit from these cues.
+    if (/(?:^|[^\p{L}])(?:تحويل|حوال[ةه]|تنفيذ بمبلغ|[إا]جراء مالي|[أا]بل[\s‑–-]*باي|apple[\s-]*pay|transfer)(?!\p{L})/iu.test(text)) return 'uncertain';
+    const words = value => parser.normalizeFinancialText(value).toLowerCase().match(/\p{L}{5,32}/gu) || [];
+    const features = word => new Set(Array.from(word.slice(1), (_, i) => word.slice(i, i + 2)));
+    if (!examples) {
+      examples = parser.defaultSnapshot.rules.flatMap(rule => {
+        const direction = rule.effects?.direction;
+        if (rule.family !== 'action' || !['incoming', 'outgoing'].includes(direction)) return [];
+        return rule.any.filter(phrase => !/\s/u.test(phrase)).flatMap(phrase =>
+          words(phrase).map(word => ({ direction, vector: features(word) })));
+      });
+    }
+    const scores = { incoming: 0, outgoing: 0 };
+    for (const word of words(text.slice(0, 512))) {
+      const vector = features(word);
+      for (const sample of examples) {
+        let common = 0;
+        for (const token of vector) if (sample.vector.has(token)) common++;
+        const score = 2 * common / (vector.size + sample.vector.size);
+        scores[sample.direction] = Math.max(scores[sample.direction], score);
+      }
+    }
+    if (Math.abs(scores.incoming - scores.outgoing) < 0.18 ||
+        Math.max(scores.incoming, scores.outgoing) < 0.76) return null;
+    return scores.incoming > scores.outgoing ? 'incoming' : 'outgoing';
+  }
+
   function discoverNominalTrackingMessage(
     input,
     snapshot = parser.defaultSnapshot,
@@ -228,7 +260,7 @@ module.exports = (parser) => {
       );
     const effective = parser.effectiveFinancialSnapshot(snapshot, overrides);
     const normalized = normalizeNumberWords(
-      parser.normalizeFinancialText(input.text),
+      parser.normalizeFinancialText(input.text).replace(/(?<![\p{L}\p{N}])ب(?=\d)/gu, 'ب '),
       effective.currencies.flatMap((currency) => currency.aliases.map(parser.normalizeFinancialText)),
     );
     // Content-policy receipts use the existing completed-transfer action in either channel.
@@ -443,6 +475,7 @@ module.exports = (parser) => {
     discoverNominalTrackingMessage,
     decimalToMinor,
     normalizeNumberWords,
+    suggestReviewDirection,
     excludedFinancialPackages: excludedPackages,
     financialNumberWords: numberWords,
   };

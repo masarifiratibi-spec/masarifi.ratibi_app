@@ -1265,7 +1265,7 @@ describeLiveDatabase('DEV financial content authority and correspondence', () =>
     );
   });
 
-  it('posts personal SMS through the existing cash default and Shopping', async () => {
+  it('posts personal SMS through the existing cash default with Other expense', async () => {
     await capture();
     expect(await effects()).toEqual([
       expect.objectContaining({
@@ -1274,7 +1274,7 @@ describeLiveDatabase('DEV financial content authority and correspondence', () =>
         effect: '-200',
         account,
         currency: 'SAR',
-        category: '04000000-0000-4000-8000-000000000006',
+        category: '04000000-0000-4000-8000-000000000020',
       }),
     ]);
   });

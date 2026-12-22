@@ -59,6 +59,24 @@ public final class MasarifiBankSmsModule: Module {
       }
     }
 
+    AsyncFunction("resumeSession") { (owner: String, session: String, generation: Int, promise: Promise) in
+      Task { @MainActor in
+        do {
+          try await BankSmsService.shared.resumeSession(owner: owner, session: session, generation: generation)
+          promise.resolve()
+        } catch { promise.reject("BANK_SMS_SESSION", "Could not resume the current account.") }
+      }
+    }
+
+    AsyncFunction("updateLocalItem") { (owner: String, session: String, key: String, dismiss: Bool, promise: Promise) in
+      Task { @MainActor in
+        do {
+          try await BankSmsService.shared.updateLocalItem(owner: owner, session: session, key: key, dismiss: dismiss)
+          promise.resolve()
+        } catch { promise.reject("BANK_SMS_ITEM", "Could not update this item.") }
+      }
+    }
+
     AsyncFunction("retryVerified") { (owner: String, session: String, epoch: String, promise: Promise) in
       Task { @MainActor in
         do {
