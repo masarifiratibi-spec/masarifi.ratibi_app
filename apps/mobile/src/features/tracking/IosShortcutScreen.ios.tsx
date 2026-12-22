@@ -45,7 +45,7 @@ import { useTheme } from '@/state/theme-context';
 import type { BankSmsConfiguration } from '@/services/platform/bank-sms-bridge.ios';
 import { BankSmsFilters, type FilterDraft } from './BankSmsFilters.ios';
 import { BankSmsGuide } from './BankSmsGuide.ios';
-import { BankSmsSetupFields, hasMatchingDigits } from './BankSmsSetupFields.ios';
+import { BankSmsSetupFields } from './BankSmsSetupFields.ios';
 
 const steps = [
   {
@@ -114,9 +114,6 @@ function ShortcutSetup() {
   const [error, setError] = useState<MessageKey>();
   const enabled = typeof status === 'object' && status.enabled;
   const ready = enabled && status.accounts?.some((account) => account.automaticRouting);
-  const hasMatch = ready && status.accounts?.some(
-    (account) => account.automaticRouting && hasMatchingDigits(account, configuration)
-  );
   const incompleteEnding = Object.values(configuration?.links ?? {}).some(
     ({ accountEnding }) => Boolean(accountEnding && accountEnding.length !== 4)
   );
@@ -514,9 +511,7 @@ function ShortcutSetup() {
                       : step === 0 && ready
                       ? incompleteEnding
                         ? 'tracking.bankSms.invalidAccountHint'
-                        : !hasMatch
-                          ? 'tracking.bankSms.matchHint'
-                          : 'tracking.bankSms.readyHint'
+                        : 'tracking.bankSms.readyHint'
                       : current.description
                   )}
                 </StyledText>

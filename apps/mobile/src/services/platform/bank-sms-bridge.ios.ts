@@ -6,6 +6,8 @@ export type BankSmsAccountLink = {
   cashAccountId?: string;
 };
 export type BankSmsConfiguration = {
+  defaultAccountId?: string;
+  purchaseAccounts?: Record<string, string>;
   expenseId?: string;
   incomeId?: string;
   feeId?: string;

@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { AppState, Keyboard, Linking, Platform } from 'react-native';
+import { ActionSheetIOS, AppState, Keyboard, Linking, Platform } from 'react-native';
 import { router } from 'expo-router';
 import IosShortcutScreen from './IosShortcutScreen.ios';
 import { resolveTheme } from '@/design-system/theme';
@@ -46,6 +46,26 @@ const eligible = {
 const readStatus = jest.mocked(readBankSmsSetup);
 const enable = jest.mocked(enableBankSms);
 const disable = jest.mocked(disableBankSms);
+
+it('selects the purchase account by name once without entering card digits', async () => {
+  readStatus.mockResolvedValue({
+    enabled: true, pending: 0, setupCompleted: false,
+    accounts: [eligible, { ...eligible, id: 'second', name: 'Second bank' }]
+  });
+  const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions')
+    .mockImplementationOnce((options, select) => {
+      expect(options.options.slice(0, 2)).toEqual(['QA Bank', 'Second bank']);
+      select(1);
+    });
+  renderWithProviders(<IosShortcutScreen />);
+  fireEvent.press(await screen.findByRole('button', { name: /Default purchase account/ }));
+  expect(screen.getByRole('button', { name: /Default purchase account.*Second bank/ })).toBeOnTheScreen();
+  fireEvent.press(screen.getByRole('button', { name: 'Save and continue' }));
+  await waitFor(() => expect(enable).toHaveBeenCalledWith(expect.objectContaining({
+    purchaseAccounts: { SAR: 'second' }
+  })));
+  sheet.mockRestore();
+});
 
 async function openGuide() {
   fireEvent.press(await screen.findByRole('button', { name: translate('tracking.bankSms.toAutomation') }));
@@ -491,7 +511,7 @@ it('explains how to add an eligible destination when none can be selected', asyn
   readStatus.mockResolvedValue({ enabled: true, accounts: [eligible], pending: 0, setupCompleted: false });
   act(() => mockFocus());
   await screen.findByText('QA Bank');
-  expect(screen.getByText(translate('tracking.bankSms.matchHint'))).toBeOnTheScreen();
+  expect(screen.getByText(translate('tracking.bankSms.readyHint'))).toBeOnTheScreen();
   expect(screen.getByText(translate('tracking.bankSms.addMatchingDigits'))).toBeOnTheScreen();
   expect(refreshEnabledBankSms).toHaveBeenCalledTimes(2);
   expect(enable).not.toHaveBeenCalled();

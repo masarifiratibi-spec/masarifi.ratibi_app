@@ -57,6 +57,9 @@ jest.mock('@/config/client-runtime', () => ({
     clerkPublishableKey: 'pk_live_qa'
   })
 }));
+jest.mock('@/state/preferences', () => ({
+  usePreferenceStore: { getState: () => ({ defaultAccountId: 'account' }) }
+}));
 jest.mock('@/state/app-shell', () => ({
   useAppShellStore: { getState: () => ({ session: mockSession }) }
 }));
@@ -133,7 +136,7 @@ it('publishes the app locale, both category labels and the currency scale for na
   await enableBankSms();
   expect(setup).toMatchObject({
     notificationLocale: 'ar',
-    preferences: { expenseId: 'server-category', merchants: { 'qa shop': 'server-category' } },
+    preferences: { defaultAccountId: 'account', expenseId: 'server-category', merchants: { 'qa shop': 'server-category' } },
     accounts: [
       { id: 'account', name: 'QA Bank', currency: 'KWD', minorUnitScale: 3, automaticRouting: true, lastFour: '0123', institution: 'QA' }
     ],

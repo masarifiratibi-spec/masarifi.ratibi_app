@@ -69,8 +69,22 @@ function matchedIssuers(text, accounts) {
   return new Set(accounts.map(issuer).filter(name => name && body.startsWith(name + ' ')));
 }
 
+function isPurchase(c) {
+  return c.direction === 'outgoing' &&
+    ['purchase', 'pos_purchase', 'online_purchase', 'card_purchase'].includes(c.subtype);
+}
+
 function route(text, c, routing) {
   const accounts = routing.accounts.filter(account => account.currency === c.currency);
+  // Shortcuts already matched the keyword. Card metadata is display-only for purchases.
+  if (isPurchase(c)) {
+    const enabled = accounts.filter(account => account.automaticRouting);
+    const preferred = routing.preferences?.purchaseAccounts?.[c.currency] ??
+      routing.preferences?.defaultAccountId;
+    const account = enabled.find(target => target.id === preferred) ??
+      (enabled.length === 1 ? enabled[0] : undefined);
+    return account ? { kind: 'expense', account } : null;
+  }
   const eligible = accounts.filter(account => account.automaticRouting || account.id === routing.accountId);
   const selected = eligible.find(account => account.id === routing.accountId);
   if (routing.accountId && !selected) return null;
@@ -200,7 +214,7 @@ module.exports = function classifyBankSms(text, receivedAt, timeZone, routing) {
     '$1*$2'
   );
   const [cardMatch, extraCard] = fields.matchAll(cardField);
-  if (extraCard) return null;
+  // Only non-purchase flows require unambiguous instrument hints.
   const suffix = cardMatch?.[2];
   let parserText = routing
     ? fields.replace(/(?<![\p{L}\p{N}])مرجع(?=\s*[:#])/gu, 'الرقم المرجعي')
@@ -229,10 +243,12 @@ module.exports = function classifyBankSms(text, receivedAt, timeZone, routing) {
   if (!result.strong || c.status !== 'completed' || !Number.isSafeInteger(c.amountMinor) ||
       c.amountMinor <= 0 || !/^[A-Z]{3}$/.test(c.currency ?? '') ||
       c.reasonCodes.some(code => code !== evidenceRequired[c.subtype] &&
+        !(isPurchase(c) && code === 'instrument_ambiguous') &&
         !(c.subtype === 'card_repayment' && code === 'action_unknown'))) return null;
 
   const movement = routing && route(normalizeFinancialText(text), c, routing);
-  if (routing && suffix) {
+  if (extraCard && !isPurchase(c)) return null;
+  if (routing && suffix && !isPurchase(c)) {
     const ending = normalizeFinancialText(suffix);
     const matches = routing.accounts.filter(a => a.currency === c.currency && a.lastFour === ending);
     if (matches.length !== 1 || matches[0] !== movement?.account) return null;

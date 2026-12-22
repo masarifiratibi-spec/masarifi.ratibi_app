@@ -20,6 +20,7 @@ export function BankSmsNoticeRuntime() {
   const ready = useAppShellStore((state) => state.hydrated);
   const session = useAppShellStore((state) => state.session);
   const preferencesReady = usePreferenceStore((state) => state.hydrated);
+  const defaultAccountId = usePreferenceStore((state) => state.defaultAccountId);
   const locale = usePreferenceStore((state) => state.locale);
   const hidden = usePreferenceStore((state) => state.hideBalances);
   const lockEnabled = useAppShellStore((state) => state.privacyLock?.enabled);
@@ -106,6 +107,6 @@ export function BankSmsNoticeRuntime() {
       app.remove();
       unsubscribe();
     };
-  }, [active, client, session]);
+  }, [active, client, session, defaultAccountId]);
   return active ? <BankSmsForegroundNotice /> : null;
 }

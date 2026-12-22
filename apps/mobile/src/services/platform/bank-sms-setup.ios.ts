@@ -6,6 +6,7 @@ import { announceBankSmsSetup } from './bank-sms-refresh.ios';
 import { currentLocale, translate } from '@/localization/i18n';
 import { supportsAutomaticTrackingAccountType } from '@/domain/core-finance';
 import { getCurrencyMinorUnitScale } from '@/domain/currencies';
+import { usePreferenceStore } from '@/state/preferences';
 import { useAppShellStore } from '@/state/app-shell';
 import { captureTrackingAdmission } from '@/state/tracking-admission';
 import { createAppShellStorage } from '@/storage/app-shell-storage';
@@ -250,6 +251,10 @@ async function publishBankSms(
       notificationLocale: locale,
       refreshOnly,
       preferences: {
+        purchaseAccounts: defaults.purchaseAccounts,
+        defaultAccountId: activeAccounts.find(
+          (account) => account.id === usePreferenceStore.getState().defaultAccountId
+        )?.id,
         expenseId: categoryId('expense', 'shopping', defaults?.expenseId),
         incomeId: categoryId('income', 'other-income', defaults?.incomeId),
         salaryId: categoryId('income', 'salary', defaults?.salaryId),
