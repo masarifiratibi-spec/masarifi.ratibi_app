@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { router } from 'expo-router';
 import {
   ActionSheetIOS,
+  Keyboard,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -27,17 +27,27 @@ import type { readBankSmsSetup } from '@/services/platform/bank-sms-setup.ios';
 import { usePreferenceStore } from '@/state/preferences';
 
 type Setup = Awaited<ReturnType<typeof readBankSmsSetup>>;
+export function hasMatchingDigits(
+  account: BankSmsAccountChoice,
+  value?: BankSmsConfiguration
+) {
+  const link = value?.links?.[account.id] ?? account;
+  return account.lastFour?.length === 4 || link.accountEnding?.length === 4;
+}
+
 export function BankSmsSetupFields({
   setup,
   value,
   onChange,
   onExpand,
+  onManageAccounts,
   disabled
 }: {
   setup: Setup;
   value?: BankSmsConfiguration;
   onChange: (configuration: BankSmsConfiguration) => void;
   onExpand: () => void;
+  onManageAccounts: () => void;
   disabled: boolean;
 }) {
   const direction = usePreferenceStore((state) => state.direction);
@@ -90,6 +100,7 @@ export function BankSmsSetupFields({
     );
   };
   const link = account && draft.links?.[account.id];
+  const ending = displayed && (draft.links?.[displayed.id] ?? displayed).accountEnding;
   const incomplete = linked.filter(({ id }) => {
     const length = draft.links?.[id]?.accountEnding?.length;
     return length && length !== 4;
@@ -102,7 +113,11 @@ export function BankSmsSetupFields({
       {linked.length ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${translate('tracking.bankSms.linkAccount')}, ${displayed?.name ?? translate('tracking.bankSms.chooseAccount')}`}
+          accessibilityLabel={[
+            translate('tracking.bankSms.linkAccount'),
+            displayed?.name ?? translate('tracking.bankSms.chooseAccount'),
+            displayed?.currency
+          ].filter(Boolean).join(', ')}
           accessibilityState={{
             disabled,
             expanded: single ? Boolean(account) : choosing
@@ -113,17 +128,20 @@ export function BankSmsSetupFields({
         >
           <View style={styles.summary}>
             <StyledText
-              variant="caption"
-              style={{ color: colors.textSecondary }}
-            >
-              {translate('tracking.bankSms.linkAccount')}
-            </StyledText>
-            <StyledText
               variant="subtitle"
               style={{ color: colors.content.link }}
             >
               {displayed?.name ?? translate('tracking.bankSms.chooseAccount')}
             </StyledText>
+            {displayed && (
+              <StyledText variant="caption" style={{ color: colors.textSecondary }}>
+                {[
+                  displayed.currency,
+                  ending?.length === 4 && translate('tracking.bankSms.accountSuffix') + ' ••' + ending,
+                  displayed.lastFour && translate('tracking.bankSms.cardSuffix') + ' ••' + displayed.lastFour
+                ].filter(Boolean).join('  ·  ')}
+              </StyledText>
+            )}
           </View>
           <View style={single && account ? styles.expanded : undefined}>
             <DesignIcon
@@ -138,20 +156,24 @@ export function BankSmsSetupFields({
       ) : (
         <>
           <StyledText variant="subtitle">
-            tracking.bankSms.linkAccount
+            {accounts.length > 0 && accounts.every((account) => account.type === 'cash')
+              ? 'tracking.bankSms.cashOnly'
+              : 'tracking.bankSms.noTrackingAccounts'}
           </StyledText>
-          <StyledText>tracking.bankSms.noTrackingAccounts</StyledText>
-          <ActionButton
-            variant="secondary"
-            label="tracking.bankSms.manageAccounts"
-            disabled={disabled}
-            onPress={() => router.push('/accounts')}
-          />
+          <StyledText style={{ color: colors.textSecondary }}>
+            tracking.bankSms.returnAfterSave
+          </StyledText>
         </>
       )}
       {linked.length > 0 && (
         <StyledText variant="caption" style={{ color: colors.textSecondary }}>
-          tracking.bankSms.accountOptional
+          {translate(
+            !displayed
+              ? 'tracking.bankSms.chooseMatchingAccount'
+              : hasMatchingDigits(displayed, value)
+                ? 'tracking.bankSms.accountOptional'
+                : 'tracking.bankSms.addMatchingDigits'
+          )}
         </StyledText>
       )}
       {choosing && (
@@ -170,7 +192,7 @@ export function BankSmsSetupFields({
               <Pressable
                 key={choice.id}
                 accessibilityRole="button"
-                accessibilityLabel={choice.name}
+                accessibilityLabel={[choice.name, choice.currency].join(', ')}
                 accessibilityState={{ selected: choice.id === editing }}
                 style={[
                   styles.choice,
@@ -195,6 +217,7 @@ export function BankSmsSetupFields({
                   >
                     {[
                       choice.currency,
+                      !hasMatchingDigits(choice, value) && translate('tracking.bankSms.missingDigits'),
                       choice.lastFour && `•••• ${choice.lastFour}`
                     ]
                       .filter(Boolean)
@@ -223,11 +246,6 @@ export function BankSmsSetupFields({
         <View
           style={[styles.fields, { borderTopColor: colors.borders.default }]}
         >
-          {account.lastFour && (
-            <StyledText>
-              {translate('tracking.bankSms.savedCardDigits')} {account.lastFour}
-            </StyledText>
-          )}
           <FormField
             label={translate('tracking.bankSms.accountDigits')}
             value={link?.accountEnding ?? ''}
@@ -239,12 +257,20 @@ export function BankSmsSetupFields({
             keyboardType="number-pad"
             maxLength={4}
             editable={!disabled}
-            onChangeText={(text) =>
-              updateLink(account, {
-                accountEnding: text.replace(/[^0-9٠-٩۰-۹]/g, '')
-              })
-            }
+            onChangeText={(text) => {
+              const accountEnding = text.replace(/[^0-9٠-٩۰-۹]/g, '');
+              updateLink(account, { accountEnding });
+              if (accountEnding.length === 4) Keyboard.dismiss();
+            }}
           />
+          {!account.lastFour && (
+            <ActionButton
+              variant="quiet"
+              label="tracking.bankSms.editCardDigits"
+              disabled={disabled}
+              onPress={onManageAccounts}
+            />
+          )}
           <FormField
             label={translate('tracking.bankSms.issuer')}
             value={link?.issuer ?? ''}

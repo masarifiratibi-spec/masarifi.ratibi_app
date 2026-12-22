@@ -3,12 +3,12 @@ import CoreText
 
 @main struct SavedNoticeTests {
   static func main() {
-    precondition(BankSmsSavedNotice.maskedBody(locale: "ar") == "تم حفظ عملية من الاختصارات.")
-    precondition(BankSmsSavedNotice.maskedBody(locale: "en") == "A transaction from Shortcuts was saved.")
+    precondition(BankSmsSavedNotice.maskedBody(locale: "ar") == "عملية جديدة في مصاريفي")
+    precondition(BankSmsSavedNotice.maskedBody(locale: "en") == "New transaction in Masarifi")
     let arabic = BankSmsSavedNotice.make(kind: "expense", amountMinor: 1726, currency: "SAR", scale: 2,
       locale: "ar", account: "QA Bank", category: "التسوق")!
     precondition(arabic.title == "\u{200f}دفع · \u{2066}17.26\u{00a0}SAR\u{2069}", arabic.title)
-    precondition(arabic.body == "\u{200f}\u{2068}التسوق\u{2069}\n\u{200f}\u{2068}QA Bank\u{2069}", arabic.body)
+    precondition(arabic.body == "\u{200f}الحساب  \u{2068}QA Bank\u{2069}\n\u{200f}التصنيف  \u{2068}التسوق\u{2069}", arabic.body)
     // Exercise Apple's text renderer, not just the presence of direction marks.
     // In the reported defect SAR appeared to the left of 17.26 inside the Arabic title.
     let line = CTLineCreateWithAttributedString(NSAttributedString(string: arabic.title) as CFAttributedString)
@@ -21,7 +21,7 @@ import CoreText
     let english = BankSmsSavedNotice.make(kind: "income", amountMinor: 550000, currency: "SAR", scale: 2,
       locale: "en", account: "QA Bank", category: "Salary")!
     precondition(english.title == "\u{200e}Deposit · \u{2066}5,500.00\u{00a0}SAR\u{2069}", english.title)
-    precondition(english.body == "\u{200e}\u{2068}Salary\u{2069}\n\u{200e}\u{2068}QA Bank\u{2069}", english.body)
+    precondition(english.body == "\u{200e}Account  \u{2068}QA Bank\u{2069}\n\u{200e}Category  \u{2068}Salary\u{2069}", english.body)
     let kwd = BankSmsSavedNotice.make(kind: "expense", amountMinor: 1234, currency: "KWD", scale: 3,
       locale: "en", account: "QA", category: "Shopping")!
     precondition(kwd.title == "\u{200e}Payment · \u{2066}1.234\u{00a0}KWD\u{2069}", kwd.title)
@@ -34,9 +34,16 @@ import CoreText
     let bounded = BankSmsSavedNotice.make(kind: "expense", amountMinor: 1, currency: "SAR", scale: 2,
       locale: "en", account: "Bank\nSpoof\u{202e}", category: String(repeating: "X", count: 300))!
     precondition(bounded.body.count <= 240)
-    precondition(bounded.body.hasSuffix("Bank Spoof\u{2069}"), bounded.body)
+    precondition(bounded.body.contains("Bank Spoof\u{2069}"), bounded.body)
     precondition(!bounded.body.contains("\u{202e}"), bounded.body)
 
+    let card = BankSmsSavedNotice.make(kind: "expense", amountMinor: 1, currency: "SAR", scale: 2,
+      locale: "ar", account: "مدى", category: "التسوق", cardEnding: "4321", applePay: true, receivedAt: Date())!
+    precondition(card.title.contains("Apple Pay") && card.body.contains("••4321"))
+    precondition(card.body.contains(":") && card.body.split(separator: "\n").count == 2)
+    let invalid = BankSmsSavedNotice.make(kind: "expense", amountMinor: 1, currency: "SAR", scale: 2,
+      locale: "en", account: "Bank", category: "Shopping", cardEnding: "12345678")!
+    precondition(!invalid.body.contains("12345678") && !invalid.title.contains("Apple Pay"))
     let transfer = BankSmsSavedNotice.make(kind: "transfer", amountMinor: 1921, currency: "SAR", scale: 2,
       locale: "ar", account: "QA Bank", category: "QA Cash")
     precondition(transfer?.title.contains("تحويل") == true)

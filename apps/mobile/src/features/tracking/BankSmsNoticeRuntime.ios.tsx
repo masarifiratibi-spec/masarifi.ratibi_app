@@ -5,6 +5,9 @@ import { useAppShellStore } from '@/state/app-shell';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTrackingAdmission } from '@/state/tracking-admission';
 import { useLiveIdentityStatus } from '@/services/live/clerk-context';
+import { useNotificationAmountPrivacy } from '@/features/security/use-notification-amount-privacy';
+import { BankSmsForegroundNotice } from './BankSmsForegroundNotice.ios';
+import { scheduleBankSmsRefresh, watchBankSmsSetup } from '@/services/platform/bank-sms-refresh.ios';
 import { bankSmsNative } from '@/services/platform/bank-sms-bridge.ios';
 import { synchronizeBankSmsNotificationLocale } from '@/services/platform/bank-sms-notice-locale.ios';
 import {
@@ -12,13 +15,14 @@ import {
   refreshEnabledBankSms
 } from '@/services/platform/bank-sms-setup.ios';
 import { publishTrackingSave } from '@/services/tracking-save-events';
-import { BankSmsForegroundNotice } from './BankSmsForegroundNotice.ios';
 
 export function BankSmsNoticeRuntime() {
   const ready = useAppShellStore((state) => state.hydrated);
   const session = useAppShellStore((state) => state.session);
   const preferencesReady = usePreferenceStore((state) => state.hydrated);
   const locale = usePreferenceStore((state) => state.locale);
+  const hidden = usePreferenceStore((state) => state.hideBalances);
+  const lockEnabled = useAppShellStore((state) => state.privacyLock?.enabled);
   const client = useQueryClient();
   const active =
     ready && preferencesReady && session?.status === 'authenticated';
@@ -64,19 +68,24 @@ export function BankSmsNoticeRuntime() {
     };
   }, [ownerId, admitted, unlocked]);
 
+  const { settings } = useNotificationAmountPrivacy(Boolean(ownerId && admitted && unlocked));
+  const allowPreview = settings.isSuccess && settings.data.hideAmountsOnLockScreen === false &&
+    settings.data.hideBalances === false && !hidden && !lockEnabled;
   useEffect(() => {
-    if (active)
-      void synchronizeBankSmsNotificationLocale(locale).catch(() => undefined);
-  }, [active, session, locale]);
+    if (!active || !ownerId || !admitted) return;
+    const synchronize = () => {
+      void synchronizeBankSmsNotificationLocale(locale, allowPreview).catch(() => undefined);
+    };
+    synchronize();
+    return watchBankSmsSetup(synchronize);
+  }, [active, session, locale, allowPreview, ownerId, admitted]);
 
   useEffect(() => {
     if (!active) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let cancel: (() => void) | undefined;
     const refresh = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        void refreshEnabledBankSms().catch(() => undefined);
-      }, 350);
+      cancel?.();
+      cancel = scheduleBankSmsRefresh(refreshEnabledBankSms);
     };
     const app = AppState.addEventListener('change', (status) => {
       if (status === 'active') refresh();
@@ -93,7 +102,7 @@ export function BankSmsNoticeRuntime() {
     });
     refresh();
     return () => {
-      clearTimeout(timer);
+      cancel?.();
       app.remove();
       unsubscribe();
     };

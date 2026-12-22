@@ -2,6 +2,7 @@ import {
   isBenchmarkReadOnly,
   resolveClientRuntime
 } from '@/config/client-runtime';
+import { announceBankSmsSetup } from './bank-sms-refresh.ios';
 import { currentLocale, translate } from '@/localization/i18n';
 import { supportsAutomaticTrackingAccountType } from '@/domain/core-finance';
 import { getCurrencyMinorUnitScale } from '@/domain/currencies';
@@ -66,16 +67,20 @@ function readStatus(current: Awaited<ReturnType<typeof scope>>, detail: 'summary
 
 export async function readBankSmsSetup(detail: 'summary' | 'configuration' = 'configuration') {
   const current = await scope();
-  const state = await readStatus(current, detail);
-  const setupCompleted = await createAppShellStorage()
-    .loadTrackingHomeCardDismissed()
-    .catch(() => false);
+  const [state, setupCompleted] = await Promise.all([
+    readStatus(current, detail),
+    createAppShellStorage().loadTrackingHomeCardDismissed().catch(() => false)
+  ]);
   await current.assertCurrent();
   return { ...state, setupCompleted };
 }
 
 export function subscribeBankSmsVerification(listener: () => void) {
   return bankSmsNative()?.addListener('onVerificationChanged', listener);
+}
+
+export function subscribeBankSmsOutcome(listener: () => void) {
+  return bankSmsNative()?.addListener('onOutcomeChanged', listener);
 }
 
 export async function readLastBankSmsReceipt() {
@@ -103,9 +108,10 @@ export async function verifyPendingBankSms(epoch: string) {
 
 export async function completeBankSmsSetup() {
   const current = await scope();
-  const state = await readStatus(current, 'summary');
+  const state = await readStatus(current, 'configuration');
   await current.assertCurrent();
-  if (!state.enabled) throw Error('bank_sms_unavailable');
+  if (!state.enabled || !state.accounts?.some((account) => account.automaticRouting))
+    throw Error('bank_sms_unavailable');
   await createAppShellStorage().saveTrackingHomeCardDismissed(true);
   await current.assertCurrent();
 }
@@ -128,6 +134,7 @@ function serializeConfiguration(
     const current = await requested;
     assertRequested();
     await publishBankSms(current, configuration, refreshOnly, assertRequested);
+    if (!refreshOnly) announceBankSmsSetup();
   });
   void requested.catch(() => undefined);
   configurationQueue = pending.catch(() => undefined);

@@ -107,10 +107,13 @@ export function createPhoneNotificationService(): PhoneNotificationService {
       if (Platform.OS === 'web') return;
       try {
         ExpoNotifications?.setNotificationHandler?.({
-          handleNotification: async () => ({
+          handleNotification: async (notification) => ({
             shouldPlaySound: false,
             shouldSetBadge: false,
-            shouldShowBanner: true,
+            // A private bank preview has its own unlocked, in-app presentation.
+            shouldShowBanner: !(Platform.OS === 'ios' &&
+              notification?.request.identifier.startsWith('bank-sms-saved-') &&
+              !notification.request.content.title),
             shouldShowList: true
           })
         });

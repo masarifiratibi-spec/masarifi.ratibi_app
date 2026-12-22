@@ -43,7 +43,7 @@ struct BankSmsCategoryQuery: EntityQuery {
 }
 
 struct ProcessBankSmsIntent: AppIntent {
-  static var title: LocalizedStringResource = "Process Bank SMS"
+  static var title: LocalizedStringResource = "Process Bank SMS with Masarifi"
   static var description = IntentDescription("Save a supported bank message to its matching Masarifi account.")
   static var openAppWhenRun = false
   static var authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed

@@ -46,6 +46,10 @@ it('displays details only inside the active visible session and removes them on 
     await act(async () => deliver());
     expect(mockTake).not.toHaveBeenCalled();
     AppState.currentState = 'active';
+    await act(async () => subscription.mock.calls[0][0]({
+      request: { identifier: 'bank-sms-saved-qa', content: { title: 'Payment · 12.34 SAR' } }
+    } as Notifications.Notification));
+    expect(mockTake).not.toHaveBeenCalled();
     await act(async () => deliver());
     expect(await screen.findByText('12.34 SAR · QA')).toBeOnTheScreen();
     act(() => usePreferenceStore.setState({ hideBalances: true }));

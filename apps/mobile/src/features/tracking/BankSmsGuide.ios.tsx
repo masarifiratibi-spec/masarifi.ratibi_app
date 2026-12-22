@@ -2,10 +2,11 @@ import { useRef, useState, type RefObject } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { StyledText } from '@/components/StyledText';
+import { ActionButton } from '@/design-system/components/ActionButton';
 import { SwitchRow } from '@/design-system/components/forms/SelectionControls';
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
 import { DesignIcon, type DesignIconName } from '@/design-system/icons';
-import { minTouchTarget, radius, spacing } from '@/design-system/tokens';
+import { radius, spacing } from '@/design-system/tokens';
 import { translate, type MessageKey } from '@/localization/i18n';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
@@ -67,20 +68,11 @@ export function BankSmsGuide({
 }) {
   const locale = usePreferenceStore((state) => state.locale);
   const [english, setEnglish] = useState(false);
+  const sections = instructions(modern);
+  const guideRef = useRef<View>(null);
 
   return (
-    <View style={styles.guide}>
-      {instructions(modern).map((section, index) => (
-        <GuideSection
-          key={section.title}
-          section={section}
-          number={String(index + 1)}
-          expanded={open === index}
-          onToggle={() => onOpen(open === index ? null : index)}
-          showEnglish={locale === 'ar' && english}
-          reveal={reveal}
-        />
-      ))}
+    <View style={styles.guide} ref={guideRef} collapsable={false}>
       {locale === 'ar' && (
         <SwitchRow
           label="tracking.bankSms.englishLabels"
@@ -88,14 +80,31 @@ export function BankSmsGuide({
           onValueChange={setEnglish}
         />
       )}
+      {sections.map((section, index) => (
+        <GuideSection
+          key={section.title}
+          modern={modern}
+          section={section}
+          number={String(index + 1)}
+          expanded={open === index}
+          onToggle={() => onOpen(open === index ? null : index)}
+          onContinue={index < sections.length - 1 ? () => {
+            onOpen(index + 1);
+            reveal(guideRef);
+          } : undefined}
+          showEnglish={locale === 'ar' && english}
+          reveal={reveal}
+        />
+      ))}
     </View>
   );
 }
 
-function MessageInputSteps({ showEnglish }: { showEnglish: boolean }) {
+function MessageInputSteps({ modern, showEnglish }: { modern: boolean; showEnglish: boolean }) {
   const { colors } = useTheme();
   const labels = [
-    'tracking.bankSms.shortcutInput',
+    'tracking.bankSms.selectVariable',
+    modern ? 'tracking.bankSms.messageVariable' : 'tracking.bankSms.shortcutInput',
     'tracking.bankSms.messageContent'
   ] as const;
   return (
@@ -125,24 +134,26 @@ function MessageInputSteps({ showEnglish }: { showEnglish: boolean }) {
 }
 
 function GuideSection({
+  modern,
   section,
   number,
   expanded,
   onToggle,
+  onContinue,
   showEnglish,
   reveal
 }: {
+  modern: boolean;
   section: Section;
   number: string;
   expanded: boolean;
   onToggle: () => void;
+  onContinue?: () => void;
   showEnglish: boolean;
   reveal: Reveal;
 }) {
   const { colors } = useTheme();
   const sectionRef = useRef<View>(null);
-  const exampleRef = useRef<View>(null);
-  const [exampleOpen, setExampleOpen] = useState(false);
   const title = translate(section.title);
   return (
     <View ref={sectionRef} collapsable={false}>
@@ -219,7 +230,12 @@ function GuideSection({
                     )}
                     {text === 'tracking.bankSms.actionInput' && (
                       <>
-                        <MessageInputSteps showEnglish={showEnglish} />
+                        <MessageInputSteps modern={modern} showEnglish={showEnglish} />
+                        {modern && (
+                          <StyledText variant="caption" style={{ color: colors.textSecondary }}>
+                            tracking.bankSms.messageVariableHelp
+                          </StyledText>
+                        )}
                         <StyledText
                           variant="caption"
                           style={{ color: colors.textSecondary }}
@@ -230,66 +246,15 @@ function GuideSection({
                     )}
                   </View>
                 </View>
-                {text === 'tracking.bankSms.bankFilter' && (
-                  <View ref={exampleRef} collapsable={false}>
-                    <Pressable
-                      accessibilityLabel={translate(
-                        'tracking.bankSms.filterExample'
-                      )}
-                      accessibilityRole="button"
-                      accessibilityState={{ expanded: exampleOpen }}
-                      onPress={() => {
-                        setExampleOpen(!exampleOpen);
-                        if (!exampleOpen) reveal(exampleRef);
-                      }}
-                      style={styles.example}
-                    >
-                      <StyledText
-                        variant="subtitle"
-                        style={[styles.grow, { color: colors.content.link }]}
-                      >
-                        tracking.bankSms.filterExample
-                      </StyledText>
-                      <View style={exampleOpen && styles.rotated}>
-                        <DesignIcon
-                          name="chevronDown"
-                          size="sm"
-                          decorative
-                          color={colors.content.link}
-                        />
-                      </View>
-                    </Pressable>
-                    {exampleOpen && (
-                      <View
-                        style={[
-                          styles.exampleText,
-                          { backgroundColor: colors.surfaces.inset }
-                        ]}
-                      >
-                        <StyledText>tracking.bankSms.filterHint</StyledText>
-                        {showEnglish && (
-                          <StyledText
-                            variant="caption"
-                            style={[
-                              styles.english,
-                              { color: colors.textSecondary }
-                            ]}
-                          >
-                            {translate('tracking.bankSms.filterHint', 'en')}
-                          </StyledText>
-                        )}
-                        <StyledText
-                          variant="caption"
-                          style={{ color: colors.textSecondary }}
-                        >
-                          tracking.bankSms.multiple
-                        </StyledText>
-                      </View>
-                    )}
-                  </View>
-                )}
               </View>
             ))}
+            {onContinue && (
+              <ActionButton
+                variant="secondary"
+                label="tracking.bankSms.continueGuide"
+                onPress={onContinue}
+              />
+            )}
           </View>
         )}
       </SurfaceCard>
@@ -333,17 +298,5 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth
   },
   line: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
-  english: { writingDirection: 'ltr', textAlign: 'left' },
-  example: {
-    minHeight: minTouchTarget,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.sm
-  },
-  exampleText: {
-    padding: spacing.md,
-    gap: spacing.sm,
-    borderRadius: radius.control
-  }
+  english: { writingDirection: 'ltr', textAlign: 'left' }
 });

@@ -9,7 +9,7 @@ import {
   StyleSheet,
   View
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
@@ -26,24 +26,35 @@ import {
   translateDynamic,
   type MessageKey
 } from '@/localization/i18n';
+import { useNotificationAmountPrivacy } from '@/features/security/use-notification-amount-privacy';
+import { watchBankSmsSetup } from '@/services/platform/bank-sms-refresh.ios';
+import { subscribeTrackingSaves } from '@/services/tracking-save-events';
 import { phoneNotificationService } from '@/services/platform/phone-notification-service';
 import {
   completeBankSmsSetup,
   disableBankSms,
   enableBankSms,
-  readBankSmsSetup
+  readBankSmsSetup,
+  refreshEnabledBankSms,
+  subscribeBankSmsOutcome,
+  subscribeBankSmsVerification
 } from '@/services/platform/bank-sms-setup.ios';
 import { useAppShellStore } from '@/state/app-shell';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 import type { BankSmsConfiguration } from '@/services/platform/bank-sms-bridge.ios';
+import { BankSmsFilters, type FilterDraft } from './BankSmsFilters.ios';
 import { BankSmsGuide } from './BankSmsGuide.ios';
-import { BankSmsSetupFields } from './BankSmsSetupFields.ios';
+import { BankSmsSetupFields, hasMatchingDigits } from './BankSmsSetupFields.ios';
 
 const steps = [
   {
     title: 'tracking.bankSms.permissionTitle',
     description: 'tracking.bankSms.permissionBody'
+  },
+  {
+    title: 'tracking.bankSms.keywordsTitle',
+    description: 'tracking.bankSms.keywordsBody'
   },
   {
     title: 'tracking.bankSms.guideTitle',
@@ -60,6 +71,8 @@ export default function IosShortcutScreen() {
 }
 
 function ShortcutSetup() {
+  const hidden = usePreferenceStore((state) => state.hideBalances);
+  const lockEnabled = useAppShellStore((state) => state.privacyLock?.enabled);
   const locale = usePreferenceStore((state) => state.locale);
   const direction = usePreferenceStore((state) => state.direction);
   const reducedMotion = usePreferenceStore((state) => state.reducedMotion);
@@ -90,14 +103,20 @@ function ShortcutSetup() {
     asking: false
   }).current;
   const [step, setStep] = useState(0);
+  const [filters, setFilters] = useState<FilterDraft[]>([{ sender: '', phrase: '' }]);
   const [configuration, setConfiguration] = useState<BankSmsConfiguration>();
   const [status, setStatus] = useState<SetupState>('loading');
   const [busy, setBusy] = useState(false);
   const [noticePermission, setNoticePermission] =
     useState<NotificationPermissionState>();
+  const privacy = useNotificationAmountPrivacy(noticePermission === 'granted');
   const [requestingNotice, setRequestingNotice] = useState(false);
   const [error, setError] = useState<MessageKey>();
   const enabled = typeof status === 'object' && status.enabled;
+  const ready = enabled && status.accounts?.some((account) => account.automaticRouting);
+  const hasMatch = ready && status.accounts?.some(
+    (account) => account.automaticRouting && hasMatchingDigits(account, configuration)
+  );
   const incompleteEnding = Object.values(configuration?.links ?? {}).some(
     ({ accountEnding }) => Boolean(accountEnding && accountEnding.length !== 4)
   );
@@ -107,8 +126,8 @@ function ShortcutSetup() {
   // Finishing the guide never proves that Shortcuts delivered a message.
   const receipt =
     typeof status === 'object' &&
-    status.enabled &&
-    (status.setupCompleted || step === lastStep)
+    ready &&
+    ((step === 0 && status.setupCompleted) || step === lastStep)
       ? status
       : null;
   const receiptKey: MessageKey = receipt?.verificationEpoch
@@ -119,7 +138,7 @@ function ShortcutSetup() {
         ? 'tracking.bankSms.duplicateStatus'
         : receipt?.outcome && !['enabled', 'saved'].includes(receipt.outcome)
           ? 'tracking.bankSms.notSavedStatus'
-          : receipt?.lastSaved || receipt?.outcome === 'saved'
+          : receipt?.outcome === 'saved' || (!receipt?.outcome && receipt?.lastSaved)
             ? 'tracking.bankSms.confirmed'
             : 'tracking.bankSms.waiting';
   const confirmed = Boolean(
@@ -127,6 +146,7 @@ function ShortcutSetup() {
   );
   const showGuide = step === lastStep && (!confirmed || reviewGuide);
   const stillWaiting = checked && receiptKey === 'tracking.bankSms.waiting';
+  const savedId = confirmed ? receipt?.lastTransactionId : undefined;
   const savedAt = confirmed ? receipt?.lastSaved : undefined;
   const savedTime =
     savedAt && Number.isFinite(new Date(savedAt).getTime())
@@ -154,8 +174,14 @@ function ShortcutSetup() {
     const setup = await readBankSmsSetup().catch(() => null);
     if (request !== requests.revision) return null;
     setStatus(setup ?? 'unavailable');
+    if (setup?.enabled && !setup.accounts?.some((account) => account.automaticRouting))
+      setStep(0);
     return setup;
   }, [requests]);
+
+  useEffect(() => {
+    if (confirmed && step === lastStep) scroll.current?.scrollTo({ y: 0, animated: false });
+  }, [confirmed, step, lastStep]);
 
   const refreshNotice = useCallback(async () => {
     if (requests.asking) return;
@@ -166,21 +192,67 @@ function ShortcutSetup() {
     if (revision === requests.noticeRevision) setNoticePermission(permission);
   }, [requests]);
 
+  const returningFromAccounts = useRef(false);
+  function openAccounts() {
+    returningFromAccounts.current = true;
+    router.push('/accounts');
+  }
+
+  const reloadAccounts = useCallback(async () => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await refreshEnabledBankSms();
+      await refresh();
+    } catch {
+      setError('tracking.bankSms.setupFailed');
+    } finally {
+      setBusy(false);
+    }
+  }, [refresh]);
+
+  useFocusEffect(useCallback(() => {
+    if (returningFromAccounts.current) {
+      returningFromAccounts.current = false;
+      void reloadAccounts();
+    }
+  }, [reloadAccounts]));
+
   useEffect(() => {
     const reload = () => {
       void refresh();
       void refreshNotice();
     };
-    reload();
+    // AppState can fire before the account refresh finishes. Re-read after
+    // publication, and on a confirmed save, without resetting draft links.
+    const readCurrentStatus = () => {
+      if (AppState.currentState === 'active') void refresh();
+    };
+    const stopWatching = watchBankSmsSetup(() => { void refresh(); });
+    const outcome = subscribeBankSmsOutcome(readCurrentStatus);
+    const verification = subscribeBankSmsVerification(readCurrentStatus);
+    const stopSaves = subscribeTrackingSaves(({ ownerId }) => {
+      if (ownerId === useAppShellStore.getState().session?.userId) void refresh();
+    });
+    // Opening setup after an account edit may not trigger an AppState change.
+    void refresh().then((setup) => {
+      if (setup?.enabled && !setup.accounts?.some((account) => account.automaticRouting))
+        void reloadAccounts();
+    });
+    void refreshNotice();
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') reload();
     });
     return () => {
       requests.revision++;
       requests.noticeRevision++;
+      stopWatching();
+      outcome?.remove();
+      verification?.remove();
+      stopSaves();
       subscription.remove();
     };
-  }, [refresh, refreshNotice, requests]);
+  }, [refresh, refreshNotice, reloadAccounts, requests]);
 
   function goTo(next: number) {
     setStep(next);
@@ -197,6 +269,7 @@ function ShortcutSetup() {
       await (allowed ? enableBankSms() : disableBankSms());
       if (!allowed) {
         setConfiguration(undefined);
+        setFilters([{ sender: '', phrase: '' }]);
         setGuideSection(0);
         setChecked(false);
       }
@@ -209,14 +282,23 @@ function ShortcutSetup() {
   }
 
   async function next() {
-    if (!enabled || busy) return;
+    if (!ready || busy || incompleteEnding) return;
+    if (step === 1) {
+      goTo(lastStep);
+      return;
+    }
     if (step === lastStep) {
+      if (!confirmed) {
+        router.replace('/(tabs)/home');
+        return;
+      }
       setBusy(true);
       setError(undefined);
       try {
         await completeBankSmsSetup();
         router.replace('/(tabs)/home');
       } catch {
+        await refresh();
         setError('tracking.bankSms.setupFailed');
       } finally {
         setBusy(false);
@@ -230,7 +312,7 @@ function ShortcutSetup() {
       await enableBankSms(configuration);
       setConfiguration(undefined);
       const setup = await refresh();
-      if (setup?.enabled) goTo(1);
+      if (setup?.enabled && setup.accounts?.some((account) => account.automaticRouting)) goTo(1);
     } catch {
       setError('tracking.bankSms.setupFailed');
     } finally {
@@ -287,9 +369,11 @@ function ShortcutSetup() {
     }
   }
 
+  const showSummary = confirmed && savedId && !hidden && receipt?.savedTitle;
+  const compact = receiptKey === 'tracking.bankSms.waiting' && !checked;
   const statusCard = receipt ? (
     <View ref={statusRef} collapsable={false}>
-      <SurfaceCard style={styles.recordingCard}>
+      <SurfaceCard style={compact ? styles.notices : styles.recordingCard}>
         <View style={styles.instruction}>
           <DesignIcon
             name={confirmed ? 'check' : 'info'}
@@ -302,20 +386,35 @@ function ShortcutSetup() {
             accessibilityRole="header"
             style={styles.instructionText}
           >
-            {translate('tracking.bankSms.statusTitle')}
+            {translate(confirmed ? 'tracking.bankSms.confirmed' : 'tracking.bankSms.statusTitle')}
           </StyledText>
         </View>
-        <StyledText accessibilityLiveRegion="polite">
-          {translate(
-            stillWaiting ? 'tracking.bankSms.checkedWaiting' : receiptKey
-          )}
-        </StyledText>
+        {showSummary ? (
+          <StyledText accessibilityLiveRegion="polite" variant="title">
+            {receipt.savedTitle}
+          </StyledText>
+        ) : !confirmed ? (
+          <StyledText accessibilityLiveRegion="polite">
+            {translate(stillWaiting ? 'tracking.bankSms.checkedWaiting' : receiptKey)}
+          </StyledText>
+        ) : null}
+        {showSummary && receipt.savedBody ? (
+          <StyledText style={muted}>{receipt.savedBody}</StyledText>
+        ) : null}
         {savedTime && (
           <StyledText variant="caption" style={muted}>
             {translateDynamic('tracking.bankSms.lastSavedAt', {
               time: savedTime
             })}
           </StyledText>
+        )}
+        {savedId && (
+          <ActionButton
+            variant="secondary"
+            label="tracking.bankSms.reviewSaved"
+            disabled={busy}
+            onPress={() => router.push(`/transactions/${savedId}`)}
+          />
         )}
         {stillWaiting && (
           <StyledText style={muted}>tracking.bankSms.waitingHelp</StyledText>
@@ -403,24 +502,28 @@ function ShortcutSetup() {
                 ))}
               </View>
             </View>
-            {step === 0 || showGuide ? (
+            {step !== lastStep || showGuide ? (
               <>
                 <StyledText variant="title" accessibilityRole="header">
-                  {translate(current.title)}
+                  {translate(step === 0 && enabled ? 'tracking.bankSms.linkAccount' : current.title)}
                 </StyledText>
                 <StyledText style={muted}>
                   {translate(
-                    step === 0 && enabled
+                    step === 0 && enabled && !ready
+                      ? 'tracking.bankSms.needsAccount'
+                      : step === 0 && ready
                       ? incompleteEnding
                         ? 'tracking.bankSms.invalidAccountHint'
-                        : 'tracking.bankSms.readyHint'
+                        : !hasMatch
+                          ? 'tracking.bankSms.matchHint'
+                          : 'tracking.bankSms.readyHint'
                       : current.description
                   )}
                 </StyledText>
               </>
             ) : null}
           </View>
-          {step === 0 || confirmed ? statusCard : null}
+          {statusCard}
           {step === 0 ? (
             <View style={styles.preparation}>
               <SurfaceCard
@@ -442,15 +545,24 @@ function ShortcutSetup() {
               {typeof status === 'object' && status.enabled ? (
                 <View ref={accountSection} collapsable={false}>
                   <BankSmsSetupFields
+                    onManageAccounts={openAccounts}
                     onExpand={() => reveal(accountSection)}
                     setup={status}
                     value={configuration}
                     disabled={busy}
                     onChange={setConfiguration}
                   />
+                  {!ready && (
+                    <ActionButton
+                      variant="quiet"
+                      label="tracking.bankSms.refreshAccounts"
+                      disabled={busy}
+                      onPress={() => void reloadAccounts()}
+                    />
+                  )}
                 </View>
               ) : null}
-              <View style={styles.notices}>
+              <SurfaceCard style={styles.notices}>
                 <StyledText variant="caption" style={muted}>
                   tracking.bankSms.noticeOptional
                 </StyledText>
@@ -497,7 +609,26 @@ function ShortcutSetup() {
                     )}
                   </StyledText>
                 ) : null}
-              </View>
+                {noticePermission === 'granted' && (
+                  <>
+                    {privacy.liveOwner && (
+                      <SwitchRow
+                        label="tracking.bankSms.preview"
+                        value={privacy.lockScreenAllowed && !privacy.balancesHidden && !lockEnabled}
+                        disabled={privacy.balancesHidden || lockEnabled || !privacy.settings.isSuccess || privacy.mutation.isPending}
+                        onValueChange={privacy.setLockScreenAllowed}
+                      />
+                    )}
+                    <StyledText variant="caption" style={muted}>
+                      {translate(privacy.balancesHidden || lockEnabled
+                        ? 'tracking.bankSms.privateAlert'
+                        : privacy.mutation.isError || privacy.settings.isError
+                          ? 'tracking.bankSms.previewError'
+                          : 'tracking.bankSms.detailedAlert')}
+                    </StyledText>
+                  </>
+                )}
+              </SurfaceCard>
               <Pressable
                 accessibilityRole="link"
                 accessibilityLabel={translate('tracking.bankSms.how')}
@@ -558,6 +689,12 @@ function ShortcutSetup() {
                 </StyledText>
               ) : null}
             </View>
+          ) : step === 1 ? (
+            <BankSmsFilters
+              accounts={typeof status === 'object' ? status.accounts ?? [] : []}
+              filters={filters}
+              onChange={setFilters}
+            />
           ) : (
             <>
               {confirmed && (
@@ -569,7 +706,8 @@ function ShortcutSetup() {
                 />
               )}
               {showGuide && (
-                <View ref={guideRef} collapsable={false}>
+                <View ref={guideRef} collapsable={false} style={styles.preparation}>
+                  <BankSmsFilters summary filters={filters} />
                   <BankSmsGuide
                     modern={modern}
                     open={guideSection}
@@ -580,8 +718,7 @@ function ShortcutSetup() {
               )}
             </>
           )}
-          {step === lastStep && !confirmed ? statusCard : null}
-          {showGuide && enabled && (
+          {showGuide && ready && (
             <ActionButton
               variant="secondary"
               label={
@@ -624,7 +761,14 @@ function ShortcutSetup() {
           </StyledText>
         ) : null}
 
-        {showGuide && enabled ? (
+        {step === 0 && typeof status === 'object' && !ready ? (
+          <ActionButton
+            size="large"
+            label={enabled ? 'tracking.bankSms.manageAccounts' : 'tracking.bankSms.enable'}
+            onPress={enabled ? openAccounts : () => void setConsent(true)}
+            loading={busy}
+          />
+        ) : showGuide && ready ? (
           <ActionButton
             size="large"
             label="tracking.shortcut.open"
@@ -641,7 +785,9 @@ function ShortcutSetup() {
                   ? 'tracking.bankSms.back'
                   : step === lastStep
                     ? 'tracking.bankSms.done'
-                    : 'tracking.bankSms.next'
+                    : step === 1
+                      ? 'tracking.bankSms.toAutomation'
+                      : 'tracking.bankSms.next'
             )}
             onPress={() => {
               if (status === 'unavailable') void retrySetup();
@@ -652,7 +798,7 @@ function ShortcutSetup() {
             disabled={
               status !== 'unavailable' &&
               step === 0 &&
-              (!enabled || incompleteEnding)
+              (!ready || incompleteEnding)
             }
           />
         )}

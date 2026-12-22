@@ -36,6 +36,8 @@ type BankSmsStatus = {
   verificationEpoch?: string;
   lastSaved?: number;
   lastTransactionId?: string;
+  savedTitle?: string;
+  savedBody?: string;
   outcome?:
     | 'enabled'
     | 'queued'
@@ -50,7 +52,10 @@ type BankSmsStatus = {
 type BankSmsNative = {
   takeForegroundNotice(owner: string, session: string, identifier: string): Promise<string | null>;
   revision(): Promise<number>;
-  addListener(event: 'onVerificationChanged' | 'onReceiptSaved', listener: () => void): { remove(): void };
+  addListener(
+    event: 'onVerificationChanged' | 'onReceiptSaved' | 'onOutcomeChanged',
+    listener: () => void
+  ): { remove(): void };
   retryVerified(owner: string, session: string, epoch: string): Promise<void>;
   enable(setup: string): Promise<void>;
   status(owner: string, session: string): Promise<BankSmsStatus>;
@@ -59,7 +64,8 @@ type BankSmsNative = {
   updateNotificationLocale(
     owner: string,
     session: string,
-    locale: 'ar' | 'en'
+    locale: 'ar' | 'en',
+    showsDetails: boolean
   ): Promise<void>;
 };
 

@@ -32,7 +32,15 @@ function bundleBankSmsParser(projectRoot) {
       }
       return cache[id].exports;
     }
-    return load('./classifier');
+    const classify = load('./classifier');
+    return function (text, receivedAt, timeZone, routing) {
+      try {
+        return classify(text, receivedAt, timeZone, routing);
+      } finally {
+        // Clear legacy RegExp input and captures before reusing this context.
+        /(?:)/.exec('');
+      }
+    };
   })();`;
 }
 
