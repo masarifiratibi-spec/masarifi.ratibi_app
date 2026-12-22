@@ -26,6 +26,7 @@ import {
   translateDynamic,
   type MessageKey
 } from '@/localization/i18n';
+import { useNotificationAmountPrivacy } from '@/features/security/use-notification-amount-privacy';
 import { watchBankSmsSetup } from '@/services/platform/bank-sms-refresh.ios';
 import { subscribeTrackingSaves } from '@/services/tracking-save-events';
 import { phoneNotificationService } from '@/services/platform/phone-notification-service';
@@ -65,6 +66,8 @@ export default function IosShortcutScreen() {
 }
 
 function ShortcutSetup() {
+  const hidden = usePreferenceStore((state) => state.hideBalances);
+  const lockEnabled = useAppShellStore((state) => state.privacyLock?.enabled);
   const locale = usePreferenceStore((state) => state.locale);
   const direction = usePreferenceStore((state) => state.direction);
   const reducedMotion = usePreferenceStore((state) => state.reducedMotion);
@@ -100,6 +103,7 @@ function ShortcutSetup() {
   const [busy, setBusy] = useState(false);
   const [noticePermission, setNoticePermission] =
     useState<NotificationPermissionState>();
+  const privacy = useNotificationAmountPrivacy(noticePermission === 'granted');
   const [requestingNotice, setRequestingNotice] = useState(false);
   const [error, setError] = useState<MessageKey>();
   const enabled = typeof status === 'object' && status.enabled;
@@ -168,6 +172,10 @@ function ShortcutSetup() {
       setStep(0);
     return setup;
   }, [requests]);
+
+  useEffect(() => {
+    if (confirmed && step === lastStep) scroll.current?.scrollTo({ y: 0, animated: false });
+  }, [confirmed, step, lastStep]);
 
   const refreshNotice = useCallback(async () => {
     if (requests.asking) return;
@@ -350,10 +358,11 @@ function ShortcutSetup() {
     }
   }
 
-  const showStatusAfterGuide = showGuide && !checked && receiptKey === 'tracking.bankSms.waiting';
+  const showSummary = confirmed && savedId && !hidden && receipt?.savedTitle;
+  const compact = receiptKey === 'tracking.bankSms.waiting' && !checked;
   const statusCard = receipt ? (
     <View ref={statusRef} collapsable={false}>
-      <SurfaceCard style={styles.recordingCard}>
+      <SurfaceCard style={compact ? styles.notices : styles.recordingCard}>
         <View style={styles.instruction}>
           <DesignIcon
             name={confirmed ? 'check' : 'info'}
@@ -366,14 +375,21 @@ function ShortcutSetup() {
             accessibilityRole="header"
             style={styles.instructionText}
           >
-            {translate('tracking.bankSms.statusTitle')}
+            {translate(confirmed ? 'tracking.bankSms.confirmed' : 'tracking.bankSms.statusTitle')}
           </StyledText>
         </View>
-        <StyledText accessibilityLiveRegion="polite">
-          {translate(
-            stillWaiting ? 'tracking.bankSms.checkedWaiting' : receiptKey
-          )}
-        </StyledText>
+        {showSummary ? (
+          <StyledText accessibilityLiveRegion="polite" variant="title">
+            {receipt.savedTitle}
+          </StyledText>
+        ) : !confirmed ? (
+          <StyledText accessibilityLiveRegion="polite">
+            {translate(stillWaiting ? 'tracking.bankSms.checkedWaiting' : receiptKey)}
+          </StyledText>
+        ) : null}
+        {showSummary && receipt.savedBody ? (
+          <StyledText style={muted}>{receipt.savedBody}</StyledText>
+        ) : null}
         {savedTime && (
           <StyledText variant="caption" style={muted}>
             {translateDynamic('tracking.bankSms.lastSavedAt', {
@@ -496,7 +512,7 @@ function ShortcutSetup() {
               </>
             ) : null}
           </View>
-          {!showStatusAfterGuide && statusCard}
+          {statusCard}
           {step === 0 ? (
             <View style={styles.preparation}>
               <SurfaceCard
@@ -535,7 +551,7 @@ function ShortcutSetup() {
                   )}
                 </View>
               ) : null}
-              <View style={styles.notices}>
+              <SurfaceCard style={styles.notices}>
                 <StyledText variant="caption" style={muted}>
                   tracking.bankSms.noticeOptional
                 </StyledText>
@@ -582,7 +598,26 @@ function ShortcutSetup() {
                     )}
                   </StyledText>
                 ) : null}
-              </View>
+                {noticePermission === 'granted' && (
+                  <>
+                    {privacy.liveOwner && (
+                      <SwitchRow
+                        label="tracking.bankSms.preview"
+                        value={privacy.lockScreenAllowed && !privacy.balancesHidden && !lockEnabled}
+                        disabled={privacy.balancesHidden || lockEnabled || !privacy.settings.isSuccess || privacy.mutation.isPending}
+                        onValueChange={privacy.setLockScreenAllowed}
+                      />
+                    )}
+                    <StyledText variant="caption" style={muted}>
+                      {translate(privacy.balancesHidden || lockEnabled
+                        ? 'tracking.bankSms.privateAlert'
+                        : privacy.mutation.isError || privacy.settings.isError
+                          ? 'tracking.bankSms.previewError'
+                          : 'tracking.bankSms.detailedAlert')}
+                    </StyledText>
+                  </>
+                )}
+              </SurfaceCard>
               <Pressable
                 accessibilityRole="link"
                 accessibilityLabel={translate('tracking.bankSms.how')}
@@ -667,7 +702,6 @@ function ShortcutSetup() {
                   />
                 </View>
               )}
-              {showStatusAfterGuide && statusCard}
             </>
           )}
           {showGuide && ready && (

@@ -50,6 +50,7 @@ export function BankSmsForegroundNotice() {
       timer = setTimeout(clear, 5000);
     };
     const notices = addNotificationReceivedListener(({ request }) => {
+      if (request.content?.title) return;
       void receive(request.identifier).catch(() => undefined);
     });
     return () => {

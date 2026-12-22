@@ -6,11 +6,15 @@ export function watchBankSmsSetup(listener: () => void) {
   return () => { listeners.delete(listener); };
 }
 
+export function announceBankSmsSetup() {
+  listeners.forEach((listener) => listener());
+}
+
 export function scheduleBankSmsRefresh(refresh: () => Promise<void>) {
   let cancelled = false;
   const timer = setTimeout(() => {
     void refresh().then(() => {
-      if (!cancelled) listeners.forEach((listener) => listener());
+      if (!cancelled) announceBankSmsSetup();
     }).catch(() => undefined);
   }, listeners.size ? 50 : 350);
   return () => {

@@ -5,7 +5,7 @@ struct BankSmsSavedNotice {
   let body: String
 
   static func maskedBody(locale: String) -> String {
-    locale == "ar" ? "تم حفظ عملية من الاختصارات." : "A transaction from Shortcuts was saved."
+    locale == "ar" ? "عملية جديدة في مصاريفي" : "New transaction in Masarifi"
   }
 
   static func make(kind: String, amountMinor: Int64, currency: String, scale: Int,

@@ -102,9 +102,13 @@ export function BankSmsGuide({
   );
 }
 
-function MessageFilter({ currencies, showEnglish }: { currencies: string[]; showEnglish: boolean }) {
+function MessageFilter({ currencies, showEnglish, byPhrase, setByPhrase }: {
+  currencies: string[];
+  showEnglish: boolean;
+  byPhrase: boolean;
+  setByPhrase: (value: boolean) => void;
+}) {
   const { colors } = useTheme();
-  const [byPhrase, setByPhrase] = useState(true);
   const options = ['tracking.bankSms.filterExample', 'tracking.bankSms.bySender'] as const;
   const hint = byPhrase ? 'tracking.bankSms.filterHint' : 'tracking.bankSms.senderHint';
   const examples = new Set(currencies);
@@ -127,7 +131,7 @@ function MessageFilter({ currencies, showEnglish }: { currencies: string[]; show
               }]}
             >
               {selected && <DesignIcon name="check" size="sm" decorative color={colors.content.link} />}
-              <View style={styles.grow}>
+              <View style={styles.optionLabel}>
                 <StyledText variant="subtitle">{translate(key)}</StyledText>
                 {showEnglish && <StyledText variant="caption" style={styles.english}>{translate(key, 'en')}</StyledText>}
               </View>
@@ -209,6 +213,7 @@ function GuideSection({
   reveal: Reveal;
 }) {
   const { colors } = useTheme();
+  const [byPhrase, setByPhrase] = useState(true);
   const sectionRef = useRef<View>(null);
   const title = translate(section.title);
   return (
@@ -298,7 +303,12 @@ function GuideSection({
                   </View>
                 </View>
                 {text === 'tracking.bankSms.bankFilter' && (
-                  <MessageFilter currencies={currencies} showEnglish={showEnglish} />
+                  <MessageFilter
+                    currencies={currencies}
+                    showEnglish={showEnglish}
+                    byPhrase={byPhrase}
+                    setByPhrase={setByPhrase}
+                  />
                 )}
               </View>
             ))}
@@ -358,6 +368,7 @@ const styles = StyleSheet.create({
   option: {
     flexGrow: 1,
     flexBasis: 130,
+    justifyContent: 'center',
     minHeight: minTouchTarget,
     flexDirection: 'row',
     alignItems: 'center',
@@ -366,6 +377,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: radius.control
   },
+  optionLabel: { flexShrink: 1, alignItems: 'center' },
   keywords: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg },
   exampleText: {
     padding: spacing.md,

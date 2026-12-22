@@ -36,6 +36,8 @@ type BankSmsStatus = {
   verificationEpoch?: string;
   lastSaved?: number;
   lastTransactionId?: string;
+  savedTitle?: string;
+  savedBody?: string;
   outcome?:
     | 'enabled'
     | 'queued'
@@ -62,7 +64,8 @@ type BankSmsNative = {
   updateNotificationLocale(
     owner: string,
     session: string,
-    locale: 'ar' | 'en'
+    locale: 'ar' | 'en',
+    showsDetails: boolean
   ): Promise<void>;
 };
 

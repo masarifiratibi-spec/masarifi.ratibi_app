@@ -165,7 +165,7 @@ public struct BankSmsChoice: Sendable {
                                        epoch: matching?.epoch ?? UUID(),
                                        accounts: accounts,
                                        categories: categories, preferences: preferences, title: title, savedNotificationBody: savedNotificationBody,
-                                       notificationLocale: notificationLocale)
+                                       notificationLocale: notificationLocale, showsDetails: false)
     _ = try await refreshSession(enrollment)
     guard self.revision == revision else { throw BankSmsFailure.disabled }
     var state = try store.load()
@@ -178,6 +178,12 @@ public struct BankSmsChoice: Sendable {
     }
     if refreshOnly, let currentLocale = state.enrollment?.notificationLocale {
       enrollment.notificationLocale = currentLocale
+    }
+    if state.enrollment?.epoch == enrollment.epoch {
+      // Privacy may have changed while the session refresh was suspended.
+      enrollment.showsDetails = state.enrollment?.showsDetails ?? false
+    } else {
+      state.lastSummary = nil
     }
     state.owner = owner
     if state.enrollment?.epoch != enrollment.epoch { ParsedBankSms.resetParser() }
@@ -211,6 +217,11 @@ public struct BankSmsChoice: Sendable {
     if let date = state.lastSaved { result["lastSaved"] = date.timeIntervalSince1970 * 1000 }
     if let id = state.lastTransactionId { result["lastTransactionId"] = id.uuidString.lowercased() }
     guard includeConfiguration else { return result }
+    if outcome == "saved", let summary = state.lastSummary,
+       let notice = formattedNotice(summary, enrollment) {
+      result["savedTitle"] = notice.title
+      result["savedBody"] = notice.body
+    }
     result["accounts"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(enrollment.accounts))
     result["categories"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(enrollment.categories))
     if let preferences = enrollment.preferences {
@@ -219,13 +230,15 @@ public struct BankSmsChoice: Sendable {
     return result
   }
 
-  func updateNotificationLocale(owner: String, session: String, locale: String) throws {
+  func updateNotificationLocale(owner: String, session: String, locale: String, showsDetails: Bool) async throws {
     guard ["ar", "en"].contains(locale), !revokedOwners.contains(owner) else { return }
     var state = try store.load()
     guard state.owner == owner, state.enrollment?.session == session,
-          state.enrollment?.notificationLocale != locale else { return }
+          state.enrollment?.notificationLocale != locale || state.enrollment?.showsDetails != showsDetails else { return }
     state.enrollment?.notificationLocale = locale
+    state.enrollment?.showsDetails = showsDetails
     try store.write(state)
+    if !showsDetails { await removeOldDetailedNotifications() }
   }
 
   func disable(owner: String, erase: Bool) throws {
@@ -242,8 +255,10 @@ public struct BankSmsChoice: Sendable {
       state.outcome = nil
       state.lastSaved = nil
       state.lastTransactionId = nil
+      state.lastSummary = nil
     }
     try store.write(state)
+    Task { await removeOldDetailedNotifications() }
   }
 
   private func discardPending(in state: inout BankSmsState) {
@@ -568,6 +583,7 @@ public struct BankSmsChoice: Sendable {
     if let notice {
       state.lastSaved = Date()
       state.lastTransactionId = notice.transactionId
+      state.lastSummary = BankSmsSummary(notice.command)
     }
     try store.write(state)
     if notice != nil { receiptSaved?() }
@@ -591,6 +607,17 @@ public struct BankSmsChoice: Sendable {
     }
   }
 
+  private func formattedNotice(_ summary: BankSmsSummary, _ presentation: BankSmsEnrollment) -> BankSmsSavedNotice? {
+    guard let account = presentation.accounts.first(where: { $0.id == summary.accountId }),
+          account.currency == summary.currency, let scale = account.minorUnitScale else { return nil }
+    let locale = presentation.notificationLocale ?? String(Locale.preferredLanguages.first?.split(separator: "-").first ?? "en")
+    let category = presentation.categories.first { $0.id == summary.categoryId }
+    let destination = presentation.accounts.first { $0.id == summary.destinationAccountId }
+    let categoryName = (locale == "ar" ? category?.nameAr : category?.nameEn) ?? category?.name ?? destination?.name ?? ""
+    return BankSmsSavedNotice.make(kind: summary.kind, amountMinor: summary.amountMinor, currency: summary.currency,
+                                   scale: scale, locale: locale, account: account.name, category: categoryName)
+  }
+
   private func notifySaved(_ transactionId: UUID, command: BankSmsCommand, enrollment: BankSmsEnrollment) async throws {
     let center = UNUserNotificationCenter.current()
     let settings = await center.notificationSettings()
@@ -607,17 +634,15 @@ public struct BankSmsChoice: Sendable {
     let content = UNMutableNotificationContent()
     let language = Locale.preferredLanguages.first?.split(separator: "-").first
     let locale = presentation.notificationLocale ?? String(language ?? "en")
-    // iOS can redisplay a foreground notification on the lock screen later.
-    content.body = BankSmsSavedNotice.maskedBody(locale: locale)
+    let details = formattedNotice(BankSmsSummary(command), presentation)
     foregroundDetails = foregroundDetails.filter { $0.value.expires > Date() }
-    if UIApplication.shared.applicationState == .active,
-       let account = presentation.accounts.first(where: { $0.id == command.accountId }),
-       let scale = account.minorUnitScale {
-      let category = presentation.categories.first(where: { $0.id == command.categoryId })
-      let destination = presentation.accounts.first(where: { $0.id == command.destinationAccountId })
-      let categoryName = (locale == "ar" ? category?.nameAr : category?.nameEn) ?? category?.name ?? destination?.name ?? ""
-      if let notice = BankSmsSavedNotice.make(kind: command.kind, amountMinor: command.amountMinor,
-        currency: command.currency, scale: scale, locale: locale, account: account.name, category: categoryName) {
+    if presentation.showsDetails == true, let notice = details {
+      content.title = notice.title
+      content.body = notice.body
+    } else {
+      content.body = BankSmsSavedNotice.maskedBody(locale: locale)
+      // Private previews may only show details in the unlocked app.
+      if UIApplication.shared.applicationState == .active, let notice = details {
         foregroundDetails[identifier] = (presentation.epoch, Date().addingTimeInterval(8), notice)
       }
     }
@@ -629,6 +654,10 @@ public struct BankSmsChoice: Sendable {
     )
     // A delivery error cannot change an already committed transaction.
     try await center.add(request)
+    if !content.title.isEmpty, (try? admitted(enrollment).enrollment?.showsDetails) != true {
+      center.removeDeliveredNotifications(withIdentifiers: [identifier])
+      center.removePendingNotificationRequests(withIdentifiers: [identifier])
+    }
   }
 
   private func admitted(_ enrollment: BankSmsEnrollment) throws -> BankSmsState {

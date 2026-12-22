@@ -129,7 +129,7 @@ it('requests notifications independently of recording and keeps the complete Sho
     screen.getByText(/Waiting for a new transaction/)
   ).toBeOnTheScreen();
   expect(
-    screen.queryByText('A transaction from Shortcuts was saved.')
+    screen.queryByText('Transaction recorded')
   ).toBeNull();
   fireEvent.press(screen.getByRole('button', { name: 'Open Shortcuts' }));
   expect(openURL).toHaveBeenCalledWith('shortcuts://');
@@ -149,7 +149,7 @@ it('requests notifications independently of recording and keeps the complete Sho
     outcome: 'saved'
   });
   fireEvent.press(screen.getByRole('button', { name: 'Check status' }));
-  await screen.findByText('A transaction from Shortcuts was saved.');
+  await screen.findByText('Transaction recorded');
   expect(screen.queryByText('Choose Message.')).toBeNull();
   fireEvent.press(
     screen.getByRole('button', { name: 'Review setup instructions' })
@@ -259,7 +259,7 @@ it('starts from stage one for returning users and keeps consent reversible there
     max: 2
   });
   expect(
-    screen.queryByText('A transaction from Shortcuts was saved.')
+    screen.queryByText('Transaction recorded')
   ).toBeNull();
   readStatus.mockResolvedValue({
     enabled: false,
@@ -638,11 +638,14 @@ it('replaces a live receipt on replay and removes status listeners on exit', asy
   jest.mocked(subscribeBankSmsVerification).mockReturnValueOnce({ remove: removeVerification });
   const status = {
     enabled: true, accounts: [eligible], pending: 0, setupCompleted: true,
-    lastSaved: Date.UTC(2026, 10, 17), lastTransactionId: 'qa-saved'
+    lastSaved: Date.UTC(2026, 10, 17), lastTransactionId: 'qa-saved',
+    savedTitle: 'Payment · 3.10 SAR', savedBody: 'Shopping\nQA27'
   };
   readStatus.mockResolvedValue({ ...status, outcome: 'saved' });
   const view = renderWithProviders(<IosShortcutScreen />);
   await screen.findByText(translate('tracking.bankSms.reviewSaved'));
+  expect(screen.getByText('Payment · 3.10 SAR')).toBeOnTheScreen();
+  expect(screen.getByText(/Shopping/)).toBeOnTheScreen();
   readStatus.mockResolvedValue({ ...status, outcome: 'duplicate' });
   const previousState = AppState.currentState;
   try {
@@ -657,6 +660,7 @@ it('replaces a live receipt on replay and removes status listeners on exit', asy
   await screen.findByText(translate('tracking.bankSms.duplicateStatus'));
   expect(screen.queryByText(translate('tracking.bankSms.reviewSaved'))).toBeNull();
   expect(enable).not.toHaveBeenCalled();
+  expect(screen.queryByText('Payment · 3.10 SAR')).toBeNull();
   view.unmount();
   expect(removeOutcome).toHaveBeenCalledTimes(1);
   expect(removeVerification).toHaveBeenCalledTimes(1);
