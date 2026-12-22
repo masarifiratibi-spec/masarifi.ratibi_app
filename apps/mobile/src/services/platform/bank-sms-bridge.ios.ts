@@ -50,7 +50,10 @@ type BankSmsStatus = {
 type BankSmsNative = {
   takeForegroundNotice(owner: string, session: string, identifier: string): Promise<string | null>;
   revision(): Promise<number>;
-  addListener(event: 'onVerificationChanged' | 'onReceiptSaved', listener: () => void): { remove(): void };
+  addListener(
+    event: 'onVerificationChanged' | 'onReceiptSaved' | 'onOutcomeChanged',
+    listener: () => void
+  ): { remove(): void };
   retryVerified(owner: string, session: string, epoch: string): Promise<void>;
   enable(setup: string): Promise<void>;
   status(owner: string, session: string): Promise<BankSmsStatus>;

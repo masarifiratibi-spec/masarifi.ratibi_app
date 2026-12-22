@@ -9,7 +9,7 @@ import {
   StyleSheet,
   View
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { StyledText } from '@/components/StyledText';
 import { ActionButton } from '@/design-system/components/ActionButton';
@@ -26,19 +26,24 @@ import {
   translateDynamic,
   type MessageKey
 } from '@/localization/i18n';
+import { watchBankSmsSetup } from '@/services/platform/bank-sms-refresh.ios';
+import { subscribeTrackingSaves } from '@/services/tracking-save-events';
 import { phoneNotificationService } from '@/services/platform/phone-notification-service';
 import {
   completeBankSmsSetup,
   disableBankSms,
   enableBankSms,
-  readBankSmsSetup
+  readBankSmsSetup,
+  refreshEnabledBankSms,
+  subscribeBankSmsOutcome,
+  subscribeBankSmsVerification
 } from '@/services/platform/bank-sms-setup.ios';
 import { useAppShellStore } from '@/state/app-shell';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 import type { BankSmsConfiguration } from '@/services/platform/bank-sms-bridge.ios';
 import { BankSmsGuide } from './BankSmsGuide.ios';
-import { BankSmsSetupFields } from './BankSmsSetupFields.ios';
+import { BankSmsSetupFields, hasMatchingDigits } from './BankSmsSetupFields.ios';
 
 const steps = [
   {
@@ -98,6 +103,10 @@ function ShortcutSetup() {
   const [requestingNotice, setRequestingNotice] = useState(false);
   const [error, setError] = useState<MessageKey>();
   const enabled = typeof status === 'object' && status.enabled;
+  const ready = enabled && status.accounts?.some((account) => account.automaticRouting);
+  const hasMatch = ready && status.accounts?.some(
+    (account) => account.automaticRouting && hasMatchingDigits(account, configuration)
+  );
   const incompleteEnding = Object.values(configuration?.links ?? {}).some(
     ({ accountEnding }) => Boolean(accountEnding && accountEnding.length !== 4)
   );
@@ -107,7 +116,7 @@ function ShortcutSetup() {
   // Finishing the guide never proves that Shortcuts delivered a message.
   const receipt =
     typeof status === 'object' &&
-    status.enabled &&
+    ready &&
     (status.setupCompleted || step === lastStep)
       ? status
       : null;
@@ -119,7 +128,7 @@ function ShortcutSetup() {
         ? 'tracking.bankSms.duplicateStatus'
         : receipt?.outcome && !['enabled', 'saved'].includes(receipt.outcome)
           ? 'tracking.bankSms.notSavedStatus'
-          : receipt?.lastSaved || receipt?.outcome === 'saved'
+          : receipt?.outcome === 'saved' || (!receipt?.outcome && receipt?.lastSaved)
             ? 'tracking.bankSms.confirmed'
             : 'tracking.bankSms.waiting';
   const confirmed = Boolean(
@@ -127,6 +136,7 @@ function ShortcutSetup() {
   );
   const showGuide = step === lastStep && (!confirmed || reviewGuide);
   const stillWaiting = checked && receiptKey === 'tracking.bankSms.waiting';
+  const savedId = confirmed ? receipt?.lastTransactionId : undefined;
   const savedAt = confirmed ? receipt?.lastSaved : undefined;
   const savedTime =
     savedAt && Number.isFinite(new Date(savedAt).getTime())
@@ -154,6 +164,8 @@ function ShortcutSetup() {
     const setup = await readBankSmsSetup().catch(() => null);
     if (request !== requests.revision) return null;
     setStatus(setup ?? 'unavailable');
+    if (setup?.enabled && !setup.accounts?.some((account) => account.automaticRouting))
+      setStep(0);
     return setup;
   }, [requests]);
 
@@ -166,21 +178,67 @@ function ShortcutSetup() {
     if (revision === requests.noticeRevision) setNoticePermission(permission);
   }, [requests]);
 
+  const returningFromAccounts = useRef(false);
+  function openAccounts() {
+    returningFromAccounts.current = true;
+    router.push('/accounts');
+  }
+
+  const reloadAccounts = useCallback(async () => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await refreshEnabledBankSms();
+      await refresh();
+    } catch {
+      setError('tracking.bankSms.setupFailed');
+    } finally {
+      setBusy(false);
+    }
+  }, [refresh]);
+
+  useFocusEffect(useCallback(() => {
+    if (returningFromAccounts.current) {
+      returningFromAccounts.current = false;
+      void reloadAccounts();
+    }
+  }, [reloadAccounts]));
+
   useEffect(() => {
     const reload = () => {
       void refresh();
       void refreshNotice();
     };
-    reload();
+    // AppState can fire before the account refresh finishes. Re-read after
+    // publication, and on a confirmed save, without resetting draft links.
+    const readCurrentStatus = () => {
+      if (AppState.currentState === 'active') void refresh();
+    };
+    const stopWatching = watchBankSmsSetup(() => { void refresh(); });
+    const outcome = subscribeBankSmsOutcome(readCurrentStatus);
+    const verification = subscribeBankSmsVerification(readCurrentStatus);
+    const stopSaves = subscribeTrackingSaves(({ ownerId }) => {
+      if (ownerId === useAppShellStore.getState().session?.userId) void refresh();
+    });
+    // Opening setup after an account edit may not trigger an AppState change.
+    void refresh().then((setup) => {
+      if (setup?.enabled && !setup.accounts?.some((account) => account.automaticRouting))
+        void reloadAccounts();
+    });
+    void refreshNotice();
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') reload();
     });
     return () => {
       requests.revision++;
       requests.noticeRevision++;
+      stopWatching();
+      outcome?.remove();
+      verification?.remove();
+      stopSaves();
       subscription.remove();
     };
-  }, [refresh, refreshNotice, requests]);
+  }, [refresh, refreshNotice, reloadAccounts, requests]);
 
   function goTo(next: number) {
     setStep(next);
@@ -209,14 +267,19 @@ function ShortcutSetup() {
   }
 
   async function next() {
-    if (!enabled || busy) return;
+    if (!ready || busy || incompleteEnding) return;
     if (step === lastStep) {
+      if (!confirmed) {
+        router.replace('/(tabs)/home');
+        return;
+      }
       setBusy(true);
       setError(undefined);
       try {
         await completeBankSmsSetup();
         router.replace('/(tabs)/home');
       } catch {
+        await refresh();
         setError('tracking.bankSms.setupFailed');
       } finally {
         setBusy(false);
@@ -230,7 +293,7 @@ function ShortcutSetup() {
       await enableBankSms(configuration);
       setConfiguration(undefined);
       const setup = await refresh();
-      if (setup?.enabled) goTo(1);
+      if (setup?.enabled && setup.accounts?.some((account) => account.automaticRouting)) goTo(1);
     } catch {
       setError('tracking.bankSms.setupFailed');
     } finally {
@@ -287,6 +350,7 @@ function ShortcutSetup() {
     }
   }
 
+  const showStatusAfterGuide = showGuide && !checked && receiptKey === 'tracking.bankSms.waiting';
   const statusCard = receipt ? (
     <View ref={statusRef} collapsable={false}>
       <SurfaceCard style={styles.recordingCard}>
@@ -316,6 +380,14 @@ function ShortcutSetup() {
               time: savedTime
             })}
           </StyledText>
+        )}
+        {savedId && (
+          <ActionButton
+            variant="secondary"
+            label="tracking.bankSms.reviewSaved"
+            disabled={busy}
+            onPress={() => router.push(`/transactions/${savedId}`)}
+          />
         )}
         {stillWaiting && (
           <StyledText style={muted}>tracking.bankSms.waitingHelp</StyledText>
@@ -406,21 +478,25 @@ function ShortcutSetup() {
             {step === 0 || showGuide ? (
               <>
                 <StyledText variant="title" accessibilityRole="header">
-                  {translate(current.title)}
+                  {translate(step === 0 && enabled ? 'tracking.bankSms.linkAccount' : current.title)}
                 </StyledText>
                 <StyledText style={muted}>
                   {translate(
-                    step === 0 && enabled
+                    step === 0 && enabled && !ready
+                      ? 'tracking.bankSms.needsAccount'
+                      : step === 0 && ready
                       ? incompleteEnding
                         ? 'tracking.bankSms.invalidAccountHint'
-                        : 'tracking.bankSms.readyHint'
+                        : !hasMatch
+                          ? 'tracking.bankSms.matchHint'
+                          : 'tracking.bankSms.readyHint'
                       : current.description
                   )}
                 </StyledText>
               </>
             ) : null}
           </View>
-          {step === 0 || confirmed ? statusCard : null}
+          {!showStatusAfterGuide && statusCard}
           {step === 0 ? (
             <View style={styles.preparation}>
               <SurfaceCard
@@ -442,12 +518,21 @@ function ShortcutSetup() {
               {typeof status === 'object' && status.enabled ? (
                 <View ref={accountSection} collapsable={false}>
                   <BankSmsSetupFields
+                    onManageAccounts={openAccounts}
                     onExpand={() => reveal(accountSection)}
                     setup={status}
                     value={configuration}
                     disabled={busy}
                     onChange={setConfiguration}
                   />
+                  {!ready && (
+                    <ActionButton
+                      variant="quiet"
+                      label="tracking.bankSms.refreshAccounts"
+                      disabled={busy}
+                      onPress={() => void reloadAccounts()}
+                    />
+                  )}
                 </View>
               ) : null}
               <View style={styles.notices}>
@@ -572,16 +657,20 @@ function ShortcutSetup() {
                 <View ref={guideRef} collapsable={false}>
                   <BankSmsGuide
                     modern={modern}
+                    currencies={typeof status === 'object'
+                      ? (status.accounts ?? []).filter((account) => account.automaticRouting)
+                          .map((account) => account.currency)
+                      : []}
                     open={guideSection}
                     onOpen={setGuideSection}
                     reveal={reveal}
                   />
                 </View>
               )}
+              {showStatusAfterGuide && statusCard}
             </>
           )}
-          {step === lastStep && !confirmed ? statusCard : null}
-          {showGuide && enabled && (
+          {showGuide && ready && (
             <ActionButton
               variant="secondary"
               label={
@@ -624,7 +713,14 @@ function ShortcutSetup() {
           </StyledText>
         ) : null}
 
-        {showGuide && enabled ? (
+        {step === 0 && typeof status === 'object' && !ready ? (
+          <ActionButton
+            size="large"
+            label={enabled ? 'tracking.bankSms.manageAccounts' : 'tracking.bankSms.enable'}
+            onPress={enabled ? openAccounts : () => void setConsent(true)}
+            loading={busy}
+          />
+        ) : showGuide && ready ? (
           <ActionButton
             size="large"
             label="tracking.shortcut.open"
@@ -652,7 +748,7 @@ function ShortcutSetup() {
             disabled={
               status !== 'unavailable' &&
               step === 0 &&
-              (!enabled || incompleteEnding)
+              (!ready || incompleteEnding)
             }
           />
         )}

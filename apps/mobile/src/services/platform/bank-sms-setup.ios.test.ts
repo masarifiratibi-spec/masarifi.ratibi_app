@@ -111,10 +111,16 @@ beforeEach(() => {
 it('persists completion only after finishing the enabled guide and clears it on disabling', async () => {
   await enableBankSms();
   expect((await readBankSmsSetup()).setupCompleted).toBe(false);
+  mockNative.status.mockResolvedValue({ enabled: true, pending: 0, accounts: [{ automaticRouting: true }] } as Awaited<ReturnType<typeof mockNative.status>>);
   await completeBankSmsSetup();
   expect((await readBankSmsSetup()).setupCompleted).toBe(true);
   await disableBankSms();
   expect((await readBankSmsSetup()).setupCompleted).toBe(false);
+});
+
+it('keeps the home prompt when enabled without a destination', async () => {
+  await expect(completeBankSmsSetup()).rejects.toThrow('bank_sms_unavailable');
+  expect(mockCompleted).toBe(false);
 });
 
 it('requires capture consent before recording guide completion', async () => {

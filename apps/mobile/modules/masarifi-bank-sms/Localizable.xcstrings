@@ -56,13 +56,13 @@
         }
       }
     },
-    "Process Bank SMS": {
+    "Process Bank SMS with Masarifi": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "معالجة رسالة بنكية"
+            "value": "معالجة رسالة بنكية مع مصاريفي"
           }
         }
       }

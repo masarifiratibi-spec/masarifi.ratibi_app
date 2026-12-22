@@ -40,14 +40,44 @@ private struct ParsedBankSms: Decodable {
     return script
   }
 
-  @MainActor static func parse(_ text: String, at date: Date, routing: [String: Any]) throws -> ParsedBankSms? {
-    guard !text.isEmpty, text.utf16.count <= 2000 else { return nil }
+  // Reuse only the classifier during a short burst in the same enrollment.
+  // The enrollment epoch changes on session, owner or financial generation changes.
+  @MainActor private static var cached: (epoch: UUID, classifier: JSValue)?
+  @MainActor private static var expiry: Task<Void, Never>?
+
+  @MainActor static func resetParser() {
+    expiry?.cancel()
+    expiry = nil
+    cached = nil
+  }
+
+  @MainActor private static func classifier(for epoch: UUID) throws -> JSValue {
+    if let cached, cached.epoch == epoch { return cached.classifier }
+    resetParser()
     guard let context = JSContext() else { throw BankSmsFailure.unavailable }
-    context.exceptionHandler = { _, _ in } // A parser exception may include source text.
+    context.exceptionHandler = { _, _ in } // Never log an exception containing message text.
     context.evaluateScript(try source())
-    guard let value = context.objectForKeyedSubscript("masarifiClassifyBankSms")?.call(withArguments: [
+    guard let function = context.objectForKeyedSubscript("masarifiClassifyBankSms"),
+          function.isObject else { throw BankSmsFailure.unavailable }
+    cached = (epoch, function)
+    expiry = Task { @MainActor in
+      do { try await Task.sleep(nanoseconds: 30_000_000_000) } catch { return }
+      guard !Task.isCancelled, cached?.epoch == epoch else { return }
+      cached = nil
+      expiry = nil
+    }
+    return function
+  }
+
+  @MainActor static func parse(_ text: String, at date: Date, routing: [String: Any], epoch: UUID) throws -> ParsedBankSms? {
+    guard !text.isEmpty, text.utf16.count <= 2000 else { return nil }
+    let function = try classifier(for: epoch)
+    guard let value = function.call(withArguments: [
       text, date.timeIntervalSince1970 * 1000, TimeZone.current.identifier, routing
-    ]), !value.isUndefined else { throw BankSmsFailure.unavailable }
+    ]), !value.isUndefined else {
+      resetParser()
+      throw BankSmsFailure.unavailable
+    }
     if value.isNull { return nil }
     guard let object = value.toDictionary() else { throw BankSmsFailure.unavailable }
     let data = try JSONSerialization.data(withJSONObject: object)
@@ -71,6 +101,7 @@ public struct BankSmsChoice: Sendable {
   private var pathWasUnavailable = false
   var verificationChanged: (() -> Void)?
   var receiptSaved: (() -> Void)?
+  var outcomeChanged: (() -> Void)?
   private(set) var revision = 0
   private var revokedOwners = Set<String>()
   private var clerk: Clerk?
@@ -149,6 +180,7 @@ public struct BankSmsChoice: Sendable {
       enrollment.notificationLocale = currentLocale
     }
     state.owner = owner
+    if state.enrollment?.epoch != enrollment.epoch { ParsedBankSms.resetParser() }
     state.enrollment = enrollment
     if !refreshOnly { state.outcome = "enabled" }
     try store.write(state)
@@ -198,6 +230,7 @@ public struct BankSmsChoice: Sendable {
 
   func disable(owner: String, erase: Bool) throws {
     revision += 1
+    ParsedBankSms.resetParser()
     revokedOwners.insert(owner)
     var state = try store.load()
     guard state.owner == owner else { return }
@@ -236,12 +269,13 @@ public struct BankSmsChoice: Sendable {
       routing["categoryId"] = categoryId
       routing["incomeCategoryId"] = incomeCategoryId
       routing["accountEnding"] = accountEnding
-      guard let parsed = try ParsedBankSms.parse(text, at: now, routing: routing),
+      guard let parsed = try ParsedBankSms.parse(text, at: now, routing: routing, epoch: enrollment.epoch),
             let account = enrollment.accounts.first(where: { $0.id == parsed.accountId && $0.currency == parsed.currency })
       else {
         if state.outcome != "skipped" {
           state.outcome = "skipped"
           try store.write(state)
+          outcomeChanged?()
         }
         return
       }
@@ -254,6 +288,7 @@ public struct BankSmsChoice: Sendable {
         guard originals.count == 1 else {
           state.outcome = "skipped"
           try store.write(state)
+          outcomeChanged?()
           return
         }
       }
@@ -267,12 +302,14 @@ public struct BankSmsChoice: Sendable {
       }) {
         state.outcome = "duplicate"
         try store.write(state)
+        outcomeChanged?()
         await retry()
         return
       }
       guard state.deliveries.count < 4096 else {
         state.outcome = "capacity"
         try store.write(state)
+        outcomeChanged?()
         return
       }
       var command = BankSmsCommand(kind: parsed.kind, amountMinor: parsed.amountMinor, currency: parsed.currency,
@@ -293,6 +330,7 @@ public struct BankSmsChoice: Sendable {
                                              bankReferenceDigest: expenseReference))
       state.outcome = "queued"
       try store.write(state)
+      outcomeChanged?()
       await retry()
     } catch {
       // A reboot before first unlock may make protected state unavailable.
@@ -533,6 +571,7 @@ public struct BankSmsChoice: Sendable {
     }
     try store.write(state)
     if notice != nil { receiptSaved?() }
+    else { outcomeChanged?() }
   }
 
   private func deliverNotice(_ key: UUID, enrollment: BankSmsEnrollment) async {
