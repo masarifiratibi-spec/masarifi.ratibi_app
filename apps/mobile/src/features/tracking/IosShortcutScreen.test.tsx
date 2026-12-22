@@ -110,10 +110,11 @@ it('requests notifications independently of recording and separates bank keyword
   );
   expect(screen.queryByText('Choose Message.')).toBeNull();
   expect(screen.getByText(/match both/)).toBeOnTheScreen();
-  fireEvent.press(screen.getByRole('button', { name: 'شراء SAR' }));
+  fireEvent.press(screen.getByRole('button', { name: 'SAR' }));
+  expect(screen.getByText(/including non-bank texts/)).toBeOnTheScreen();
   fireEvent.changeText(screen.getByLabelText('Sender'), 'alinma');
   fireEvent.press(screen.getByRole('button', { name: 'Add another bank or phrase' }));
-  fireEvent.changeText(screen.getAllByLabelText('Message Contains')[1], 'شراء SAR');
+  fireEvent.changeText(screen.getAllByLabelText('Message Contains')[1], 'POS');
   expect(screen.getByText(/both run/)).toBeOnTheScreen();
   fireEvent.changeText(screen.getAllByLabelText('Sender')[1], 'Other Bank');
   expect(screen.queryByText(/both run/)).toBeNull();

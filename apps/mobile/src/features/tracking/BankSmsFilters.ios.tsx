@@ -25,8 +25,10 @@ function overlaps(a: FilterDraft, b: FilterDraft) {
   if (!x || !y) return false;
   const sender = a.sender.trim().toLowerCase();
   const other = b.sender.trim().toLowerCase();
+  const currency = (word: string) => word === 'sar' || word === 'egp';
   return (
-    (!sender || !other || sender === other) && (x.includes(y) || y.includes(x))
+    (!sender || !other || sender === other) &&
+    (x.includes(y) || y.includes(x) || currency(x) !== currency(y))
   );
 }
 
@@ -47,6 +49,11 @@ export function BankSmsFilters(props: Props) {
             {sender.trim() && (
               <StyledText variant="caption">
                 {translate('tracking.bankSms.bySender')} · {sender.trim()}
+              </StyledText>
+            )}
+            {!sender.trim() && (
+              <StyledText variant="caption" style={muted}>
+                tracking.bankSms.anySender
               </StyledText>
             )}
             {phrase.trim() && (
@@ -70,8 +77,8 @@ export function BankSmsFilters(props: Props) {
     props.accounts.filter((a) => a.automaticRouting).map((a) => a.currency)
   );
   const examples = [
-    ...(currencies.has('SAR') ? ['POS', 'مدى POS ابل-باي', 'شراء SAR'] : []),
-    ...(currencies.has('EGP') ? ['تم خصم', 'شراء بمبلغ'] : []),
+    ...(currencies.has('SAR') ? ['SAR', 'POS', 'مدى POS ابل-باي', 'شراء SAR'] : []),
+    ...(currencies.has('EGP') ? ['EGP', 'تم خصم', 'شراء بمبلغ'] : []),
     'Card purchase'
   ];
   const patch = (index: number, change: Partial<FilterDraft>) =>
@@ -141,6 +148,11 @@ export function BankSmsFilters(props: Props) {
               </Pressable>
             ))}
           </View>
+          {!!row.phrase.trim() && !row.sender.trim() && (
+            <StyledText variant="caption" style={muted}>
+              tracking.bankSms.anySender
+            </StyledText>
+          )}
           {filters.slice(0, index).some((other) => overlaps(row, other)) && (
             <StyledText
               accessibilityRole="alert"
