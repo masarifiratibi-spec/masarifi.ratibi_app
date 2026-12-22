@@ -78,6 +78,10 @@ export function subscribeBankSmsVerification(listener: () => void) {
   return bankSmsNative()?.addListener('onVerificationChanged', listener);
 }
 
+export function subscribeBankSmsOutcome(listener: () => void) {
+  return bankSmsNative()?.addListener('onOutcomeChanged', listener);
+}
+
 export async function readLastBankSmsReceipt() {
   const current = await scope();
   const state = await readStatus(current, 'summary');

@@ -101,6 +101,7 @@ public struct BankSmsChoice: Sendable {
   private var pathWasUnavailable = false
   var verificationChanged: (() -> Void)?
   var receiptSaved: (() -> Void)?
+  var outcomeChanged: (() -> Void)?
   private(set) var revision = 0
   private var revokedOwners = Set<String>()
   private var clerk: Clerk?
@@ -274,6 +275,7 @@ public struct BankSmsChoice: Sendable {
         if state.outcome != "skipped" {
           state.outcome = "skipped"
           try store.write(state)
+          outcomeChanged?()
         }
         return
       }
@@ -286,6 +288,7 @@ public struct BankSmsChoice: Sendable {
         guard originals.count == 1 else {
           state.outcome = "skipped"
           try store.write(state)
+          outcomeChanged?()
           return
         }
       }
@@ -299,12 +302,14 @@ public struct BankSmsChoice: Sendable {
       }) {
         state.outcome = "duplicate"
         try store.write(state)
+        outcomeChanged?()
         await retry()
         return
       }
       guard state.deliveries.count < 4096 else {
         state.outcome = "capacity"
         try store.write(state)
+        outcomeChanged?()
         return
       }
       var command = BankSmsCommand(kind: parsed.kind, amountMinor: parsed.amountMinor, currency: parsed.currency,
@@ -325,6 +330,7 @@ public struct BankSmsChoice: Sendable {
                                              bankReferenceDigest: expenseReference))
       state.outcome = "queued"
       try store.write(state)
+      outcomeChanged?()
       await retry()
     } catch {
       // A reboot before first unlock may make protected state unavailable.
@@ -565,6 +571,7 @@ public struct BankSmsChoice: Sendable {
     }
     try store.write(state)
     if notice != nil { receiptSaved?() }
+    else { outcomeChanged?() }
   }
 
   private func deliverNotice(_ key: UUID, enrollment: BankSmsEnrollment) async {

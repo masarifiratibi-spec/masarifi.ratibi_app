@@ -19,7 +19,7 @@ private struct Setup: Decodable {
 public final class MasarifiBankSmsModule: Module {
   public func definition() -> ModuleDefinition {
     Name("MasarifiBankSms")
-    Events("onVerificationChanged", "onReceiptSaved")
+    Events("onVerificationChanged", "onReceiptSaved", "onOutcomeChanged")
 
     AsyncFunction("takeForegroundNotice") { (owner: String, session: String, identifier: String, promise: Promise) in
       Task { @MainActor in
@@ -91,6 +91,7 @@ public final class MasarifiBankSmsModule: Module {
       Task { @MainActor [weak self] in
         BankSmsService.shared.verificationChanged = { [weak self] in self?.sendEvent("onVerificationChanged") }
         BankSmsService.shared.receiptSaved = { [weak self] in self?.sendEvent("onReceiptSaved") }
+        BankSmsService.shared.outcomeChanged = { [weak self] in self?.sendEvent("onOutcomeChanged") }
         await BankSmsService.shared.retry()
       }
     }
