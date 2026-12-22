@@ -43,6 +43,7 @@ import { useAppShellStore } from '@/state/app-shell';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 import type { BankSmsConfiguration } from '@/services/platform/bank-sms-bridge.ios';
+import { BankSmsFilters, type FilterDraft } from './BankSmsFilters.ios';
 import { BankSmsGuide } from './BankSmsGuide.ios';
 import { BankSmsSetupFields, hasMatchingDigits } from './BankSmsSetupFields.ios';
 
@@ -50,6 +51,10 @@ const steps = [
   {
     title: 'tracking.bankSms.permissionTitle',
     description: 'tracking.bankSms.permissionBody'
+  },
+  {
+    title: 'tracking.bankSms.keywordsTitle',
+    description: 'tracking.bankSms.keywordsBody'
   },
   {
     title: 'tracking.bankSms.guideTitle',
@@ -98,6 +103,7 @@ function ShortcutSetup() {
     asking: false
   }).current;
   const [step, setStep] = useState(0);
+  const [filters, setFilters] = useState<FilterDraft[]>([{ sender: '', phrase: '' }]);
   const [configuration, setConfiguration] = useState<BankSmsConfiguration>();
   const [status, setStatus] = useState<SetupState>('loading');
   const [busy, setBusy] = useState(false);
@@ -121,7 +127,7 @@ function ShortcutSetup() {
   const receipt =
     typeof status === 'object' &&
     ready &&
-    (status.setupCompleted || step === lastStep)
+    ((step === 0 && status.setupCompleted) || step === lastStep)
       ? status
       : null;
   const receiptKey: MessageKey = receipt?.verificationEpoch
@@ -263,6 +269,7 @@ function ShortcutSetup() {
       await (allowed ? enableBankSms() : disableBankSms());
       if (!allowed) {
         setConfiguration(undefined);
+        setFilters([{ sender: '', phrase: '' }]);
         setGuideSection(0);
         setChecked(false);
       }
@@ -276,6 +283,10 @@ function ShortcutSetup() {
 
   async function next() {
     if (!ready || busy || incompleteEnding) return;
+    if (step === 1) {
+      goTo(lastStep);
+      return;
+    }
     if (step === lastStep) {
       if (!confirmed) {
         router.replace('/(tabs)/home');
@@ -491,7 +502,7 @@ function ShortcutSetup() {
                 ))}
               </View>
             </View>
-            {step === 0 || showGuide ? (
+            {step !== lastStep || showGuide ? (
               <>
                 <StyledText variant="title" accessibilityRole="header">
                   {translate(step === 0 && enabled ? 'tracking.bankSms.linkAccount' : current.title)}
@@ -678,6 +689,12 @@ function ShortcutSetup() {
                 </StyledText>
               ) : null}
             </View>
+          ) : step === 1 ? (
+            <BankSmsFilters
+              accounts={typeof status === 'object' ? status.accounts ?? [] : []}
+              filters={filters}
+              onChange={setFilters}
+            />
           ) : (
             <>
               {confirmed && (
@@ -689,13 +706,10 @@ function ShortcutSetup() {
                 />
               )}
               {showGuide && (
-                <View ref={guideRef} collapsable={false}>
+                <View ref={guideRef} collapsable={false} style={styles.preparation}>
+                  <BankSmsFilters summary filters={filters} />
                   <BankSmsGuide
                     modern={modern}
-                    currencies={typeof status === 'object'
-                      ? (status.accounts ?? []).filter((account) => account.automaticRouting)
-                          .map((account) => account.currency)
-                      : []}
                     open={guideSection}
                     onOpen={setGuideSection}
                     reveal={reveal}
@@ -771,7 +785,9 @@ function ShortcutSetup() {
                   ? 'tracking.bankSms.back'
                   : step === lastStep
                     ? 'tracking.bankSms.done'
-                    : 'tracking.bankSms.next'
+                    : step === 1
+                      ? 'tracking.bankSms.toAutomation'
+                      : 'tracking.bankSms.next'
             )}
             onPress={() => {
               if (status === 'unavailable') void retrySetup();

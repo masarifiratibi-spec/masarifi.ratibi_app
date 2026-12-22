@@ -6,7 +6,7 @@ import { ActionButton } from '@/design-system/components/ActionButton';
 import { SwitchRow } from '@/design-system/components/forms/SelectionControls';
 import { SurfaceCard } from '@/design-system/components/SurfaceCard';
 import { DesignIcon, type DesignIconName } from '@/design-system/icons';
-import { minTouchTarget, radius, spacing } from '@/design-system/tokens';
+import { radius, spacing } from '@/design-system/tokens';
 import { translate, type MessageKey } from '@/localization/i18n';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
@@ -57,13 +57,11 @@ function instructions(modern: boolean): Section[] {
 
 export function BankSmsGuide({
   modern,
-  currencies,
   open,
   onOpen,
   reveal
 }: {
   modern: boolean;
-  currencies: string[];
   open: number | null;
   onOpen: (section: number | null) => void;
   reveal: Reveal;
@@ -86,7 +84,6 @@ export function BankSmsGuide({
         <GuideSection
           key={section.title}
           section={section}
-          currencies={currencies}
           number={String(index + 1)}
           expanded={open === index}
           onToggle={() => onOpen(open === index ? null : index)}
@@ -98,64 +95,6 @@ export function BankSmsGuide({
           reveal={reveal}
         />
       ))}
-    </View>
-  );
-}
-
-function MessageFilter({ currencies, showEnglish, byPhrase, setByPhrase }: {
-  currencies: string[];
-  showEnglish: boolean;
-  byPhrase: boolean;
-  setByPhrase: (value: boolean) => void;
-}) {
-  const { colors } = useTheme();
-  const options = ['tracking.bankSms.filterExample', 'tracking.bankSms.bySender'] as const;
-  const hint = byPhrase ? 'tracking.bankSms.filterHint' : 'tracking.bankSms.senderHint';
-  const examples = new Set(currencies);
-  if (examples.has('EGP')) examples.add('ج.م');
-  if (examples.has('SAR')) examples.add('ريال سعودي');
-  return (
-    <View style={styles.filter}>
-      <View style={styles.options}>
-        {options.map((key, index) => {
-          const selected = byPhrase === (index === 0);
-          return (
-            <Pressable
-              key={key}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: selected }}
-              onPress={() => setByPhrase(index === 0)}
-              style={[styles.option, {
-                backgroundColor: selected ? colors.surfaces.brandSubtle : colors.surfaces.card,
-                borderColor: selected ? colors.borders.selected : colors.borders.default
-              }]}
-            >
-              {selected && <DesignIcon name="check" size="sm" decorative color={colors.content.link} />}
-              <View style={styles.optionLabel}>
-                <StyledText variant="subtitle">{translate(key)}</StyledText>
-                {showEnglish && <StyledText variant="caption" style={styles.english}>{translate(key, 'en')}</StyledText>}
-              </View>
-            </Pressable>
-          );
-        })}
-      </View>
-      <StyledText accessibilityLiveRegion="polite">{translate(hint)}</StyledText>
-      {showEnglish && <StyledText variant="caption" style={styles.english}>{translate(hint, 'en')}</StyledText>}
-      {byPhrase && examples.size > 0 && (
-        <View style={[styles.exampleText, { backgroundColor: colors.surfaces.inset }]}>
-          <StyledText variant="caption">tracking.bankSms.filterExamples</StyledText>
-          <View style={styles.keywords}>
-            {Array.from(examples).map((word) => (
-              <StyledText key={word} selectable variant="subtitle" style={{ color: colors.content.link }}>
-                {word}
-              </StyledText>
-            ))}
-          </View>
-        </View>
-      )}
-      <StyledText variant="caption" style={{ color: colors.textSecondary }}>
-        tracking.bankSms.multiple
-      </StyledText>
     </View>
   );
 }
@@ -195,7 +134,6 @@ function MessageInputSteps({ showEnglish }: { showEnglish: boolean }) {
 
 function GuideSection({
   section,
-  currencies,
   number,
   expanded,
   onToggle,
@@ -204,7 +142,6 @@ function GuideSection({
   reveal
 }: {
   section: Section;
-  currencies: string[];
   number: string;
   expanded: boolean;
   onToggle: () => void;
@@ -213,7 +150,6 @@ function GuideSection({
   reveal: Reveal;
 }) {
   const { colors } = useTheme();
-  const [byPhrase, setByPhrase] = useState(true);
   const sectionRef = useRef<View>(null);
   const title = translate(section.title);
   return (
@@ -302,14 +238,6 @@ function GuideSection({
                     )}
                   </View>
                 </View>
-                {text === 'tracking.bankSms.bankFilter' && (
-                  <MessageFilter
-                    currencies={currencies}
-                    showEnglish={showEnglish}
-                    byPhrase={byPhrase}
-                    setByPhrase={setByPhrase}
-                  />
-                )}
               </View>
             ))}
             {onContinue && (
@@ -362,26 +290,5 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth
   },
   line: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
-  english: { writingDirection: 'ltr', textAlign: 'left' },
-  filter: { gap: spacing.sm, marginTop: spacing.sm },
-  options: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  option: {
-    flexGrow: 1,
-    flexBasis: 130,
-    justifyContent: 'center',
-    minHeight: minTouchTarget,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    padding: spacing.sm,
-    borderWidth: 1,
-    borderRadius: radius.control
-  },
-  optionLabel: { flexShrink: 1, alignItems: 'center' },
-  keywords: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg },
-  exampleText: {
-    padding: spacing.md,
-    gap: spacing.sm,
-    borderRadius: radius.control
-  }
+  english: { writingDirection: 'ltr', textAlign: 'left' }
 });
