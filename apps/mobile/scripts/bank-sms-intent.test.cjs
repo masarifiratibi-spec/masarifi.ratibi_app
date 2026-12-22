@@ -455,7 +455,19 @@ test('routes a mada Apple Pay POS suffix only to its unique matching card', () =
     assert.equal(result.textIdentity, run(text).textIdentity);
   }
   const plain = 'شراء SAR 0.01 مدى POS ابل-باي 1234\nمن QA STORE';
-  assert.equal(run(plain)?.accountId, card.id);
+  for (const variant of [
+    plain, 'شراء 0.01 SAR لدى متجر مدى 1234',
+    'شراء SAR 0.01 أبل باي ١٢٣٤ عند متجر',
+    'Purchase SAR 0.01 at QA SHOP Visa: 1234',
+    'Purchase SAR 0.01 Apple Pay *1234 at QA SHOP',
+    'شراء SAR 0.01 مدى 1234 من متجر'
+  ]) {
+    assert.equal(run(variant)?.accountId, card.id, variant);
+    assert.equal(run(variant)?.amountMinor, 1, variant);
+  }
+  assert.equal(run('SAR 0.01'), null);
+  assert.equal(run('Purchase SAR 0.01 at QA STORE Ref: 1234'), null);
+  assert.equal(run('Purchase SAR 0.01 at QA STORE Visa 1234.00'), null);
   assert.equal(run(plain)?.amountMinor, 1);
   assert.equal(run(plain, [bank]), null);
   assert.equal(run(plain, [card, { ...card, id: 'other' }]), null);

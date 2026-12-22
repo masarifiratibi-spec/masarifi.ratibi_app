@@ -187,17 +187,22 @@ module.exports = function classifyBankSms(text, receivedAt, timeZone, routing) {
   if (typeof text !== 'string' || text.length > 2000 || !text.trim()) return null;
   if (noDebit.test(text)) return null;
   if (/\b(?:not|never)(?:\s+(?:yet|been|successfully))*\s+(?:approved|authori[sz]ed|processed|completed|executed|debited|credited|successful)\b/i.test(text)) return null;
-  // Mada POS messages can omit "card" before the masked Apple Pay suffix.
-  // Keep the original SMS identity and never treat this as an account number.
-  // Bare digits must lead directly into the merchant field, never a free-standing number.
-  const madaCard = /(مدى\s+POS\s+(?:[أاآ]بل[\s‑–-]*باي|Apple[\s-]*Pay))(?:\s*[*•]+\s*|\s+(?=[0-9٠-٩۰-۹]{4}\s+من\s))([0-9٠-٩۰-۹]{4})(?![\p{L}\p{N}])/giu;
-  const [cardMatch, extraCard] = text.matchAll(madaCard);
+  // Some banks use a payment brand instead of "card". Recognize that field
+  // independently of the order of amount, merchant and reference. Never
+  // infer a card from the currency trigger, an amount or a bare reference.
+  const cardField = /(?<![\p{L}\p{N}])([أاآ]بل[\s‑–-]*باي|Apple[\s-]*Pay|مدى|mada|visa|فيزا|master\s*card)(?:\s+POS)?\s*[:#-]?\s*(?:[x*•]+\s*|(?=[0-9٠-٩۰-۹]{4}(?:\s*$|\s+(?:من|لدى|عند|at|ref|reference|المرجع|شراء|purchase)(?![\p{L}]))))([0-9٠-٩۰-۹]{4})(?![\p{L}\p{N}])/giu;
+  const [cardMatch, extraCard] = text.matchAll(cardField);
   if (extraCard) return null;
   const suffix = cardMatch?.[2];
   let parserText = routing
     ? text.replace(/(?<![\p{L}\p{N}])مرجع(?=\s*[:#])/gu, 'الرقم المرجعي')
     : text;
-  if (suffix) parserText = parserText.replace(madaCard, '$1 بطاقة *$2');
+  if (suffix) {
+    parserText = parserText.replace(cardField, (field, _brand, digits) => {
+      const label = field.slice(0, -digits.length).replace(/[x*•]+\s*$/iu, '');
+      return label + ' بطاقة *' + digits;
+    });
+  }
   const input = { text: parserText, receivedAt, timeZone, channel: 'ios_app_intent' };
   let result = discoverFinancialMessage(input, snapshot);
   if (routing && result.strong && result.classification.reasonCodes.includes('currency_ambiguous')) {

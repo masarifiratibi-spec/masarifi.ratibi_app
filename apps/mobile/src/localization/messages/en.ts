@@ -3811,7 +3811,7 @@ const en = {
   'tracking.bankSms.phraseExamples': 'Pick text without amounts or card numbers. Activate in Shortcuts in the next step.',
   'tracking.bankSms.anySender': 'With no sender, every text containing this keyword goes to Masarifi, including non-bank texts. Disable other automations matching the same text.',
   'tracking.bankSms.manyBanks': 'More than one bank?',
-  'tracking.bankSms.manyBanksHelp': 'The keyword triggers Shortcuts. Masarifi matches currency and card or account digits to find the account. If one bank uses POS and another uses “Card purchase”, create an automation for each phrase with its own sender.',
+  'tracking.bankSms.manyBanksHelp': 'The keyword triggers Shortcuts even if the wording changes. Masarifi saves automatically when the amount, currency and digits identify a transaction and one account. If one bank uses POS and another uses “Card purchase”, create an automation for each phrase with its own sender.',
   'tracking.bankSms.addRule': 'Add another bank or phrase',
   'tracking.bankSms.removeRule': 'Remove rule',
   'tracking.bankSms.overlap': 'These rules could both run on one message. Use distinct senders or change the phrase.',
