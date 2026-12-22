@@ -189,14 +189,15 @@ module.exports = function classifyBankSms(text, receivedAt, timeZone, routing) {
   if (/\b(?:not|never)(?:\s+(?:yet|been|successfully))*\s+(?:approved|authori[sz]ed|processed|completed|executed|debited|credited|successful)\b/i.test(text)) return null;
   // Mada POS messages can omit "card" before the masked Apple Pay suffix.
   // Keep the original SMS identity and never treat this as an account number.
-  const madaCard = /(مدى\s+POS\s+(?:[أاآ]بل[\s‑–-]*باي|Apple[\s-]*Pay))\s*([*•]+)\s*([0-9٠-٩۰-۹]{4})(?![\p{L}\p{N}])/giu;
+  // Bare digits must lead directly into the merchant field, never a free-standing number.
+  const madaCard = /(مدى\s+POS\s+(?:[أاآ]بل[\s‑–-]*باي|Apple[\s-]*Pay))(?:\s*[*•]+\s*|\s+(?=[0-9٠-٩۰-۹]{4}\s+من\s))([0-9٠-٩۰-۹]{4})(?![\p{L}\p{N}])/giu;
   const [cardMatch, extraCard] = text.matchAll(madaCard);
   if (extraCard) return null;
-  const suffix = cardMatch?.[3];
+  const suffix = cardMatch?.[2];
   let parserText = routing
     ? text.replace(/(?<![\p{L}\p{N}])مرجع(?=\s*[:#])/gu, 'الرقم المرجعي')
     : text;
-  if (suffix) parserText = parserText.replace(madaCard, '$1 بطاقة $2$3');
+  if (suffix) parserText = parserText.replace(madaCard, '$1 بطاقة *$2');
   const input = { text: parserText, receivedAt, timeZone, channel: 'ios_app_intent' };
   let result = discoverFinancialMessage(input, snapshot);
   if (routing && result.strong && result.classification.reasonCodes.includes('currency_ambiguous')) {

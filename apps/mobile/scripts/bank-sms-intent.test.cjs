@@ -454,6 +454,16 @@ test('routes a mada Apple Pay POS suffix only to its unique matching card', () =
     assert.equal(result.currency, 'SAR');
     assert.equal(result.textIdentity, run(text).textIdentity);
   }
+  const plain = 'شراء SAR 0.01 مدى POS ابل-باي 1234\nمن QA STORE';
+  assert.equal(run(plain)?.accountId, card.id);
+  assert.equal(run(plain)?.amountMinor, 1);
+  assert.equal(run(plain, [bank]), null);
+  assert.equal(run(plain, [card, { ...card, id: 'other' }]), null);
+  for (const number of ['12345', '1234.00', '1234 5678', '1234A', '4444']) {
+    assert.equal(run(plain.replace('1234', number)), null);
+  }
+  assert.equal(run('OTP 987654 ' + plain), null);
+  assert.equal(run('تم رفض ' + plain), null);
   assert.equal(run(message + ' مدى POS ابل-باي *9876'), null);
   assert.equal(run(message + ' بطاقة *9876'), null);
   assert.equal(run(message, [bank]), null);

@@ -3847,7 +3847,7 @@ const en = {
   'tracking.bankSms.guideTitle': 'Open the Shortcuts app',
   'tracking.bankSms.guideBody': 'Use one automation per rule. Edit an existing one if it already matches.',
   'tracking.bankSms.duplicateStatus': 'The last transaction was a duplicate. It was not recorded again.',
-  'tracking.bankSms.notSavedStatus': 'We could not confirm the last save. Check your account and shortcut settings.',
+  'tracking.bankSms.notSavedStatus': 'Save unconfirmed. Check your transactions first, then verify the currency, last four digits and message content in Shortcuts.',
   'tracking.bankSms.triggerTitle': 'Choose your bank messages',
   'tracking.bankSms.triggerIntro': 'Choose which bank messages Masarifi records transactions from.',
   'tracking.bankSms.triggerBody': 'In Shortcuts, open the Automation tab and tap +.',

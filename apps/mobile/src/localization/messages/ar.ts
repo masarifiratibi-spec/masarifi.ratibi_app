@@ -3724,7 +3724,7 @@ const ar: MessageCatalog = {
   'tracking.bankSms.guideTitle': 'افتح تطبيق «الاختصارات»',
   'tracking.bankSms.guideBody': 'استخدم أتمتة واحدة لكل شرط. لو عندك واحدة لنفس الشرط، عدّلها.',
   'tracking.bankSms.duplicateStatus': 'وصلت عملية مكررة وما سجلناها مرة ثانية.',
-  'tracking.bankSms.notSavedStatus': 'ما تأكّد حفظ آخر عملية. راجع حسابك وإعداد الاختصار.',
+  'tracking.bankSms.notSavedStatus': 'الحفظ غير مؤكّد. راجع سجل العمليات الأول، ثم طابق العملة وآخر ٤ أرقام وتأكد إن الاختصار بيمرّر محتوى الرسالة.',
   'tracking.bankSms.triggerTitle': 'اختَر رسائل البنك',
   'tracking.bankSms.triggerIntro': 'حدّد الرسائل اللي تبي مصاريفي يسجّل عملياتها.',
   'tracking.bankSms.triggerBody': 'اضغط «الأتمتة» ثم علامة + لإنشاء أتمتة.',
