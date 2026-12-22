@@ -692,6 +692,11 @@ describe('financial capture preparation', () => {
   it('only suggests a direction for undecodable live receipts, never posts from a guess', async () => {
     const policy = options({ accountingPolicy: 'default_account_nominal_v1',
       sourceAdmissionPolicy: 'financial_content_v1', senderRules: [] });
+    for (const body of ['تحويل مبلغ 30 SAR', 'Apple Pay SAR 3.50', 'تنفيذ بمبلغ 100 SAR', 'اجراء مالي SAR 9.20']) {
+      const unknown = await prepareSmsImport([message({sender:'NEWBANK', body})], policy);
+      expect(unknown.events).toHaveLength(0);
+      expect(unknown.diagnostics?.[0]).toMatchObject({sourceText:'',reasonCodes:['local_review','uncertain']});
+    }
     const result = await prepareSmsImport([message({ sender:'NEWBANK', body:'Purchasse SAR 17 at Cafe' })], policy);
     expect(result.events).toHaveLength(0);
     expect(result.diagnostics?.[0]).toMatchObject({sourceText:'',reasonCodes:['local_review','outgoing']});

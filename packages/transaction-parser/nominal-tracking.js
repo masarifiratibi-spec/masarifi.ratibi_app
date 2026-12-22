@@ -203,6 +203,9 @@ module.exports = (parser) => {
   // message features never leave memory and never authorize a ledger write.
   let examples;
   function suggestReviewDirection(text) {
+    // A monetary notification can identify the payment rail but omit direction.
+    // Keep it for the owner. Never infer a debit or credit from these cues.
+    if (/(?:^|[^\p{L}])(?:تحويل|حوال[ةه]|تنفيذ بمبلغ|[إا]جراء مالي|[أا]بل[\s‑–-]*باي|apple[\s-]*pay|transfer)(?!\p{L})/iu.test(text)) return 'uncertain';
     const words = value => parser.normalizeFinancialText(value).toLowerCase().match(/\p{L}{5,32}/gu) || [];
     const features = word => new Set(Array.from(word.slice(1), (_, i) => word.slice(i, i + 2)));
     if (!examples) {

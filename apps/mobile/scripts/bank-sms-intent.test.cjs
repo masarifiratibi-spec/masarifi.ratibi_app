@@ -537,6 +537,10 @@ test('native review retains financial failures only and never posts excluded tex
   const run = (text, extra) => parse(text, captureAt, 'Asia/Riyadh', { ...routing, ...extra });
   for (const text of ['OTP 123456 purchase SAR 45', 'Declined purchase SAR 45', 'Your balance SAR 42',
     'Offer: purchase SAR 12.34 to get a discount', 'تم رفض شراء 12 SAR', 'SAR', 'تم رفض شراء SAR 20']) assert.equal(run(text), null, text);
+  for (const body of ['تحويل مبلغ 30 SAR', 'Apple Pay SAR 3.50', 'تنفيذ بمبلغ 100 SAR', 'اجراء مالي SAR 9.20']) {
+    assert.equal(run(body)?.reviewReason, 'uncertain', body);
+    assert.equal(run(body)?.accountId, undefined);
+  }
   assert.equal(run('Purchasse SAR 42 at QA STORE').reviewReason, 'outgoing');
   assert.equal(run('Depositt SAR 42').reviewReason, 'incoming');
   assert.equal(run('Purchase SAR 42 at QA STORE').categoryId, 'other');
