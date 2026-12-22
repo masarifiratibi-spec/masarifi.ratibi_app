@@ -60,10 +60,10 @@ const compactEvent = (patch = {}) => ({
 });
 
 describe('Recording-local relative days', () => {
-  it('pins prompt and output schema revision voice-v3-dialect-amount-1', () => {
+  it('pins prompt and output schema revision voice-v3-dialect-amount-2', () => {
     const content = JSON.stringify([VOICE_BATCH_PROMPT, VOICE_BATCH_OUTPUT_SCHEMA]);
     expect(createHash('sha256').update(content).digest('hex')).toBe(
-      '11a96f5f86cfb0683a905d09bfc965ae9b3b17f1b41e5f7c9f1e093a7d0a5dbc',
+      '33dccacce8b672357369c7397c004e9372ef40d64ce00d2841968789287cf42c',
     );
   });
 
@@ -529,10 +529,12 @@ describe('spoken amount evidence before ledger acceptance', () => {
     ['أحد عشر ريالًا', '1100'],
     ['إحداشر', '1100'],
     ['أحداشر ريال', '1100'],
+    ['حاداشر ريال', '1100'],
     ['حدعشر', '1100'],
     ['إحدعش', '1100'],
     ['حداشر ريال ونص', '1150'],
     ['اتناشر', '1200'],
+    ['اثناشر ريال', '1200'],
     ['إثنعشر', '1200'],
     ['تلتاشر', '1300'],
     ['أربعطعش', '1400'],
@@ -582,6 +584,10 @@ describe('spoken amount evidence before ledger acceptance', () => {
     ['أحد عشر ريالًا', '1000'],
     ['عشرة', '1100'],
     ['إحداشر أو عشرة', '1100'],
+    ['عشرة أو حاداشر ريال', '1100'],
+    ['حاداشر ريال مش فاكر', '1100'],
+    ['حاداشر ريال', '1000'],
+    ['اثناشر ريال', '1100'],
     ['من عشرة لحداشر', '1100'],
     ['حوالي حدعشر', '1100'],
     ['أحداشر هللة', '1100'],

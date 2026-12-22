@@ -307,3 +307,7 @@ Six cases failed against the previous date handling. The updated unit selection 
 - [x] Reproduce 13 failing cases and verify number words, currency, fractions and conflicting amounts. All 1012 AI unit tests passed in 56 suites locally.
 - [ ] Verify synthetic audio on Testing using the independent provider route.
 - [ ] Verify the same candidate on a physical device before production activation.
+
+- [x] Add the observed spellings `حاداشر` and `اثناشر` and reject contradictory literal values. Verify prompt revision `voice-v3-dialect-amount-2`, SHA256 `33dccacce8b672357369c7397c004e9372ef40d64ce00d2841968789287cf42c`.
+- [x] On 2026-12-22 the owner approved the production provider for synthetic audio. The isolated direct gateway exercise used no production owner, queue, ledger or storage. The first live round passed 7/9; a subsequent exercise uncovered approximation handling and a provider spelling of twelve. The final extended round passed 14/14, including uncertainty, approximation, explicit correction, fractional amount and yesterday. This establishes the observed candidate behavior only.
+- [ ] Verify the final candidate through a physical test device and the operating worker before production release.

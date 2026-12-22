@@ -849,3 +849,5 @@ Track the candidate prompt and output schema together as revision `voice-v3-rela
 ## Dialect amounts (2026-12-21)
 
 Revision `voice-v3-dialect-amount-1` retains the v3 wire schema. Preserve literal Arabic amount words and distinguish ten, eleven, twelve, thirteen and thirty. Skip unclear or clipped amounts and conflicting evidence. An internally consistent mishearing remains possible. Evaluate synthetic recordings in Testing before promotion.
+
+Revision `voice-v3-dialect-amount-2` retains the same schema and recognizes the observed provider spellings `حاداشر` and `اثناشر`. An alternative, approximation or explicit uncertainty about the amount must produce empty `a` and `w`, even when a number is audible. A clear amount correction can resolve the earlier amount. Uncertainty about an unrelated merchant name does not invalidate an otherwise clear amount. Evaluate the approved live provider with isolated synthetic audio, then verify the physical device and operating worker before activation.
