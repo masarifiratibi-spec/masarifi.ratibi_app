@@ -83,6 +83,7 @@ export function BankSmsGuide({
       {sections.map((section, index) => (
         <GuideSection
           key={section.title}
+          modern={modern}
           section={section}
           number={String(index + 1)}
           expanded={open === index}
@@ -99,11 +100,11 @@ export function BankSmsGuide({
   );
 }
 
-function MessageInputSteps({ showEnglish }: { showEnglish: boolean }) {
+function MessageInputSteps({ modern, showEnglish }: { modern: boolean; showEnglish: boolean }) {
   const { colors } = useTheme();
   const labels = [
     'tracking.bankSms.selectVariable',
-    'tracking.bankSms.shortcutInput',
+    modern ? 'tracking.bankSms.messageVariable' : 'tracking.bankSms.shortcutInput',
     'tracking.bankSms.messageContent'
   ] as const;
   return (
@@ -133,6 +134,7 @@ function MessageInputSteps({ showEnglish }: { showEnglish: boolean }) {
 }
 
 function GuideSection({
+  modern,
   section,
   number,
   expanded,
@@ -141,6 +143,7 @@ function GuideSection({
   showEnglish,
   reveal
 }: {
+  modern: boolean;
   section: Section;
   number: string;
   expanded: boolean;
@@ -227,7 +230,12 @@ function GuideSection({
                     )}
                     {text === 'tracking.bankSms.actionInput' && (
                       <>
-                        <MessageInputSteps showEnglish={showEnglish} />
+                        <MessageInputSteps modern={modern} showEnglish={showEnglish} />
+                        {modern && (
+                          <StyledText variant="caption" style={{ color: colors.textSecondary }}>
+                            tracking.bankSms.messageVariableHelp
+                          </StyledText>
+                        )}
                         <StyledText
                           variant="caption"
                           style={{ color: colors.textSecondary }}

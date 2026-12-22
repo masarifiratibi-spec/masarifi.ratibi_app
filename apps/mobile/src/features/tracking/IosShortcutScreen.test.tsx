@@ -130,7 +130,8 @@ it('requests notifications independently of recording and separates bank keyword
   expect(screen.getByText(/Tap SMS Text/)).toBeOnTheScreen();
   expect(screen.getByText('Select Variable (if shown)')).toBeOnTheScreen();
   expect(screen.getByText(/Process Bank SMS with Masarifi/)).toBeOnTheScreen();
-  expect(screen.getByText('Shortcut Input')).toBeOnTheScreen();
+  expect(screen.queryByText('Shortcut Input')).toBeNull();
+  expect(screen.getByText('Message')).toBeOnTheScreen();
   expect(screen.getByText('Content')).toBeOnTheScreen();
   fireEvent.press(screen.getByRole('button', { name: 'Next instruction' }));
   expect(screen.queryByRole('button', { name: 'Next instruction' })).toBeNull();
@@ -335,6 +336,9 @@ it('keeps the older iOS Automation-tab instructions and Run Immediately option',
     screen.getByText('Choose Run Immediately, then tap Next.')
   ).toBeOnTheScreen();
   expect(screen.queryByText(/Confirm Before Run/)).toBeNull();
+  fireEvent.press(screen.getByRole('button', { name: 'Next instruction' }));
+  expect(screen.getByText('Shortcut Input')).toBeOnTheScreen();
+  expect(screen.queryByText('Message')).toBeNull();
 });
 
 it.each([
@@ -589,7 +593,7 @@ it('keeps the selected instruction when opening Shortcuts and offers English lab
   });
   fireEvent.press(english);
   expect(screen.getByText(/Process Bank SMS/)).toBeOnTheScreen();
-  expect(screen.getByText('Shortcut Input')).toBeOnTheScreen();
+  expect(screen.getByText('Message')).toBeOnTheScreen();
   expect(screen.getByText('المحتوى')).toBeOnTheScreen();
   fireEvent.press(
     screen.getByRole('button', { name: translate('tracking.shortcut.open') })
@@ -621,7 +625,7 @@ it('shows a recovery route after an empty check without finishing setup or chang
   fireEvent.press(check);
   await screen.findByText(translate('tracking.bankSms.checkedWaiting'));
   fireEvent.press(screen.getByRole('button', { name: 'Review message setup' }));
-  expect(screen.getByText('Shortcut Input')).toBeOnTheScreen();
+  expect(screen.getByText('Message')).toBeOnTheScreen();
   expect(screen.getByText('Content')).toBeOnTheScreen();
   expect(completeBankSmsSetup).not.toHaveBeenCalled();
   expect(enable).toHaveBeenCalledTimes(1);
