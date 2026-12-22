@@ -185,18 +185,29 @@ function route(text, c, routing) {
 
 module.exports = function classifyBankSms(text, receivedAt, timeZone, routing) {
   if (typeof text !== 'string' || text.length > 2000 || !text.trim()) return null;
+  // Apply the shared parser's bidi cleanup before scanning the raw card field.
+  text = text.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '');
   if (noDebit.test(text)) return null;
   if (/\b(?:not|never)(?:\s+(?:yet|been|successfully))*\s+(?:approved|authori[sz]ed|processed|completed|executed|debited|credited|successful)\b/i.test(text)) return null;
   // Some banks use a payment brand instead of "card". Recognize that field
   // independently of the order of amount, merchant and reference. Never
   // infer a card from the currency trigger, an amount or a bare reference.
   const cardField = /(?<![\p{L}\p{N}])([أاآ]بل[\s‑–-]*باي|Apple[\s-]*Pay|مدى|mada|visa|فيزا|master\s*card)(?:\s+POS)?\s*[:#-]?\s*(?:[x*•]+\s*|(?=[0-9٠-٩۰-۹]{4}(?:\s*$|\s+(?:من|لدى|عند|at|ref|reference|المرجع|شراء|purchase)(?![\p{L}]))))([0-9٠-٩۰-۹]{4})(?![\p{L}\p{N}])/giu;
-  const [cardMatch, extraCard] = text.matchAll(cardField);
+  // Alinma can put the mask after the four digits. Require a field boundary
+  // and let the existing matcher enforce unique card evidence.
+  const fields = text.replace(
+    /(?<![\p{L}\p{N}])((?:[أاآ]بل[\s‑–-]*باي|Apple[\s-]*Pay)\s+)([0-9٠-٩۰-۹]{4})\*(?=\s*$|\s+(?:من|لدى|عند|at|ref|reference|المرجع|شراء|purchase)(?![\p{L}]))/giu,
+    '$1*$2'
+  );
+  const [cardMatch, extraCard] = fields.matchAll(cardField);
   if (extraCard) return null;
   const suffix = cardMatch?.[2];
   let parserText = routing
-    ? text.replace(/(?<![\p{L}\p{N}])مرجع(?=\s*[:#])/gu, 'الرقم المرجعي')
-    : text;
+    ? fields.replace(/(?<![\p{L}\p{N}])مرجع(?=\s*[:#])/gu, 'الرقم المرجعي')
+    : fields;
+  // Separate the Arabic prefix so the money matcher cannot start at the
+  // fractional digits of "بـ2.50 SAR". Keep the original text identity.
+  parserText = parserText.replace(/(?<![\p{L}\p{N}])بـ*(?=[0-9٠-٩۰-۹])/gu, 'ب ');
   if (suffix) {
     parserText = parserText.replace(cardField, (field, _brand, digits) => {
       const label = field.slice(0, -digits.length).replace(/[x*•]+\s*$/iu, '');

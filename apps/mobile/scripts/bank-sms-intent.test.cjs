@@ -455,6 +455,29 @@ test('routes a mada Apple Pay POS suffix only to its unique matching card', () =
     assert.equal(result.textIdentity, run(text).textIdentity);
   }
   const plain = 'شراء SAR 0.01 مدى POS ابل-باي 1234\nمن QA STORE';
+  const enrolled = { categories: [{ id: 'qa-expense', kind: 'expense' }],
+    preferences: { expenseId: 'qa-expense' } };
+  const trailingMask = 'شراء 2.50 SAR مدى POS ابل-باي 1234*\nمن QA STORE*\n11:12 12-22-2026';
+  for (const variant of [
+    trailingMask,
+    trailingMask.replace('1234', '١٢٣٤'),
+    message.replace('*1234', '*\u200f1234'),
+    message.replace('SAR 2.50', 'بـ2.50 SAR'),
+    message.replace('SAR 2.50', 'ب٢٫٥٠ SAR')
+  ]) {
+    const parsed = run(variant, [card], enrolled);
+    assert.equal(parsed?.accountId, card.id, variant);
+    assert.equal(parsed.amountMinor, 250, variant);
+    assert.equal(parsed.applePay, true);
+    assert.equal(parsed.kind, 'expense');
+    assert.equal(parsed.categoryId, 'qa-expense');
+    assert.equal(run(variant, [card, { ...card, id: 'other' }], enrolled), null);
+    assert.equal(run(variant.replace(/1234|١٢٣٤/, '9876'), [card], enrolled), null);
+    assert.equal(run('تم رفض ' + variant, [card], enrolled), null);
+  }
+  for (const invalid of ['12345*', '1234*5678', '1234* 5678', '1234.00*', '1234*A']) {
+    assert.equal(run(trailingMask.replace('1234*', invalid), [card], enrolled), null, invalid);
+  }
   for (const variant of [
     plain, 'شراء 0.01 SAR لدى متجر مدى 1234',
     'شراء SAR 0.01 أبل باي ١٢٣٤ عند متجر',
