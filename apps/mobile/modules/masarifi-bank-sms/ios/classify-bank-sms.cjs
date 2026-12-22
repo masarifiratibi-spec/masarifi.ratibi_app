@@ -187,9 +187,16 @@ module.exports = function classifyBankSms(text, receivedAt, timeZone, routing) {
   if (typeof text !== 'string' || text.length > 2000 || !text.trim()) return null;
   if (noDebit.test(text)) return null;
   if (/\b(?:not|never)(?:\s+(?:yet|been|successfully))*\s+(?:approved|authori[sz]ed|processed|completed|executed|debited|credited|successful)\b/i.test(text)) return null;
-  const parserText = routing
+  // Mada POS messages can omit "card" before the masked Apple Pay suffix.
+  // Keep the original SMS identity and never treat this as an account number.
+  const madaCard = /(مدى\s+POS\s+(?:[أاآ]بل[\s‑–-]*باي|Apple[\s-]*Pay))\s*([*•]+)\s*([0-9٠-٩۰-۹]{4})(?![\p{L}\p{N}])/giu;
+  const [cardMatch, extraCard] = text.matchAll(madaCard);
+  if (extraCard) return null;
+  const suffix = cardMatch?.[3];
+  let parserText = routing
     ? text.replace(/(?<![\p{L}\p{N}])مرجع(?=\s*[:#])/gu, 'الرقم المرجعي')
     : text;
+  if (suffix) parserText = parserText.replace(madaCard, '$1 بطاقة $2$3');
   const input = { text: parserText, receivedAt, timeZone, channel: 'ios_app_intent' };
   let result = discoverFinancialMessage(input, snapshot);
   if (routing && result.strong && result.classification.reasonCodes.includes('currency_ambiguous')) {
@@ -208,6 +215,11 @@ module.exports = function classifyBankSms(text, receivedAt, timeZone, routing) {
         !(c.subtype === 'card_repayment' && code === 'action_unknown'))) return null;
 
   const movement = routing && route(normalizeFinancialText(text), c, routing);
+  if (routing && suffix) {
+    const ending = normalizeFinancialText(suffix);
+    const matches = routing.accounts.filter(a => a.currency === c.currency && a.lastFour === ending);
+    if (matches.length !== 1 || matches[0] !== movement?.account) return null;
+  }
   // Keep parser-only qualification independent of any enrolled user's data.
   const kind = routing ? movement?.kind :
     c.subtype === 'salary' ? 'income' : expenses.filter(subtype => subtype !== 'bill_payment').includes(c.subtype) ? 'expense' : null;

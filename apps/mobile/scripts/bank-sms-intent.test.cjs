@@ -434,3 +434,34 @@ test('a warm classifier uses fresh routing and clears previous regex input even 
   assert.equal(vm.runInContext('RegExp.input', context), '');
   assert.equal(classify(route('second')).accountId, 'second');
 });
+
+test('routes a mada Apple Pay POS suffix only to its unique matching card', () => {
+  const classify = vm.runInNewContext(bundleBankSmsParser(root));
+  const card = { id: 'qa-card', currency: 'SAR', automaticRouting: true,
+    type: 'bank', lastFour: '1234' };
+  const bank = { id: 'qa-bank', currency: 'SAR', automaticRouting: true,
+    type: 'bank', accountEnding: '1234' };
+  const message = 'شراء SAR 2.50 مدى POS ابل-باي *1234\nمن QA STORE*\n11:12 12-22-2026';
+  const run = (text, accounts = [bank, card], overrides = {}) =>
+    classify(text, Date.UTC(2026, 11, 22, 9), 'Asia/Riyadh', { accounts, ...overrides });
+  for (const text of [message, message.replace('ابل-باي *', 'أبل باي\n*'),
+    message.replace('ابل-باي', 'Apple Pay'), message.replace('1234', '١٢٣٤'),
+    message.replace('SAR 2.50', '2.50 SAR'), message.replace('11:12 12-22-2026', '12-22-2026 11:12')]) {
+    const result = run(text);
+    assert.equal(result?.accountId, card.id);
+    assert.equal(result.kind, 'expense');
+    assert.equal(result.amountMinor, 250);
+    assert.equal(result.currency, 'SAR');
+    assert.equal(result.textIdentity, run(text).textIdentity);
+  }
+  assert.equal(run(message + ' مدى POS ابل-باي *9876'), null);
+  assert.equal(run(message + ' بطاقة *9876'), null);
+  assert.equal(run(message, [bank]), null);
+  assert.equal(run(message, [bank], { accountId: bank.id }), null);
+  assert.equal(run(message, [card, { ...card, id: 'other' }]), null);
+  assert.equal(run(message, [{ ...card, automaticRouting: false }]), null);
+  assert.equal(run(message.replace('1234', '4444')), null);
+  assert.equal(run(message.replace('1234', '12345')), null);
+  assert.equal(run('تم رفض ' + message), null);
+  assert.equal(run('OTP 987654 ' + message), null);
+});
