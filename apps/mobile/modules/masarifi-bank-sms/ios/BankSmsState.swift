@@ -37,6 +37,7 @@ struct BankSmsEnrollment: Codable, Equatable {
   let title: String
   let savedNotificationBody: String?
   var notificationLocale: String?
+  var showsDetails: Bool?
 }
 
 struct BankSmsAccountAdmission: Codable, Equatable {
@@ -74,6 +75,10 @@ struct BankSmsCommand: Codable {
   let title: String
   let occurredAt: String
   var source: String = "platform_assisted"
+  // Local receipt metadata only. Never include free-form message text.
+  var cardEnding: String? = nil
+  var applePay: Bool? = nil
+  var receivedAt: Date? = nil
 
   func checkedAccounts(in targets: [BankSmsTarget]) throws -> [BankSmsAccountAdmission] {
     let ids = [accountId, destinationAccountId].compactMap { $0 }
@@ -133,6 +138,32 @@ struct BankSmsDelivery: Codable {
   }
 }
 
+// Only confirmed receipt fields. Never persist an SMS or its sender for display.
+struct BankSmsSummary: Codable {
+  let kind: String
+  let amountMinor: Int64
+  let currency: String
+  let accountId: String
+  let categoryId: String?
+  let destinationAccountId: String?
+
+  let cardEnding: String?
+  let applePay: Bool?
+  let receivedAt: Date?
+
+  init(_ command: BankSmsCommand) {
+    cardEnding = command.cardEnding
+    applePay = command.applePay
+    receivedAt = command.receivedAt
+    kind = command.kind
+    amountMinor = command.amountMinor
+    currency = command.currency
+    accountId = command.accountId
+    categoryId = command.categoryId
+    destinationAccountId = command.destinationAccountId
+  }
+}
+
 struct BankSmsState: Codable {
   var enrollment: BankSmsEnrollment?
   var owner: String?
@@ -141,6 +172,7 @@ struct BankSmsState: Codable {
   var outcome: String?
   var lastSaved: Date?
   var lastTransactionId: UUID?
+  var lastSummary: BankSmsSummary?
 
   mutating func expirePending(before cutoff: Date) -> Bool {
     var changed = false

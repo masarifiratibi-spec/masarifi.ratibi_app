@@ -157,6 +157,21 @@ describe('phone notification platform service', () => {
     expect(await service.requestPermission()).toBe('permanently_denied');
   });
 
+  it('shows a single iPhone alert and leaves unrelated banners alone', async () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'ios');
+    try {
+      await createPhoneNotificationService().registerCategories();
+      const { handleNotification } = mockNotifications.setNotificationHandler.mock.calls.at(-1)![0];
+      const banner = async (identifier: string, title: string) =>
+        (await handleNotification({ request: { identifier, content: { title } } })).shouldShowBanner;
+      expect(await banner('bank-sms-saved-qa', '')).toBe(false);
+      expect(await banner('bank-sms-saved-qa', 'Payment · 3.10 SAR')).toBe(true);
+      expect(await banner('unrelated', '')).toBe(true);
+    } finally {
+      os.restore();
+    }
+  });
+
   it('registers local categories and presents ID-only local payloads', async () => {
     mockNotifications.scheduleNotificationAsync.mockResolvedValueOnce(
       'phone-1'

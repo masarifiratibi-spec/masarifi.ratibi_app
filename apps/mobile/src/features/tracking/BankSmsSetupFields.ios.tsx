@@ -100,6 +100,7 @@ export function BankSmsSetupFields({
     );
   };
   const link = account && draft.links?.[account.id];
+  const ending = displayed && (draft.links?.[displayed.id] ?? displayed).accountEnding;
   const incomplete = linked.filter(({ id }) => {
     const length = draft.links?.[id]?.accountEnding?.length;
     return length && length !== 4;
@@ -134,7 +135,11 @@ export function BankSmsSetupFields({
             </StyledText>
             {displayed && (
               <StyledText variant="caption" style={{ color: colors.textSecondary }}>
-                {displayed.currency}
+                {[
+                  displayed.currency,
+                  ending?.length === 4 && translate('tracking.bankSms.accountSuffix') + ' ••' + ending,
+                  displayed.lastFour && translate('tracking.bankSms.cardSuffix') + ' ••' + displayed.lastFour
+                ].filter(Boolean).join('  ·  ')}
               </StyledText>
             )}
           </View>
@@ -241,19 +246,6 @@ export function BankSmsSetupFields({
         <View
           style={[styles.fields, { borderTopColor: colors.borders.default }]}
         >
-          {account.lastFour && (
-            <StyledText>
-              {translate('tracking.bankSms.savedCardDigits')} {account.lastFour}
-            </StyledText>
-          )}
-          {!account.lastFour && (
-            <ActionButton
-              variant="quiet"
-              label="tracking.bankSms.editCardDigits"
-              disabled={disabled}
-              onPress={onManageAccounts}
-            />
-          )}
           <FormField
             label={translate('tracking.bankSms.accountDigits')}
             value={link?.accountEnding ?? ''}
@@ -271,6 +263,14 @@ export function BankSmsSetupFields({
               if (accountEnding.length === 4) Keyboard.dismiss();
             }}
           />
+          {!account.lastFour && (
+            <ActionButton
+              variant="quiet"
+              label="tracking.bankSms.editCardDigits"
+              disabled={disabled}
+              onPress={onManageAccounts}
+            />
+          )}
           <FormField
             label={translate('tracking.bankSms.issuer')}
             value={link?.issuer ?? ''}

@@ -47,6 +47,10 @@ const readStatus = jest.mocked(readBankSmsSetup);
 const enable = jest.mocked(enableBankSms);
 const disable = jest.mocked(disableBankSms);
 
+async function openGuide() {
+  fireEvent.press(await screen.findByRole('button', { name: translate('tracking.bankSms.toAutomation') }));
+}
+
 beforeEach(() => {
   jest.mocked(refreshEnabledBankSms).mockReset().mockResolvedValue(undefined);
   jest.mocked(completeBankSmsSetup).mockReset().mockResolvedValue(undefined);
@@ -69,7 +73,7 @@ afterEach(() => {
   usePreferenceStore.setState({ theme: 'system' });
 });
 
-it('requests notifications independently of recording and keeps the complete Shortcuts guide on the second screen', async () => {
+it('requests notifications independently of recording and separates bank keywords from the Shortcuts guide', async () => {
   const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
   const done = jest
     .spyOn(router, 'replace')
@@ -100,18 +104,24 @@ it('requests notifications independently of recording and keeps the complete Sho
   await waitFor(() =>
     expect(screen.getByRole('progressbar')).toHaveAccessibilityValue({
       min: 1,
-      max: 2,
+      max: 3,
       now: 2
     })
   );
-  expect(screen.getByText('Choose Message.')).toBeOnTheScreen();
-  expect(screen.getByText('SAR')).toBeOnTheScreen();
-  fireEvent.press(screen.getByRole('radio', { name: 'Sender' }));
-  expect(screen.getByText(/Tap Sender/)).toBeOnTheScreen();
-  expect(screen.queryByText('SAR')).toBeNull();
+  expect(screen.queryByText('Choose Message.')).toBeNull();
   expect(screen.getByText(/match both/)).toBeOnTheScreen();
-  fireEvent.press(screen.getByRole('radio', { name: 'Message Contains' }));
-  expect(screen.getByText('SAR')).toBeOnTheScreen();
+  fireEvent.press(screen.getByRole('button', { name: 'SAR' }));
+  expect(screen.getByText(/including non-bank texts/)).toBeOnTheScreen();
+  fireEvent.changeText(screen.getByLabelText('Sender'), 'alinma');
+  fireEvent.press(screen.getByRole('button', { name: 'Add another bank or phrase' }));
+  fireEvent.changeText(screen.getAllByLabelText('Message Contains')[1], 'POS');
+  expect(screen.getByText(/both run/)).toBeOnTheScreen();
+  fireEvent.changeText(screen.getAllByLabelText('Sender')[1], 'Other Bank');
+  expect(screen.queryByText(/both run/)).toBeNull();
+  await openGuide();
+  expect(screen.getByRole('progressbar')).toHaveAccessibilityValue({ min: 1, max: 3, now: 3 });
+  expect(screen.getByText('Choose Message.')).toBeOnTheScreen();
+  expect(screen.getByText(/Other Bank/)).toBeOnTheScreen();
   expect(screen.queryByText('Shortcut Input')).toBeNull();
   fireEvent.press(screen.getByRole('button', { name: 'Next instruction' }));
   expect(screen.getByRole('button', { name: /Connect to Masarifi/ }))
@@ -120,7 +130,8 @@ it('requests notifications independently of recording and keeps the complete Sho
   expect(screen.getByText(/Tap SMS Text/)).toBeOnTheScreen();
   expect(screen.getByText('Select Variable (if shown)')).toBeOnTheScreen();
   expect(screen.getByText(/Process Bank SMS with Masarifi/)).toBeOnTheScreen();
-  expect(screen.getByText('Shortcut Input')).toBeOnTheScreen();
+  expect(screen.queryByText('Shortcut Input')).toBeNull();
+  expect(screen.getByText('Message')).toBeOnTheScreen();
   expect(screen.getByText('Content')).toBeOnTheScreen();
   fireEvent.press(screen.getByRole('button', { name: 'Next instruction' }));
   expect(screen.queryByRole('button', { name: 'Next instruction' })).toBeNull();
@@ -129,18 +140,24 @@ it('requests notifications independently of recording and keeps the complete Sho
     screen.getByText(/Waiting for a new transaction/)
   ).toBeOnTheScreen();
   expect(
-    screen.queryByText('A transaction from Shortcuts was saved.')
+    screen.queryByText('Transaction recorded')
   ).toBeNull();
   fireEvent.press(screen.getByRole('button', { name: 'Open Shortcuts' }));
   expect(openURL).toHaveBeenCalledWith('shortcuts://');
   expect(completeBankSmsSetup).not.toHaveBeenCalled();
   fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+  expect(screen.getByDisplayValue('alinma')).toBeOnTheScreen();
+  fireEvent.press(screen.getAllByRole('button', { name: 'Remove rule' })[1]);
+  expect(screen.queryByDisplayValue('Other Bank')).toBeNull();
+  expect(screen.getByDisplayValue('alinma')).toBeOnTheScreen();
+  fireEvent.press(screen.getByRole('button', { name: 'Back' }));
   expect(screen.getByRole('progressbar')).toHaveAccessibilityValue({
     min: 1,
-    max: 2,
+    max: 3,
     now: 1
   });
   fireEvent.press(screen.getByRole('button', { name: 'Save and continue' }));
+  await openGuide();
   await screen.findByRole('button', { name: 'Open Shortcuts' });
   readStatus.mockResolvedValueOnce({
     enabled: true, accounts: [eligible],
@@ -149,7 +166,7 @@ it('requests notifications independently of recording and keeps the complete Sho
     outcome: 'saved'
   });
   fireEvent.press(screen.getByRole('button', { name: 'Check status' }));
-  await screen.findByText('A transaction from Shortcuts was saved.');
+  await screen.findByText('Transaction recorded');
   expect(screen.queryByText('Choose Message.')).toBeNull();
   fireEvent.press(
     screen.getByRole('button', { name: 'Review setup instructions' })
@@ -256,10 +273,10 @@ it('starts from stage one for returning users and keeps consent reversible there
   );
   expect(screen.getByRole('progressbar')).toHaveAccessibilityValue({
     now: 1,
-    max: 2
+    max: 3
   });
   expect(
-    screen.queryByText('A transaction from Shortcuts was saved.')
+    screen.queryByText('Transaction recorded')
   ).toBeNull();
   readStatus.mockResolvedValue({
     enabled: false,
@@ -311,14 +328,17 @@ it('keeps the older iOS Automation-tab instructions and Run Immediately option',
     expect(screen.getByRole('button', { name: 'Save and continue' })).toBeEnabled()
   );
   fireEvent.press(screen.getByRole('button', { name: 'Save and continue' }));
+  await screen.findByText('تم خصم');
+  expect(screen.queryByText('شراء SAR')).toBeNull();
+  await openGuide();
   await screen.findByText('In Shortcuts, open the Automation tab and tap +.');
-  expect(screen.getByText('EGP')).toBeOnTheScreen();
-  expect(screen.getByText('ج.م')).toBeOnTheScreen();
-  expect(screen.queryByText('SAR')).toBeNull();
   expect(
     screen.getByText('Choose Run Immediately, then tap Next.')
   ).toBeOnTheScreen();
   expect(screen.queryByText(/Confirm Before Run/)).toBeNull();
+  fireEvent.press(screen.getByRole('button', { name: 'Next instruction' }));
+  expect(screen.getByText('Shortcut Input')).toBeOnTheScreen();
+  expect(screen.queryByText('Message')).toBeNull();
 });
 
 it.each([
@@ -336,14 +356,14 @@ it.each([
       backgroundColor: resolveTheme(theme).colors.surfaces.page
     });
     await screen.findByRole('progressbar', {
-      name: locale === 'ar' ? 'الخطوة 1 من 2' : 'Step 1 of 2'
+      name: locale === 'ar' ? 'الخطوة 1 من 3' : 'Step 1 of 3'
     });
     await screen.findByRole('button', {
       name: locale === 'ar' ? 'تفعيل الإشعارات' : 'Enable notifications'
     });
     expect(screen.getByRole('progressbar')).toHaveAccessibilityValue({
       now: 1,
-      max: 2
+      max: 3
     });
     fireEvent.press(
       screen.getByRole('link', {
@@ -533,6 +553,7 @@ it.each([
     renderWithProviders(<IosShortcutScreen />);
     await screen.findByText(translate(key));
     fireEvent.press(screen.getByRole('button', { name: 'Save and continue' }));
+    await openGuide();
     await screen.findByRole('button', { name: 'Open Shortcuts' });
     expect(
       screen.queryByText(translate('tracking.bankSms.confirmed'))
@@ -560,6 +581,7 @@ it('keeps the selected instruction when opening Shortcuts and offers English lab
     screen.getByRole('button', { name: translate('tracking.bankSms.next') });
   await waitFor(() => expect(next()).toBeEnabled());
   fireEvent.press(next());
+  await openGuide();
   const connect = await screen.findByRole('button', {
     name: /اربط الرسالة بمصاريفي/
   });
@@ -571,7 +593,7 @@ it('keeps the selected instruction when opening Shortcuts and offers English lab
   });
   fireEvent.press(english);
   expect(screen.getByText(/Process Bank SMS/)).toBeOnTheScreen();
-  expect(screen.getByText('Shortcut Input')).toBeOnTheScreen();
+  expect(screen.getByText('Message')).toBeOnTheScreen();
   expect(screen.getByText('المحتوى')).toBeOnTheScreen();
   fireEvent.press(
     screen.getByRole('button', { name: translate('tracking.shortcut.open') })
@@ -596,13 +618,14 @@ it('shows a recovery route after an empty check without finishing setup or chang
   const next = () => screen.getByRole('button', { name: 'Save and continue' });
   await waitFor(() => expect(next()).toBeEnabled());
   fireEvent.press(next());
+  await openGuide();
   const check = await screen.findByRole('button', { name: 'Check status' });
   expect(screen.queryByText('Review message setup')).toBeNull();
   expect(screen.getByRole('button', { name: 'Return home' })).toBeOnTheScreen();
   fireEvent.press(check);
   await screen.findByText(translate('tracking.bankSms.checkedWaiting'));
   fireEvent.press(screen.getByRole('button', { name: 'Review message setup' }));
-  expect(screen.getByText('Shortcut Input')).toBeOnTheScreen();
+  expect(screen.getByText('Message')).toBeOnTheScreen();
   expect(screen.getByText('Content')).toBeOnTheScreen();
   expect(completeBankSmsSetup).not.toHaveBeenCalled();
   expect(enable).toHaveBeenCalledTimes(1);
@@ -638,11 +661,14 @@ it('replaces a live receipt on replay and removes status listeners on exit', asy
   jest.mocked(subscribeBankSmsVerification).mockReturnValueOnce({ remove: removeVerification });
   const status = {
     enabled: true, accounts: [eligible], pending: 0, setupCompleted: true,
-    lastSaved: Date.UTC(2026, 10, 17), lastTransactionId: 'qa-saved'
+    lastSaved: Date.UTC(2026, 10, 17), lastTransactionId: 'qa-saved',
+    savedTitle: 'Payment · 3.10 SAR', savedBody: 'Shopping\nQA27'
   };
   readStatus.mockResolvedValue({ ...status, outcome: 'saved' });
   const view = renderWithProviders(<IosShortcutScreen />);
   await screen.findByText(translate('tracking.bankSms.reviewSaved'));
+  expect(screen.getByText('Payment · 3.10 SAR')).toBeOnTheScreen();
+  expect(screen.getByText(/Shopping/)).toBeOnTheScreen();
   readStatus.mockResolvedValue({ ...status, outcome: 'duplicate' });
   const previousState = AppState.currentState;
   try {
@@ -657,6 +683,7 @@ it('replaces a live receipt on replay and removes status listeners on exit', asy
   await screen.findByText(translate('tracking.bankSms.duplicateStatus'));
   expect(screen.queryByText(translate('tracking.bankSms.reviewSaved'))).toBeNull();
   expect(enable).not.toHaveBeenCalled();
+  expect(screen.queryByText('Payment · 3.10 SAR')).toBeNull();
   view.unmount();
   expect(removeOutcome).toHaveBeenCalledTimes(1);
   expect(removeVerification).toHaveBeenCalledTimes(1);
@@ -670,6 +697,7 @@ it('keeps setup resumable when returning home before a capture', async () => {
   renderWithProviders(<IosShortcutScreen />);
   await screen.findByText('QA Bank');
   fireEvent.press(screen.getByRole('button', { name: 'Save and continue' }));
+  await openGuide();
   fireEvent.press(await screen.findByRole('button', { name: 'Return home' }));
   expect(home).toHaveBeenCalledWith('/(tabs)/home');
   expect(completeBankSmsSetup).not.toHaveBeenCalled();
@@ -683,6 +711,7 @@ it('does not present a previous receipt as proof of a newly enabled link', async
   renderWithProviders(<IosShortcutScreen />);
   await screen.findByText('QA Bank');
   fireEvent.press(screen.getByRole('button', { name: 'Save and continue' }));
+  await openGuide();
   await screen.findByRole('button', { name: 'Open Shortcuts' });
   expect(screen.getByText(translate('tracking.bankSms.waiting'))).toBeOnTheScreen();
   expect(screen.queryByText(translate('tracking.bankSms.reviewSaved'))).toBeNull();

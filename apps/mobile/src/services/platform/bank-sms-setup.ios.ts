@@ -2,6 +2,7 @@ import {
   isBenchmarkReadOnly,
   resolveClientRuntime
 } from '@/config/client-runtime';
+import { announceBankSmsSetup } from './bank-sms-refresh.ios';
 import { currentLocale, translate } from '@/localization/i18n';
 import { supportsAutomaticTrackingAccountType } from '@/domain/core-finance';
 import { getCurrencyMinorUnitScale } from '@/domain/currencies';
@@ -133,6 +134,7 @@ function serializeConfiguration(
     const current = await requested;
     assertRequested();
     await publishBankSms(current, configuration, refreshOnly, assertRequested);
+    if (!refreshOnly) announceBankSmsSetup();
   });
   void requested.catch(() => undefined);
   configurationQueue = pending.catch(() => undefined);
