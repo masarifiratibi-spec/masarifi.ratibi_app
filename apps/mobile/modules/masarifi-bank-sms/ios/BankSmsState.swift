@@ -75,6 +75,10 @@ struct BankSmsCommand: Codable {
   let title: String
   let occurredAt: String
   var source: String = "platform_assisted"
+  // Local receipt metadata only. Never include free-form message text.
+  var cardEnding: String? = nil
+  var applePay: Bool? = nil
+  var receivedAt: Date? = nil
 
   func checkedAccounts(in targets: [BankSmsTarget]) throws -> [BankSmsAccountAdmission] {
     let ids = [accountId, destinationAccountId].compactMap { $0 }
@@ -143,7 +147,14 @@ struct BankSmsSummary: Codable {
   let categoryId: String?
   let destinationAccountId: String?
 
+  let cardEnding: String?
+  let applePay: Bool?
+  let receivedAt: Date?
+
   init(_ command: BankSmsCommand) {
+    cardEnding = command.cardEnding
+    applePay = command.applePay
+    receivedAt = command.receivedAt
     kind = command.kind
     amountMinor = command.amountMinor
     currency = command.currency

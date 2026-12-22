@@ -236,7 +236,14 @@ module.exports = function classifyBankSms(text, receivedAt, timeZone, routing) {
     ? categoryFor(c, kind, merchant, routing) : null;
   if (routing?.categories && ['expense', 'income'].includes(kind) && !categoryId) return null;
 
+  const cardEnding = kind === 'expense' && movement?.account.lastFour;
+  const cardPayment = cardEnding && c.instruments.some(hint =>
+    hint.role === 'card' && hint.suffix.endsWith(cardEnding));
   return {
+    ...(cardPayment ? {
+      cardEnding,
+      applePay: /[أاآ]بل[\s‑–-]*باي|\bApple[\s-]*Pay\b/iu.test(text)
+    } : {}),
     ...(movement ? { accountId: movement.account.id, destinationAccountId: movement.destination?.id ?? null, categoryId } : {}),
     kind,
     amountMinor: c.amountMinor,

@@ -16,6 +16,8 @@ private struct ExpoClerkHeaders: ClerkRequestMiddleware {
 }
 
 private struct ParsedBankSms: Decodable {
+  let cardEnding: String?
+  let applePay: Bool?
   let accountId: String
   let categoryId: String?
   let destinationAccountId: String?
@@ -331,6 +333,9 @@ public struct BankSmsChoice: Sendable {
                                    accountId: account.id, categoryId: parsed.categoryId,
                                    destinationAccountId: parsed.destinationAccountId, original: nil,
                                    title: enrollment.title, occurredAt: parsed.occurredAt)
+      command.cardEnding = parsed.cardEnding
+      command.applePay = parsed.applePay
+      command.receivedAt = now
       command.originalReferenceDigest = originalReferenceDigest
       command.automatic = accountId == nil
       if command.automatic == true {
@@ -615,7 +620,9 @@ public struct BankSmsChoice: Sendable {
     let destination = presentation.accounts.first { $0.id == summary.destinationAccountId }
     let categoryName = (locale == "ar" ? category?.nameAr : category?.nameEn) ?? category?.name ?? destination?.name ?? ""
     return BankSmsSavedNotice.make(kind: summary.kind, amountMinor: summary.amountMinor, currency: summary.currency,
-                                   scale: scale, locale: locale, account: account.name, category: categoryName)
+                                   scale: scale, locale: locale, account: account.name, category: categoryName,
+                                   cardEnding: summary.cardEnding, applePay: summary.applePay == true,
+                                   receivedAt: summary.receivedAt)
   }
 
   private func notifySaved(_ transactionId: UUID, command: BankSmsCommand, enrollment: BankSmsEnrollment) async throws {

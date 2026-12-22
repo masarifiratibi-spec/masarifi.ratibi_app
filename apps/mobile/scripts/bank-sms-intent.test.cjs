@@ -469,6 +469,9 @@ test('routes a mada Apple Pay POS suffix only to its unique matching card', () =
   assert.equal(run('Purchase SAR 0.01 at QA STORE Ref: 1234'), null);
   assert.equal(run('Purchase SAR 0.01 at QA STORE Visa 1234.00'), null);
   assert.equal(run(plain)?.amountMinor, 1);
+  assert.equal(run(plain)?.cardEnding, '1234');
+  assert.equal(run(plain)?.applePay, true);
+  assert.equal(run('Purchase SAR 0.01 at QA SHOP Visa: 1234')?.applePay, false);
   assert.equal(run(plain, [bank]), null);
   assert.equal(run(plain, [card, { ...card, id: 'other' }]), null);
   for (const number of ['12345', '1234.00', '1234 5678', '1234A', '4444']) {
