@@ -16,6 +16,7 @@ import {
 } from './tracking-source-preferences';
 import * as productionConsent from './tracking-installation-consent';
 import { StatefulSqlite } from '@/test-utils/stateful-sqlite';
+import { usePreferenceStore } from '@/state/preferences';
 import { useCoreFinanceViewState } from '@/state/core-finance-view-state';
 import {
   defaultSnapshot,
@@ -1831,7 +1832,9 @@ describe('automatic tracking coordinator', () => {
       captureActivatedAt: 0
     };
     context.bankNotifications.readRecent.mockResolvedValue([receipt]);
-    useCoreFinanceViewState.getState().selectAccount(walletId);
+    const previousDefault = usePreferenceStore.getState().defaultAccountId;
+    usePreferenceStore.setState({ defaultAccountId: walletId });
+    useCoreFinanceViewState.getState().selectAccount(ownerAccount.id);
     try {
       expect((await context.coordinator.sync()).status).toBe('queued');
       const pending = (await context.queue.load('owner-1')).pending;
@@ -1861,7 +1864,7 @@ describe('automatic tracking coordinator', () => {
       expect(context.bankNotifications.acknowledge).toHaveBeenCalledWith([
         'source-policy-one'
       ]);
-      useCoreFinanceViewState.getState().selectAccount(ownerAccount.id);
+      usePreferenceStore.setState({ defaultAccountId: ownerAccount.id });
       context.inbox.readRecent.mockResolvedValue([]);
       context.bankNotifications.readRecent.mockResolvedValue([
         { ...receipt, key: 'source-policy-two', postedAt: 101 }
@@ -1883,6 +1886,7 @@ describe('automatic tracking coordinator', () => {
         }
       expect(context.tracking.submitImport).not.toHaveBeenCalled();
     } finally {
+      usePreferenceStore.setState({ defaultAccountId: previousDefault });
       useCoreFinanceViewState.getState().selectAccount(null);
     }
   });

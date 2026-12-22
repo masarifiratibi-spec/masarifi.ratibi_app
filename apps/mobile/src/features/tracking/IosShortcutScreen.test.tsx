@@ -5,6 +5,7 @@ import IosShortcutScreen from './IosShortcutScreen.ios';
 import { resolveTheme } from '@/design-system/theme';
 import { changeLocale, translate } from '@/localization/i18n';
 import {
+  updateBankSmsItem,
   completeBankSmsSetup,
   disableBankSms,
   enableBankSms,
@@ -31,6 +32,7 @@ jest.mock('expo-router', () => ({
 }));
 
 jest.mock('@/services/platform/bank-sms-setup.ios', () => ({
+  updateBankSmsItem: jest.fn(),
   completeBankSmsSetup: jest.fn(),
   disableBankSms: jest.fn(),
   enableBankSms: jest.fn(),
@@ -65,6 +67,19 @@ it('selects the purchase account by name once without entering card digits', asy
     purchaseAccounts: { SAR: 'second' }
   })));
   sheet.mockRestore();
+});
+
+it('separates pending retries from unresolved items without replaying any input', async () => {
+  readStatus.mockResolvedValue({ enabled:true, accounts:[eligible], pending:1, setupCompleted:true,
+    localItems:[{id:'one',created:12345678,reason:'queued',pending:true},
+      {id:'two',created:12345679,reason:'amount',pending:false}] });
+  renderWithProviders(<IosShortcutScreen />);
+  await screen.findByText('Unclear amount');
+  fireEvent.press(screen.getByRole('button',{name:translate('designSystem.action.retry')}));
+  await waitFor(() => expect(updateBankSmsItem).toHaveBeenCalledWith('one',false));
+  await waitFor(() => expect(screen.getByRole('button',{name:'Reviewed, dismiss notice'})).toBeEnabled());
+  fireEvent.press(screen.getByRole('button',{name:'Reviewed, dismiss notice'}));
+  await waitFor(() => expect(updateBankSmsItem).toHaveBeenCalledWith('two',true));
 });
 
 async function openGuide() {

@@ -27,7 +27,7 @@ import {
   type PreparedSmsImport
 } from '@/features/tracking/sms-import';
 import { useAppShellStore } from '@/state/app-shell';
-import { useCoreFinanceViewState } from '@/state/core-finance-view-state';
+import { usePreferenceStore } from '@/state/preferences';
 import { CoreFinanceRepository } from '@/storage/core-finance-repository';
 import {
   SmsImportQueue,
@@ -457,7 +457,7 @@ export function createAutomaticTrackingCoordinator(
           ...(sourceCurrencyPolicy
             ? {
                 preferredAccountId:
-                  useCoreFinanceViewState.getState().selectedAccountId
+                  usePreferenceStore.getState().defaultAccountId
               }
             : {}),
           ...(source === 'provider' &&

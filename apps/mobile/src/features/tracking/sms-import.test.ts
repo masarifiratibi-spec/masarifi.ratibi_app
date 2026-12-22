@@ -670,7 +670,37 @@ describe('financial capture preparation', () => {
       options({ accountingPolicy: 'default_account_nominal_v1' })
     );
     expect(prepared.events).toEqual([]);
-    expect(prepared.diagnostics?.[0]?.sourceText).toBe('تم دفع مبلغ غير واضح');
+    expect(prepared.diagnostics?.[0]?.sourceText).toBe('');
+    expect(prepared.diagnostics?.[0]?.reasonCodes).toContain('local_review');
+  });
+  it('preserves the full decimal in an Arabic payment without binding card digits', async () => {
+    const prepared = await prepareSmsImport([message({sender:'UNKNOWN', body:'شراء بـ2.50 SAR مدى POS ابل-باي 1234*'})],
+      options({accountingPolicy:'default_account_nominal_v1', sourceAdmissionPolicy:'financial_content_v1',
+        currencyAccountPolicy:'source_currency_v1', senderRules:[], preferredAccountId:account().id}));
+    expect(prepared.events[0]).toMatchObject({amountMinor:-250,metadata:{preferredAccountId:account().id}});
+  });
+
+  it('holds custom keyword-only receipts once without guessing which side to post', async () => {
+    const result = await prepareSmsImport([message({sender:'NEWBANK',body:'MYTXN SAR 23.50'})],
+      options({accountingPolicy:'default_account_nominal_v1',sourceAdmissionPolicy:'financial_content_v1',
+        senderRules:[],keywordRules:[keyword('MYTXN'),keyword('SAR')]}));
+    expect(result.events).toHaveLength(0);
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics?.[0].reasonCodes).toContain('local_review');
+  });
+
+  it('only suggests a direction for undecodable live receipts, never posts from a guess', async () => {
+    const policy = options({ accountingPolicy: 'default_account_nominal_v1',
+      sourceAdmissionPolicy: 'financial_content_v1', senderRules: [] });
+    const result = await prepareSmsImport([message({ sender:'NEWBANK', body:'Purchasse SAR 17 at Cafe' })], policy);
+    expect(result.events).toHaveLength(0);
+    expect(result.diagnostics?.[0]).toMatchObject({sourceText:'',reasonCodes:['local_review','outgoing']});
+    for (const body of ['Declined purchase SAR 12', 'OTP 654321 purchase SAR 50', 'Balance SAR 200',
+      'Offer: purchase SAR 12.34 to get a discount']) {
+      const filtered = await prepareSmsImport([message({body})], policy);
+      expect(filtered.events).toHaveLength(0);
+      expect(filtered.diagnostics?.some(d => d.reasonCodes.includes('local_review')) ?? false).toBe(false);
+    }
   });
   it('never admits a chat package through an explicitly trusted source rule', async () => {
     const prepared = await prepareFinancialMessageImport(

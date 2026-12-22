@@ -15,6 +15,11 @@ private struct ExpoClerkHeaders: ClerkRequestMiddleware {
   }
 }
 
+private struct BankSmsReview: Error {
+  let reason: String
+  let identity: String
+}
+
 private struct ParsedBankSms: Decodable {
   let cardEnding: String?
   let applePay: Bool?
@@ -82,6 +87,9 @@ private struct ParsedBankSms: Decodable {
     }
     if value.isNull { return nil }
     guard let object = value.toDictionary() else { throw BankSmsFailure.unavailable }
+    if let reason = object["reviewReason"] as? String, let identity = object["textIdentity"] as? String {
+      throw BankSmsReview(reason: reason, identity: identity)
+    }
     let data = try JSONSerialization.data(withJSONObject: object)
     return try JSONDecoder().decode(Self.self, from: data)
   }
@@ -175,8 +183,12 @@ public struct BankSmsChoice: Sendable {
       state = BankSmsState()
     }
     state.generation = generation
-    if state.enrollment?.generation != generation || state.enrollment?.session != session {
-      discardPending(in: &state)
+    // A same-owner session renewal keeps the original keys. A generation or
+    // owner change already cleared this state above; explicit revocation is separate.
+    if let old = state.enrollment, old.session != session {
+      for index in state.deliveries.indices {
+        state.deliveries[index].pendingNotice = nil
+      }
     }
     if refreshOnly, let currentLocale = state.enrollment?.notificationLocale {
       enrollment.notificationLocale = currentLocale
@@ -196,10 +208,33 @@ public struct BankSmsChoice: Sendable {
     revokedOwners.remove(owner)
   }
 
+  func resumeSession(owner: String, session: String, generation: Int) async throws {
+    guard let old = try store.load().enrollment, old.owner == owner,
+          old.generation == generation, !revokedOwners.contains(owner) else { throw BankSmsFailure.disabled }
+    guard old.session != session else { return }
+    let expected = revision
+    var renewed = old
+    renewed.session = session
+    renewed.epoch = UUID()
+    renewed.showsDetails = false
+    let token = try await refreshSession(renewed)
+    guard try await ledger.generation(token: token) == generation, revision == expected,
+          clerk?.session?.id == session, clerk?.session?.user?.id == owner else { throw BankSmsFailure.auth }
+    var state = try admitted(old)
+    state.enrollment = renewed
+    for index in state.deliveries.indices { state.deliveries[index].pendingNotice = nil }
+    state.lastSummary = nil
+    try store.write(state)
+    revision += 1
+    ParsedBankSms.resetParser()
+    await retry()
+  }
+
   func status(owner: String, session: String, includeConfiguration: Bool = true) throws -> [String: Any] {
     let state = try store.load()
     guard state.owner == owner, let enrollment = state.enrollment, enrollment.session == session, !revokedOwners.contains(owner) else {
-      return ["enabled": false, "pending": 0]
+      return ["enabled": false, "pending": 0, "canResume": state.owner == owner &&
+        state.enrollment?.owner == owner && !revokedOwners.contains(owner)]
     }
     let cutoff = Date().addingTimeInterval(-replayWindow)
     var pending = 0
@@ -219,6 +254,13 @@ public struct BankSmsChoice: Sendable {
     if let date = state.lastSaved { result["lastSaved"] = date.timeIntervalSince1970 * 1000 }
     if let id = state.lastTransactionId { result["lastTransactionId"] = id.uuidString.lowercased() }
     guard includeConfiguration else { return result }
+    result["localItems"] = state.deliveries.reversed().compactMap { item -> [String: Any]? in
+      guard item.reviewReason != nil || item.pending != nil else { return nil }
+      let reason = item.reviewReason ?? (item.needsVerification == true ? "verify" :
+        (outcome == "session" ? "session" : "queued"))
+      return ["id": item.key.uuidString, "created": item.created.timeIntervalSince1970 * 1000,
+              "reason": reason, "pending": item.pending != nil]
+    }
     if outcome == "saved", let summary = state.lastSummary,
        let notice = formattedNotice(summary, enrollment) {
       result["savedTitle"] = notice.title
@@ -286,24 +328,30 @@ public struct BankSmsChoice: Sendable {
       routing["categoryId"] = categoryId
       routing["incomeCategoryId"] = incomeCategoryId
       routing["accountEnding"] = accountEnding
-      guard let parsed = try ParsedBankSms.parse(text, at: now, routing: routing, epoch: enrollment.epoch),
-            let account = enrollment.accounts.first(where: { $0.id == parsed.accountId && $0.currency == parsed.currency })
-      else {
-        if state.outcome != "skipped" {
-          state.outcome = "skipped"
-          try store.write(state)
-          outcomeChanged?()
-        }
+      routing["reviewEnabled"] = true
+      _ = state.expirePending(before: now.addingTimeInterval(-replayWindow))
+      state.deliveries.removeAll { $0.expires <= now && $0.reviewReason == nil && $0.pending == nil }
+      let parsed: ParsedBankSms
+      do {
+        guard let candidate = try ParsedBankSms.parse(text, at: now, routing: routing, epoch: enrollment.epoch)
+        else { return }
+        parsed = candidate
+      } catch let review as BankSmsReview {
+        state.review(digest(review.identity), reason: review.reason, at: now)
+        try store.write(state)
+        outcomeChanged?()
         return
       }
-      state.deliveries.removeAll { $0.expires <= now }
+      guard let account = enrollment.accounts.first(where: {
+        $0.id == parsed.accountId && $0.currency == parsed.currency
+      }) else { return }
       let originalReferenceDigest = parsed.originalReference.map { bankReference($0, account: account.id) }
       if let originalReferenceDigest {
         let originals = state.deliveries.filter {
           $0.bankReferenceDigest == originalReferenceDigest && ($0.original != nil || $0.pending != nil)
         }
         guard originals.count == 1 else {
-          state.outcome = "skipped"
+          state.review(digest(parsed.textIdentity), reason: "original", at: now)
           try store.write(state)
           outcomeChanged?()
           return
@@ -313,9 +361,8 @@ public struct BankSmsChoice: Sendable {
       let referenceDigest = parsed.referenceIdentity.map { digest("\(account.id):\($0)") }
       let stableReferenceDigest = parsed.stableReferenceIdentity.map(digest)
       let expenseReference = parsed.bankReference.map { bankReference($0, account: account.id) }
-      if state.deliveries.contains(where: { delivery in
-        (delivery.textDigest == textDigest && now.timeIntervalSince(delivery.created) < replayWindow) ||
-          delivery.matchesReference(referenceDigest, stable: stableReferenceDigest, bank: expenseReference, currency: parsed.currency)
+      if state.isRepeatedText(textDigest, at: now) || state.deliveries.contains(where: { delivery in
+        delivery.matchesReference(referenceDigest, stable: stableReferenceDigest, bank: expenseReference, currency: parsed.currency)
       }) {
         state.outcome = "duplicate"
         try store.write(state)
@@ -418,6 +465,23 @@ public struct BankSmsChoice: Sendable {
     }
     drainTask = (enrollment.epoch, task)
     await task.value
+  }
+
+  func updateLocalItem(owner: String, session: String, key: String, dismiss: Bool) async throws {
+    var state = try store.load()
+    guard let enrollment = state.enrollment, enrollment.owner == owner, enrollment.session == session,
+          !revokedOwners.contains(owner), let id = UUID(uuidString: key),
+          let index = state.deliveries.firstIndex(where: { $0.key == id }) else { throw BankSmsFailure.disabled }
+    if dismiss {
+      guard state.deliveries[index].pending == nil, state.deliveries[index].reviewReason != nil
+        else { throw BankSmsFailure.disabled }
+      state.deliveries[index].reviewReason = nil
+      try store.write(state)
+    } else {
+      guard state.deliveries[index].pending != nil else { throw BankSmsFailure.disabled }
+      await retry()
+    }
+    outcomeChanged?()
   }
 
   func retryVerified(owner: String, session: String, epoch: String) async throws {
@@ -584,6 +648,7 @@ public struct BankSmsChoice: Sendable {
     var state = try admitted(enrollment)
     guard let index = state.deliveries.firstIndex(where: { $0.key == delivery.key && $0.pending != nil }) else { return }
     guard state.deliveries[index].settle(notice: notice, receipt: receipt) else { return }
+    if notice == nil { state.deliveries[index].reviewReason = "destination" }
     state.outcome = notice == nil ? "skipped" : "saved"
     if let notice {
       state.lastSaved = Date()

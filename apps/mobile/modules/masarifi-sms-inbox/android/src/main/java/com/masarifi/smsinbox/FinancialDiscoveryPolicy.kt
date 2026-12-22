@@ -74,7 +74,8 @@ internal class FinancialDiscoveryPolicy private constructor(
       Regex("\\bcredit[ -]card\\b").containsMatchIn(text)) ||
       (text.contains("تسديد") && Regex("بطاق(?:ة|تك|تي)").containsMatchIn(text))
     val evidence = actions.isNotEmpty() || repayment ||
-      custom.any { phrase(text, it) } && contexts.any { phrase(text, it) }
+      custom.any { phrase(text, it) } && (contexts.any { phrase(text, it) } ||
+        (nominal && contentAdmission && money(text, false)))
     return evidence && (!requireMoney || money(text, actions.maxByOrNull { it.optInt("priority") }
       ?.getJSONObject("effects")?.optString("subtype") == "fee"))
   }

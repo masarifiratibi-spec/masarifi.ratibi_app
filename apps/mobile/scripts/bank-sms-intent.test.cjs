@@ -528,3 +528,23 @@ test('routes keyword-triggered purchases without requiring card digits', () => {
   assert.equal(run('تم رفض ' + message), null);
   assert.equal(run('OTP 987654 ' + message), null);
 });
+
+test('native review retains financial failures only and never posts excluded texts', () => {
+  const parse = vm.runInNewContext(bundleBankSmsParser(root));
+  const account = { id:'bank', type:'bank', currency:'SAR', automaticRouting:true };
+  const routing = { accounts:[account], categories:[{id:'other',kind:'expense',nameAr:'أخرى'},
+    {id:'income',kind:'income',nameEn:'Other income'}], reviewEnabled:true };
+  const run = (text, extra) => parse(text, captureAt, 'Asia/Riyadh', { ...routing, ...extra });
+  for (const text of ['OTP 123456 purchase SAR 45', 'Declined purchase SAR 45', 'Your balance SAR 42',
+    'Offer: purchase SAR 12.34 to get a discount', 'تم رفض شراء 12 SAR', 'SAR', 'تم رفض شراء SAR 20']) assert.equal(run(text), null, text);
+  assert.equal(run('Purchasse SAR 42 at QA STORE').reviewReason, 'outgoing');
+  assert.equal(run('Depositt SAR 42').reviewReason, 'incoming');
+  assert.equal(run('Purchase SAR 42 at QA STORE').categoryId, 'other');
+  assert.equal(run('Salary SAR 42 credited').accountId, 'bank');
+  assert.equal(run('Purchase SAR 42 at QA STORE', {accounts:[]}).reviewReason, 'destination');
+  assert.equal(run('Cash withdrawal SAR 45 via ATM').reviewReason, 'counterparty');
+  assert.equal(run('Purchase SAR 10 and SAR 15').reviewReason, 'amount');
+  assert.equal(run('Refund SAR 45').reviewReason, 'original');
+  assert.equal(run('Cash withdrawal SAR 45 via ATM', {accounts:[{...account,cashAccountId:'cash'},
+    {id:'cash',currency:'SAR',type:'cash'}]}).destinationAccountId, 'cash');
+});

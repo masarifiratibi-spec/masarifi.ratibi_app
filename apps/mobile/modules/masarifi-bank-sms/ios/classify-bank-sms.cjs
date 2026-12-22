@@ -1,4 +1,4 @@
-const { defaultSnapshot, discoverFinancialMessage, normalizeFinancialText } = require('./parser');
+const { suggestReviewDirection, defaultSnapshot, discoverFinancialMessage, normalizeFinancialText } = require('./parser');
 
 const smsAliases = {
   'lifecycle.failed': ['not completed', 'not processed', 'never processed', 'not successful', 'not approved', 'not been approved', 'not yet approved', 'لم يكتمل', 'لم تكتمل', 'لم يتم تنفيذ', 'لم يتم اتمام', 'لم تتم الموافقة', 'لم يتم قبول'],
@@ -61,7 +61,8 @@ function categoryFor(c, kind, merchant, routing) {
   const configured = kind === 'income'
     ? [c.subtype === 'salary' && preferences?.salaryId, preferences?.incomeId]
     : [c.subtype === 'fee' && preferences?.feeId, merchantCategory(merchant, preferences?.merchants), preferences?.expenseId];
-  return configured.find(allowed);
+  return configured.find(allowed) ?? routing.categories.find(item => item.kind === kind &&
+    [item.nameAr, item.nameEn, item.name].some(label => /^(?:أخرى|اخرى|other|others|other income|دخل آخر)$/iu.test(label?.trim() || '')))?.id;
 }
 
 function matchedIssuers(text, accounts) {
@@ -77,13 +78,22 @@ function isPurchase(c) {
 function route(text, c, routing) {
   const accounts = routing.accounts.filter(account => account.currency === c.currency);
   // Shortcuts already matched the keyword. Card metadata is display-only for purchases.
-  if (isPurchase(c)) {
+  if (isPurchase(c) || (routing.reviewEnabled &&
+      ['salary', 'fee', 'deposit', 'withdrawal', 'refund', 'reversal'].includes(c.subtype))) {
     const enabled = accounts.filter(account => account.automaticRouting);
     const preferred = routing.preferences?.purchaseAccounts?.[c.currency] ??
       routing.preferences?.defaultAccountId;
     const account = enabled.find(target => target.id === preferred) ??
       (enabled.length === 1 ? enabled[0] : undefined);
-    return account ? { kind: 'expense', account } : null;
+    if (!account) return null;
+    if (isPurchase(c) || c.subtype === 'fee') return { kind: 'expense', account };
+    if (c.subtype === 'salary') return { kind: 'income', account };
+    if (['refund', 'reversal'].includes(c.subtype)) {
+      return c.originalProviderReference && c.providerReference ? { kind: c.subtype, account } : null;
+    }
+    // Account linkage remains mandatory for paired cash movements.
+    if (!account.cashAccountId && c.subtype === 'withdrawal') return null;
+    routing = { ...routing, accountId: account.id, accountEnding: undefined };
   }
   const eligible = accounts.filter(account => account.automaticRouting || account.id === routing.accountId);
   const selected = eligible.find(account => account.id === routing.accountId);
@@ -144,6 +154,7 @@ function route(text, c, routing) {
       account = selected;
     }
   }
+  if (routing.reviewEnabled && selected && ['withdrawal', 'deposit'].includes(subtype)) account = selected;
   if (!account || !eligible.includes(account)) return null;
 
   if (expenses.includes(subtype) && c.direction === 'outgoing') return { kind: 'expense', account };
@@ -197,7 +208,7 @@ function route(text, c, routing) {
   return null;
 }
 
-module.exports = function classifyBankSms(text, receivedAt, timeZone, routing) {
+function classifyBankSms(text, receivedAt, timeZone, routing) {
   if (typeof text !== 'string' || text.length > 2000 || !text.trim()) return null;
   // Apply the shared parser's bidi cleanup before scanning the raw card field.
   text = text.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '');
@@ -289,4 +300,27 @@ module.exports = function classifyBankSms(text, receivedAt, timeZone, routing) {
     bankReference: kind === 'expense' ? c.providerReference : null,
     originalReference: c.originalProviderReference ?? null
   };
+};
+
+// Only native capture opts in. Never persist the body, merchant or sender in review.
+module.exports = function capture(text, receivedAt, timeZone, routing) {
+  const saved = classifyBankSms(text, receivedAt, timeZone, routing);
+  if (saved || !routing?.reviewEnabled || typeof text !== 'string' || text.length > 2000) return saved;
+  const normalized = normalizeFinancialText(text);
+  if (!normalized || noDebit.test(normalized) ||
+      /\b(?:declined|denied|failed|unsuccessful|otp|offer|promotion|not approved|not completed|not processed|never processed|not successful)\b|تم رفض|مرفوض|فشل|لم تتم|لم يتم|رمز (?:التحقق|التفعيل)|عرض خاص/iu.test(normalized)) return null;
+  const { classification: c, strong } = discoverFinancialMessage(
+    { text, receivedAt, timeZone, channel: 'ios_app_intent' }, snapshot
+  );
+  if (c.disposition === 'ignore' || ['failed', 'administrative', 'rejected'].includes(c.status)) return null;
+  const action = c.subtype && !['unknown', 'administrative'].includes(c.subtype);
+  if (!action && /\bbalance\b|الرصيد|رصيد/iu.test(normalized)) return null;
+  const suggestion = !action && c.amountMinor > 0 && c.currency ? suggestReviewDirection(normalized) : null;
+  if (!action && !strong && !suggestion) return null;
+  const amount = Number.isSafeInteger(c.amountMinor) && c.amountMinor > 0 && !c.reasonCodes.includes('amount_conflict');
+  const reason = !amount ? 'amount' : !c.currency ? 'currency' :
+    ['refund', 'reversal'].includes(c.subtype) ? 'original' :
+    ['transfer_sent', 'transfer_received', 'withdrawal', 'deposit', 'card_repayment'].includes(c.subtype) ? 'counterparty' :
+    c.status !== 'completed' ? 'uncertain' : 'destination';
+  return { reviewReason: suggestion || reason, textIdentity: normalized.toLowerCase() };
 };

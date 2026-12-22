@@ -30,6 +30,8 @@ export type BankSmsAccountChoice = BankSmsChoice &
     lastFour?: string;
   };
 type BankSmsStatus = {
+  canResume?: boolean;
+  localItems?: { id: string; reason: string; created: number; pending: boolean }[];
   accounts?: BankSmsAccountChoice[];
   categories?: BankSmsChoice[];
   preferences?: Omit<BankSmsConfiguration, 'links'>;
@@ -58,6 +60,8 @@ type BankSmsNative = {
     event: 'onVerificationChanged' | 'onReceiptSaved' | 'onOutcomeChanged',
     listener: () => void
   ): { remove(): void };
+  resumeSession(owner: string, session: string, generation: number): Promise<void>;
+  updateLocalItem(owner: string, session: string, key: string, dismiss: boolean): Promise<void>;
   retryVerified(owner: string, session: string, epoch: string): Promise<void>;
   enable(setup: string): Promise<void>;
   status(owner: string, session: string): Promise<BankSmsStatus>;

@@ -4,6 +4,7 @@
     "strict": true,
     "baseUrl": ".",
     "paths": {
+      "@masarifi/transaction-parser": ["../../packages/transaction-parser"],
       "@/*": ["./src/*"],
       "@app/*": ["./app/*"]
     },

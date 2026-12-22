@@ -14,6 +14,7 @@ let setup: Record<string, unknown>;
 let notificationLocale: string | undefined;
 let mockCompleted = false;
 const mockNative = {
+  resumeSession: jest.fn(async () => undefined),
   retryVerified: jest.fn(async () => undefined),
   status: jest.fn(async () => ({ enabled: true, pending: 0 })),
   revision: async () => 0,
@@ -149,6 +150,21 @@ it('publishes the app locale, both category labels and the currency scale for na
       }
     ]
   });
+});
+
+it('renews an expired owner session before refreshing pending work', async () => {
+  mockNative.status.mockResolvedValueOnce({ enabled:false, pending:0, canResume:true } as Awaited<ReturnType<typeof mockNative.status>>)
+    .mockResolvedValue({ enabled:true, pending:1 });
+  await refreshEnabledBankSms();
+  expect(mockNative.resumeSession).toHaveBeenCalledWith('owner', 'session', 0);
+  expect(setup).toMatchObject({ refreshOnly:true, owner:'owner' });
+});
+
+it('prefers Other over a legacy shopping default without changing merchant rules', async () => {
+  mockExtraCategories.push({id:'other-expense',financialType:'expense',status:'active',labelAr:'أخرى',labelEn:'Other'},
+    {id:'shopping',financialType:'expense',status:'active',labelAr:'التسوق',labelEn:'Shopping'});
+  await enableBankSms({expenseId:'server-shopping'});
+  expect(setup).toMatchObject({preferences:{expenseId:'server-other-expense',merchants:{'qa shop':'server-category'}}});
 });
 
 it('updates notice language without enabling capture again', async () => {

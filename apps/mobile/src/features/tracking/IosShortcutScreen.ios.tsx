@@ -31,6 +31,7 @@ import { watchBankSmsSetup } from '@/services/platform/bank-sms-refresh.ios';
 import { subscribeTrackingSaves } from '@/services/tracking-save-events';
 import { phoneNotificationService } from '@/services/platform/phone-notification-service';
 import {
+  updateBankSmsItem,
   completeBankSmsSetup,
   disableBankSms,
   enableBankSms,
@@ -43,6 +44,7 @@ import { useAppShellStore } from '@/state/app-shell';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 import type { BankSmsConfiguration } from '@/services/platform/bank-sms-bridge.ios';
+import { LocalTrackingItems } from './LocalTrackingItems';
 import { BankSmsFilters, type FilterDraft } from './BankSmsFilters.ios';
 import { BankSmsGuide } from './BankSmsGuide.ios';
 import { BankSmsSetupFields } from './BankSmsSetupFields.ios';
@@ -539,6 +541,13 @@ function ShortcutSetup() {
               </SurfaceCard>
               {typeof status === 'object' && status.enabled ? (
                 <View ref={accountSection} collapsable={false}>
+                  <LocalTrackingItems
+                    items={status.localItems ?? []}
+                    onUpdate={async (item) => {
+                      await updateBankSmsItem(item.id, !item.pending);
+                      await refresh();
+                    }}
+                  />
                   <BankSmsSetupFields
                     onManageAccounts={openAccounts}
                     onExpand={() => reveal(accountSection)}
