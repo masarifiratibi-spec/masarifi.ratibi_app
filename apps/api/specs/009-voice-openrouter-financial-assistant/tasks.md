@@ -301,3 +301,13 @@ named provider/release action is proven genuinely external.
 - [x] On base `d971d78a7ba011bd0121d76c5527fccc0c47436f`, pin the rendered prompt and schema as `voice-v3-relative-day-1` with SHA256 `d2d26a6f372cdf98dc34a4f47f1f87b052a45b9c98d03d89e17dc7f6d4192c97`. The rendered pair is unchanged from `3234c29b`. From apps/api run `npm run test:unit -- --testPathPatterns=test/unit/ai/ --ci`. All 983 tests in 56 suites passed after including the canary and quota-test dependencies in the isolated checkout. This receipt covers the local evaluation only.
 
 Six cases failed against the previous date handling. The updated unit selection passed 386 tests in 21 suites. A separate combined run including these tests, tracking and voice integration passed 873 tests in 51 suites using PostgreSQL 17.6 and the isolated SMS migration candidate 8a3b3342. No live provider was used. If the provider omits a spoken date entirely, the server cannot recover it from the omitted field.
+
+## Dialect amounts (2026-12-21)
+
+- [x] Reproduce 13 failing cases and verify number words, currency, fractions and conflicting amounts. All 1012 AI unit tests passed in 56 suites locally.
+- [ ] Verify synthetic audio on Testing using the independent provider route.
+- [ ] Verify the same candidate on a physical device before production activation.
+
+- [x] Add the observed spellings `حاداشر` and `اثناشر` and reject contradictory literal values. Verify prompt revision `voice-v3-dialect-amount-2`, SHA256 `33dccacce8b672357369c7397c004e9372ef40d64ce00d2841968789287cf42c`.
+- [x] On 2026-12-22 the owner approved the production provider for synthetic audio. The isolated direct gateway exercise used no production owner, queue, ledger or storage. The first live round passed 7/9; a subsequent exercise uncovered approximation handling and a provider spelling of twelve. The final extended round passed 14/14, including uncertainty, approximation, explicit correction, fractional amount and yesterday. This establishes the observed candidate behavior only.
+- [ ] Verify the final candidate through a physical test device and the operating worker before production release.

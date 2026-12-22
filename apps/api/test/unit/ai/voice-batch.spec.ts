@@ -60,10 +60,10 @@ const compactEvent = (patch = {}) => ({
 });
 
 describe('Recording-local relative days', () => {
-  it('pins prompt and output schema revision voice-v3-relative-day-1', () => {
+  it('pins prompt and output schema revision voice-v3-dialect-amount-2', () => {
     const content = JSON.stringify([VOICE_BATCH_PROMPT, VOICE_BATCH_OUTPUT_SCHEMA]);
     expect(createHash('sha256').update(content).digest('hex')).toBe(
-      'd2d26a6f372cdf98dc34a4f47f1f87b052a45b9c98d03d89e17dc7f6d4192c97',
+      '33dccacce8b672357369c7397c004e9372ef40d64ce00d2841968789287cf42c',
     );
   });
 
@@ -525,6 +525,28 @@ describe('spoken amount evidence before ledger acceptance', () => {
       },
     )[0];
   it.each([
+    ['عشرة ريالات', '1000'],
+    ['أحد عشر ريالًا', '1100'],
+    ['إحداشر', '1100'],
+    ['أحداشر ريال', '1100'],
+    ['حاداشر ريال', '1100'],
+    ['حدعشر', '1100'],
+    ['إحدعش', '1100'],
+    ['حداشر ريال ونص', '1150'],
+    ['اتناشر', '1200'],
+    ['اثناشر ريال', '1200'],
+    ['إثنعشر', '1200'],
+    ['تلتاشر', '1300'],
+    ['أربعطعش', '1400'],
+    ['خمستعش', '1500'],
+    ['ستعشر', '1600'],
+    ['سبعتاشر', '1700'],
+    ['ثمانتعش', '1800'],
+    ['تسعطاش', '1900'],
+    ['تلاتين', '3000'],
+    ['ميه وإحداشر', '11100'],
+    ['ألف وميتين وحداشر', '121100'],
+    ['إحداشر ريال وخمسة وعشرين هللة', '1125'],
     ['سبعة عشر', '1700'],
     ['ثلاثمئة وسبعين', '37000'],
     ['ثلاثمائة', '30000'],
@@ -558,6 +580,19 @@ describe('spoken amount evidence before ledger acceptance', () => {
     });
   });
   it.each([
+    ['إحداشر', '1000'],
+    ['أحد عشر ريالًا', '1000'],
+    ['عشرة', '1100'],
+    ['إحداشر أو عشرة', '1100'],
+    ['عشرة أو حاداشر ريال', '1100'],
+    ['حاداشر ريال مش فاكر', '1100'],
+    ['حاداشر ريال', '1000'],
+    ['اثناشر ريال', '1100'],
+    ['من عشرة لحداشر', '1100'],
+    ['حوالي حدعشر', '1100'],
+    ['أحداشر هللة', '1100'],
+    ['إحداشر ريال ونص', '1100'],
+    ['تلتاشر', '3000'],
     ['سبعة عشر', '17000'],
     ['سبعة عشر ريالًا سعوديًا', '17000'],
     ['سبعة عشر ريال قطري', '1700'],
@@ -573,6 +608,8 @@ describe('spoken amount evidence before ledger acceptance', () => {
     expect(decide(words, minor)).toEqual({ status: 'skipped', reason: 'missing_amount' });
   });
   it('validates signed income, database currency precision and exact decimal minor units', () => {
+    expect(decide('إحداشر جنيه وربع', '1125', 2, 'e', 'EGP')).toMatchObject({ status: 'eligible' });
+    expect(decide('إحداشر جنيه', '1100')).toMatchObject({ status: 'skipped' });
     expect(decide('سبعة عشر', '-1700', 2, 'i')).toMatchObject({
       status: 'eligible',
       command: { kind: 'income', amountMinor: 1700 },
