@@ -65,24 +65,12 @@ const notExecuted = /\b(?:not|never)(?:\s+(?:yet|been|successfully))*\s+(?:appro
 // contain each shared safety phrase, so a new one would invalidate live releases.
 // Patterns match normalized text (no hamza on alef, no tatweel, Latin digits).
 const declined = /غير مقبول|(?:^|\s)رفض(?:ت)?(?!\p{L})|مرفوض|تعذر(?:ت)?(?!\p{L})|لم (?:تنجح|ينجح|تقبل|يقبل)|رصيد\S*(?: \S+)? غير كاف|عدم كفاي[ةه]|لعدم توفر|\binsufficient (?:funds|balance|credit)\b|\bnot accepted\b|\bunable to (?:process|complete)\b|\bcould not be (?:completed|processed|approved)\b/iu;
-const oneTimeCode = /لمر[ةه] واحد[ةه]|كلم[ةه] (?:ال)?(?:مرور|سر)\S* (?:ال)?(?:م[ؤو]قت|متغير)|(?:رمز|رقم|كود)(?: (?:ال)?سري)? (?:ال)?(?:م[ؤو]قت|متغير)|(?:رمز|كود) (?:ال)?(?:تحقق|تفعيل|تاكيد|توثيق|دخول|امان|مصادق[ةه])|\bone[ -]?time (?:pass(?:word|code)?|pin|code)\b|\b(?:otp|passcode|(?:activation|verification|security|login|access) code)\b/giu;
-const doNotShare = /(?:لا (?:تشارك|تفصح|تعط)|\bnever share|\b(?:do not|don't) share)[^.\n]{0,40}$/iu;
-const codeDigits = /(?<![\d*x.,/-])\d{4,8}(?![\d.,/-])/iu;
+const oneTimeCode = /لمر[ةه] واحد[ةه]|كلم[ةه] (?:ال)?(?:مرور|سر)\S* (?:ال)?(?:م[ؤو]قت|متغير)|(?:رمز|رقم|كود)(?: (?:ال)?سري)? (?:ال)?(?:م[ؤو]قت|متغير)|(?:رمز|كود) (?:ال)?(?:تحقق|تفعيل|تاكيد|توثيق|دخول|امان|مصادق[ةه])|رقم (?:ال)?(?:تحقق|تفعيل|مصادق[ةه])|\bone[ -]?time (?:pass(?:word|code)?|pin|code)\b|\b(?:otp|passcode|(?:activation|verification|security|login|access) code)\b/iu;
 const reversed = /(?:^|(?:^|\s)تم(?:ت)? )(?:عكس|الغاء|ارجاع|استرجاع)(?: (?:مبلغ|قيم[ةه]))? \S|(?:^|\s)عكس (?:عملي|شراء|معامل|حرك|خصم|مبلغ)|معكوس|\bvoid(?:ed)?\b/iu;
 const promotion = /(?<!\p{L})(?:احصل(?:وا|ي)?|اربح(?:وا|ي)?|استمتع(?:وا|ي)?|استفد|وفر|لا تفوت|كوبون|قسيم[ةه]|عند (?:ال)?شراء(?:ك|كم)?|طلبك القادم)(?!\p{L})|(?:كود|رمز) (?:ال)?خصم|خصم (?:يصل|حتي)|\d ?% ?(?:off\b|خصم)|\b(?:get|enjoy|win|earn|save)\b.{0,40}\b(?:off|discount|cash ?back|voucher|points|rewards?)\b|\b(?:promotion|voucher)\b|\bnext (?:purchase|order)\b/iu;
 // Failure wording that can also describe a detail of a completed purchase, such
 // as a fee that was not taken. It only stops a text that could not be saved.
 const unclearFailure = /\b(?:declined|denied|failed|unsuccessful|otp|not approved|not completed|not processed|never processed|not successful)\b|فشل|لم تتم|لم يتم/iu;
-
-function hasOneTimeCode(normalized) {
-  return [...normalized.matchAll(oneTimeCode)].some(match => {
-    const end = match.index + match[0].length;
-    // "Never share your verification code" under a receipt is advice, not a code.
-    return !doNotShare.test(normalized.slice(0, match.index)) ||
-      codeDigits.test(normalized.slice(end, end + 25)) ||
-      codeDigits.test(normalized.slice(Math.max(0, match.index - 25), match.index));
-  });
-}
 
 const escape = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const riyals = ['SAR', 'QAR', 'OMR', 'YER', 'IRR'];
@@ -109,6 +97,174 @@ function readableMoney(text, accounts) {
     .replace(namedRiyal, name => riyalNames[name.toLowerCase().split(/\s/u)[0]])
     .replace(saudiSign, 'SAR')
     .replace(bareRiyal, owned.size === 1 ? [...owned][0] : 'ريال');
+}
+
+const moneyRun = new RegExp(
+  `(?<!\\p{L})(?:${moneyWords}|${riyal})\\s*[0-9][0-9.,]*|[0-9][0-9.,]*\\s*(?:${moneyWords}|${riyal})(?!\\p{L})`, 'giu');
+const sentenceEnd = /\n|(?<!\b(?:avl|avail|bal|cr|no|ref|amt))\.(?=\s|$)|[!؛;?؟](?=\s|$)/giu;
+
+function sentenceStart(text, index) {
+  let start = 0;
+  for (const end of text.matchAll(sentenceEnd)) {
+    if (end.index >= index) break;
+    start = end.index + end[0].length;
+  }
+  return start;
+}
+
+// "Never share your code" under a receipt is advice. Remove it before reading, so
+// the words left describe the payment. Digits right after the word are the code
+// itself, and that sentence stays.
+const adviceStart = "لا (?:تشارك|تفصح|تعط|ترسل|يطلب|نطلب)|لن (?:يطلب|نطلب|تطلب)|\\bnever (?:share|ask|disclose)|\\b(?:do not|don't) (?:share|disclose|give)";
+const secretWord = '(?:(?:ال|لل|ب)?(?:رمز|كود)|(?:ال)?رقم(?:ك)? السري|كلم[ةه] (?:ال)?(?:مرور|سر)|\\b(?:otp|pin|cvv|password|passcode|code)s?\\b)';
+const advice = new RegExp(`(?:${adviceStart})[^.\\n!؛]*?${secretWord}([^.\\n!؛0-9]*)`, 'giu');
+function withoutAdvice(text) {
+  return text.replace(advice, (found, tail, offset) =>
+    /^[^\p{L}]*(?:is|هو)?[^\p{L}]*$/iu.test(tail) && /^\d{4,8}(?!\d)/.test(text.slice(offset + found.length)) ? found : ' ');
+}
+
+const labelledNumber = /(?:(?<!\p{L})(?:card|visa|master ?card|mada|account|acct|acc|ending(?: in| with)?|ref\w*|trace|rrn|stan|terminal|(?:auth\w*|approval)(?: code| no\.?| number)?|transaction|trx|id|invoice|order)|بطاق\S*|حساب\S*|مدي|فيزا|(?:المنتهي[ةه]|تنتهي) ب\S*|مرجع\S*|موافق[ةه]|(?:ال)?تفويض|(?<!\p{L})(?:ال)?عملي[ةه]|(?:ال)?جهاز|(?:ال)?طلب|(?:ال)?فاتور[ةه])(?: (?:no|number|رقم|رقمها))?[^\p{L}\d]{0,6}(?:is |هو )?[x*•]*\d[\dx*•-]*/giu;
+const ownCode = /\byour(?: [\p{L}\p{N}-]+){0,3} (?:code|pin|password)\b|(?<!\p{L})(?:(?:رمز|كود)(?:ك|كم)|(?:ال)?رقم(?:ك)? السري|كلم[ةه] (?:ال)?(?:مرور|سر)\S*|(?:ال)?(?:رمز|كود) (?:(?:ال)?(?:خاص|تالي|شراء|دفع|عملي[ةه]|معامل[ةه]))\S*)(?!\p{L})/giu;
+const codeFor = /(?<![\d*])\d{4,8}(?![\d*])[^\p{L}\d]{0,3}(?:ل(?:ل)?(?:اتمام|اكمال|تاكيد|اعتماد|عملي[ةه]|شراء|دفع|معامل[ةه]|حرك[ةه])(?!\p{L})|for (?:(?:a|an|your|the|this) )?(?:online )?(?:purchase|payment|transaction|order)\b|to (?:complete|confirm|authori[sz]e|approve|verify)\b)/iu;
+const namedCode = /(?<!\p{L})(?:the code|code|(?:ال)?(?:رمز|كود)) (?:is|هو)[^\p{L}\d]{0,3}\d{4,8}(?!\d)|(?<!\d)\d{4,8} (?:is the code|هو (?:ال)?(?:رمز|كود))/iu;
+// Case matters: "QR CODE 4821" is how a shop's name is printed.
+const bareCode = /(?<!\p{L})(?:ال)?(?:رمز|كود)[^\p{L}\d]{0,3}\d{4,8}(?!\d)|^(?:CODE|PIN)\W{0,3}\d{4,8}\b|\b(?:[Cc]ode|[Pp]in)\W{0,3}\d{4,8}\b/u;
+const settled = /\b(?:approved|successful|successfully|completed)\b/iu;
+const loneDigits = /(?:^|[\n.!:])\s*\d{4,8}\s*(?=$|[\n.!])/u;
+
+// A code belongs to a payment that has not happened. Digits count as a code when
+// the text calls them the owner's code or says what they are for. Amounts, dates,
+// cards, references and approval numbers are taken out first.
+function codeIn(text, advised) {
+  if (oneTimeCode.test(text)) return 'code';
+  const bare = text.replace(moneyRun, ' ').replace(dateField, ' ').replace(labelledNumber, ' ');
+  if (namedCode.test(bare) || (advised && loneDigits.test(bare))) return 'code';
+  for (const match of bare.matchAll(ownCode)) {
+    if (/^(?:[^\p{L}\d]{0,4}(?:\p{L}+[^\p{L}\d]{1,3}){0,2}|[^.\n]{0,60}?(?:\bis|هو|:)\s*)\d{4,8}(?!\d)/iu.test(bare.slice(match.index + match[0].length)) ||
+        /(?<!\d)\d{4,8}\s*(?:is|as|هو|هي|[:=,،-])?\s*$/iu.test(bare.slice(0, match.index))) return 'code';
+  }
+  if (codeFor.test(bare)) return advised || new RegExp(secretWord, 'iu').test(bare) ? 'code' : 'unsure';
+  return bareCode.test(bare) && !settled.test(bare) ? 'unsure' : null;
+}
+
+// Asking for an approval, in any order. The payment has not happened yet, even
+// when the rest of the text looks like a receipt.
+const approvalNeeded = new RegExp([
+  '(?<!\\p{L})(?:ب?انتظار|بحاج[ةه] الي|[تي]حتاج(?: الي)?|[تي]تطلب|يلزم|مطلوب|يرجي|نرجو|(?:ال)?رجاء|طلب|اضغط(?: علي)?) (?:ال)?(?:موافق|تاكيد|اعتماد|مصادق|تفويض)',
+  '(?<!\\p{L})(?:هل توافق|(?:قم|قومي|قوموا) ب(?:ال)?(?:موافق|تاكيد|اعتماد|مصادق)|اضغط لل(?:موافق|تاكيد))',
+  '(?:^|[\\n.:!،,]\\s*|عزيز\\S* \\S+ )(?:لل(?:تاكيد|موافق[ةه])(?!\\p{L}| علي (?:ال)?عمليات)|وافق(?:ي|وا)? علي|(?:اكد|اعتمد|صادق)(?:ي|وا)? (?:علي )?(?:ال)?(?:عملي(?!ات)|شراء|دفع|معامل|طلب))',
+  '(?<!\\p{L})ل(?:ل)?(?:موافق[ةه]|تاكيد|اعتماد|اتمام|اكمال|استكمال) (?:علي )?(?:ال)?(?:عملي(?!ات)|شراء|دفع|معامل|طلب)',
+  '(?<!\\p{L})(?<!(?:تنفيذ|قبول|اعتماد|اتمام|اكمال|تاكيد|علي|من|لدي) )طلب (?:عملي[ةه] )?(?:ال)?(?:شراء|سحب)(?!\\p{L})',
+  '(?<!\\p{L})(?:وافق|اقبل) او ارفض|\\b(?:approve|accept) or (?:decline|reject)\\b|\\breply (?:yes|y|1)\\b',
+  '\\b(?:awaiting|waiting for|pending|needs?|requires?|subject to) (?:your |the |an )?(?:approval|confirmation|authori[sz]ation)\\b',
+  "(?<!(?:not|n't|never|we|this is to|pleased to|happy to) )\\b(?:approve|confirm|authori[sz]e) (?:(?:your|the|this|a|an) )?(?:online )?(?:purchase|payment|transaction|order)\\b",
+  '\\b(?:purchase|withdrawal) request\\b|\\brequest(?:ed|s)? (?:to|a) (?:purchase|pay)\\b'
+].join('|'), 'iu');
+const asksApproval = text => approvalNeeded.test(text.replace(moneyRun, ' ').replace(/ {2,}/gu, ' '));
+
+const known = value => new RegExp(`^(?:${value})$`, 'iu');
+const receiptWord = known('[وبل]?(?:ال|لل)?(?:تم|تمت|عملي[ةه]|اشعار|تنبيه|عزيز\\S*|عميل\\S*|كريم|بنجاح|ناجح[ةه]|تنفيذ|اجراء|اتمام|قبول|مقبول[ةه]|معتمد[ةه]|موافق[ةه]|تاكيد|طلب|خصم|دفع|سداد|حسم|حرك[ةه]|معامل[ةه]|مبلغ|مبلغا|قيم[ةه]|اجمالي|قدره|بطاق\\S*|حساب\\S*|ائتماني[ةه]?|مدي|فيزا|ماستر\\S*|ابل|باي|رقم\\S*|منتهي[ةه]|تنتهي|عبر|خلال|باستخدام|بواسط[ةه]|علي|من|في|انترنت|اونلاين|الكتروني[ةه]?|نقاط|نقط[ةه]|بيع|محلي[ةه]?|دولي[ةه]?|خارجي[ةه]?|داخلي[ةه]?|جديد[ةه]?|تطبيق|هاتف|جهاز|تقسيط|قمت|لقد|رمز|تفويض|مرجع\\S*|لك|لكم|كان[ت]?|ب|ل)' +
+  '|dear|customer|client|your|you|a|an|the|this|new|recent|latest|have|has|had|been|was|is|made|just|successful|successfully|approved|confirmed|completed|of|for|with|using|via|by|on|from|through|to|and|amount|amounting|worth|value|total|card|account|debit|credit|prepaid|visa|mada|amex|master ?card|apple|pay|google|samsung|online|internet|e-?commerce|pos|atm|contactless|international|local|domestic|transaction|payment|alert|notification|approval|auth\\S*|code|ref\\S*|bank|sms|ending|in|no|number|charged|we|confirm|there|purchased?|spent');
+const purchaseWord = /(?<!\p{L})[وبل]?(?:ال|لل)?شراء(?!\p{L})|\b(?:purchased?|spent)\b/iu;
+const wordBreak = /[\n!:،,؛;؟?]|\.(?=\s|$)/u;
+
+// A bank says "purchase" plainly. In an advert, a reminder or a chat it follows
+// words a receipt does not use ("كم سعر شراء…"), or it takes an object with a
+// price ("شراء خبز ب 5"). Without any hard sign of a bank the owner decides.
+function plainPurchase(text) {
+  const purchase = text.match(purchaseWord);
+  if (!purchase) return true;
+  const before = text.slice(0, purchase.index).split(wordBreak).at(-1);
+  const rest = text.slice(purchase.index + purchase[0].length).split(wordBreak)[0];
+  const upToShop = value => value.split(/(?<!\p{L})(?:لدي|من|عند|التاجر|at|from|merchant)(?!\p{L})/iu)[0];
+  const strange = value => (value.replace(moneyRun, ' ').match(/[^\s()"'|]+/gu) ?? []).filter((word, index) => {
+    const bare = word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+    // Names of banks and shops are printed in capitals, inside a sentence at least.
+    return !(!bare || /\d/.test(bare) || receiptWord.test(bare) || /^\p{Lu}{2,}/u.test(bare) || (index > 0 && /^\p{Lu}\p{L}/u.test(bare)));
+  });
+  const price = rest.search(moneyRun);
+  const object = price < 0 ? '' : upToShop(rest.slice(0, price));
+  // Shops are printed in capitals, so a small word before the price is a thing.
+  const bought = strange(object).some(word => /^[a-z]+$/u.test(word)) || (strange(object).length > 0 &&
+    /(?<!\p{L})(?:ب|حتي|for|up to|above|over)\s*$/iu.test(rest.slice(0, price)));
+  // An unknown bank may sign its texts. One leading name is fine on a full receipt.
+  const signed = /\b(?:bank|alert)\b|(?<!\p{L})(?:بنك|مصرف|البنك|المصرف|اشعار|تنبيه)(?!\p{L})/iu.test(before) ||
+    /^\s*\S+\s*$/u.test(before) && before.length === purchase.index &&
+    new RegExp(`^\\s*(?:ب?مبلغ|بقيم[ةه]|of|ب)?\\s*(?:${moneyRun.source})\\s+(?:لدي|من|at)\\s`, 'iu').test(text.slice(purchase.index + purchase[0].length));
+  return (signed || !strange(before).length) && !bought;
+}
+
+const deferred = /(?<!\p{L})(?:اشتر(?:ي|وا)? الان|و?(?:ادفع|سدد|قسط)\S* (?:لاحقا|علي دفعات))(?!\p{L})|\b(?:buy now|pay (?:it )?later)\b/iu;
+const dueLater = /(?<!\p{L})(?:تذكير|مستحق[ةه]?|[تي]ستحق|موعد (?:ال)?(?:سداد|استحقاق|قسط)|سيتم (?:خصم|سحب|تحصيل|اقتطاع))(?!\p{L})|\b(?:reminder|due (?:on|by|in|today|tomorrow)|will be (?:charged|debited|deducted)|scheduled (?:for|purchase))\b/iu;
+const personal = /(?<!\p{L})(?:ممكن|ابغ[يا]|عايز\S*|محتاج\S*|بكم|لو سمحت|هل|اشتري(?:ت|نا) ل(?:ك|كم|ي|ه|ها|نا|هم)|حولي|(?:حول|رجع|ارسل)\S* (?:لي|لنا)|سلفني)(?!\p{L})|\b(?:(?:can|could|would) you|please (?:buy|send|purchase)|i (?:bought|paid|purchased)|send me|you owe)\b/iu;
+const securityQuestion = /\bnot you\b|\bwasn't\b|\bdid(?:n't| not)\b|لم تقم|لم تنفذ|لا تعرف|لست|ليس انت/iu;
+const questionWord = /(?<!\p{L})(?:هل|الديك|do|did|have|any|need|got)(?!\p{L})/iu;
+const shopField = /(?<!\p{L})(?:لدي|من|عند|في|التاجر|at|from|merchant)\s*:?\s+\S/iu;
+const shopLine = /^(?:لدي|من|عند|التاجر|at|merchant)\s*:?\s*\S/iu;
+
+// Wording that means the text may not report a payment. A receipt that is already
+// complete in an earlier sentence stands, whatever the closing lines say.
+function doubt(text, complete, bankLike) {
+  const question = [...text.matchAll(/[?؟](?=\s|$)/gu)].map(match => {
+    const start = sentenceStart(text, match.index);
+    const asked = text.slice(start, match.index);
+    // "Purchase SAR 45 at QA, any questions?" asks only after the receipt.
+    const word = asked.search(questionWord);
+    return securityQuestion.test(asked) || word > 0 && complete(text.slice(0, start + word)) ? undefined : start;
+  }).find(start => start !== undefined);
+  const found = [[deferred], [dueLater], [personal, true]].map(([pattern, spoken]) => [text.search(pattern), spoken]);
+  if (question !== undefined) found.push([question]);
+  let result = bankLike(true) || plainPurchase(text) ? null : 'uncertain';
+  for (const [index, spoken] of found) {
+    if (index < 0) continue;
+    const start = sentenceStart(text, index);
+    if (start && complete(text.slice(0, start))) continue;
+    // The words can be part of a shop's name.
+    const inShop = shopField.test(text.slice(start, index) + 'x');
+    if (start && shopLine.test(text.slice(start)) && index > start || spoken && inShop) continue;
+    if (!(inShop || index === start && shopField.test(text.slice(start).split(sentenceEnd)[0])) && !bankLike()) return 'none';
+    result = 'uncertain';
+  }
+  return result;
+}
+
+const limitWord = '(?<!\\p{L})(?:و)?(?:(?:ال|ل|لل|ب)?حد(?:ود|ك)?|limits?|maximum|minimum)(?!\\p{L})';
+const leftover = '(?:(?:ال)?(?:مبلغ|رصيد|حد|اجمالي) )?(?:ال)?(?:متبقي|متاح|متوفر|[تي]تبقي)[ةه]?(?: (?:للشراء|لشراء|لك|للاستخدام|للانفاق|للسحب|للصرف|حاليا|الان|اليوم|هو|(?:في|من|ل)\\s?(?:ال)?(?:حساب|بطاق|حد|رصيد)\\S*))*' +
+  '|(?:remaining|available|avail\\.?|avl\\.?)(?: (?:spending|purchase|credit|cr\\.?|card|daily|monthly))*(?: (?:limit|balance|credit|amount|funds))?(?: (?:for (?:purchases?|spending)|to spend|is|now|today))*';
+const tax = '(?<!(?:شامل[ةه]?|[يت]شمل|متضمن[ةه]?|مع|قبل|بعد|بدون|غير|زائد|incl\\S*|including|with|plus|before|after|excl\\S*|excluding)\\s+(?:of\\s+)?(?:\\d+\\s*%\\s*)?)' +
+  '(?:(?:مبلغ|قيم[ةه]) )?(?:(?:ال)?ضريب[ةه](?: (?:ال)?قيم[ةه] (?:ال)?مضاف[ةه]| (?:ال)?مضاف[ةه])?|vat|tax)(?: amount)?(?:\\s*\\(?\\d+\\s*%\\)?)?';
+const secondaryLabel = new RegExp(`(?<!\\p{L})و?(?:${leftover}|${tax})\\s*[:=-]?\\s*$`, 'iu');
+const limitLabel = new RegExp(`${limitWord}(?:(?!مبلغ|amount|(?<!\\p{L})(?:لدي|at)\\s+\\p{L})[^\\n,،]){0,60}$`, 'iu');
+const limitAfter = new RegExp(`^\\s*(?:is|هو)\\s[^\\n.,،]{0,30}?${limitWord}`, 'iu');
+const otherLabel = /(?:balance|رصيد\S*|fees?|charge|commission|رسوم|عمول[ةه]|equivalent|ما يعادل)[^\n.;،,]{0,40}$/iu;
+
+// Banks print the remaining limit or the tax next to the payment. Take out an
+// amount only when its own label says what it is, so two unexplained amounts
+// still go to the owner. Null means the text is only about a limit.
+function paymentAmounts(text) {
+  const amounts = [...text.matchAll(moneyRun)];
+  let limit = false;
+  const found = amounts.map((amount, index) => {
+    const previous = index ? amounts[index - 1].index + amounts[index - 1][0].length : 0;
+    const start = Math.max(previous, sentenceStart(text, amount.index));
+    const before = text.slice(start, amount.index);
+    const end = amount.index + amount[0].length;
+    const secondary = before.match(secondaryLabel);
+    const cap = !secondary && (before.match(limitLabel) ||
+      (limit && /^\s*(?:الي|to|و|and|-)\s*$/iu.test(before) && { index: 0, 0: before }) ||
+      (limitAfter.test(text.slice(end)) && { index: before.length }));
+    limit = Boolean(cap);
+    const label = secondary || cap;
+    return { kind: secondary ? 'secondary' : cap ? 'limit' : otherLabel.test(before) ? 'other' : 'payment',
+      from: label ? start + label.index : 0, end, inShop: Boolean(label) && shopField.test(before.slice(0, label.index) + 'x') };
+  });
+  if (!found.some(amount => amount.kind === 'payment')) {
+    // With nothing else to pay, the label may be a word in the shop's name.
+    for (const amount of found) if (amount.inShop) amount.kind = 'payment';
+    if (found.some(amount => amount.kind === 'limit') && !found.some(amount => ['payment', 'secondary'].includes(amount.kind))) return null;
+  }
+  return found.filter(amount => ['secondary', 'limit'].includes(amount.kind)).reverse()
+    .reduce((rest, amount) => rest.slice(0, amount.from) + rest.slice(amount.end), text);
 }
 
 const day = 86400000;
@@ -246,14 +402,16 @@ const notice = /\bbalance\b|رصيد|(?<!\p{L})(?:ال)?حد(?!\p{L})|\blimit\b|
 // date with a time, a labelled field, or a text that opens with an enrolled bank.
 // Otherwise two soft signs are needed, and a question never counts. So "lend me
 // 50 SAR?" stays silent while an unfamiliar bank layout is held.
-function looksLikeBank(message, routing) {
-  const { classification: c, normalized, lines } = message;
-  if (notice.test(normalized) && !operation.test(normalized)) return false;
+function looksLikeBank(message, accounts) {
+  return !(notice.test(message.normalized) && !operation.test(message.normalized)) && bankSigns(message, accounts);
+}
+
+function bankSigns({ classification: c, normalized, lines }, accounts, hardOnly) {
   if (c.instruments.length || c.providerReference || /[x*•] ?\d{3,4}(?!\d)|(?<!\d)\d{4}\*/iu.test(normalized) ||
       [...normalized.matchAll(dateField)].some(match => match[1] || match[9]) ||
       lines.some(line => /^(?:ال)?(?:مبلغ|تاجر|بطاق[ةه]|حساب|لدي|amount|at|merchant|card|account)\s*:/iu.test(line)) ||
-      matchedIssuers(normalized, routing.accounts).size) return true;
-  if (/[?؟]/u.test(normalized)) return false;
+      matchedIssuers(normalized, accounts).size) return true;
+  if (hardOnly || /[?؟]/u.test(normalized)) return false;
   return [/(?<!\p{L})(?:ب|ال)?مبلغ(?!\p{L})|بقيم[ةه]|\bamount\b/iu, /(?<!\p{L})لدي(?!\p{L})|\bat \p{L}/iu, operation]
     .filter(sign => sign.test(normalized)).length >= 2;
 }
@@ -448,7 +606,7 @@ function readMessage(raw, receivedAt, timeZone, routing) {
   // Apply the shared parser's bidi cleanup before scanning the raw card field.
   const text = raw.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '');
   const normalized = normalizeFinancialText(text);
-  if (noDebit.test(text) || notExecuted.test(text) || declined.test(normalized) || hasOneTimeCode(normalized)) return null;
+  if (noDebit.test(text) || notExecuted.test(text) || declined.test(normalized)) return null;
   // Some banks use a payment brand instead of "card". Recognize that field
   // independently of the order of amount, merchant and reference. Never
   // infer a card from the currency trigger, an amount or a bare reference.
@@ -472,8 +630,13 @@ function readMessage(raw, receivedAt, timeZone, routing) {
     });
   }
   // Keep the lines: they separate the merchant from the rest of the message.
-  const lines = parserText.split(/\r?\n/).map(line =>
-    readableMoney(normalizeFinancialText(line), routing?.accounts)).filter(Boolean);
+  const complete = parserText.split(/\r?\n/).map(line =>
+    readableMoney(normalizeFinancialText(line), routing?.accounts)).filter(Boolean).join('\n');
+  const advised = withoutAdvice(complete);
+  const code = codeIn(advised, advised !== complete);
+  const payment = code === 'code' ? null : paymentAmounts(advised);
+  if (payment === null) return null;
+  const lines = payment.split('\n').map(line => line.trim()).filter(Boolean);
   const input = { text: lines.join('\n'), receivedAt, timeZone, channel: 'ios_app_intent' };
   const vocabulary = publishedVocabulary(routing?.rules);
   const read = value => {
@@ -487,10 +650,10 @@ function readMessage(raw, receivedAt, timeZone, routing) {
   };
   let result = read(input.text);
   let hold = reversed.test(normalized) && result.classification.subtype !== 'reversal' ? 'original' : null;
+  const bought = found => found?.strong && isPurchase(found.classification) &&
+    found.classification.status === 'completed' && found.classification.amountMinor > 0;
   if (!hold && (result.classification.disposition === 'ignore' || promotion.test(normalized))) {
     const c = result.classification;
-    const bought = found => found?.strong && isPurchase(found.classification) &&
-      found.classification.status === 'completed' && found.classification.amountMinor > 0;
     const receipt = beforeAdvert(input.text);
     const blocked = vocabulary.rules.some(rule => rule.family !== 'action' && !rule.ruleKey.startsWith('exclude.promo') &&
       c.appliedRuleKeys.includes(rule.ruleKey));
@@ -511,10 +674,14 @@ function readMessage(raw, receivedAt, timeZone, routing) {
       hold = 'uncertain';
     } else return null;
   }
+  if (!hold && (code === 'unsure' || asksApproval(input.text))) hold = 'uncertain';
+  // Doubt only stops a save. A text that was not understood follows the normal review.
+  const doubted = hold ? null : doubt(input.text, value => bought(read(value)),
+    hardOnly => bankSigns({ ...result, normalized, lines }, routing?.accounts ?? [], hardOnly));
   const occurredAt = occurrence(normalized, receivedAt, timeZone);
   const stated = Date.parse(result.classification.occurredAt ?? '');
   return {
-    ...result, text, normalized, lines, suffix, extraCard, hold,
+    ...result, text, normalized, lines, suffix, extraCard, hold, doubted,
     ownTransfer: Boolean(routing) && ownAccounts.test(normalized),
     occurredAt: occurredAt ?? (stated <= receivedAt && receivedAt - stated <= 366 * day
       ? result.classification.occurredAt : new Date(receivedAt).toISOString())
@@ -589,7 +756,7 @@ function reviewReason(message, routing) {
       ['failed', 'administrative', 'rejected'].includes(c.status)) return null;
   const action = message.ownTransfer || (c.subtype && !['unknown', 'administrative'].includes(c.subtype));
   const monetary = amount || c.reasonCodes.some(code => ['amount_conflict', 'currency_ambiguous'].includes(code));
-  const bank = !action && monetary && looksLikeBank(message, routing);
+  const bank = !action && monetary && looksLikeBank(message, routing.accounts);
   if (!action && !bank && /\bbalance\b|رصيد/iu.test(normalized)) return null;
   const suggestion = !action && amount && c.currency ? suggestReviewDirection(normalized) : null;
   if (!action && !strong && !suggestion && !bank) return null;
@@ -685,14 +852,15 @@ module.exports = function capture(text, receivedAt, timeZone, routing) {
   const message = readMessage(text, receivedAt, timeZone, routing);
   if (!message) return null;
   const saved = saveable(message, routing);
-  if (saved || !routing?.reviewEnabled) return saved;
-  const reason = reviewReason(message, routing);
+  if (saved && !message.doubted) return saved;
+  if (!routing?.reviewEnabled || saved && message.doubted === 'none') return null;
+  const reason = saved ? 'uncertain' : reviewReason(message, routing);
   if (!reason) return null;
   const unnamed = unnamedPayment(message);
   if (unnamed) {
     const meaning = learnedMeaning(message, routing);
     if (meaning === 'ignore') return null;
-    const learned = meaning && saveable(chosen(message, meaning), routing);
+    const learned = meaning && !message.doubted && saveable(chosen(message, meaning), routing);
     if (learned) return learned;
   }
   const { amountMinor, currency, reasonCodes } = message.classification;

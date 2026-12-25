@@ -747,6 +747,95 @@ test('holds unfamiliar bank wording instead of losing the amount', () => {
   assert.equal(run('عملية نقاط بيع 45.50 SAR لدى QA ثم 10 SAR بطاقة *1234').amountMinor, undefined);
 });
 
+const arabicDigits = text => text.replace(/[0-9]/g, digit => '٠١٢٣٤٥٦٧٨٩'[digit]);
+
+test('drops a one-time code in any order, digits or line layout', () => {
+  const run = nativeReview();
+  for (const text of [
+    'رقم التحقق 4821 لعملية شراء SAR 45 من QA', 'Your code is 4821 for a purchase of SAR 45 at QA',
+    'عزيزي العميل: 4821 هو رمزك لعملية شراء بمبلغ 45 SAR', 'رمزك 4821 لعملية شراء بمبلغ 45 SAR لدى QA',
+    'رمزك لعملية شراء بمبلغ 45 SAR لدى QA هو 4821', 'شراء بمبلغ 45 SAR لدى QA\nرمزك: 4821', 'كودك هو 482193 لشراء 45 SAR من QA',
+    'استخدم الرمز 4821 لإتمام شراء بمبلغ 45 SAR لدى QA', 'الرمز: 4821 لعملية شراء 45 SAR', 'أدخل 4821 لتأكيد عملية شراء 45 SAR ولا تشارك الرمز',
+    'شراء 45 SAR لدى QA\nرقم التحقق: 4821\nلا تشاركه مع أحد', 'كلمة المرور 482193 لعملية شراء 45 SAR',
+    '4821 is your code for a purchase of SAR 45 at QA', 'Your code for a purchase of SAR 45 at QA is 4821', 'Purchase SAR 45 at QA. Your code: 4821',
+    'Code 4821 for purchase of SAR 45 at QA', 'Use 4821 to confirm your purchase of SAR 45. Do not share this code',
+    '4821\nDo not share this code\nPurchase SAR 45 at QA', 'Your bank PIN is 4821 for purchase SAR 45',
+    'كود الشراء 482193 بمبلغ 45 SAR بطاقة *1234', 'رقمك السري للعملية 4821 شراء 45 SAR بطاقة *1234',
+    'Your code is 4821 for a purchase of SAR 45 at QA card *1234', 'رقم التحقق 4821 لعملية شراء SAR 45 بطاقة *1234'
+  ]) for (const form of [text, arabicDigits(text)]) assert.equal(run(form), null, form);
+  // Nothing calls these digits a code, so the owner decides.
+  assert.equal(run('4821 لعملية شراء SAR 45 من QA')?.reviewReason, 'uncertain');
+});
+
+test('never saves a request, a limit, an advert, a reminder or a personal message', () => {
+  const run = nativeReview();
+  const held = (text, form = text) => assert.equal(run(form)?.reviewReason, 'uncertain', form);
+  for (const text of [
+    'طلب شراء بمبلغ 45 SAR بانتظار موافقتك', 'وافق على عملية شراء 45 SAR من التطبيق', 'بانتظار موافقتك: شراء 45 SAR لدى QA بطاقة *1234',
+    'شراء 45 SAR لدى QA\nفي انتظار تأكيدك', 'عملية شراء بمبلغ 45 SAR لدى QA تحتاج موافقتك', 'للموافقة على عملية شراء 45 SAR لدى QA افتح التطبيق',
+    'يرجى تأكيد عملية شراء بمبلغ 45 SAR لدى QA', 'أكد عملية الشراء 45 SAR من التطبيق', 'طلب شراء جديد 45 SAR لدى QA',
+    'Approve your purchase of SAR 45 at QA in the app', 'Purchase of SAR 45 at QA needs your approval', 'Purchase SAR 45 at QA is waiting for your confirmation',
+    'Please confirm the purchase of SAR 45 at QA', 'Purchase request SAR 45 at QA', 'هناك عملية شراء بمبلغ 45 SAR على بطاقتك *1234، وافق أو ارفض', 'Purchase SAR 45 at QA card *1234. Reply YES to accept', 'Open the app to authorize a purchase of SAR 45 at QA'
+  ]) { held(text); held(text, arabicDigits(text)); }
+  for (const text of [
+    'تم تحديد حد الشراء 5000 SAR', 'تم تغيير حد الشراء اليومي إلى 5000 SAR', 'Your purchase limit is now SAR 5000',
+    'تم تغيير حد الشراء من 3000 SAR إلى 5000 SAR', 'تم رفع الحد اليومي للشراء\nالحد الجديد: 5000 SAR', 'حد الشراء عبر الإنترنت لبطاقتك *1234 أصبح 5000 SAR',
+    '5000 SAR هو حد الشراء الجديد لبطاقتك', 'Purchase limit for card *1234 changed from SAR 3000 to SAR 5000',
+    'SAR 5000 is your new purchase limit', 'Your daily online purchase limit has been set to SAR 5000',
+    'اشتر الآن وادفع لاحقا شراء بقيمة 500 SAR', 'اشتري الآن وادفعي لاحقاً\nشراء حتى 500 SAR', 'Buy now, pay later: purchase of SAR 500',
+    'تذكير: قسط شراء 500 SAR مستحق غدا', 'قسط شراء 500 SAR يستحق السداد غدا', 'Reminder: purchase instalment SAR 500 due tomorrow',
+    'ممكن شراء خبز ب 5 SAR ؟', 'اشتريت لك شراء 20 SAR حولي', 'ممكن شراء خبز ب 5 SAR', 'هل تم شراء الخبز ب 5 SAR؟', 'حولي لي حق شراء العشاء 20 SAR',
+    'Can you purchase bread for SAR 5?', 'I bought it for you, the purchase was SAR 20 so send me the money'
+  ]) for (const form of [text, arabicDigits(text)]) assert.equal(run(form), null, form);
+  // Without any sign of a bank, wording that receipts do not use needs the owner.
+  for (const text of ['لا تنس شراء الحليب ب 10 SAR', 'كم سعر شراء التذكرة 100 SAR', 'ابي شراء جوال ب 2000 SAR', 'راح اسوي شراء ب 50 SAR بكرة',
+    'شراء سيارة ب 20000 SAR احسن من التأجير', 'قسّط شراء 500 SAR على 4 دفعات', 'I want to purchase a phone for SAR 500', 'You can now purchase up to SAR 5000 daily',
+    'عملية شراء 45 SAR لدى QA الرمز 482193', 'Dad, purchase milk SAR 10 please', 'Tap to approve SAR 45 purchase at QA', 'لديك طلب موافقة لشراء 45 SAR لدى QA']) held(text);
+  // The same wording around card evidence can describe a real payment. It is held, not lost.
+  for (const text of ['اشتر الآن وادفع لاحقا شراء بقيمة 500 SAR بطاقة *1234', 'تذكير: قسط شراء 500 SAR مستحق غدا بطاقة *1234',
+    'Purchase SAR 45 at PAY LATER STORE']) held(text);
+});
+
+test('keeps real purchases that mention a code, an approval, a limit or a question', () => {
+  const run = nativeReview();
+  const receipts = ['شراء SAR 45 لدى QA SHOP', 'شراء عبر نقاط البيع\nبطاقة *1234\nبـSAR 45\nمن QA SHOP*\n21:04 12-25-2026', 'شراء\nمبلغ:SAR 45\nلدى:QA SHOP',
+    'Purchase SAR 45 at QA SHOP', 'Purchase of SAR 45.00 at QA SHOP card ending 1234'];
+  const footers = ['Approval code 123456', 'Auth code: 123456', 'Approval no. 123456', 'رقم الموافقة 123456', 'رمز الموافقة: 123456', 'رقم التفويض 123456', 'تمت الموافقة',
+    'Do not share your code', 'Never share your OTP with anyone', 'We will never ask for your PIN', 'لا تشارك الرمز مع أحد', 'لا تشارك رمز التحقق مع أي شخص', 'البنك لن يطلب منك رمزك السري',
+    'المتبقي: 500 SAR', 'المتاح:SAR 500', 'الحد المتبقي 500 SAR', 'المبلغ المتبقي: 500 SAR', 'المتاح للشراء: 500 SAR', 'الرصيد المتبقي: 500 SAR', 'الضريبة 6.75 SAR',
+    'ضريبة القيمة المضافة: SAR 6.75', 'Available: SAR 500', 'Remaining limit SAR 500', 'Remaining: 500 SAR', 'Available limit: SAR 500', 'VAT SAR 6.75',
+    'Not you? Call 8001234567', 'لم تقم بهذه العملية؟ اتصل بنا', 'If you did not approve this transaction call us', 'إذا لم توافق على هذه العملية اتصل بنا',
+    'لتغيير حد الشراء افتح التطبيق', 'اشتر الآن وادفع لاحقا مع QA', 'تذكير: حدث بياناتك'];
+  for (const receipt of receipts) for (const footer of footers) for (const gap of ['\n', '. ']) {
+    const text = receipt + gap + footer;
+    for (const form of [text, arabicDigits(text)]) {
+      const result = run(form);
+      assert.deepEqual([result?.kind, result?.amountMinor, result?.accountId], ['expense', 4500, 'card'], form);
+    }
+  }
+  for (const text of ['شراء SAR 45 لدى QA SHOP المتبقي 500 SAR', 'Purchase SAR 45 at QA SHOP remaining limit SAR 500', 'المتاح: 500 SAR\nشراء SAR 45 لدى QA SHOP',
+    'شراء SAR 45 لدى CODE CAFE', 'Purchase SAR 45 at QR CODE 4821', 'Purchase SAR 45 at QA PIN CODE SHOP', 'شراء SAR 45 لدى طلب مارت', 'شراء SAR 45 من طلبات',
+    'تم تنفيذ طلب شراء بمبلغ 45 SAR لدى QA', 'تم تأكيد عملية شراء بمبلغ 45 SAR لدى QA', 'تمت الموافقة على عملية شراء بمبلغ 45 SAR لدى QA',
+    'Purchase approved SAR 45 at QA SHOP', 'Approval code 123456 purchase SAR 45 at QA SHOP', 'Purchase SAR 45 at QA SHOP 4821 for card *1234', 'بطاقة 1234 لعملية شراء بمبلغ 45 SAR لدى QA',
+    'Purchase SAR 45 at NO LIMIT SHOP', 'QaBank alert Purchase SAR 45', 'مصرف تجريبي شراء SAR 45', 'تجريبي شراء بمبلغ 45 SAR لدى QA',
+    'عزيزي العميل، تمت عملية شراء بقيمة 45 SAR', 'You have made a purchase of SAR 45', 'International purchase SAR 45', 'شراء SAR 45 لدى QA هل لديك استفسار؟', 'Purchase SAR 45 at QA. Avail. SAR 500', 'شراء بمبلغ SAR 45 لدى ممكن كافيه', 'شراء\nلدى: PAY LATER STORE\nمبلغ: 45 SAR']) {
+    assert.deepEqual([run(text)?.kind, run(text)?.amountMinor], ['expense', 4500], text);
+  }
+});
+
+test('ignores a second amount only when its own label explains it', () => {
+  const run = nativeReview();
+  for (const text of ['شراء SAR 45 لدى QA\nSAR 500', 'شراء SAR 45 ثم 10 SAR لدى QA', 'Purchase SAR 45 at QA. SAR 500', 'شراء SAR 45 لدى QA شامل الضريبة 51.75 SAR',
+    'Purchase SAR 45 at QA total including VAT SAR 51.75', 'شراء 45 SAR و 10 SAR لدى QA\nالمتبقي: 500 SAR', 'Purchase SAR 45 at QA plus VAT SAR 6.75',
+    'شراء لدى QA\nالمتبقي: 500 SAR', 'Purchase at QA. Available: SAR 500']) {
+    const result = run(text);
+    assert.deepEqual([result?.reviewReason, result?.amountMinor], ['amount', undefined], text);
+  }
+  // A total that includes the tax is the payment itself.
+  assert.equal(run('شراء لدى QA\nالمبلغ شامل الضريبة 45 SAR')?.amountMinor, 4500);
+  assert.equal(run('شراء لدى QA\nالمبلغ شامل الضريبة 45 SAR\nالمتبقي: 500 SAR')?.amountMinor, 4500);
+});
+
 test('published words add to the bundled vocabulary and can only switch actions off', () => {
   const run = nativeReview();
   const { defaultSnapshot } = require('../../../packages/transaction-parser');
