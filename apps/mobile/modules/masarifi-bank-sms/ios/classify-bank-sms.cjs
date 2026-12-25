@@ -1,4 +1,6 @@
-const { suggestReviewDirection, defaultSnapshot, discoverFinancialMessage, normalizeFinancialText } = require('./parser');
+const {
+  classifyFinancialMessage, defaultSnapshot, discoverFinancialMessage, normalizeFinancialText, suggestReviewDirection
+} = require('./parser');
 
 const smsAliases = {
   'lifecycle.failed': ['not completed', 'not processed', 'never processed', 'not successful', 'not approved', 'not been approved', 'not yet approved', 'لم يكتمل', 'لم تكتمل', 'لم يتم تنفيذ', 'لم يتم اتمام', 'لم تتم الموافقة', 'لم يتم قبول'],
@@ -25,6 +27,206 @@ const issuer = account => words(account.issuer || account.institution || '');
 const merchantKey = value => normalizeFinancialText(value).toLowerCase();
 // Match a statement about the payment itself. A bank can waive a fee on a completed purchase.
 const noDebit = /\b(?:(?:card|account)\s+(?:was\s+not|has\s+not\s+been)\s+charged|no\s+amount\s+was\s+(?:deducted|debited|charged)|(?:payment|purchase|transaction)\s+could\s+not\s+be\s+processed)\s*(?=$|[.!;,،])/iu;
+
+const notExecuted = /\b(?:not|never)(?:\s+(?:yet|been|successfully))*\s+(?:approved|authori[sz]ed|processed|completed|executed|debited|credited|successful)\b/i;
+
+// iOS-only safety wording. It runs before anything is saved and complements the
+// shared exclusion rules. Those cannot grow here: every configured release must
+// contain each shared safety phrase, so a new one would invalidate live releases.
+// Patterns match normalized text (no hamza on alef, no tatweel, Latin digits).
+const declined = /غير مقبول|(?:^|\s)رفض(?:ت)?(?!\p{L})|مرفوض|تعذر(?:ت)?(?!\p{L})|لم (?:تنجح|ينجح|تقبل|يقبل)|رصيد\S*(?: \S+)? غير كاف|عدم كفاي[ةه]|لعدم توفر|\binsufficient (?:funds|balance|credit)\b|\bnot accepted\b|\bunable to (?:process|complete)\b|\bcould not be (?:completed|processed|approved)\b/iu;
+const oneTimeCode = /لمر[ةه] واحد[ةه]|كلم[ةه] (?:ال)?(?:مرور|سر)\S* (?:ال)?(?:م[ؤو]قت|متغير)|(?:رمز|رقم|كود)(?: (?:ال)?سري)? (?:ال)?(?:م[ؤو]قت|متغير)|(?:رمز|كود) (?:ال)?(?:تحقق|تفعيل|تاكيد|توثيق|دخول|امان|مصادق[ةه])|\bone[ -]?time (?:pass(?:word|code)?|pin|code)\b|\b(?:otp|passcode|(?:activation|verification|security|login|access) code)\b/giu;
+const doNotShare = /(?:لا (?:تشارك|تفصح|تعط)|\bnever share|\b(?:do not|don't) share)[^.\n]{0,40}$/iu;
+const codeDigits = /(?<![\d*x.,/-])\d{4,8}(?![\d.,/-])/iu;
+const reversed = /(?:^|(?:^|\s)تم(?:ت)? )(?:عكس|الغاء|ارجاع|استرجاع)(?: (?:مبلغ|قيم[ةه]))? \S|(?:^|\s)عكس (?:عملي|شراء|معامل|حرك|خصم|مبلغ)|معكوس|\bvoid(?:ed)?\b/iu;
+const promotion = /(?<!\p{L})(?:احصل(?:وا|ي)?|اربح(?:وا|ي)?|استمتع(?:وا|ي)?|استفد|وفر|لا تفوت|كوبون|قسيم[ةه]|عند (?:ال)?شراء(?:ك|كم)?|طلبك القادم)(?!\p{L})|(?:كود|رمز) (?:ال)?خصم|خصم (?:يصل|حتي)|\d ?% ?(?:off\b|خصم)|\b(?:get|enjoy|win|earn|save)\b.{0,40}\b(?:off|discount|cash ?back|voucher|points|rewards?)\b|\b(?:promotion|voucher)\b|\bnext (?:purchase|order)\b/iu;
+// Failure wording that can also describe a detail of a completed purchase, such
+// as a fee that was not taken. It only stops a text that could not be saved.
+const unclearFailure = /\b(?:declined|denied|failed|unsuccessful|otp|not approved|not completed|not processed|never processed|not successful)\b|فشل|لم تتم|لم يتم/iu;
+
+function hasOneTimeCode(normalized) {
+  return [...normalized.matchAll(oneTimeCode)].some(match => {
+    const end = match.index + match[0].length;
+    // "Never share your verification code" under a receipt is advice, not a code.
+    return !doNotShare.test(normalized.slice(0, match.index)) ||
+      codeDigits.test(normalized.slice(end, end + 25)) ||
+      codeDigits.test(normalized.slice(Math.max(0, match.index - 25), match.index));
+  });
+}
+
+const escape = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const riyals = ['SAR', 'QAR', 'OMR', 'YER', 'IRR'];
+const riyalNames = { saudi: 'SAR', qatari: 'QAR', omani: 'OMR', yemeni: 'YER', iranian: 'IRR' };
+const riyal = '(?:ريال(?:ات|ا)?|ri(?:y)?als?)';
+const moneyWords = [...new Set(defaultSnapshot.currencies.flatMap(currency => currency.aliases)
+  .map(normalizeFinancialText))].sort((a, b) => b.length - a.length).map(escape).join('|');
+const gluedAmount = new RegExp(
+  `(?<![\\p{L}\\p{N}])(ب|ب?مبلغ|بقيم[ةه])(?=(?:${moneyWords}|${riyal}|s\\.r\\.?|\u20c1)\\s*[0-9])`, 'giu');
+const beside = word => new RegExp(
+  `(?<![\\p{L}])(?:(?<=[0-9]\\s{0,3})(?:${word})|(?:${word})(?=\\s{0,3}[0-9]))(?!\\p{L})`, 'giu');
+const saudiSign = beside('s\\.\\s?r\\.?|رس|\u20c1');
+const namedRiyal = beside(`(?:${Object.keys(riyalNames).join('|')})\\s+ri(?:y)?als?`);
+const bareRiyal = beside(`${riyal}(?!\\s*(?:سعود|قطر|عمان|يمن|ايران))`);
+
+// Rewrite spellings the shared money matcher cannot read. A bare riyal is the
+// owner's currency only when their accounts hold a single riyal currency.
+function readableMoney(text, accounts) {
+  const owned = new Set((accounts ?? []).map(account => account.currency).filter(code => riyals.includes(code)));
+  return text.replace(/ریال/gu, 'ريال')
+    // A digit glued to an Arabic letter would otherwise be cut out of the amount.
+    .replace(/(?<=\p{Script=Arabic})(?=[0-9])/gu, ' ')
+    .replace(gluedAmount, '$1 ')
+    .replace(namedRiyal, name => riyalNames[name.toLowerCase().split(/\s/u)[0]])
+    .replace(saudiSign, 'SAR')
+    .replace(bareRiyal, owned.size === 1 ? [...owned][0] : 'ريال');
+}
+
+const day = 86400000;
+const clock = '([0-9]{1,2}):([0-9]{2})(?::([0-9]{2}))?(?:\\s*(AM|PM|ص|م)(?!\\p{L}))?';
+const dateField = new RegExp(
+  `(?<![0-9/-])(?:${clock}[\\s,،-]{1,3})?([0-9]{1,4})([-/])([0-9]{1,2})\\6([0-9]{1,4})(?![0-9/-])` +
+  `(?:(?:T|[\\s,،-]{1,3}(?:(?:at|الساع[ةه])\\s*:?\\s*)?)${clock})?`, 'giu');
+
+function dateReadings(first, middle, last, century) {
+  const years = [];
+  // A four-digit group is the year. Otherwise either outer group may be one.
+  if (first.length !== 3 && last.length !== 3) {
+    if (first.length === 4 || (first.length === 2 && last.length !== 4)) years.push([first, middle, last], [first, last, middle]);
+    if (last.length === 4 || (last.length === 2 && first.length !== 4)) years.push([last, middle, first], [last, first, middle]);
+  }
+  const days = new Map();
+  for (const [index, [y, m, d]] of years.entries()) {
+    if (m.length > 2 || d.length > 2) continue;
+    const year = y.length === 4 ? +y : century + +y;
+    const value = Date.UTC(year, +m - 1, +d), date = new Date(value);
+    if (date.getUTCFullYear() !== year || date.getUTCMonth() !== +m - 1 || date.getUTCDate() !== +d) continue;
+    if (!days.has(value)) days.set(value, first.length === 4 && index === 0);
+  }
+  return days;
+}
+
+// Banks print day, month and year in any order, sometimes with the time first.
+// A Shortcut runs when the message arrives, so the only reading that lands on
+// the receipt day or the day before is the real one. A late message keeps its
+// date when a single past reading exists. Anything else uses the receipt time:
+// an uncertain date must not hold a payment or move it to another month or year.
+function occurrence(normalized, receivedAt, timeZone) {
+  const received = new Date(receivedAt).toISOString();
+  const fields = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
+    timeZone, year: 'numeric', month: '2-digit', day: '2-digit'
+  }).formatToParts(new Date(receivedAt)).map(part => [part.type, part.value]));
+  const today = Date.UTC(+fields.year, +fields.month - 1, +fields.day);
+  const century = Math.floor(+fields.year / 100) * 100;
+  const late = [];
+  let found = false, live;
+  for (const match of normalized.matchAll(dateField)) {
+    found = true;
+    const readings = dateReadings(match[5], match[7], match[8], century);
+    const near = [...readings.keys()].filter(value => Math.abs(value - today) <= day);
+    if (near.length) {
+      // Tomorrow means the bank's clock is ahead of the phone's time zone.
+      if (near.length === 1 && near[0] <= today) { live = { value: near[0], match }; break; }
+      return received;
+    }
+    const iso = [...readings].find(([, standard]) => standard)?.[0];
+    const short = match[5].length !== 4 && match[8].length !== 4;
+    const past = iso !== undefined ? [iso] : [...readings.keys()].filter(value => !short ||
+      new Date(value).getUTCFullYear() === +fields.year || (value < today && today - value <= 60 * day));
+    if (past.length === 1 && past[0] < today && today - past[0] <= 366 * day) late.push({ value: past[0], match });
+  }
+  const selected = live ?? (late.length === 1 ? late[0] : undefined);
+  if (!selected) return found ? received : undefined;
+  const { match, value } = selected;
+  const [hour, minute, second, half] = match[9] ? match.slice(9, 13) : match.slice(1, 5);
+  // A date without a time on the receipt day is best described by the receipt.
+  if (hour === undefined && value === today) return received;
+  let hours = +(hour ?? 0);
+  if (half && hours <= 12) hours = hours % 12 + (/^(?:pm|م)$/iu.test(half) ? 12 : 0);
+  // The shared parser owns time-zone and daylight-saving conversion.
+  const at = classifyFinancialMessage({
+    text: new Date(value).toISOString().slice(0, 10) +
+      ` ${String(hours).padStart(2, '0')}:${minute ?? '00'}:${second ?? '00'}`, receivedAt, timeZone
+  }).occurredAt;
+  return at && Date.parse(at) <= receivedAt ? at : received;
+}
+
+// A shop can be called "Discount Center" or "Canceled Goods". Take such words out
+// of the merchant field only and check whether the rest is a normal purchase.
+const merchantWords = /(?<!\p{L})(?:discounts?|offers?|promos?|cancell?ed|عرض|عروض)(?!\p{L})/giu;
+const merchantLabel = '(?:لدي|من|عند|التاجر|اسم التاجر|at|merchant)';
+const merchantLine = new RegExp(`^${merchantLabel}\\s*:?\\s*(?=\\S)[^%]{1,80}$`, 'iu');
+const merchantPhrase = new RegExp(
+  `(?<!\\p{L})${merchantLabel}\\s*:?\\s+[^%.;،]{1,80}?(?=\\s+(?:ب?بطاق|card\\b|on\\b|ref|في\\s|الرقم)|[.;،]|$)`, 'giu');
+
+function withoutMerchantWords(text) {
+  const lines = text.split('\n');
+  const originals = [];
+  let ownLine = true;
+  const mask = field => field.replace(merchantWords, word => 'qz' + String.fromCharCode(97 + originals.push(word)));
+  const ordinary = field => !promotion.test(field) && !/[0-9]{4}/u.test(field);
+  let masked = lines.length < 2 ? text : lines.map((line, index) =>
+    index && merchantLine.test(line) && ordinary(line) ? mask(line) : line).join('\n');
+  if (!originals.length) {
+    ownLine = false;
+    masked = text.replace(merchantPhrase, field => ordinary(field) ? mask(field) : field);
+  }
+  if (!originals.length || originals.length > 20) return null;
+  return {
+    text: masked, ownLine: ownLine && !originals.some(word => /^cancel/iu.test(word)),
+    restore: value => value && value.replace(/qz([b-z])/gu, (_, letter) => originals[letter.charCodeAt(0) - 98])
+  };
+}
+
+// A receipt that is complete before an advert starts in its own sentence.
+function beforeAdvert(text) {
+  const start = Math.min(...[promotion, merchantWords].map(pattern => {
+    const index = text.search(pattern);
+    return index < 0 ? text.length : index;
+  }));
+  const end = Math.max(...['\n', '. ', '! '].map(mark => text.lastIndexOf(mark, start - 1)));
+  return start < text.length && end > 0 ? text.slice(0, end) : null;
+}
+
+const ownAccounts = /(?:حوال[ةه]|تحويل)(?: \p{L}+){0,2} بين حسابات(?:ك|كم|ي)?(?!\p{L})|\btransfer(?:red)?\b.{0,30}\bbetween (?:your|my|own)(?: own)? accounts\b/iu;
+const endingLabel = '(?:[\\s:#*x•.-]|حساب(?:ك|كم)?|الحساب|بطاق(?:ة|ه|تك)|رقم|account|acct|acc|card|number|no|ending|in|with){0,12}?';
+const endings = side => new RegExp(`(?<!\\p{L})${side}(?!\\p{L})${endingLabel}([0-9]{4,20})(?![0-9]|[.,][0-9])`, 'giu');
+const sentFrom = endings('(?:من|from)');
+const sentTo = endings('(?:الي|to)');
+
+// These texts carry no bank reference. Post only when both endings identify one
+// enrolled account each, so the same money can never appear as an expense.
+function ownTransfer(text, currency, routing) {
+  const find = pattern => {
+    const numbers = new Set([...text.matchAll(pattern)].map(match => match[1]));
+    if (numbers.size !== 1) return null;
+    const [number] = numbers;
+    const matches = routing.accounts.filter(account => [account.accountEnding, account.lastFour]
+      .some(ending => /^\d{4}$/.test(ending || '') && number.endsWith(ending)));
+    return matches.length === 1 && matches[0].automaticRouting && matches[0].currency === currency ? matches[0] : null;
+  };
+  const account = find(sentFrom), destination = find(sentTo);
+  return account && destination && account !== destination ? { kind: 'transfer', account, destination } : null;
+}
+
+const operation = /عملي[ةه]|معامل[ةه]|مشتريات|اشتريت|نقاط (?:ال)?بيع|حجز|صراف|\b(?:transaction|pos|atm)\b/iu;
+const notice = /\bbalance\b|رصيد|(?<!\p{L})(?:ال)?حد(?!\p{L})|\blimit\b|مستحق|استحقاق|تذكير|كشف حساب|\b(?:due|statement|reminder)\b/iu;
+
+// Unknown wording is worth the owner's attention only when it looks like a bank
+// wrote it. One hard sign is enough: a masked card or account, a reference, a
+// date with a time, a labelled field, or a text that opens with an enrolled bank.
+// Otherwise two soft signs are needed, and a question never counts. So "lend me
+// 50 SAR?" stays silent while an unfamiliar bank layout is held.
+function looksLikeBank(message, routing) {
+  const { classification: c, normalized, lines } = message;
+  if (notice.test(normalized) && !operation.test(normalized)) return false;
+  if (c.instruments.length || c.providerReference || /[x*•] ?\d{3,4}(?!\d)|(?<!\d)\d{4}\*/iu.test(normalized) ||
+      [...normalized.matchAll(dateField)].some(match => match[1] || match[9]) ||
+      lines.some(line => /^(?:ال)?(?:مبلغ|تاجر|بطاق[ةه]|حساب|لدي|amount|at|merchant|card|account)\s*:/iu.test(line)) ||
+      matchedIssuers(normalized, routing.accounts).size) return true;
+  if (/[?؟]/u.test(normalized)) return false;
+  return [/(?<!\p{L})(?:ب|ال)?مبلغ(?!\p{L})|بقيم[ةه]|\bamount\b/iu, /(?<!\p{L})لدي(?!\p{L})|\bat \p{L}/iu, operation]
+    .filter(sign => sign.test(normalized)).length >= 2;
+}
 
 function merchantCategory(merchant, categories) {
   if (!merchant || !categories) return undefined;
@@ -60,7 +262,7 @@ function categoryFor(c, kind, merchant, routing) {
   if (explicit) return allowed(explicit) ? explicit : undefined;
   const configured = kind === 'income'
     ? [c.subtype === 'salary' && preferences?.salaryId, preferences?.incomeId]
-    : [c.subtype === 'fee' && preferences?.feeId, merchantCategory(merchant, preferences?.merchants), preferences?.expenseId];
+    : [c.subtype === 'fee' && preferences?.feeId, c.subtype === 'withdrawal' && preferences?.withdrawalId, merchantCategory(merchant, preferences?.merchants), preferences?.expenseId];
   return configured.find(allowed) ?? routing.categories.find(item => item.kind === kind &&
     [item.nameAr, item.nameEn, item.name].some(label => /^(?:أخرى|اخرى|other|others|other income|دخل آخر)$/iu.test(label?.trim() || '')))?.id;
 }
@@ -91,8 +293,11 @@ function route(text, c, routing) {
     if (['refund', 'reversal'].includes(c.subtype)) {
       return c.originalProviderReference && c.providerReference ? { kind: c.subtype, account } : null;
     }
-    // Account linkage remains mandatory for paired cash movements.
-    if (!account.cashAccountId && c.subtype === 'withdrawal') return null;
+    // Without a linked cash account the withdrawal is the last movement the app
+    // can see, so it is spending. A deposit still needs the linkage.
+    if (!account.cashAccountId && c.subtype === 'withdrawal') {
+      return c.instruments.some(hint => hint.side === 'destination') ? null : { kind: 'expense', account };
+    }
     routing = { ...routing, accountId: account.id, accountEnding: undefined };
   }
   const eligible = accounts.filter(account => account.automaticRouting || account.id === routing.accountId);
@@ -208,12 +413,12 @@ function route(text, c, routing) {
   return null;
 }
 
-function classifyBankSms(text, receivedAt, timeZone, routing) {
-  if (typeof text !== 'string' || text.length > 2000 || !text.trim()) return null;
+// Read a message once. Saving and reviewing must agree on what it says.
+function readMessage(raw, receivedAt, timeZone, routing) {
   // Apply the shared parser's bidi cleanup before scanning the raw card field.
-  text = text.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '');
-  if (noDebit.test(text)) return null;
-  if (/\b(?:not|never)(?:\s+(?:yet|been|successfully))*\s+(?:approved|authori[sz]ed|processed|completed|executed|debited|credited|successful)\b/i.test(text)) return null;
+  const text = raw.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '');
+  const normalized = normalizeFinancialText(text);
+  if (noDebit.test(text) || notExecuted.test(text) || declined.test(normalized) || hasOneTimeCode(normalized)) return null;
   // Some banks use a payment brand instead of "card". Recognize that field
   // independently of the order of amount, merchant and reference. Never
   // infer a card from the currency trigger, an amount or a bare reference.
@@ -230,36 +435,77 @@ function classifyBankSms(text, receivedAt, timeZone, routing) {
   let parserText = routing
     ? fields.replace(/(?<![\p{L}\p{N}])مرجع(?=\s*[:#])/gu, 'الرقم المرجعي')
     : fields;
-  // Separate the Arabic prefix so the money matcher cannot start at the
-  // fractional digits of "بـ2.50 SAR". Keep the original text identity.
-  parserText = parserText.replace(/(?<![\p{L}\p{N}])بـ*(?=[0-9٠-٩۰-۹])/gu, 'ب ');
   if (suffix) {
     parserText = parserText.replace(cardField, (field, _brand, digits) => {
       const label = field.slice(0, -digits.length).replace(/[x*•]+\s*$/iu, '');
       return label + ' بطاقة *' + digits;
     });
   }
-  const input = { text: parserText, receivedAt, timeZone, channel: 'ios_app_intent' };
-  let result = discoverFinancialMessage(input, snapshot);
-  if (routing && result.strong && result.classification.reasonCodes.includes('currency_ambiguous')) {
+  // Keep the lines: they separate the merchant from the rest of the message.
+  const lines = parserText.split(/\r?\n/).map(line =>
+    readableMoney(normalizeFinancialText(line), routing?.accounts)).filter(Boolean);
+  const input = { text: lines.join('\n'), receivedAt, timeZone, channel: 'ios_app_intent' };
+  const read = value => {
+    const result = discoverFinancialMessage({ ...input, text: value }, snapshot);
+    if (!routing || !result.strong || !result.classification.reasonCodes.includes('currency_ambiguous')) return result;
     const banks = matchedIssuers(text, routing.accounts);
-    if (banks.size === 1) {
-      const account = resolveHints(routing.accounts.filter(target => banks.has(issuer(target))), result.classification.instruments);
-      if (account?.currency && account.automaticRouting) {
-        result = discoverFinancialMessage({ ...input, verifiedAccountCurrency: account.currency }, snapshot);
-      }
-    }
+    if (banks.size !== 1) return result;
+    const account = resolveHints(routing.accounts.filter(target => banks.has(issuer(target))), result.classification.instruments);
+    return account?.currency && account.automaticRouting
+      ? discoverFinancialMessage({ ...input, text: value, verifiedAccountCurrency: account.currency }, snapshot) : result;
+  };
+  let result = read(input.text);
+  let hold = reversed.test(normalized) && result.classification.subtype !== 'reversal' ? 'original' : null;
+  if (!hold && (result.classification.disposition === 'ignore' || promotion.test(normalized))) {
+    const c = result.classification;
+    const bought = found => found?.strong && isPurchase(found.classification) &&
+      found.classification.status === 'completed' && found.classification.amountMinor > 0;
+    const receipt = beforeAdvert(input.text);
+    const paid = receipt && !c.appliedRuleKeys.some(key => /^lifecycle\.|^exclude\.(?!promo$)/.test(key)) && read(receipt);
+    const masked = withoutMerchantWords(input.text);
+    const plain = masked && !promotion.test(masked.text) && read(masked.text);
+    if (bought(plain) && masked.ownLine) {
+      result = plain;
+      result.classification.merchant = masked.restore(result.classification.merchant);
+    } else if (bought(paid) && (paid.classification.instruments.length || paid.classification.providerReference)) {
+      result = paid;
+    } else if (bought(plain)) {
+      result = plain;
+      hold = 'uncertain';
+    } else if (c.status === 'completed' && c.direction === 'outgoing' && c.amountMinor > 0 &&
+        (c.instruments.length || suffix || c.providerReference)) {
+      // A real payment can end with an advert. Let the owner decide.
+      hold = 'uncertain';
+    } else return null;
   }
-  const c = result.classification;
-  if (!result.strong || c.status !== 'completed' || !Number.isSafeInteger(c.amountMinor) ||
-      c.amountMinor <= 0 || !/^[A-Z]{3}$/.test(c.currency ?? '') ||
-      c.reasonCodes.some(code => code !== evidenceRequired[c.subtype] &&
-        !(isPurchase(c) && code === 'instrument_ambiguous') &&
-        !(c.subtype === 'card_repayment' && code === 'action_unknown'))) return null;
+  const occurredAt = occurrence(normalized, receivedAt, timeZone);
+  const stated = Date.parse(result.classification.occurredAt ?? '');
+  return {
+    ...result, text, normalized, lines, suffix, extraCard, hold,
+    ownTransfer: Boolean(routing) && ownAccounts.test(normalized),
+    occurredAt: occurredAt ?? (stated <= receivedAt && receivedAt - stated <= 366 * day
+      ? result.classification.occurredAt : new Date(receivedAt).toISOString())
+  };
+}
 
-  const movement = routing && route(normalizeFinancialText(text), c, routing);
-  if (extraCard && !isPurchase(c)) return null;
-  if (routing && suffix && !isPurchase(c)) {
+function saveable(message, routing) {
+  const { classification: c, strong, text, normalized, suffix, extraCard } = message;
+  const known = message.ownTransfer
+    ? ['unknown', 'completed'].includes(c.status) && c.reasonCodes.every(code =>
+      ['action_unknown', 'transfer_counterparty_required', 'date_ambiguous'].includes(code))
+    : strong && c.status === 'completed' && !c.reasonCodes.some(code => code !== evidenceRequired[c.subtype] &&
+      // The occurrence is resolved separately and falls back to the receipt.
+      code !== 'date_ambiguous' &&
+      !(isPurchase(c) && code === 'instrument_ambiguous') &&
+      !(c.subtype === 'card_repayment' && code === 'action_unknown'));
+  if (!known || message.hold || !Number.isSafeInteger(c.amountMinor) ||
+      c.amountMinor <= 0 || !/^[A-Z]{3}$/.test(c.currency ?? '')) return null;
+
+  const movement = message.ownTransfer ? ownTransfer(normalized, c.currency, routing)
+    : routing && route(normalized, c, routing);
+  if (message.ownTransfer && !movement) return null;
+  if (!message.ownTransfer && extraCard && !isPurchase(c)) return null;
+  if (routing && suffix && !message.ownTransfer && !isPurchase(c)) {
     const ending = normalizeFinancialText(suffix);
     const matches = routing.accounts.filter(a => a.currency === c.currency && a.lastFour === ending);
     if (matches.length !== 1 || matches[0] !== movement?.account) return null;
@@ -286,9 +532,9 @@ function classifyBankSms(text, receivedAt, timeZone, routing) {
     kind,
     amountMinor: c.amountMinor,
     currency: c.currency,
-    occurredAt: c.occurredAt ?? new Date(receivedAt).toISOString(),
+    occurredAt: message.occurredAt,
     // Swift hashes all identities before persisting them.
-    textIdentity: normalizeFinancialText(text).toLowerCase(),
+    textIdentity: normalized.toLowerCase(),
     stableReferenceIdentity: movement && c.providerReference ? JSON.stringify([
       kind, c.currency, c.providerReference.toLowerCase(),
       movement.account.id, movement.destination?.id ?? null
@@ -300,27 +546,37 @@ function classifyBankSms(text, receivedAt, timeZone, routing) {
     bankReference: kind === 'expense' ? c.providerReference : null,
     originalReference: c.originalProviderReference ?? null
   };
-};
+}
+
+function reviewReason(message, routing) {
+  const { classification: c, strong, normalized } = message;
+  const amount = Number.isSafeInteger(c.amountMinor) && c.amountMinor > 0 && !c.reasonCodes.includes('amount_conflict');
+  if (message.hold) return amount || c.reasonCodes.includes('amount_conflict') ? message.hold : null;
+  if (unclearFailure.test(normalized) || c.disposition === 'ignore' ||
+      ['failed', 'administrative', 'rejected'].includes(c.status)) return null;
+  const action = message.ownTransfer || (c.subtype && !['unknown', 'administrative'].includes(c.subtype));
+  const monetary = amount || c.reasonCodes.some(code => ['amount_conflict', 'currency_ambiguous'].includes(code));
+  const bank = !action && monetary && looksLikeBank(message, routing);
+  if (!action && !bank && /\bbalance\b|رصيد/iu.test(normalized)) return null;
+  const suggestion = !action && amount && c.currency ? suggestReviewDirection(normalized) : null;
+  if (!action && !strong && !suggestion && !bank) return null;
+  if (suggestion) return suggestion;
+  if (c.reasonCodes.includes('currency_ambiguous')) return 'currency';
+  if (!amount) return 'amount';
+  if (!c.currency) return 'currency';
+  if (message.ownTransfer) return 'counterparty';
+  if (['refund', 'reversal'].includes(c.subtype)) return 'original';
+  if (['transfer_sent', 'transfer_received', 'withdrawal', 'deposit', 'card_repayment'].includes(c.subtype)) return 'counterparty';
+  return c.status !== 'completed' ? 'uncertain' : 'destination';
+}
 
 // Only native capture opts in. Never persist the body, merchant or sender in review.
 module.exports = function capture(text, receivedAt, timeZone, routing) {
-  const saved = classifyBankSms(text, receivedAt, timeZone, routing);
-  if (saved || !routing?.reviewEnabled || typeof text !== 'string' || text.length > 2000) return saved;
-  const normalized = normalizeFinancialText(text);
-  if (!normalized || noDebit.test(normalized) ||
-      /\b(?:declined|denied|failed|unsuccessful|otp|offer|promotion|not approved|not completed|not processed|never processed|not successful)\b|تم رفض|مرفوض|فشل|لم تتم|لم يتم|رمز (?:التحقق|التفعيل)|عرض خاص/iu.test(normalized)) return null;
-  const { classification: c, strong } = discoverFinancialMessage(
-    { text, receivedAt, timeZone, channel: 'ios_app_intent' }, snapshot
-  );
-  if (c.disposition === 'ignore' || ['failed', 'administrative', 'rejected'].includes(c.status)) return null;
-  const action = c.subtype && !['unknown', 'administrative'].includes(c.subtype);
-  if (!action && /\bbalance\b|الرصيد|رصيد/iu.test(normalized)) return null;
-  const suggestion = !action && c.amountMinor > 0 && c.currency ? suggestReviewDirection(normalized) : null;
-  if (!action && !strong && !suggestion) return null;
-  const amount = Number.isSafeInteger(c.amountMinor) && c.amountMinor > 0 && !c.reasonCodes.includes('amount_conflict');
-  const reason = !amount ? 'amount' : !c.currency ? 'currency' :
-    ['refund', 'reversal'].includes(c.subtype) ? 'original' :
-    ['transfer_sent', 'transfer_received', 'withdrawal', 'deposit', 'card_repayment'].includes(c.subtype) ? 'counterparty' :
-    c.status !== 'completed' ? 'uncertain' : 'destination';
-  return { reviewReason: suggestion || reason, textIdentity: normalized.toLowerCase() };
+  if (typeof text !== 'string' || text.length > 2000 || !text.trim()) return null;
+  const message = readMessage(text, receivedAt, timeZone, routing);
+  if (!message) return null;
+  const saved = saveable(message, routing);
+  if (saved || !routing?.reviewEnabled) return saved;
+  const reason = reviewReason(message, routing);
+  return reason ? { reviewReason: reason, textIdentity: message.normalized.toLowerCase() } : null;
 };
