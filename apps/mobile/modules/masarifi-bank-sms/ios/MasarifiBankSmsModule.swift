@@ -14,6 +14,7 @@ private struct Setup: Decodable {
   let accounts: [BankSmsTarget]
   let categories: [BankSmsTarget]
   let preferences: BankSmsPreferences?
+  let rules: String?
   let refreshOnly: Bool?
 }
 
@@ -47,7 +48,7 @@ public final class MasarifiBankSmsModule: Module {
             publishableKey: setup.publishableKey, generation: setup.generation, revision: setup.revision, title: setup.title,
             savedNotificationBody: setup.savedNotificationBody, notificationLocale: setup.notificationLocale,
             accounts: setup.accounts, categories: setup.categories, preferences: setup.preferences,
-            refreshOnly: setup.refreshOnly == true)
+            rules: setup.rules, refreshOnly: setup.refreshOnly == true)
           promise.resolve()
         } catch { promise.reject("BANK_SMS_SETUP", "Bank SMS setup is unavailable.") }
       }

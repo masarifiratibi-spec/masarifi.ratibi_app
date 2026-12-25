@@ -1,3 +1,4 @@
+import { defaultSnapshot } from '@masarifi/transaction-parser';
 import { changeLocale } from '@/localization/i18n';
 import { completeBankSmsSetup, disableBankSms, enableBankSms, readBankSmsSetup, refreshEnabledBankSms, verifyPendingBankSms } from './bank-sms-setup.ios';
 import { synchronizeBankSmsNotificationLocale } from './bank-sms-notice-locale.ios';
@@ -85,6 +86,10 @@ jest.mock('../live/account-service', () => ({
     ]
   })
 }));
+const mockRules = jest.fn();
+jest.mock('../live/automatic-tracking-service', () => ({
+  createLiveAutomaticTrackingService: () => ({ getRuleConfiguration: mockRules })
+}));
 jest.mock('../live/category-lifecycle-service', () => ({
   createLiveCategoryLifecycleService: () => ({
     listCategories: async () => [
@@ -101,6 +106,7 @@ jest.mock('../live/category-lifecycle-service', () => ({
 }));
 
 beforeEach(() => {
+  mockRules.mockReset().mockRejectedValue(new Error('offline'));
   mockExtraCategories.length = 0;
   mockCompleted = false;
   jest.mocked(requestRecentAuthentication).mockReset();
@@ -174,6 +180,38 @@ it('publishes the cash withdrawal category only once the server has it', async (
   mockNative.status.mockResolvedValue({ enabled: true, pending: 0, preferences: { expenseId: 'server-category' } } as Awaited<ReturnType<typeof mockNative.status>>);
   await refreshEnabledBankSms();
   expect(setup).toMatchObject({ preferences: { withdrawalId: 'server-cash-withdrawal', expenseId: 'server-category' } });
+});
+
+it('publishes server words for Shortcut texts and never lets them block setup', async () => {
+  const words = { ...defaultSnapshot, rules: [...defaultSnapshot.rules,
+    { ruleKey: 'action.user_words', family: 'action' as const, enabled: false, priority: 1, any: ['learned'], effects: {} }] };
+  mockRules.mockResolvedValue({ snapshot: words });
+  await enableBankSms();
+  const rules = JSON.parse(setup.rules as string) as { ruleKey: string; enabled: boolean }[];
+  expect(rules).toContainEqual(expect.objectContaining({ ruleKey: 'action.user_words', enabled: false }));
+  expect(rules.some((rule) => rule.ruleKey === 'exclude.otp')).toBe(true);
+  // Android wallet notifications never reach a Shortcut.
+  expect(rules.some((rule) => rule.ruleKey.includes('samsung'))).toBe(false);
+
+  mockRules.mockRejectedValue(new Error('offline'));
+  await enableBankSms();
+  expect(setup.rules).toBeUndefined();
+  mockRules.mockResolvedValue({ snapshot: { ...words, rules: words.rules.map((rule) => ({ ...rule, any: Array(64).fill('ك'.repeat(160)) })) } });
+  await enableBankSms();
+  expect(setup.rules).toBeUndefined();
+});
+
+it('does not wait for a server that never answers', async () => {
+  jest.useFakeTimers();
+  try {
+    mockRules.mockReturnValue(new Promise(() => undefined));
+    const enabling = enableBankSms();
+    await jest.advanceTimersByTimeAsync(5000);
+    await enabling;
+    expect(setup.rules).toBeUndefined();
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 it('updates notice language without enabling capture again', async () => {

@@ -1,5 +1,6 @@
 const {
-  classifyFinancialMessage, defaultSnapshot, discoverFinancialMessage, normalizeFinancialText, suggestReviewDirection
+  classifyFinancialMessage, defaultSnapshot, discoverFinancialMessage, normalizeFinancialText, suggestReviewDirection,
+  validateRuleSnapshot
 } = require('./parser');
 
 const smsAliases = {
@@ -13,6 +14,31 @@ const snapshot = {
   rules: defaultSnapshot.rules.map(rule => smsAliases[rule.ruleKey]
     ? { ...rule, any: [...rule.any, ...smsAliases[rule.ruleKey]] } : rule)
 };
+const unique = values => [...new Set(values)];
+
+// Published wording only adds to the wording in this build. The server may turn an
+// action off, but every bundled exclusion and status phrase stays in force, so a
+// release can never make a code, a declined payment or an advert saveable.
+function publishedVocabulary(published) {
+  let rules;
+  try { rules = published ? JSON.parse(published).filter(rule => rule && Array.isArray(rule.any)) : []; } catch { return snapshot; }
+  if (!rules.length) return snapshot;
+  const byKey = new Map(rules.map(rule => [rule.ruleKey, rule]));
+  const bundled = snapshot.rules.flatMap(rule => {
+    const server = byKey.get(rule.ruleKey);
+    if (!server) return [rule];
+    if (rule.family === 'action' && server.enabled === false) return [{ ...rule, enabled: false }];
+    const any = unique([...rule.any, ...server.any]);
+    // The rule format holds 64 phrases. Move the rest to a twin instead of losing any.
+    return [{ ...rule, any: any.slice(0, 64) },
+      ...(any.length > 64 ? [{ ...rule, ruleKey: rule.ruleKey + '.more', any: any.slice(64, 128) }] : [])];
+  });
+  const known = new Set(bundled.map(rule => rule.ruleKey));
+  try {
+    return validateRuleSnapshot({ ...snapshot, rules: [...bundled, ...rules.filter(rule => !known.has(rule.ruleKey) && rule.enabled)] });
+  } catch { return snapshot; }
+}
+
 const expenses = ['purchase', 'pos_purchase', 'online_purchase', 'card_purchase', 'bill_payment', 'fee'];
 const evidenceRequired = {
   card_repayment: 'card_repayment_requires_transfer',
@@ -445,14 +471,15 @@ function readMessage(raw, receivedAt, timeZone, routing) {
   const lines = parserText.split(/\r?\n/).map(line =>
     readableMoney(normalizeFinancialText(line), routing?.accounts)).filter(Boolean);
   const input = { text: lines.join('\n'), receivedAt, timeZone, channel: 'ios_app_intent' };
+  const vocabulary = publishedVocabulary(routing?.rules);
   const read = value => {
-    const result = discoverFinancialMessage({ ...input, text: value }, snapshot);
+    const result = discoverFinancialMessage({ ...input, text: value }, vocabulary);
     if (!routing || !result.strong || !result.classification.reasonCodes.includes('currency_ambiguous')) return result;
     const banks = matchedIssuers(text, routing.accounts);
     if (banks.size !== 1) return result;
     const account = resolveHints(routing.accounts.filter(target => banks.has(issuer(target))), result.classification.instruments);
     return account?.currency && account.automaticRouting
-      ? discoverFinancialMessage({ ...input, text: value, verifiedAccountCurrency: account.currency }, snapshot) : result;
+      ? discoverFinancialMessage({ ...input, text: value, verifiedAccountCurrency: account.currency }, vocabulary) : result;
   };
   let result = read(input.text);
   let hold = reversed.test(normalized) && result.classification.subtype !== 'reversal' ? 'original' : null;
@@ -461,7 +488,9 @@ function readMessage(raw, receivedAt, timeZone, routing) {
     const bought = found => found?.strong && isPurchase(found.classification) &&
       found.classification.status === 'completed' && found.classification.amountMinor > 0;
     const receipt = beforeAdvert(input.text);
-    const paid = receipt && !c.appliedRuleKeys.some(key => /^lifecycle\.|^exclude\.(?!promo$)/.test(key)) && read(receipt);
+    const blocked = vocabulary.rules.some(rule => rule.family !== 'action' && !rule.ruleKey.startsWith('exclude.promo') &&
+      c.appliedRuleKeys.includes(rule.ruleKey));
+    const paid = receipt && !blocked && read(receipt);
     const masked = withoutMerchantWords(input.text);
     const plain = masked && !promotion.test(masked.text) && read(masked.text);
     if (bought(plain) && masked.ownLine) {

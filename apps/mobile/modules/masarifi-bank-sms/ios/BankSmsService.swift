@@ -160,7 +160,7 @@ public struct BankSmsChoice: Sendable {
   func configure(owner: String, session: String, publishableKey: String,
                  generation: Int, revision: Int, title: String, savedNotificationBody: String?, notificationLocale: String?,
                  accounts: [BankSmsTarget], categories: [BankSmsTarget], preferences: BankSmsPreferences?,
-                 refreshOnly: Bool) async throws {
+                 rules: String?, refreshOnly: Bool) async throws {
     guard self.revision == revision, !owner.isEmpty, !session.isEmpty, publishableKey.hasPrefix("pk_live_"), generation >= 0,
           !accounts.isEmpty, !categories.isEmpty,
           accounts.allSatisfy({ UUID(uuidString: $0.id) != nil && $0.currency != nil }),
@@ -203,6 +203,8 @@ public struct BankSmsChoice: Sendable {
     } else {
       state.lastSummary = nil
     }
+    // A failed or oversized download keeps the last good rules.
+    enrollment.rules = rules.flatMap { $0.utf8.count <= 32_768 ? $0 : nil } ?? state.enrollment?.rules
     state.owner = owner
     if state.enrollment?.epoch != enrollment.epoch { ParsedBankSms.resetParser() }
     state.enrollment = enrollment
@@ -328,6 +330,7 @@ public struct BankSmsChoice: Sendable {
       if let preferences = enrollment.preferences {
         routing["preferences"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(preferences))
       }
+      routing["rules"] = enrollment.rules
       routing["accountId"] = accountId
       routing["categoryId"] = categoryId
       routing["incomeCategoryId"] = incomeCategoryId

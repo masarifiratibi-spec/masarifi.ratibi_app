@@ -41,6 +41,8 @@ struct BankSmsEnrollment: Codable, Equatable {
   let savedNotificationBody: String?
   var notificationLocale: String?
   var showsDetails: Bool?
+  // Published classification rules as compact JSON. Missing means bundled rules only.
+  var rules: String? = nil
 }
 
 struct BankSmsAccountAdmission: Codable, Equatable {

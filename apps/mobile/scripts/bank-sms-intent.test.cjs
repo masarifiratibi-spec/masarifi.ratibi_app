@@ -746,3 +746,34 @@ test('holds unfamiliar bank wording instead of losing the amount', () => {
   assert.equal(run('عملية نقاط بيع 45.50 SAR لدى QA ثم 10 SAR بطاقة *1234')?.reviewReason, 'amount');
   assert.equal(run('عملية نقاط بيع 45.50 SAR لدى QA ثم 10 SAR بطاقة *1234').amountMinor, undefined);
 });
+
+test('published words add to the bundled vocabulary and can only switch actions off', () => {
+  const run = nativeReview();
+  const { defaultSnapshot } = require('../../../packages/transaction-parser');
+  const rule = (ruleKey, any, overrides = {}) => ({ ruleKey, family: 'action', enabled: true, priority: 745, any,
+    effects: { direction: 'outgoing', subtype: 'purchase', status: 'completed' }, ...overrides });
+  const using = (...rules) => text => run(text, undefined, { rules: JSON.stringify(rules) });
+  const unfamiliar = 'عملية مشتريات بمبلغ 45.50 SAR لدى QA MARKET';
+  assert.equal(run(unfamiliar).reviewReason, 'uncertain');
+  assert.equal(using(rule('action.purchase', ['مشتريات']))(unfamiliar).amountMinor, 4550);
+  assert.equal(using(rule('action.sa_purchase', ['مشتريات']))(unfamiliar).amountMinor, 4550);
+  assert.equal(using(rule('action.sa_purchase', ['مشتريات'], { enabled: false }))(unfamiliar).reviewReason, 'uncertain');
+  // A shorter list never removes bundled words, and a disabled action holds instead of saving.
+  const bought = 'شراء بمبلغ 45.50 SAR لدى QA MARKET';
+  assert.equal(using(rule('action.purchase', ['other']))(bought).amountMinor, 4550);
+  assert.equal(using(rule('action.purchase', ['شراء'], { enabled: false }))(bought).accountId, undefined);
+  // New safety words apply. Existing ones survive removal, disabling and competing actions.
+  const safety = (ruleKey, any, status) => rule(ruleKey, any, { family: ruleKey.startsWith('exclude') ? 'exclusion' : 'status', effects: { status, disposition: 'ignore' } });
+  assert.equal(using(safety('exclude.custom', ['تمرين'], 'administrative'))('تمرين ' + bought), null);
+  assert.equal(using(safety('exclude.custom', ['تمرين'], 'administrative'))('Purchase SAR 45.50 at QA card *1234. تمرين. Get 10% cashback on your next order'), null);
+  const hostile = using(
+    ...defaultSnapshot.rules.filter(row => row.family !== 'action').map(row => ({ ...row, enabled: false, any: ['zz'], effects: { status: 'completed', disposition: 'review' } })),
+    rule('action.everything', ['SAR'], { priority: 10000 }));
+  for (const text of ['Declined purchase SAR 45.50 at QA card *1234', 'رمز التحقق 123456 لعملية شراء 45.50 SAR', 'فشلت عملية شراء 45.50 SAR بطاقة *1234',
+    'تم رفض عملية شراء بمبلغ 45.50 SAR بطاقة **1234', 'احصل على خصم 50 SAR على طلبك القادم']) assert.equal(hostile(text), null, text);
+  // More than 64 phrases, a malformed list and an invalid rule all stay safe.
+  const many = Array.from({ length: 64 }, (_, index) => 'kelma' + String.fromCharCode(97 + index % 26, 97 + Math.floor(index / 26)));
+  assert.equal(using(rule('action.purchase', many))(`${many[63]} SAR 45.50 at QA MARKET`).amountMinor, 4550);
+  for (const rules of ['', 'nonsense', '{}', '[null]', JSON.stringify([rule('BAD KEY', ['x'])])])
+    assert.equal(run(bought, undefined, { rules }).amountMinor, 4550, rules);
+});
