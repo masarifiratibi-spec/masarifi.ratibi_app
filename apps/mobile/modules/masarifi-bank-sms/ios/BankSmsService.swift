@@ -20,6 +20,7 @@ private struct BankSmsReview: Error {
   let identity: String
   let amountMinor: Int64?
   let currency: String?
+  let held: BankSmsHeldPayment?
 }
 
 private struct ParsedBankSms: Decodable {
@@ -78,7 +79,7 @@ private struct ParsedBankSms: Decodable {
     return function
   }
 
-  @MainActor static func parse(_ text: String, at date: Date, routing: [String: Any], epoch: UUID) throws -> ParsedBankSms? {
+  @MainActor static func parse(_ text: String, at date: Date, routing: [String: Any], epoch: UUID) throws -> Self? {
     guard !text.isEmpty, text.utf16.count <= 2000 else { return nil }
     let function = try classifier(for: epoch)
     guard let value = function.call(withArguments: [
@@ -90,9 +91,31 @@ private struct ParsedBankSms: Decodable {
     if value.isNull { return nil }
     guard let object = value.toDictionary() else { throw BankSmsFailure.unavailable }
     if let reason = object["reviewReason"] as? String, let identity = object["textIdentity"] as? String {
-      throw BankSmsReview(reason: reason, identity: identity,
-                          amountMinor: (object["amountMinor"] as? NSNumber)?.int64Value, currency: object["currency"] as? String)
+      let amountMinor = (object["amountMinor"] as? NSNumber)?.int64Value
+      let currency = object["currency"] as? String
+      var held: BankSmsHeldPayment?
+      if let amountMinor, let currency, let occurredAt = object["occurredAt"] as? String {
+        held = BankSmsHeldPayment(amountMinor: amountMinor, currency: currency, occurredAt: occurredAt,
+                                  phrase: object["phrase"] as? String)
+      }
+      throw BankSmsReview(reason: reason, identity: identity, amountMinor: amountMinor, currency: currency, held: held)
     }
+    return try decode(object)
+  }
+
+  // Account and category choices follow the current settings, as for a new message.
+  @MainActor static func settle(_ held: BankSmsHeldPayment, as meaning: String, routing: [String: Any], epoch: UUID) throws -> Self? {
+    let payment: [String: Any] = ["amountMinor": held.amountMinor, "currency": held.currency, "occurredAt": held.occurredAt]
+    guard let function = try classifier(for: epoch).context.objectForKeyedSubscript("masarifiSettleBankSms"),
+          let value = function.call(withArguments: [payment, meaning, routing]), !value.isUndefined else {
+      resetParser()
+      throw BankSmsFailure.unavailable
+    }
+    guard let object = value.toDictionary() else { return nil }
+    return try decode(object)
+  }
+
+  private static func decode(_ object: [AnyHashable: Any]) throws -> Self {
     let data = try JSONSerialization.data(withJSONObject: object)
     return try JSONDecoder().decode(Self.self, from: data)
   }
@@ -247,7 +270,7 @@ public struct BankSmsChoice: Sendable {
     var needsVerification = false
     var outcome = state.outcome
     for delivery in state.deliveries where delivery.pending != nil {
-      if delivery.created <= cutoff {
+      if delivery.retryStarted <= cutoff {
         outcome = "expired"
         continue
       }
@@ -264,9 +287,16 @@ public struct BankSmsChoice: Sendable {
       guard item.reviewReason != nil || item.pending != nil else { return nil }
       let reason = item.reviewReason ?? (item.needsVerification == true ? "verify" :
         (outcome == "session" ? "session" : "queued"))
-      return ["id": item.key.uuidString, "created": item.created.timeIntervalSince1970 * 1000,
-              "reason": reason, "pending": item.pending != nil]
+      var row: [String: Any] = ["id": item.key.uuidString, "created": item.created.timeIntervalSince1970 * 1000,
+                                "reason": reason, "pending": item.pending != nil]
+      if item.reviewReason != nil, let held = item.held {
+        row["amountMinor"] = held.amountMinor
+        row["currency"] = held.currency
+        row["phrase"] = held.phrase
+      }
+      return row
     }
+    result["learned"] = (state.learned ?? []).map { ["phrase": $0.phrase, "meaning": $0.meaning] }
     if outcome == "saved", let summary = state.lastSummary,
        let notice = formattedNotice(summary, enrollment) {
       result["savedTitle"] = notice.title
@@ -306,6 +336,7 @@ public struct BankSmsChoice: Sendable {
       state.lastSaved = nil
       state.lastTransactionId = nil
       state.lastSummary = nil
+      state.learned = nil
     }
     try store.write(state)
     Task { await removeOldDetailedNotifications() }
@@ -315,7 +346,22 @@ public struct BankSmsChoice: Sendable {
     for index in state.deliveries.indices {
       state.deliveries[index].pending = nil
       state.deliveries[index].pendingNotice = nil
+      state.deliveries[index].held = nil
     }
+  }
+
+  private func routing(for enrollment: BankSmsEnrollment, learned: [BankSmsLearnedWord]?) throws -> [String: Any] {
+    var routing: [String: Any] = [
+      "accounts": try JSONSerialization.jsonObject(with: JSONEncoder().encode(enrollment.accounts)),
+      "categories": try JSONSerialization.jsonObject(with: JSONEncoder().encode(enrollment.categories)),
+      "learned": (learned ?? []).map { ["phrase": $0.phrase, "meaning": $0.meaning] },
+      "reviewEnabled": true
+    ]
+    if let preferences = enrollment.preferences {
+      routing["preferences"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(preferences))
+    }
+    routing["rules"] = enrollment.rules
+    return routing
   }
 
   public func receive(_ text: String, accountId: String?, categoryId: String?, incomeCategoryId: String?, accountEnding: String?) async {
@@ -323,19 +369,11 @@ public struct BankSmsChoice: Sendable {
       var state = try store.load()
       guard let enrollment = state.enrollment, !revokedOwners.contains(enrollment.owner) else { return }
       let now = Date()
-      var routing: [String: Any] = [
-        "accounts": try JSONSerialization.jsonObject(with: JSONEncoder().encode(enrollment.accounts)),
-        "categories": try JSONSerialization.jsonObject(with: JSONEncoder().encode(enrollment.categories))
-      ]
-      if let preferences = enrollment.preferences {
-        routing["preferences"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(preferences))
-      }
-      routing["rules"] = enrollment.rules
+      var routing = try routing(for: enrollment, learned: state.learned)
       routing["accountId"] = accountId
       routing["categoryId"] = categoryId
       routing["incomeCategoryId"] = incomeCategoryId
       routing["accountEnding"] = accountEnding
-      routing["reviewEnabled"] = true
       _ = state.expirePending(before: now.addingTimeInterval(-replayWindow))
       state.deliveries.removeAll { $0.expires <= now && $0.reviewReason == nil && $0.pending == nil }
       let parsed: ParsedBankSms
@@ -344,7 +382,7 @@ public struct BankSmsChoice: Sendable {
         else { return }
         parsed = candidate
       } catch let review as BankSmsReview {
-        let held = state.review(digest(review.identity), reason: review.reason, at: now)
+        let held = state.review(digest(review.identity), reason: review.reason, held: review.held, at: now)
         try store.write(state)
         outcomeChanged?()
         if let held { await notifyHeld(held, amountMinor: review.amountMinor, currency: review.currency, enrollment: enrollment) }
@@ -394,11 +432,7 @@ public struct BankSmsChoice: Sendable {
       command.receivedAt = now
       command.originalReferenceDigest = originalReferenceDigest
       command.automatic = accountId == nil
-      if command.automatic == true {
-        command.accountAdmission = enrollment.accounts.filter {
-          $0.id == command.accountId || $0.id == command.destinationAccountId
-        }.map(BankSmsAccountAdmission.init)
-      }
+      if command.automatic == true { command.accountAdmission = admission(command, enrollment) }
       let retention = parsed.referenceIdentity == nil ? replayWindow : 30 * replayWindow
       state.deliveries.append(BankSmsDelivery(key: UUID(), textDigest: textDigest, referenceDigest: referenceDigest,
                                              expires: now.addingTimeInterval(retention),
@@ -411,6 +445,12 @@ public struct BankSmsChoice: Sendable {
     } catch {
       // A reboot before first unlock may make protected state unavailable.
     }
+  }
+
+  private func admission(_ command: BankSmsCommand, _ enrollment: BankSmsEnrollment) -> [BankSmsAccountAdmission] {
+    enrollment.accounts.filter {
+      $0.id == command.accountId || $0.id == command.destinationAccountId
+    }.map(BankSmsAccountAdmission.init)
   }
 
   private func bankReference(_ value: String, account: String) -> String {
@@ -485,6 +525,7 @@ public struct BankSmsChoice: Sendable {
       guard state.deliveries[index].pending == nil, state.deliveries[index].reviewReason != nil
         else { throw BankSmsFailure.disabled }
       state.deliveries[index].reviewReason = nil
+      state.deliveries[index].held = nil
       try store.write(state)
       removeHeldNotice(id)
     } else {
@@ -492,6 +533,49 @@ public struct BankSmsChoice: Sendable {
       await retry()
     }
     outcomeChanged?()
+  }
+
+  // One answer from the owner saves the held payment and remembers the bank's
+  // phrase. Everything up to the write runs without suspension, so a second tap
+  // finds the item already answered.
+  func resolveLocalItem(owner: String, session: String, key: String, meaning: String) async throws {
+    var state = try store.load()
+    guard let enrollment = state.enrollment, enrollment.owner == owner, enrollment.session == session,
+          !revokedOwners.contains(owner), BankSmsLearnedWord.meanings.contains(meaning), let id = UUID(uuidString: key),
+          let index = state.deliveries.firstIndex(where: { $0.key == id }) else { throw BankSmsFailure.disabled }
+    guard state.deliveries[index].reviewReason != nil else { return }
+    guard let held = state.deliveries[index].held else { throw BankSmsFailure.disabled }
+    if meaning == "ignore" {
+      state.deliveries[index].reviewReason = nil
+      state.deliveries[index].held = nil
+    } else {
+      let now = Date()
+      let routing = try routing(for: enrollment, learned: nil)
+      guard let parsed = try ParsedBankSms.settle(held, as: meaning, routing: routing, epoch: enrollment.epoch)
+      else { throw BankSmsFailure.rejected }
+      var command = BankSmsCommand(kind: parsed.kind, amountMinor: parsed.amountMinor, currency: parsed.currency,
+                                   accountId: parsed.accountId, categoryId: parsed.categoryId,
+                                   destinationAccountId: parsed.destinationAccountId, original: nil,
+                                   title: enrollment.title, occurredAt: parsed.occurredAt)
+      command.receivedAt = state.deliveries[index].created
+      command.automatic = true
+      command.accountAdmission = admission(command, enrollment)
+      guard state.deliveries[index].confirm(command, at: now, retention: replayWindow) else { throw BankSmsFailure.disabled }
+      state.outcome = "queued"
+    }
+    if let phrase = held.phrase { state.learn(phrase, as: meaning) }
+    try store.write(state)
+    removeHeldNotice(id)
+    outcomeChanged?()
+    if meaning != "ignore" { await retry() }
+  }
+
+  func forgetWord(owner: String, session: String, phrase: String) throws {
+    var state = try store.load()
+    guard let enrollment = state.enrollment, enrollment.owner == owner, enrollment.session == session,
+          !revokedOwners.contains(owner) else { throw BankSmsFailure.disabled }
+    state.learned?.removeAll { $0.phrase == phrase }
+    try store.write(state)
   }
 
   func retryVerified(owner: String, session: String, epoch: String) async throws {
@@ -571,7 +655,7 @@ public struct BankSmsChoice: Sendable {
               else { throw BankSmsFailure.auth }
               // Remote account and generation reads may cross the retry deadline.
               let cutoff = Date().addingTimeInterval(-self.replayWindow)
-              if latest.deliveries[index].created <= cutoff {
+              if latest.deliveries[index].retryStarted <= cutoff {
                 _ = latest.expirePending(before: cutoff)
                 try store.write(latest)
                 throw BankSmsFailure.rejected

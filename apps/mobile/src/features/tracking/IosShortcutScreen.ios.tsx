@@ -36,7 +36,9 @@ import {
   disableBankSms,
   enableBankSms,
   readBankSmsSetup,
+  forgetBankSmsWord,
   refreshEnabledBankSms,
+  resolveBankSmsItem,
   subscribeBankSmsOutcome,
   subscribeBankSmsVerification
 } from '@/services/platform/bank-sms-setup.ios';
@@ -47,6 +49,7 @@ import type { BankSmsConfiguration } from '@/services/platform/bank-sms-bridge.i
 import { LocalTrackingItems } from './LocalTrackingItems';
 import { BankSmsFilters, type FilterDraft } from './BankSmsFilters.ios';
 import { BankSmsGuide } from './BankSmsGuide.ios';
+import { BankSmsLearnedWords } from './BankSmsLearnedWords.ios';
 import { BankSmsSetupFields, missingPurchaseAccount } from './BankSmsSetupFields.ios';
 
 const steps = [
@@ -550,6 +553,17 @@ function ShortcutSetup() {
                     items={status.localItems ?? []}
                     onUpdate={async (item) => {
                       await updateBankSmsItem(item.id, !item.pending);
+                      await refresh();
+                    }}
+                    onChoose={async (item, meaning) => {
+                      await resolveBankSmsItem(item.id, meaning);
+                      await refresh();
+                    }}
+                  />
+                  <BankSmsLearnedWords
+                    words={status.learned ?? []}
+                    onForget={async (phrase) => {
+                      await forgetBankSmsWord(phrase);
                       await refresh();
                     }}
                   />

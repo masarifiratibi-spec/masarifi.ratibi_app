@@ -14,6 +14,8 @@ const snapshot = {
   rules: defaultSnapshot.rules.map(rule => smsAliases[rule.ruleKey]
     ? { ...rule, any: [...rule.any, ...smsAliases[rule.ruleKey]] } : rule)
 };
+// A published rule with this key and enabled=false switches learned words off.
+const learnedWordsRule = 'action.user_words';
 const unique = values => [...new Set(values)];
 
 // Published wording only adds to the wording in this build. The server may turn an
@@ -21,7 +23,9 @@ const unique = values => [...new Set(values)];
 // release can never make a code, a declined payment or an advert saveable.
 function publishedVocabulary(published) {
   let rules;
-  try { rules = published ? JSON.parse(published).filter(rule => rule && Array.isArray(rule.any)) : []; } catch { return snapshot; }
+  try {
+    rules = published ? JSON.parse(published).filter(rule => rule && Array.isArray(rule.any) && rule.ruleKey !== learnedWordsRule) : [];
+  } catch { return snapshot; }
   if (!rules.length) return snapshot;
   const byKey = new Map(rules.map(rule => [rule.ruleKey, rule]));
   const bundled = snapshot.rules.flatMap(rule => {
@@ -599,6 +603,82 @@ function reviewReason(message, routing) {
   return c.status !== 'completed' ? 'uncertain' : 'destination';
 }
 
+const incomingWording = /(?<!\p{L})[وب]?(?:ال)?(?:وارد[ةه]?|راتب\S*|رواتب|معاش|مكافا[ةه]|ايداع\S*|اودع\S*|اضيف\S*|اضاف[ةه]|مضاف|استرد\S*|مسترد\S*|استرجاع|مرتجع|استلام|استلمت|تلقيت|كاش ?باك|حوال[ةه]\S*|تحويل\S*|دائن)(?!\p{L})|(?<!\p{L})رد (?:مبلغ|قيم)|\b(?:incoming|inward|received|(?<!available )credit(?:ed)?(?![ -]?(?:card|limit|balance))|salary|payroll|refund(?:ed)?|reversal|cash ?back|transfer(?:red)?|deposit(?:ed)?)\b/iu;
+
+// The amount is clear and nothing says what the bank did with it. Only these
+// texts ask the owner, and only these can use a word the owner has taught.
+// Incoming money, transfers and refunds never qualify, whatever words they share.
+function unnamedPayment(message) {
+  const { classification: c, normalized } = message;
+  return !message.hold && !message.ownTransfer && !unclearFailure.test(normalized) && !incomingWording.test(normalized) &&
+    ['unknown', 'generic_debit', 'payment'].includes(c.subtype) && c.direction !== 'incoming' &&
+    ['unknown', 'completed'].includes(c.status) && c.disposition !== 'ignore' &&
+    Number.isSafeInteger(c.amountMinor) && c.amountMinor > 0 && Boolean(c.currency) &&
+    c.reasonCodes.every(code => ['action_unknown', 'date_ambiguous', 'instrument_ambiguous'].includes(code));
+}
+
+// A phrase is built only from words that describe an operation, so a shop, a
+// person, a currency, a number or an account can never be part of it.
+const operationWord = /^[وب]?(?:ال|لل)?(?:خصم\S*|دفع\S*|سداد\S*|تسديد\S*|حجز\S*|صرف|استقطاع\S*|اقتطاع\S*|حسم\S*|مشتري\S*|شراء\S*|بيع|نقاط|نقط[ةه]|سحب\S*|سحوبات|رسوم|اشتراك\S*|فاتور\S*|فواتير|قسط|اقساط|تقسيط|مدفوعات|باي)$|^(?:pay|payments?|paid|debit|debited|purchases?|spend|spent|charge|charged|pos|sale|withdraw|withdrew|atm|deducted|deduction|bill|billed|subscription|installment|instalment|checkout|settlement|hold|apple)$/iu;
+const linkingWord = /^(?:تم|تمت|(?:ال)?عملي[ةه]|(?:ال)?معامل[ةه]|مالي[ةه]|ابل|transaction|successful|successfully|بنجاح)$/iu;
+const merchantStart = /^(?:لدي|من|عند|التاجر|الي|at|merchant|from|to|by)$/iu;
+const anyMoney = new RegExp(`(?:${moneyWords}|${riyal})\\s*[0-9][0-9.,]*|[0-9][0-9.,]*\\s*(?:${moneyWords}|${riyal})(?!\\p{L})`, 'iu');
+
+function phraseIn(words) {
+  for (let start = 0; start < words.length; start++) {
+    if (merchantStart.test(words[start])) return null;
+    const run = [];
+    for (const word of words.slice(start)) {
+      // "تم" introduces the bank's own verb, even one this build has never seen.
+      const verb = /^تمت?$/u.test(run.at(-1) ?? '') && /^\p{Script=Arabic}{3,}$/u.test(word) && !merchantStart.test(word) && !/^ب?مبلغ$/u.test(word);
+      if (run.length === 3 || !(operationWord.test(word) || linkingWord.test(word) || verb)) break;
+      run.push(word);
+    }
+    while (/^(?:بنجاح|successful(?:ly)?)$/iu.test(run.at(-1) ?? '')) run.pop();
+    if (run.some((word, index) => operationWord.test(word) || (index && !linkingWord.test(word)))) return run.join(' ');
+  }
+  return null;
+}
+
+function operationPhrase(message) {
+  const text = message.lines.join('\n').toLowerCase();
+  const amount = text.match(anyMoney);
+  if (!amount) return undefined;
+  const parts = value => value.split(/[\n:،,.;!|()"-]+/u).map(part => part.match(/[^\s*]+/gu) ?? []);
+  const before = parts(text.slice(0, amount.index));
+  // A value after a "Merchant:" label is a name, even when it sounds like an operation.
+  const candidates = before.filter((_, index) => !index || !merchantStart.test(before[index - 1].at(-1) ?? '')).reverse();
+  for (const words of [...candidates, parts(text.slice(amount.index + amount[0].length))[0]]) {
+    const phrase = phraseIn(words);
+    if (phrase && phrase.length <= 48 && contains(message.normalized.toLowerCase(), phrase)) return phrase;
+  }
+  return undefined;
+}
+
+const contains = (text, phrase) => new RegExp(`(?<![\\p{L}\\p{N}])${escape(phrase)}(?![\\p{L}\\p{N}])`, 'u').test(text);
+
+function learningAllowed(routing) {
+  try {
+    return !JSON.parse(routing.rules || '[]').some(rule => rule?.ruleKey === learnedWordsRule && rule.enabled === false);
+  } catch { return true; }
+}
+
+function learnedMeaning(message, routing) {
+  // A question is a person asking, not a bank reporting.
+  if (/[?؟]/u.test(message.normalized) || !learningAllowed(routing)) return undefined;
+  const text = message.normalized.toLowerCase();
+  const matches = (routing.learned ?? []).filter(word => word.phrase && contains(text, word.phrase))
+    .sort((a, b) => b.phrase.length - a.phrase.length);
+  const best = matches.filter(word => word.phrase.length === matches[0].phrase.length);
+  return best.every(word => word.meaning === best[0].meaning) ? best[0]?.meaning : undefined;
+}
+
+const chosen = (message, meaning) => ({ ...message, strong: true, classification: {
+  ...message.classification, direction: 'outgoing', status: 'completed',
+  subtype: meaning === 'withdrawal' ? 'withdrawal' : 'purchase',
+  reasonCodes: message.classification.reasonCodes.filter(code => code !== 'action_unknown')
+} });
+
 // Only native capture opts in. Never persist the body, merchant or sender in review.
 module.exports = function capture(text, receivedAt, timeZone, routing) {
   if (typeof text !== 'string' || text.length > 2000 || !text.trim()) return null;
@@ -608,10 +688,29 @@ module.exports = function capture(text, receivedAt, timeZone, routing) {
   if (saved || !routing?.reviewEnabled) return saved;
   const reason = reviewReason(message, routing);
   if (!reason) return null;
+  const unnamed = unnamedPayment(message);
+  if (unnamed) {
+    const meaning = learnedMeaning(message, routing);
+    if (meaning === 'ignore') return null;
+    const learned = meaning && saveable(chosen(message, meaning), routing);
+    if (learned) return learned;
+  }
   const { amountMinor, currency, reasonCodes } = message.classification;
   const readable = Number.isSafeInteger(amountMinor) && amountMinor > 0 && currency && !reasonCodes.includes('amount_conflict');
   return {
     reviewReason: reason, textIdentity: message.normalized.toLowerCase(),
-    ...(readable ? { amountMinor, currency } : {})
+    ...(readable ? { amountMinor, currency } : {}),
+    // Enough to save the payment later without keeping its text.
+    ...(unnamed ? { occurredAt: message.occurredAt, phrase: learningAllowed(routing) ? operationPhrase(message) : undefined } : {})
   };
+};
+
+// The owner has said what a held payment was. Route it exactly like a new message.
+module.exports.settle = function settle(held, meaning, routing) {
+  if (!['expense', 'withdrawal'].includes(meaning)) return null;
+  return saveable(chosen({
+    text: '', normalized: '', occurredAt: held.occurredAt, classification: {
+      amountMinor: held.amountMinor, currency: held.currency, merchant: null, instruments: [], providerReference: null, reasonCodes: []
+    }
+  }, meaning), { ...routing, reviewEnabled: true });
 };

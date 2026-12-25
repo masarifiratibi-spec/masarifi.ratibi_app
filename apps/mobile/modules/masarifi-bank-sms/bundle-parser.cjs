@@ -20,7 +20,7 @@ function bundleBankSmsParser(projectRoot) {
     ([id, source]) =>
       `${JSON.stringify(id)}: function(module, require) {\n${source}\n}`
   );
-  return `globalThis.masarifiClassifyBankSms = (function () {
+  return `Object.assign(globalThis, (function () {
     const modules = {${modules.join(',\n')}};
     const cache = Object.create(null);
     function load(id) {
@@ -33,15 +33,19 @@ function bundleBankSmsParser(projectRoot) {
       return cache[id].exports;
     }
     const classify = load('./classifier');
-    return function (text, receivedAt, timeZone, routing) {
+    const isolated = run => function (...input) {
       try {
-        return classify(text, receivedAt, timeZone, routing);
+        return run(...input);
       } finally {
         // Clear legacy RegExp input and captures before reusing this context.
         /(?:)/.exec('');
       }
     };
-  })();`;
+    return {
+      masarifiClassifyBankSms: isolated(classify),
+      masarifiSettleBankSms: isolated(classify.settle)
+    };
+  })()).masarifiClassifyBankSms;`;
 }
 
 module.exports = { bundleBankSmsParser };

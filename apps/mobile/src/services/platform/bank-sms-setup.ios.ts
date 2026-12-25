@@ -25,7 +25,8 @@ import { bankSmsRules } from './bank-sms-rules';
 import {
   bankSmsNative,
   disableBankSmsForOwner,
-  type BankSmsConfiguration
+  type BankSmsConfiguration,
+  type BankSmsMeaning
 } from './bank-sms-bridge.ios';
 
 async function scope() {
@@ -82,6 +83,20 @@ export async function updateBankSmsItem(id: string, dismiss: boolean) {
   const current = await scope();
   await current.assertCurrent();
   await current.native.updateLocalItem(current.owner, current.anchor, id, dismiss);
+  await current.assertCurrent();
+}
+
+export async function resolveBankSmsItem(id: string, meaning: BankSmsMeaning) {
+  const current = await scope();
+  await current.assertCurrent();
+  await current.native.resolveLocalItem(current.owner, current.anchor, id, meaning);
+  await current.assertCurrent();
+}
+
+export async function forgetBankSmsWord(phrase: string) {
+  const current = await scope();
+  await current.assertCurrent();
+  await current.native.forgetWord(current.owner, current.anchor, phrase);
   await current.assertCurrent();
 }
 

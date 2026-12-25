@@ -27,4 +27,12 @@ let identity = debit["stableReferenceIdentity"] as? String
 precondition(identity != nil && credit["stableReferenceIdentity"] as? String == identity)
 precondition(parse("Credit card bill payment SAR 100 from account XX7373 Ref: QAPAY123") == nil)
 precondition(parse("Electricity bill payment SAR 100 from account XX7373")?["kind"] as? String == "expense")
+// The owner's answer for a held payment uses the same routing without the message.
+let settle = context.objectForKeyedSubscript("masarifiSettleBankSms")!
+let answer: [String: Any] = ["amountMinor": 4550, "currency": "SAR", "occurredAt": "2026-11-19T09:30:00.000Z"]
+var single = routing
+single["accounts"] = [accounts[0]]
+let choice = settle.call(withArguments: [answer, "expense", single])?.toDictionary() as? [String: Any]
+precondition(context.exception == nil && choice?["kind"] as? String == "expense")
+precondition(choice?["accountId"] as? String == "bank" && choice?["amountMinor"] as? Int == 4550 && choice?["categoryId"] as? String == "bills")
 print("JavaScriptCore verified shared repayment identity, source, credit destination and ordinary utility bill.")

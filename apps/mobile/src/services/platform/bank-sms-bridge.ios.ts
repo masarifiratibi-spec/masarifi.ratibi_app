@@ -29,9 +29,14 @@ export type BankSmsAccountChoice = BankSmsChoice &
     automaticRouting: boolean;
     lastFour?: string;
   };
+export type BankSmsMeaning = 'expense' | 'withdrawal' | 'ignore';
 type BankSmsStatus = {
   canResume?: boolean;
-  localItems?: { id: string; reason: string; created: number; pending: boolean }[];
+  localItems?: {
+    id: string; reason: string; created: number; pending: boolean;
+    amountMinor?: number; currency?: string; phrase?: string;
+  }[];
+  learned?: { phrase: string; meaning: BankSmsMeaning }[];
   accounts?: BankSmsAccountChoice[];
   categories?: BankSmsChoice[];
   preferences?: Omit<BankSmsConfiguration, 'links'> & { withdrawalId?: string };
@@ -63,6 +68,8 @@ type BankSmsNative = {
   ): { remove(): void };
   resumeSession(owner: string, session: string, generation: number): Promise<void>;
   updateLocalItem(owner: string, session: string, key: string, dismiss: boolean): Promise<void>;
+  resolveLocalItem(owner: string, session: string, key: string, meaning: BankSmsMeaning): Promise<void>;
+  forgetWord(owner: string, session: string, phrase: string): Promise<void>;
   retryVerified(owner: string, session: string, epoch: string): Promise<void>;
   enable(setup: string): Promise<void>;
   status(owner: string, session: string): Promise<BankSmsStatus>;

@@ -86,6 +86,24 @@ public final class MasarifiBankSmsModule: Module {
       }
     }
 
+    AsyncFunction("resolveLocalItem") { (owner: String, session: String, key: String, meaning: String, promise: Promise) in
+      Task { @MainActor in
+        do {
+          try await BankSmsService.shared.resolveLocalItem(owner: owner, session: session, key: key, meaning: meaning)
+          promise.resolve()
+        } catch { promise.reject("BANK_SMS_ITEM", "Could not save this item.") }
+      }
+    }
+
+    AsyncFunction("forgetWord") { (owner: String, session: String, phrase: String, promise: Promise) in
+      Task { @MainActor in
+        do {
+          try BankSmsService.shared.forgetWord(owner: owner, session: session, phrase: phrase)
+          promise.resolve()
+        } catch { promise.reject("BANK_SMS_WORD", "Could not remove this word.") }
+      }
+    }
+
     AsyncFunction("retryVerified") { (owner: String, session: String, epoch: String, promise: Promise) in
       Task { @MainActor in
         do {

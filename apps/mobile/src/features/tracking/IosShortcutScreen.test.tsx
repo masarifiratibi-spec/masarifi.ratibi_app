@@ -6,6 +6,8 @@ import { resolveTheme } from '@/design-system/theme';
 import { changeLocale, translate } from '@/localization/i18n';
 import {
   copyBankSmsWord,
+  forgetBankSmsWord,
+  resolveBankSmsItem,
   updateBankSmsItem,
   completeBankSmsSetup,
   disableBankSms,
@@ -35,6 +37,8 @@ jest.mock('expo-router', () => ({
 jest.mock('@/services/platform/bank-sms-setup.ios', () => ({
   copyBankSmsWord: jest.fn(),
   updateBankSmsItem: jest.fn(),
+  resolveBankSmsItem: jest.fn(),
+  forgetBankSmsWord: jest.fn(),
   completeBankSmsSetup: jest.fn(),
   disableBankSms: jest.fn(),
   enableBankSms: jest.fn(),
@@ -134,6 +138,55 @@ it('separates pending retries from unresolved items without replaying any input'
   await waitFor(() => expect(screen.getByRole('button',{name:'Reviewed, dismiss notice'})).toBeEnabled());
   fireEvent.press(screen.getByRole('button',{name:'Reviewed, dismiss notice'}));
   await waitFor(() => expect(updateBankSmsItem).toHaveBeenCalledWith('two',true));
+});
+
+it('asks what a held payment was and remembers only the bank phrase', async () => {
+  const held = { id:'ask', created:12345678, reason:'uncertain', pending:false, amountMinor:4550, currency:'SAR', phrase:'تم خصم' };
+  readStatus.mockResolvedValue({ enabled:true, accounts:[eligible], pending:0, setupCompleted:true,
+    localItems:[held, {id:'known',created:12345679,reason:'counterparty',pending:false}],
+    learned:[{phrase:'pos transaction',meaning:'withdrawal'}] });
+  renderWithProviders(<IosShortcutScreen />);
+  await screen.findByText(/45\.50/);
+  expect(screen.getByText(/will remember “تم خصم”/)).toBeOnTheScreen();
+  expect(screen.getAllByRole('button', { name: 'Expense' })).toHaveLength(1);
+  // A known transfer keeps the manual flow and is never guessed from a tap.
+  expect(screen.getAllByRole('button', { name: 'Add manually after checking the ledger' })).toHaveLength(1);
+
+  let finish!: () => void;
+  jest.mocked(resolveBankSmsItem).mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
+  fireEvent.press(screen.getByRole('button', { name: 'Expense' }));
+  fireEvent.press(screen.getByRole('button', { name: 'Expense' }));
+  fireEvent.press(screen.getByRole('button', { name: 'Cash withdrawal' }));
+  expect(resolveBankSmsItem).toHaveBeenCalledTimes(1);
+  expect(resolveBankSmsItem).toHaveBeenCalledWith('ask', 'expense');
+  finish();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Cash withdrawal' })).toBeEnabled());
+  jest.mocked(resolveBankSmsItem).mockRejectedValueOnce(new Error('no account'));
+  fireEvent.press(screen.getByRole('button', { name: 'Cash withdrawal' }));
+  await screen.findByText(translate('tracking.local.choiceFailed'));
+  fireEvent.press(screen.getByRole('button', { name: 'Ignore messages like this' }));
+  await waitFor(() => expect(resolveBankSmsItem).toHaveBeenLastCalledWith('ask', 'ignore'));
+
+  fireEvent.press(screen.getByRole('button', { name: 'Transfer between my accounts' }));
+  expect(router.push).toHaveBeenCalledWith('/(tabs)/add');
+  expect(resolveBankSmsItem).toHaveBeenCalledTimes(3);
+  fireEvent.press(screen.getByRole('button', { name: 'Remove “pos transaction”' }));
+  await waitFor(() => expect(forgetBankSmsWord).toHaveBeenCalledWith('pos transaction'));
+});
+
+it('hides held amounts with balances and offers no learning without a safe phrase', async () => {
+  usePreferenceStore.setState({ hideBalances: true });
+  try {
+    readStatus.mockResolvedValue({ enabled:true, accounts:[eligible], pending:0, setupCompleted:true,
+      localItems:[{ id:'ask', created:12345678, reason:'uncertain', pending:false, amountMinor:4550, currency:'SAR' }] });
+    renderWithProviders(<IosShortcutScreen />);
+    await screen.findByRole('button', { name: 'Expense' });
+    expect(screen.queryByText(/45\.50/)).toBeNull();
+    expect(screen.queryByText(/will remember/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ignore messages like this' })).toBeNull();
+  } finally {
+    usePreferenceStore.setState({ hideBalances: false });
+  }
 });
 
 async function openGuide() {

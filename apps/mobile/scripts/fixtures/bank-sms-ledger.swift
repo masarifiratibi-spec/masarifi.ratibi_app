@@ -106,6 +106,52 @@ private final class LedgerProtocol: URLProtocol {
     precondition(requests == 2 && postingsByKey.count == 1)
   }
 
+  // The owner answers a held payment two days late, twice, and across a relaunch.
+  static func verifyHeldPayment(_ command: BankSmsCommand) throws {
+    let day: TimeInterval = 86400
+    let arrived = Date(timeIntervalSinceReferenceDate: 800_000_000)
+    let answered = arrived.addingTimeInterval(2 * day)
+    func relaunch(_ state: BankSmsState) throws -> BankSmsState {
+      try JSONDecoder().decode(BankSmsState.self, from: JSONEncoder().encode(state))
+    }
+    // State written before these fields existed still loads.
+    let old = Data(#"{"deliveries":[{"key":"\#(key.uuidString)","textDigest":"qa","expires":10,"created":0,"reviewReason":"amount"}]}"#.utf8)
+    var upgraded = try JSONDecoder().decode(BankSmsState.self, from: old)
+    precondition(upgraded.learned == nil && upgraded.deliveries[0].held == nil && upgraded.deliveries[0].retryStarted == upgraded.deliveries[0].created)
+    precondition(!upgraded.deliveries[0].confirm(command, at: answered, retention: day))
+
+    var state = BankSmsState()
+    let held = BankSmsHeldPayment(amountMinor: 1234, currency: "SAR", occurredAt: date, phrase: "qa phrase")
+    let id = state.review("held", reason: "uncertain", held: held, at: arrived)
+    state = try relaunch(state)
+    precondition(state.deliveries[0].held == held && state.deliveries[0].key == id)
+    precondition(state.deliveries[0].confirm(command, at: answered, retention: day))
+    precondition(!state.deliveries[0].confirm(command, at: answered, retention: day))
+    state = try relaunch(state)
+    precondition(!state.deliveries[0].confirm(command, at: answered, retention: day))
+    precondition(state.deliveries.count == 1 && state.deliveries[0].key == id && state.deliveries[0].writeAttempted == false)
+    // The retry window starts at the answer, not at the original message.
+    precondition(!state.expirePending(before: answered.addingTimeInterval(-day)))
+    var unsent = state, uncertain = state
+    precondition(unsent.expirePending(before: answered) && unsent.deliveries[0].reviewReason == "expired")
+    precondition(unsent.deliveries[0].confirm(command, at: answered.addingTimeInterval(2 * day), retention: day))
+    // A request that may have been committed is never offered again.
+    uncertain.deliveries[0].writeAttempted = true
+    precondition(uncertain.expirePending(before: answered) && uncertain.deliveries[0].reviewReason == "verify")
+    precondition(uncertain.deliveries[0].held == nil && !uncertain.deliveries[0].confirm(command, at: answered, retention: day))
+    precondition(state.deliveries[0].settle(notice: BankSmsPendingNotice(transactionId: transaction, command: command), receipt: nil))
+    precondition(state.deliveries[0].held == nil && !state.deliveries[0].confirm(command, at: answered, retention: day))
+
+    state.learn("qa phrase", as: "expense")
+    state.learn("qa phrase", as: "ignore")
+    state.learn("qa phrase", as: "income")
+    state.learn("", as: "expense")
+    let relearned = try relaunch(state)
+    precondition(relearned.learned == [BankSmsLearnedWord(phrase: "qa phrase", meaning: "ignore")])
+    for index in 0..<120 { state.learn("qa \(index)", as: "expense") }
+    precondition(state.learned?.count == 100 && state.learned?.last?.phrase == "qa 119")
+  }
+
   @MainActor static func main() async throws {
     let config = URLSessionConfiguration.ephemeral
     config.protocolClasses = [LedgerProtocol.self]
@@ -280,6 +326,7 @@ private final class LedgerProtocol: URLProtocol {
     precondition(reviews.review("other", reason: "amount", at: anchor.addingTimeInterval(121)) != nil)
     let restoredReviews = try JSONDecoder().decode(BankSmsState.self, from: JSONEncoder().encode(reviews))
     precondition(restoredReviews.deliveries.last?.reviewReason == "amount")
+    try verifyHeldPayment(command)
     precondition(!expiry.expirePending(before: .distantPast))
     precondition(expiry.expirePending(before: .distantFuture))
     precondition(expiry.outcome == "expired" && expiry.deliveries.allSatisfy { $0.pending == nil && $0.pendingNotice == nil })

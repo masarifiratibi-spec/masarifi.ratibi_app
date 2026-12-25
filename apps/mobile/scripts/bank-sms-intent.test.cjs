@@ -777,3 +777,85 @@ test('published words add to the bundled vocabulary and can only switch actions 
   for (const rules of ['', 'nonsense', '{}', '[null]', JSON.stringify([rule('BAD KEY', ['x'])])])
     assert.equal(run(bought, undefined, { rules }).amountMinor, 4550, rules);
 });
+
+const learnedCases = [
+  ['تم خصم', 'تم خصم مبلغ SAR 45.50 من بطاقتك 1234 لدى QA SHOP'], ['دفع', 'دفع بمبلغ 45.50 SAR لدى QA SHOP'],
+  ['تم الدفع', 'تم الدفع بنجاح 45.50 ر.س لدى QA SHOP'], ['عملية مشتريات', 'عملية مشتريات بمبلغ 45.50 SAR لدى QA SHOP'],
+  ['عملية نقاط بيع', 'عملية نقاط بيع 45.50 SAR لدى QA SHOP'], ['pos transaction', 'POS Transaction SAR 45.50 at QA SHOP'],
+  ['payment', 'Payment SAR 45.50 at QA SHOP'], ['debit transaction', 'Debit transaction SAR 45.50 at QA SHOP'],
+  ['حجز', 'حجز مؤقت\nمبلغ: 45.50 SAR\nلدى: QA HOTEL\nبطاقة: *1234'], ['صرف', 'صرف آلي بمبلغ 45.50 SAR من بطاقة 1234'],
+  ['تم تقييد', 'عزيزي العميل، تم تقييد مبلغ SAR 45.50 على بطاقتك *1234 لدى QA'], ['debited', 'SAR 45.50 debited from card *1234 at QA SHOP']
+];
+
+test('asks about an unfamiliar operation once and then follows the owner\u2019s answer', () => {
+  const run = nativeReview();
+  const teach = (phrase, meaning) => ({ learned: [{ phrase, meaning }] });
+  for (const [phrase, text] of learnedCases) {
+    const held = run(text);
+    assert.deepEqual([held.phrase, held.amountMinor, held.currency, held.occurredAt],
+      [phrase, 4550, 'SAR', '2026-12-25T18:10:00.000Z'], text);
+    assert.equal(held.accountId, undefined);
+    const next = text.replace('45.50', '12.25').replace(/QA \w+/u, 'OTHER');
+    const spent = run(next, undefined, teach(phrase, 'expense'));
+    assert.deepEqual([spent.kind, spent.accountId, spent.categoryId, spent.amountMinor], ['expense', 'card', 'other', 1225], text);
+    assert.equal(run(next, undefined, teach(phrase, 'withdrawal')).categoryId, 'cash-out', text);
+    assert.equal(run(next, undefined, teach(phrase, 'ignore')), null, text);
+    // The server can switch learning off. The payment is still held for an answer.
+    const off = run(next, undefined, { ...teach(phrase, 'expense'),
+      rules: JSON.stringify([{ ruleKey: 'action.user_words', family: 'action', enabled: false, priority: 1, any: ['x'], effects: {} }]) });
+    assert.ok(off.reviewReason && off.occurredAt && !off.phrase, text);
+  }
+  assert.ok(run('تم خصم 45.50 SAR من مصروفك؟', undefined, teach('تم خصم', 'expense')).reviewReason);
+  assert.ok(run(learnedCases[0][1], undefined, { learned: [{ phrase: 'تم', meaning: 'ignore' }, { phrase: 'تم خصم', meaning: 'expense' }] }).accountId);
+  assert.ok(run('تم خصم 45.50 SAR بطاقة *1234', undefined, { learned: [{ phrase: 'خصم', meaning: 'ignore' }, { phrase: 'بطاق', meaning: 'expense' }] }) === null);
+});
+
+test('never offers a shop, a currency, a number or an account as a learned phrase', () => {
+  const run = nativeReview();
+  for (const text of ['QA SHOP\nالمبلغ: 45.50 SAR\nبطاقة: *1234', 'TAPAS BAR SAR 45.50 card *1234', 'عملية بمبلغ 45.50 SAR بطاقة *1234',
+    'لدى: مركز الدفع\nالمبلغ: 45.50 SAR\nبطاقة: *1234', 'SAR 45.50 at PAYMENT HOUSE card *1234']) {
+    const held = run(text);
+    assert.ok(held.reviewReason && held.occurredAt, text);
+    assert.equal(held.phrase, undefined, text);
+  }
+  for (const [, text] of learnedCases) assert.doesNotMatch(run(text).phrase, /sar|qa|shop|\d|بطاق|ر\.س/iu);
+});
+
+test('a learned word never overrides safety rules or turns incoming money into spending', () => {
+  const run = nativeReview();
+  const learned = [...learnedCases.map(([phrase]) => phrase), 'خصم', 'sar', 'تم', 'عملية', 'راتب', 'واردة', 'إيداع', 'ايداع', 'transfer', 'refund']
+    .flatMap(phrase => ['expense', 'withdrawal'].map(meaning => ({ phrase, meaning })));
+  for (const meaning of ['expense', 'withdrawal']) {
+    const using = text => run(text, undefined, { learned: learned.filter(word => word.meaning === meaning) });
+    for (const text of ['رمز التحقق 123456 لعملية خصم 45.50 SAR', 'كلمة المرور لمرة واحدة 123456 لعملية خصم 45.50 SAR', 'تم رفض خصم 45.50 SAR بطاقة *1234',
+      'عملية خصم غير مقبولة 45.50 SAR بطاقة *1234', 'عرض خصم 20% عند الشراء بمبلغ 100 SAR', 'احصل على خصم 50 SAR على طلبك القادم',
+      'Payment of SAR 45.50 failed card *1234']) assert.equal(using(text), null, text);
+    for (const text of ['استرداد خصم 45.50 SAR بطاقة *1234', 'تم إيداع 200 SAR', 'حوالة واردة 300 SAR', 'عكس خصم 45 SAR بطاقة *1234',
+      'تم رد مبلغ خصم 45 SAR بطاقة *1234', 'Payment received SAR 100 card *1234', 'تم خصم 100 SAR حوالة صادرة', 'Refund payment SAR 45 card *1234',
+      'تم خصم وإضافة 45 SAR بطاقة *1234', 'Payment credited SAR 45 card *1234', 'خصم رسوم 5 SAR ومبلغ 45 SAR بطاقة *1234']) {
+      const held = using(text);
+      assert.ok(held?.reviewReason, text);
+      assert.equal(held.occurredAt, undefined, text);
+    }
+    assert.equal(using('راتب 8500 SAR').kind, 'income');
+  }
+});
+
+test('settles a held payment from the kept amount with the current account settings', () => {
+  const context = vm.createContext({});
+  vm.runInContext(bundleBankSmsParser(root), context);
+  const card = { id: 'card', type: 'bank', currency: 'SAR', automaticRouting: true };
+  const cash = { id: 'cash', type: 'cash', currency: 'SAR' };
+  const settle = (meaning, accounts = [card], held = {}) => context.masarifiSettleBankSms(
+    { amountMinor: 4550, currency: 'SAR', occurredAt: '2026-12-25T18:10:00.000Z', ...held }, meaning,
+    { accounts, categories: [{ id: 'other', kind: 'expense' }, { id: 'cash-out', kind: 'expense' }], preferences: { expenseId: 'other', withdrawalId: 'cash-out' } });
+  const spent = settle('expense');
+  assert.deepEqual([spent.kind, spent.accountId, spent.categoryId, spent.amountMinor, spent.occurredAt],
+    ['expense', 'card', 'other', 4550, '2026-12-25T18:10:00.000Z']);
+  assert.equal(settle('withdrawal').categoryId, 'cash-out');
+  const moved = settle('withdrawal', [{ ...card, cashAccountId: 'cash' }, cash]);
+  assert.deepEqual([moved.kind, moved.accountId, moved.destinationAccountId], ['transfer', 'card', 'cash']);
+  assert.equal(settle('expense', [card, { ...card, id: 'second' }]), null);
+  assert.equal(settle('expense', [card], { currency: 'AED' }), null);
+  for (const meaning of ['transfer', 'income', 'ignore', '']) assert.equal(settle(meaning), null);
+});
