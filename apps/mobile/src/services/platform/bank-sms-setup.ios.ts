@@ -250,6 +250,12 @@ async function publishBankSms(
       other ?? (choices.length === 1 ? choices[0] : undefined);
     return category ? categories.serverCategoryId(category.id) : undefined;
   };
+  // Servers without this category leave withdrawals on the expense default.
+  const withdrawal = activeCategories.find(
+    (category) =>
+      category.financialType === 'expense' &&
+      (category.systemKey ?? category.id) === 'cash-withdrawal'
+  );
   const merchants = Object.fromEntries(
     [
       ...Object.entries(knownMerchantCategories),
@@ -286,6 +292,7 @@ async function publishBankSms(
         incomeId: categoryId('income', 'other-income', defaults?.incomeId),
         salaryId: categoryId('income', 'salary', defaults?.salaryId),
         feeId: categoryId('expense', 'fees', defaults?.feeId),
+        withdrawalId: withdrawal && categories.serverCategoryId(withdrawal.id),
         merchants
       },
       accounts: activeAccounts.map((account) => {

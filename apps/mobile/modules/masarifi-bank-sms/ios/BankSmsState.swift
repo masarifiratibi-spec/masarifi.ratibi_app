@@ -20,6 +20,7 @@ struct BankSmsTarget: Codable, Equatable {
 struct BankSmsPreferences: Codable, Equatable {
   var purchaseAccounts: [String: String]? = nil
   var defaultAccountId: String? = nil
+  var withdrawalId: String? = nil
   let expenseId: String?
   let incomeId: String?
   let feeId: String?

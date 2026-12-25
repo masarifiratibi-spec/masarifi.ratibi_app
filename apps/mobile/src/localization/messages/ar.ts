@@ -881,6 +881,7 @@ const ar: MessageCatalog = {
   'coreFinance.category.travel': 'السفر',
   'coreFinance.category.charity': 'الصدقة',
   'coreFinance.category.fees': 'الرسوم',
+  'coreFinance.category.cashWithdrawal': 'سحب نقدي',
   'coreFinance.category.salary': 'الراتب',
   'coreFinance.category.otherIncome': 'دخل آخر',
   'coreFinance.category.transfers': 'التحويلات',

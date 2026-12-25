@@ -926,6 +926,7 @@ const en = {
   'coreFinance.category.travel': 'Travel',
   'coreFinance.category.charity': 'Charity',
   'coreFinance.category.fees': 'Fees',
+  'coreFinance.category.cashWithdrawal': 'Cash withdrawal',
   'coreFinance.category.salary': 'Salary',
   'coreFinance.category.otherIncome': 'Other income',
   'coreFinance.category.transfers': 'Transfers',

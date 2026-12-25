@@ -34,7 +34,7 @@ type BankSmsStatus = {
   localItems?: { id: string; reason: string; created: number; pending: boolean }[];
   accounts?: BankSmsAccountChoice[];
   categories?: BankSmsChoice[];
-  preferences?: Omit<BankSmsConfiguration, 'links'>;
+  preferences?: Omit<BankSmsConfiguration, 'links'> & { withdrawalId?: string };
   enabled: boolean;
   pending: number;
   verificationEpoch?: string;

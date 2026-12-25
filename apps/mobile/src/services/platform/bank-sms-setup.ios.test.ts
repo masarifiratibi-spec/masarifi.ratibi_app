@@ -167,6 +167,15 @@ it('prefers Other over a legacy shopping default without changing merchant rules
   expect(setup).toMatchObject({preferences:{expenseId:'server-other-expense',merchants:{'qa shop':'server-category'}}});
 });
 
+it('publishes the cash withdrawal category only once the server has it', async () => {
+  await enableBankSms();
+  expect((setup.preferences as Record<string, unknown>).withdrawalId).toBeUndefined();
+  mockExtraCategories.push({id:'cash-withdrawal',financialType:'expense',status:'active',labelAr:'سحب نقدي',labelEn:'Cash withdrawal'});
+  mockNative.status.mockResolvedValue({ enabled: true, pending: 0, preferences: { expenseId: 'server-category' } } as Awaited<ReturnType<typeof mockNative.status>>);
+  await refreshEnabledBankSms();
+  expect(setup).toMatchObject({ preferences: { withdrawalId: 'server-cash-withdrawal', expenseId: 'server-category' } });
+});
+
 it('updates notice language without enabling capture again', async () => {
   changeLocale('en');
   await synchronizeBankSmsNotificationLocale('en');
