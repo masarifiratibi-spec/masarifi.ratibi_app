@@ -75,6 +75,15 @@ it.each(['ar', 'en'] as const)('explains the iPhone Shortcuts queue and how to t
   expect(section?.paragraphs.join(' ')).toContain(locale === 'ar' ? 'إيقاف' : 'turn off');
 });
 
+it.each(['ar', 'en'] as const)('discloses the amount and bank phrase kept for an unfamiliar message in %s', locale => {
+  Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
+  const text = getLegalDocument(locale, 'privacy').sections.find(row => row.id === 'iphone-shortcuts')?.paragraphs.join(' ');
+  for (const part of locale === 'ar'
+    ? ['بالمبلغ والعملة والوقت', 'ثلاث كلمات', 'حذف كل عبارة', 'تسجيل الخروج']
+    : ['amount, currency, time', 'three words', 'remove each phrase', 'signing out'])
+    expect(text).toContain(part);
+});
+
 it.each(['ar', 'en'] as const)('names the enabled AI routes and explains support access logs in %s', locale => {
   Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
   const { sections } = getLegalDocument(locale, 'privacy');
