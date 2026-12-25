@@ -578,5 +578,11 @@ module.exports = function capture(text, receivedAt, timeZone, routing) {
   const saved = saveable(message, routing);
   if (saved || !routing?.reviewEnabled) return saved;
   const reason = reviewReason(message, routing);
-  return reason ? { reviewReason: reason, textIdentity: message.normalized.toLowerCase() } : null;
+  if (!reason) return null;
+  const { amountMinor, currency, reasonCodes } = message.classification;
+  const readable = Number.isSafeInteger(amountMinor) && amountMinor > 0 && currency && !reasonCodes.includes('amount_conflict');
+  return {
+    reviewReason: reason, textIdentity: message.normalized.toLowerCase(),
+    ...(readable ? { amountMinor, currency } : {})
+  };
 };

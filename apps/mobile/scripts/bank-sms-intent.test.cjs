@@ -740,7 +740,9 @@ test('holds unfamiliar bank wording instead of losing the amount', () => {
     'مشتريات نقاط البيع\nمبلغ: 45.50 SAR\nلدى: QA MARKET', 'POS Transaction\nAmount: SAR 45.50\nAt: QA MARKET',
     'صرف آلي بمبلغ 500 SAR من بطاقة 1234', 'عملية نقاط بيع 45.50 SAR لدى QA SHOP\nالرصيد: 1,204.50 SAR']) {
     assert.equal(run(text)?.reviewReason, 'uncertain', text);
-    assert.equal(run(text).amountMinor, undefined);
+    assert.equal(run(text).currency, 'SAR');
+    assert.equal(run(text).accountId, undefined);
   }
   assert.equal(run('عملية نقاط بيع 45.50 SAR لدى QA ثم 10 SAR بطاقة *1234')?.reviewReason, 'amount');
+  assert.equal(run('عملية نقاط بيع 45.50 SAR لدى QA ثم 10 SAR بطاقة *1234').amountMinor, undefined);
 });

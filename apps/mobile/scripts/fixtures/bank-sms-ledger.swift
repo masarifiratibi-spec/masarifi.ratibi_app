@@ -271,11 +271,13 @@ private final class LedgerProtocol: URLProtocol {
     expiry.deliveries = [unresolved, recovered]
     var reviews = BankSmsState()
     let anchor = Date()
-    reviews.review("key", reason: "amount", at: anchor)
-    reviews.review("key", reason: "amount", at: anchor.addingTimeInterval(2))
+    precondition(reviews.review("key", reason: "amount", at: anchor) == reviews.deliveries.first?.key)
+    precondition(reviews.review("key", reason: "amount", at: anchor.addingTimeInterval(2)) == nil)
     precondition(reviews.deliveries.count == 1)
-    reviews.review("key", reason: "amount", at: anchor.addingTimeInterval(120))
+    // A later copy is listed, but the owner was already told about this text.
+    precondition(reviews.review("key", reason: "amount", at: anchor.addingTimeInterval(120)) == nil)
     precondition(reviews.deliveries.count == 2)
+    precondition(reviews.review("other", reason: "amount", at: anchor.addingTimeInterval(121)) != nil)
     let restoredReviews = try JSONDecoder().decode(BankSmsState.self, from: JSONEncoder().encode(reviews))
     precondition(restoredReviews.deliveries.last?.reviewReason == "amount")
     precondition(!expiry.expirePending(before: .distantPast))

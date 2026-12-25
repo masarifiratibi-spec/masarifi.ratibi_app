@@ -56,6 +56,12 @@ import CoreText
       locale: "en", account: "QA", category: "Shopping") == nil)
     precondition(BankSmsSavedNotice.make(kind: "expense", amountMinor: 0, currency: "SAR", scale: 2,
       locale: "en", account: "QA", category: "Shopping") == nil)
+    let held = BankSmsSavedNotice.held(amountMinor: 4550, currency: "SAR", scale: 2, locale: "ar", showsDetails: true)
+    precondition(held.title == "\u{200f}محتاجة مراجعتك · \u{2066}45.50\u{00a0}SAR\u{2069}", held.title)
+    let hidden = BankSmsSavedNotice.held(amountMinor: 4550, currency: "SAR", scale: 2, locale: "en", showsDetails: false)
+    precondition(hidden.title.isEmpty && !hidden.body.contains("45") && !hidden.body.contains("SAR"))
+    let unread = BankSmsSavedNotice.held(amountMinor: nil, currency: nil, scale: nil, locale: "ar", showsDetails: true)
+    precondition(unread.title.isEmpty && !unread.body.isEmpty)
     print("Bank SMS native notice fixtures passed: Arabic/English, CoreText visual order, directions, scales, exact amount, labels, rejected input")
   }
 }

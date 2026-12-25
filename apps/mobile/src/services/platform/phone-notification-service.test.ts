@@ -301,6 +301,29 @@ describe('phone notification platform service', () => {
     expect(mockNotifications.requestPermissionsAsync).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['ios', 'bank-sms-held-78c71e06-457f-4f20-95f6-9db73c114a73', true],
+    ['ios', 'bank-sms-held-../../accounts', false],
+    ['ios', 'bank-sms-saved-78c71e06-457f-4f20-95f6-9db73c114a73', false],
+    ['android', 'bank-sms-held-78c71e06-457f-4f20-95f6-9db73c114a73', false]
+  ])('opens the held bank message only for the native notice on %s: %s', async (platform, identifier, opens) => {
+    const original = Platform.OS;
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: platform });
+    try {
+      mockNotifications.getLastNotificationResponseAsync.mockResolvedValue({
+        actionIdentifier: mockNotifications.DEFAULT_ACTION_IDENTIFIER,
+        notification: { request: { identifier, content: { data: null } } }
+      });
+      await expect(createPhoneNotificationService().getLastResponse()).resolves.toEqual(
+        opens
+          ? { kind: 'bank_sms_review', notificationId: '78c71e06-457f-4f20-95f6-9db73c114a73', action: 'view' }
+          : null
+      );
+    } finally {
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: original });
+    }
+  });
+
   it('maps validated guest resume taps without a server notification id', async () => {
     mockNotifications.getLastNotificationResponseAsync.mockResolvedValue({
       actionIdentifier: mockNotifications.DEFAULT_ACTION_IDENTIFIER,

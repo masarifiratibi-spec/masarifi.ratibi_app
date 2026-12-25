@@ -18,6 +18,8 @@ private struct ExpoClerkHeaders: ClerkRequestMiddleware {
 private struct BankSmsReview: Error {
   let reason: String
   let identity: String
+  let amountMinor: Int64?
+  let currency: String?
 }
 
 private struct ParsedBankSms: Decodable {
@@ -88,7 +90,8 @@ private struct ParsedBankSms: Decodable {
     if value.isNull { return nil }
     guard let object = value.toDictionary() else { throw BankSmsFailure.unavailable }
     if let reason = object["reviewReason"] as? String, let identity = object["textIdentity"] as? String {
-      throw BankSmsReview(reason: reason, identity: identity)
+      throw BankSmsReview(reason: reason, identity: identity,
+                          amountMinor: (object["amountMinor"] as? NSNumber)?.int64Value, currency: object["currency"] as? String)
     }
     let data = try JSONSerialization.data(withJSONObject: object)
     return try JSONDecoder().decode(Self.self, from: data)
@@ -120,7 +123,8 @@ public struct BankSmsChoice: Sendable {
   func removeOldDetailedNotifications() async {
     let center = UNUserNotificationCenter.current()
     func wasDetailed(_ request: UNNotificationRequest) -> Bool {
-      request.identifier.hasPrefix("bank-sms-saved-") && !request.content.title.isEmpty
+      (request.identifier.hasPrefix("bank-sms-saved-") || request.identifier.hasPrefix("bank-sms-held-")) &&
+        !request.content.title.isEmpty
     }
     let pending = await center.pendingNotificationRequests().filter(wasDetailed)
     center.removePendingNotificationRequests(withIdentifiers: pending.map(\.identifier))
@@ -337,9 +341,10 @@ public struct BankSmsChoice: Sendable {
         else { return }
         parsed = candidate
       } catch let review as BankSmsReview {
-        state.review(digest(review.identity), reason: review.reason, at: now)
+        let held = state.review(digest(review.identity), reason: review.reason, at: now)
         try store.write(state)
         outcomeChanged?()
+        if let held { await notifyHeld(held, amountMinor: review.amountMinor, currency: review.currency, enrollment: enrollment) }
         return
       }
       guard let account = enrollment.accounts.first(where: {
@@ -351,9 +356,10 @@ public struct BankSmsChoice: Sendable {
           $0.bankReferenceDigest == originalReferenceDigest && ($0.original != nil || $0.pending != nil)
         }
         guard originals.count == 1 else {
-          state.review(digest(parsed.textIdentity), reason: "original", at: now)
+          let held = state.review(digest(parsed.textIdentity), reason: "original", at: now)
           try store.write(state)
           outcomeChanged?()
+          if let held { await notifyHeld(held, amountMinor: parsed.amountMinor, currency: parsed.currency, enrollment: enrollment) }
           return
         }
       }
@@ -477,6 +483,7 @@ public struct BankSmsChoice: Sendable {
         else { throw BankSmsFailure.disabled }
       state.deliveries[index].reviewReason = nil
       try store.write(state)
+      removeHeldNotice(id)
     } else {
       guard state.deliveries[index].pending != nil else { throw BankSmsFailure.disabled }
       await retry()
@@ -618,13 +625,13 @@ public struct BankSmsChoice: Sendable {
                                  enrollment: BankSmsEnrollment, token: String) async throws {
     if command.originalReferenceDigest != nil && command.originalVersionReady != true {
       // A compensation cannot be sent until its original and version are frozen.
-      try settle(delivery, enrollment: enrollment, notice: nil)
+      try await settleHeld(delivery, command: command, enrollment: enrollment)
       return
     }
     var state = try admitted(enrollment)
     guard let index = state.deliveries.firstIndex(where: { $0.key == delivery.key && $0.pending != nil }) else { return }
     if state.deliveries[index].writeAttempted == false {
-      try settle(delivery, enrollment: enrollment, notice: nil)
+      try await settleHeld(delivery, command: command, enrollment: enrollment)
       return
     }
     if state.deliveries[index].receiptOnly != true {
@@ -640,14 +647,25 @@ public struct BankSmsChoice: Sendable {
     }
     guard clerk?.session?.id == enrollment.session, clerk?.session?.user?.id == enrollment.owner
     else { throw BankSmsFailure.auth }
-    let notice = receipt.map { BankSmsPendingNotice(transactionId: $0.id, command: command) }
-    try settle(delivery, enrollment: enrollment, notice: notice, receipt: receipt)
+    guard let confirmed = receipt else {
+      try await settleHeld(delivery, command: command, enrollment: enrollment)
+      return
+    }
+    let notice = BankSmsPendingNotice(transactionId: confirmed.id, command: command)
+    try settle(delivery, enrollment: enrollment, notice: notice, receipt: confirmed)
   }
 
-  private func settle(_ delivery: BankSmsDelivery, enrollment: BankSmsEnrollment, notice: BankSmsPendingNotice?, receipt: BankSmsOriginal? = nil) throws {
+  // The ledger refused the command, so the payment returns to the owner.
+  private func settleHeld(_ delivery: BankSmsDelivery, command: BankSmsCommand, enrollment: BankSmsEnrollment) async throws {
+    guard try settle(delivery, enrollment: enrollment, notice: nil) else { return }
+    await notifyHeld(delivery.key, amountMinor: command.amountMinor, currency: command.currency, enrollment: enrollment)
+  }
+
+  @discardableResult
+  private func settle(_ delivery: BankSmsDelivery, enrollment: BankSmsEnrollment, notice: BankSmsPendingNotice?, receipt: BankSmsOriginal? = nil) throws -> Bool {
     var state = try admitted(enrollment)
-    guard let index = state.deliveries.firstIndex(where: { $0.key == delivery.key && $0.pending != nil }) else { return }
-    guard state.deliveries[index].settle(notice: notice, receipt: receipt) else { return }
+    guard let index = state.deliveries.firstIndex(where: { $0.key == delivery.key && $0.pending != nil }) else { return false }
+    guard state.deliveries[index].settle(notice: notice, receipt: receipt) else { return false }
     if notice == nil { state.deliveries[index].reviewReason = "destination" }
     state.outcome = notice == nil ? "skipped" : "saved"
     if let notice {
@@ -658,6 +676,7 @@ public struct BankSmsChoice: Sendable {
     try store.write(state)
     if notice != nil { receiptSaved?() }
     else { outcomeChanged?() }
+    return true
   }
 
   private func deliverNotice(_ key: UUID, enrollment: BankSmsEnrollment) async {
@@ -730,6 +749,33 @@ public struct BankSmsChoice: Sendable {
       center.removeDeliveredNotifications(withIdentifiers: [identifier])
       center.removePendingNotificationRequests(withIdentifiers: [identifier])
     }
+  }
+
+  // A held payment is already stored, so a notification failure loses nothing.
+  private func notifyHeld(_ key: UUID, amountMinor: Int64?, currency: String?, enrollment: BankSmsEnrollment) async {
+    let center = UNUserNotificationCenter.current()
+    let settings = await center.notificationSettings()
+    guard [.authorized, .provisional, .ephemeral].contains(settings.authorizationStatus),
+          let state = try? admitted(enrollment), let presentation = state.enrollment,
+          state.deliveries.contains(where: { $0.key == key && $0.reviewReason != nil }) else { return }
+    let language = Locale.preferredLanguages.first?.split(separator: "-").first
+    let notice = BankSmsSavedNotice.held(amountMinor: amountMinor, currency: currency,
+      scale: presentation.accounts.first { $0.currency == currency }?.minorUnitScale,
+      locale: presentation.notificationLocale ?? String(language ?? "en"), showsDetails: presentation.showsDetails == true)
+    let content = UNMutableNotificationContent()
+    content.title = notice.title
+    content.body = notice.body
+    content.sound = .default
+    try? await center.add(UNNotificationRequest(identifier: heldIdentifier(key), content: content, trigger: nil))
+    if !notice.title.isEmpty, (try? admitted(enrollment).enrollment?.showsDetails) != true { removeHeldNotice(key) }
+  }
+
+  private func heldIdentifier(_ key: UUID) -> String { "bank-sms-held-\(key.uuidString.lowercased())" }
+
+  private func removeHeldNotice(_ key: UUID) {
+    let center = UNUserNotificationCenter.current()
+    center.removeDeliveredNotifications(withIdentifiers: [heldIdentifier(key)])
+    center.removePendingNotificationRequests(withIdentifiers: [heldIdentifier(key)])
   }
 
   private func admitted(_ enrollment: BankSmsEnrollment) throws -> BankSmsState {

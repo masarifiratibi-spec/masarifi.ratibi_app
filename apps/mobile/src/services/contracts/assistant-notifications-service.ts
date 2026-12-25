@@ -124,7 +124,8 @@ export type PhoneNotificationResponse =
       action: NotificationActionKind;
     }
   | { kind: 'onboarding_resume'; cycleId: string; action: 'view' }
-  | { kind: 'app_update'; notificationId: string; action: 'view' };
+  | { kind: 'app_update'; notificationId: string; action: 'view' }
+  | { kind: 'bank_sms_review'; notificationId: string; action: 'view' };
 
 export interface NotificationService {
   readonly supportsDelete?: boolean;

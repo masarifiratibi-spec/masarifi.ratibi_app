@@ -242,12 +242,18 @@ function responseFromExpo(response: unknown): PhoneNotificationResponse | null {
   const value = response as {
     actionIdentifier?: string;
     notification?: {
-      request?: { content?: { data?: Record<string, unknown> } };
+      request?: { identifier?: string; content?: { data?: Record<string, unknown> } };
     };
   };
   const data = value.notification?.request?.content?.data;
   const action = mapAction(value.actionIdentifier);
   if (!action) return null;
+  // The native bank capture posts this one locally and carries no payload.
+  const held = value.notification?.request?.identifier?.match(/^bank-sms-held-([0-9a-f-]{36})$/)?.[1];
+  if (Platform.OS === 'ios' && held)
+    return action === 'view'
+      ? { kind: 'bank_sms_review', notificationId: held, action }
+      : null;
   if (data?.route === 'app_update') {
     const id = z.string().uuid().safeParse(data.notificationId);
     return action === 'view' && id.success

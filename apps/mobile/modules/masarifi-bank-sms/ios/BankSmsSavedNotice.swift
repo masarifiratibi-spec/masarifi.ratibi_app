@@ -8,15 +8,22 @@ struct BankSmsSavedNotice {
     locale == "ar" ? "عملية جديدة في مصاريفي" : "New transaction in Masarifi"
   }
 
-  static func make(kind: String, amountMinor: Int64, currency: String, scale: Int,
-                   locale: String, account: String, category: String,
-                   cardEnding: String? = nil, applePay: Bool = false, receivedAt: Date? = nil) -> Self? {
-    guard ["income", "expense", "transfer", "refund", "reversal"].contains(kind), amountMinor > 0, amountMinor <= 9_007_199_254_740_991,
-          (0...4).contains(scale),
-          currency.range(of: "^[A-Z]{3}$", options: .regularExpression) != nil else { return nil }
+  // The amount appears only when the owner allows details in notifications.
+  static func held(amountMinor: Int64?, currency: String?, scale: Int?, locale: String, showsDetails: Bool) -> Self {
     let arabic = locale == "ar"
+    guard showsDetails, let amountMinor, let currency, let scale,
+          let money = formatted(amountMinor, currency: currency, scale: scale, arabic: arabic) else {
+      return Self(title: "", body: arabic ? "رسالة بنك محتاجة مراجعتك في مصاريفي" : "A bank message needs your review in Masarifi")
+    }
+    return Self(title: (arabic ? "\u{200f}محتاجة مراجعتك · " : "\u{200e}Needs your review · ") + money,
+                body: arabic ? "لم نسجل هذه العملية بعد. اضغط لتحدد نوعها." : "This payment is not saved yet. Tap to choose what it is.")
+  }
+
+  private static func formatted(_ amountMinor: Int64, currency: String, scale: Int, arabic: Bool) -> String? {
+    guard amountMinor > 0, amountMinor <= 9_007_199_254_740_991, (0...4).contains(scale),
+          currency.range(of: "^[A-Z]{3}$", options: .regularExpression) != nil else { return nil }
     let formatter = NumberFormatter()
-    formatter.locale = Locale(identifier: arabic ? "ar_SA@numbers=latn" : "en_US")
+    formatter.locale = numberLocale(arabic: arabic)
     formatter.numberStyle = .decimal
     formatter.minimumFractionDigits = 0
     formatter.maximumFractionDigits = 0
@@ -24,8 +31,23 @@ struct BankSmsSavedNotice {
     guard let whole = formatter.string(from: NSNumber(value: amountMinor / divisor)) else { return nil }
     // Match the app's exact minor-unit formatter; avoid a Double conversion of money.
     let fraction = String(amountMinor % divisor)
-    let formatted = scale == 0 ? whole : whole + (formatter.decimalSeparator ?? ".") +
+    let number = scale == 0 ? whole : whole + (formatter.decimalSeparator ?? ".") +
       String(repeating: "0", count: max(0, scale - fraction.count)) + fraction
+    return "\u{2066}\(number)\u{00a0}\(currency)\u{2069}"
+  }
+
+  private static func numberLocale(arabic: Bool) -> Locale {
+    Locale(identifier: arabic ? "ar_SA@numbers=latn" : "en_US")
+  }
+
+  static func make(kind: String, amountMinor: Int64, currency: String, scale: Int,
+                   locale: String, account: String, category: String,
+                   cardEnding: String? = nil, applePay: Bool = false, receivedAt: Date? = nil) -> Self? {
+    let arabic = locale == "ar"
+    // Notification text has no view-level writing-direction prop. Set each
+    // paragraph's base direction and isolate the Latin amount/currency together.
+    guard ["income", "expense", "transfer", "refund", "reversal"].contains(kind),
+          let money = formatted(amountMinor, currency: currency, scale: scale, arabic: arabic) else { return nil }
     let direction: String
     switch kind {
     case "transfer": direction = arabic ? "تحويل" : "Transfer"
@@ -34,10 +56,7 @@ struct BankSmsSavedNotice {
     case "income": direction = arabic ? "إيداع" : "Deposit"
     default: direction = arabic ? "دفع" : "Payment"
     }
-    // Notification text has no view-level writing-direction prop. Set each
-    // paragraph's base direction and isolate the Latin amount/currency together.
     let paragraph = arabic ? "\u{200f}" : "\u{200e}"
-    let money = "\u{2066}\(formatted)\u{00a0}\(currency)\u{2069}"
     let method = applePay ? " · \u{2066}Apple Pay\u{2069}" : ""
     let accountLabel = kind == "transfer" ? (arabic ? "من" : "From") : (arabic ? "الحساب" : "Account")
     let detailLabel = kind == "transfer" ? (arabic ? "إلى" : "To") : (arabic ? "التصنيف" : "Category")
@@ -53,7 +72,7 @@ struct BankSmsSavedNotice {
     var detail = row(detailLabel, category)
     if let date = receivedAt {
       let clock = DateFormatter()
-      clock.locale = formatter.locale
+      clock.locale = numberLocale(arabic: arabic)
       clock.dateFormat = "h:mm a"
       detail += (detail.isEmpty ? paragraph : "  ·  ") + "\u{2068}\(clock.string(from: date))\u{2069}"
     }

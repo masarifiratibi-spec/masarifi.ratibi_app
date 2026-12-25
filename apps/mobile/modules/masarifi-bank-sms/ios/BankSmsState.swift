@@ -186,12 +186,16 @@ struct BankSmsState: Codable {
     }
   }
 
-  mutating func review(_ digest: String, reason: String, at now: Date) {
-    guard !isRepeatedText(digest, at: now) else { return }
-    guard deliveries.count < 4096 else { outcome = "capacity"; return }
-    deliveries.append(BankSmsDelivery(key: UUID(), textDigest: digest, referenceDigest: nil,
+  // Returns the new item only when the owner has not been told about this text.
+  @discardableResult mutating func review(_ digest: String, reason: String, at now: Date) -> UUID? {
+    guard !isRepeatedText(digest, at: now) else { return nil }
+    guard deliveries.count < 4096 else { outcome = "capacity"; return nil }
+    let known = deliveries.contains { $0.textDigest == digest && $0.reviewReason != nil }
+    let key = UUID()
+    deliveries.append(BankSmsDelivery(key: key, textDigest: digest, referenceDigest: nil,
       expires: now.addingTimeInterval(30 * 86400), created: now, pending: nil, reviewReason: reason))
     outcome = "skipped"
+    return known ? nil : key
   }
 
   mutating func expirePending(before cutoff: Date) -> Bool {
