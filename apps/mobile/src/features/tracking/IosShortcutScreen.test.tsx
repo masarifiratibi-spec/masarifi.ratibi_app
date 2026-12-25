@@ -5,6 +5,11 @@ import IosShortcutScreen from './IosShortcutScreen.ios';
 import { resolveTheme } from '@/design-system/theme';
 import { changeLocale, translate } from '@/localization/i18n';
 import {
+  copyBankSmsWord,
+  explainBankSms,
+  setBankSmsTest,
+  forgetBankSmsWord,
+  resolveBankSmsItem,
   updateBankSmsItem,
   completeBankSmsSetup,
   disableBankSms,
@@ -32,7 +37,12 @@ jest.mock('expo-router', () => ({
 }));
 
 jest.mock('@/services/platform/bank-sms-setup.ios', () => ({
+  copyBankSmsWord: jest.fn(),
   updateBankSmsItem: jest.fn(),
+  resolveBankSmsItem: jest.fn(),
+  forgetBankSmsWord: jest.fn(),
+  explainBankSms: jest.fn(),
+  setBankSmsTest: jest.fn(),
   completeBankSmsSetup: jest.fn(),
   disableBankSms: jest.fn(),
   enableBankSms: jest.fn(),
@@ -60,13 +70,65 @@ it('selects the purchase account by name once without entering card digits', asy
       select(1);
     });
   renderWithProviders(<IosShortcutScreen />);
-  fireEvent.press(await screen.findByRole('button', { name: /Default purchase account/ }));
+  const field = await screen.findByRole('button', { name: /Default purchase account/ });
+  // Two accounts in one currency: a purchase would have no destination yet.
+  expect(screen.getByRole('button', { name: 'Save and continue' })).toBeDisabled();
+  expect(screen.getByText(/Choose the account for SAR purchases/)).toBeOnTheScreen();
+  expect(screen.getByText(translate('tracking.bankSms.choosePurchaseAccount'))).toBeOnTheScreen();
+  fireEvent.press(field);
+  expect(screen.queryByText(/Choose the account for SAR purchases/)).toBeNull();
   expect(screen.getByRole('button', { name: /Default purchase account.*Second bank/ })).toBeOnTheScreen();
   fireEvent.press(screen.getByRole('button', { name: 'Save and continue' }));
   await waitFor(() => expect(enable).toHaveBeenCalledWith(expect.objectContaining({
     purchaseAccounts: { SAR: 'second' }
   })));
   sheet.mockRestore();
+});
+
+it.each([
+  ['the app default account', { defaultAccountId: 'second' }, true],
+  ['a purchase account that is no longer tracked', { purchaseAccounts: { SAR: 'gone' } }, false]
+])('accepts %s only when it can receive purchases', async (_, preferences, ready) => {
+  readStatus.mockResolvedValue({
+    enabled: true, pending: 0, setupCompleted: false, preferences,
+    accounts: [eligible, { ...eligible, id: 'second', name: 'Second bank' }]
+  });
+  renderWithProviders(<IosShortcutScreen />);
+  await screen.findByRole('button', { name: /Default purchase account/ });
+  const next = screen.getByRole('button', { name: 'Save and continue' });
+  if (ready) expect(next).toBeEnabled();
+  else expect(next).toBeDisabled();
+});
+
+it('copies the currency word of each tracked account and accepts two spellings as two rules', async () => {
+  jest.mocked(copyBankSmsWord).mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('unavailable'));
+  readStatus.mockResolvedValue({
+    enabled: true, pending: 0, setupCompleted: false,
+    accounts: [eligible, { ...eligible, id: 'uae', currency: 'AED' }, { ...eligible, id: 'kwd', currency: 'KWD' }]
+  });
+  renderWithProviders(<IosShortcutScreen />);
+  const next = await screen.findByRole('button', { name: 'Save and continue' });
+  await waitFor(() => expect(next).toBeEnabled());
+  fireEvent.press(next);
+  await screen.findByText(translate('tracking.bankSms.currencyWords'));
+  for (const word of ['SAR', 'ر.س', 'ريال', 'SR', 'AED', 'د.إ', 'درهم', 'KWD'])
+    expect(screen.getByRole('button', { name: `Copy ${word}` })).toBeEnabled();
+  expect(screen.queryByRole('button', { name: 'Copy EGP' })).toBeNull();
+  fireEvent.press(screen.getByRole('button', { name: 'Copy ر.س' }));
+  expect(copyBankSmsWord).toHaveBeenCalledWith('ر.س');
+  await screen.findByText('Copied');
+  fireEvent.press(screen.getByRole('button', { name: 'Copy SR' }));
+  await screen.findByText(translate('tracking.bankSms.copyFailed'));
+
+  fireEvent.changeText(screen.getByLabelText('Message Contains'), 'SAR');
+  fireEvent.press(screen.getByRole('button', { name: 'Add another bank or phrase' }));
+  const second = () => screen.getAllByLabelText('Message Contains')[1];
+  fireEvent.changeText(second(), 'ريال');
+  expect(screen.queryByText(/both run/)).toBeNull();
+  for (const phrase of ['SAR', 'شراء SAR', 'POS']) {
+    fireEvent.changeText(second(), phrase);
+    expect(screen.getByText(/both run/)).toBeOnTheScreen();
+  }
 });
 
 it('separates pending retries from unresolved items without replaying any input', async () => {
@@ -80,6 +142,109 @@ it('separates pending retries from unresolved items without replaying any input'
   await waitFor(() => expect(screen.getByRole('button',{name:'Reviewed, dismiss notice'})).toBeEnabled());
   fireEvent.press(screen.getByRole('button',{name:'Reviewed, dismiss notice'}));
   await waitFor(() => expect(updateBankSmsItem).toHaveBeenCalledWith('two',true));
+});
+
+it('asks what a held payment was and remembers only the bank phrase', async () => {
+  const held = { id:'ask', created:12345678, reason:'uncertain', pending:false, amountMinor:4550, currency:'SAR', phrase:'تم خصم' };
+  readStatus.mockResolvedValue({ enabled:true, accounts:[eligible], pending:0, setupCompleted:true,
+    localItems:[held, {id:'known',created:12345679,reason:'counterparty',pending:false}],
+    learned:[{phrase:'pos transaction',meaning:'withdrawal'}] });
+  renderWithProviders(<IosShortcutScreen />);
+  await screen.findByText(/45\.50/);
+  expect(screen.getByText(/will remember “تم خصم”/)).toBeOnTheScreen();
+  expect(screen.getAllByRole('button', { name: 'Expense' })).toHaveLength(1);
+  // A known transfer keeps the manual flow and is never guessed from a tap.
+  expect(screen.getAllByRole('button', { name: 'Add manually after checking the ledger' })).toHaveLength(1);
+
+  let finish!: () => void;
+  jest.mocked(resolveBankSmsItem).mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
+  fireEvent.press(screen.getByRole('button', { name: 'Expense' }));
+  fireEvent.press(screen.getByRole('button', { name: 'Expense' }));
+  fireEvent.press(screen.getByRole('button', { name: 'Cash withdrawal' }));
+  expect(resolveBankSmsItem).toHaveBeenCalledTimes(1);
+  expect(resolveBankSmsItem).toHaveBeenCalledWith('ask', 'expense');
+  finish();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Cash withdrawal' })).toBeEnabled());
+  jest.mocked(resolveBankSmsItem).mockRejectedValueOnce(new Error('no account'));
+  fireEvent.press(screen.getByRole('button', { name: 'Cash withdrawal' }));
+  await screen.findByText(translate('tracking.local.choiceFailed'));
+  fireEvent.press(screen.getByRole('button', { name: 'Ignore messages like this' }));
+  await waitFor(() => expect(resolveBankSmsItem).toHaveBeenLastCalledWith('ask', 'ignore'));
+
+  fireEvent.press(screen.getByRole('button', { name: 'Transfer between my accounts' }));
+  expect(router.push).toHaveBeenCalledWith('/(tabs)/add');
+  expect(resolveBankSmsItem).toHaveBeenCalledTimes(3);
+  fireEvent.press(screen.getByRole('button', { name: 'Remove “pos transaction”' }));
+  await waitFor(() => expect(forgetBankSmsWord).toHaveBeenCalledWith('pos transaction'));
+});
+
+it('hides held amounts with balances and offers no learning without a safe phrase', async () => {
+  usePreferenceStore.setState({ hideBalances: true });
+  try {
+    readStatus.mockResolvedValue({ enabled:true, accounts:[eligible], pending:0, setupCompleted:true,
+      localItems:[{ id:'ask', created:12345678, reason:'uncertain', pending:false, amountMinor:4550, currency:'SAR' }] });
+    renderWithProviders(<IosShortcutScreen />);
+    await screen.findByRole('button', { name: 'Expense' });
+    expect(screen.queryByText(/45\.50/)).toBeNull();
+    expect(screen.queryByText(/will remember/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ignore messages like this' })).toBeNull();
+  } finally {
+    usePreferenceStore.setState({ hideBalances: false });
+  }
+});
+
+it('reads a pasted message on the device and offers its currency word', async () => {
+  readStatus.mockResolvedValue({ enabled:true, accounts:[eligible], pending:0, setupCompleted:false,
+    categories:[{ id:'other', name:'Other', kind:'expense' }] });
+  jest.mocked(explainBankSms).mockResolvedValueOnce({ outcome:'saved', kind:'expense', amountMinor:4550, currency:'SAR',
+    accountId:'bank', categoryId:'other', currencyWord:'ر.س' })
+    .mockResolvedValueOnce({ outcome:'skipped', why:'excluded' }).mockRejectedValueOnce(new Error('unavailable'));
+  renderWithProviders(<IosShortcutScreen />);
+  const next = await screen.findByRole('button', { name: 'Save and continue' });
+  await waitFor(() => expect(next).toBeEnabled());
+  fireEvent.press(next);
+  const input = await screen.findByLabelText('Paste a purchase message');
+  const check = screen.getByRole('button', { name: 'See the result' });
+  expect(check).toBeDisabled();
+  fireEvent.changeText(input, 'شراء 45.50 ر.س لدى QA SHOP');
+  fireEvent.press(check);
+  await screen.findByText(/Saved as an expense/);
+  expect(explainBankSms).toHaveBeenCalledWith('شراء 45.50 ر.س لدى QA SHOP');
+  expect(screen.getByText('QA Bank · Other')).toBeOnTheScreen();
+  expect(screen.getAllByRole('button', { name: 'Copy ر.س' })).toHaveLength(2);
+  // Editing removes the previous answer instead of leaving it beside other text.
+  fireEvent.changeText(input, 'code');
+  expect(screen.queryByText(/Saved as an expense/)).toBeNull();
+  fireEvent.press(check);
+  await screen.findByText(translate('tracking.explain.excluded'));
+  fireEvent.press(check);
+  await screen.findByText(translate('tracking.explain.failed'));
+});
+
+it('tests receiving for one message and shows the native result without claiming a save', async () => {
+  const base = { enabled:true, accounts:[eligible], pending:0, setupCompleted:false };
+  readStatus.mockResolvedValue(base);
+  renderWithProviders(<IosShortcutScreen />);
+  const next = await screen.findByRole('button', { name: 'Save and continue' });
+  await waitFor(() => expect(next).toBeEnabled());
+  fireEvent.press(next);
+  await openGuide();
+  const toggle = () => screen.getByRole('switch', { name: 'Test receiving' });
+  readStatus.mockResolvedValue({ ...base, test: { until: Date.now() + 600_000 } });
+  fireEvent(toggle(), 'valueChange', true);
+  await screen.findByText('Waiting for the first message from Shortcuts.');
+  expect(setBankSmsTest).toHaveBeenCalledWith(true);
+  // Time runs out: the switch follows the native state without another tap.
+  readStatus.mockResolvedValue({ ...base, test: { received: 1, outcome: 'held', detail: { outcome: 'held', why: 'uncertain', amountMinor: 4550, currency: 'SAR' } } });
+  const previousState = AppState.currentState;
+  AppState.currentState = 'active';
+  try { act(() => { jest.mocked(subscribeBankSmsOutcome).mock.lastCall?.[0](); }); }
+  finally { AppState.currentState = previousState; }
+  await screen.findByText('It arrived');
+  expect(toggle().props.value ?? toggle().props.accessibilityState?.checked).toBe(false);
+  expect(screen.getByText(/Waits for your review · 45\.50/)).toBeOnTheScreen();
+  expect(screen.getByText(translate('tracking.test.notSaved'))).toBeOnTheScreen();
+  expect(completeBankSmsSetup).not.toHaveBeenCalled();
 });
 
 async function openGuide() {
@@ -171,6 +336,7 @@ it('requests notifications independently of recording and separates bank keyword
   fireEvent.press(screen.getByRole('button', { name: 'Next instruction' }));
   expect(screen.queryByRole('button', { name: 'Next instruction' })).toBeNull();
   expect(screen.getByText(/Confirm Before Run/)).toBeOnTheScreen();
+  expect(screen.getByText(/Allow Running When Locked/)).toBeOnTheScreen();
   expect(
     screen.getByText(/Waiting for a new transaction/)
   ).toBeOnTheScreen();
@@ -355,6 +521,7 @@ it('keeps the older iOS Automation-tab instructions and Run Immediately option',
       { ...eligible, id: 'other', currency: 'EGP' },
       { ...eligible, id: 'cash', type: 'cash', automaticRouting: false }
     ],
+    preferences: { purchaseAccounts: { EGP: 'bank' } },
     pending: 0,
     setupCompleted: false
   });
@@ -419,7 +586,8 @@ it('lists only eligible destinations, cancels without changing the draft and pre
     expenseId: 'personal-expense',
     incomeId: 'personal-income',
     feeId: 'fee',
-    salaryId: 'pay'
+    salaryId: 'pay',
+    purchaseAccounts: { SAR: 'bank' }
   };
   const bank = {
     id: 'bank',

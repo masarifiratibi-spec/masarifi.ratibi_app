@@ -17,7 +17,7 @@ import { AppSheet } from '@/design-system/components/overlays/AppSheet';
 import { DesignIcon } from '@/design-system/icons';
 import { useTheme } from '@/state/theme-context';
 import { minTouchTarget, spacing } from '@/design-system/tokens';
-import { translate } from '@/localization/i18n';
+import { translate, translateDynamic } from '@/localization/i18n';
 import type {
   BankSmsAccountChoice,
   BankSmsAccountLink,
@@ -33,6 +33,34 @@ export function hasMatchingDigits(
 ) {
   const link = value?.links?.[account.id] ?? account;
   return account.lastFour?.length === 4 || link.accountEnding?.length === 4;
+}
+
+export function selectedPurchaseAccount(
+  setup: Setup,
+  value: BankSmsConfiguration | undefined,
+  currency: string
+) {
+  const defaults = value?.purchaseAccounts ?? setup.preferences?.purchaseAccounts;
+  const selected = defaults?.[currency] ?? setup.preferences?.defaultAccountId;
+  return (setup.accounts ?? []).find(
+    (choice) =>
+      choice.id === selected && choice.automaticRouting && choice.currency === currency
+  );
+}
+
+// With two accounts in one currency a purchase has no destination until one is chosen.
+export function missingPurchaseAccount(
+  setup: Setup,
+  value: BankSmsConfiguration | undefined
+) {
+  const currencies = (setup.accounts ?? [])
+    .filter((choice) => choice.automaticRouting)
+    .map((choice) => choice.currency);
+  return currencies.some(
+    (currency, index) =>
+      currencies.indexOf(currency) !== index &&
+      !selectedPurchaseAccount(setup, value, currency)
+  );
 }
 
 export function BankSmsSetupFields({
@@ -114,22 +142,28 @@ export function BankSmsSetupFields({
         const peers = linked.filter((choice) => choice.currency === currency);
         if (peers.length < 2) return null;
         const defaults = draft.purchaseAccounts ?? setup.preferences?.purchaseAccounts;
-        const selected = defaults?.[currency] ?? setup.preferences?.defaultAccountId;
+        const selected = selectedPurchaseAccount(setup, value, currency);
         return (
-          <PickerField
-            key={currency}
-            label={translate('tracking.bankSms.purchaseAccount') + ' · ' + currency}
-            value={peers.find((choice) => choice.id === selected)?.name}
-            placeholder={translate('tracking.bankSms.chooseAccount')}
-            disabled={disabled}
-            onPress={() => pick(
-              peers.map((choice) => choice.name),
-              (index) => onChange({
-                ...draft,
-                purchaseAccounts: { ...defaults, [currency]: peers[index].id }
-              })
+          <View key={currency} style={styles.summary}>
+            <PickerField
+              label={translate('tracking.bankSms.purchaseAccount') + ' · ' + currency}
+              value={selected?.name}
+              placeholder={translate('tracking.bankSms.chooseAccount')}
+              disabled={disabled}
+              onPress={() => pick(
+                peers.map((choice) => choice.name),
+                (index) => onChange({
+                  ...draft,
+                  purchaseAccounts: { ...defaults, [currency]: peers[index].id }
+                })
+              )}
+            />
+            {!selected && (
+              <StyledText variant="caption" style={{ color: colors.status.danger }}>
+                {translateDynamic('tracking.bankSms.purchaseAccountRequired', { currency })}
+              </StyledText>
             )}
-          />
+          </View>
         );
       })}
       {linked.length ? (

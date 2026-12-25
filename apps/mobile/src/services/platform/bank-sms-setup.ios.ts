@@ -14,16 +14,19 @@ import { VoiceCategoryPreferenceRepository } from '@/storage/voice-category-pref
 import { reconcileFinancialReset } from '../financial-generation';
 import { requestRecentAuthentication } from '../live/http-client';
 import { createLiveAccountService } from '../live/account-service';
+import { createLiveAutomaticTrackingService } from '../live/automatic-tracking-service';
 import {
   captureLiveClerkIdentity,
   readLogoutSessionAnchor
 } from '../live/auth-service';
 import { createLiveCategoryLifecycleService } from '../live/category-lifecycle-service';
 import { knownMerchantCategories } from '../voice-category-service';
+import { bankSmsRules } from './bank-sms-rules';
 import {
   bankSmsNative,
   disableBankSmsForOwner,
-  type BankSmsConfiguration
+  type BankSmsConfiguration,
+  type BankSmsMeaning
 } from './bank-sms-bridge.ios';
 
 async function scope() {
@@ -81,6 +84,42 @@ export async function updateBankSmsItem(id: string, dismiss: boolean) {
   await current.assertCurrent();
   await current.native.updateLocalItem(current.owner, current.anchor, id, dismiss);
   await current.assertCurrent();
+}
+
+export async function resolveBankSmsItem(id: string, meaning: BankSmsMeaning) {
+  const current = await scope();
+  await current.assertCurrent();
+  await current.native.resolveLocalItem(current.owner, current.anchor, id, meaning);
+  await current.assertCurrent();
+}
+
+export async function setBankSmsTest(enabled: boolean) {
+  const current = await scope();
+  await current.assertCurrent();
+  await current.native.setTest(current.owner, current.anchor, enabled);
+  await current.assertCurrent();
+}
+
+/** Reads a pasted message on this device. The text is never stored or sent. */
+export async function explainBankSms(text: string) {
+  const current = await scope();
+  await current.assertCurrent();
+  const result = await current.native.explain(current.owner, current.anchor, text);
+  await current.assertCurrent();
+  return result;
+}
+
+export async function forgetBankSmsWord(phrase: string) {
+  const current = await scope();
+  await current.assertCurrent();
+  await current.native.forgetWord(current.owner, current.anchor, phrase);
+  await current.assertCurrent();
+}
+
+export async function copyBankSmsWord(word: string) {
+  const native = bankSmsNative();
+  if (!native?.copyText) throw Error('bank_sms_unavailable');
+  await native.copyText(word);
 }
 
 export function subscribeBankSmsVerification(listener: () => void) {
@@ -167,6 +206,24 @@ function ending(value?: string) {
   return digits || undefined;
 }
 
+// Optional: a slow, offline or older server leaves the last good rules in place.
+async function publishedRules() {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const configuration = await Promise.race([
+      createLiveAutomaticTrackingService().getRuleConfiguration?.(),
+      new Promise<undefined>((resolve) => {
+        timer = setTimeout(() => resolve(undefined), 5000);
+      })
+    ]);
+    return configuration?.snapshot && bankSmsRules(configuration.snapshot);
+  } catch {
+    return undefined;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function publishBankSms(
   current: Awaited<ReturnType<typeof scope>>,
   configuration: BankSmsConfiguration | undefined,
@@ -202,10 +259,11 @@ async function publishBankSms(
   }
   const accounts = createLiveAccountService({ assertActor });
   const categories = createLiveCategoryLifecycleService({ assertActor });
-  const [accountRows, categoryRows, merchantPreferences] = await Promise.all([
+  const [accountRows, categoryRows, merchantPreferences, rules] = await Promise.all([
     accounts.listAccounts(),
     categories.listCategories(),
-    new VoiceCategoryPreferenceRepository().listActiveForOwner(current.owner)
+    new VoiceCategoryPreferenceRepository().listActiveForOwner(current.owner),
+    publishedRules()
   ]);
   await current.assertCurrent();
   const locale = currentLocale();
@@ -244,6 +302,12 @@ async function publishBankSms(
       other ?? (choices.length === 1 ? choices[0] : undefined);
     return category ? categories.serverCategoryId(category.id) : undefined;
   };
+  // Servers without this category leave withdrawals on the expense default.
+  const withdrawal = activeCategories.find(
+    (category) =>
+      category.financialType === 'expense' &&
+      (category.systemKey ?? category.id) === 'cash-withdrawal'
+  );
   const merchants = Object.fromEntries(
     [
       ...Object.entries(knownMerchantCategories),
@@ -271,6 +335,7 @@ async function publishBankSms(
       savedNotificationBody: translate('tracking.bankSms.confirmed', locale),
       notificationLocale: locale,
       refreshOnly,
+      rules,
       preferences: {
         purchaseAccounts: defaults.purchaseAccounts,
         defaultAccountId: activeAccounts.find(
@@ -280,6 +345,7 @@ async function publishBankSms(
         incomeId: categoryId('income', 'other-income', defaults?.incomeId),
         salaryId: categoryId('income', 'salary', defaults?.salaryId),
         feeId: categoryId('expense', 'fees', defaults?.feeId),
+        withdrawalId: withdrawal && categories.serverCategoryId(withdrawal.id),
         merchants
       },
       accounts: activeAccounts.map((account) => {

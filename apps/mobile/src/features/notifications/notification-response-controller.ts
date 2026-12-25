@@ -63,6 +63,10 @@ export function createNotificationResponseController({
       open('/app-update');
       return;
     }
+    if (response.kind === 'bank_sms_review') {
+      open('/capture/ios');
+      return;
+    }
     if (response.kind === 'onboarding_resume') {
       await resumeOnboarding?.(response.cycleId);
       return;
@@ -139,6 +143,8 @@ export function createNotificationResponseController({
         ? `onboarding:${response.cycleId}`
         : response.kind === 'app_update'
           ? `update:${response.notificationId}`
+        : response.kind === 'bank_sms_review'
+          ? `held:${response.notificationId}`
           : `${response.notificationId}:${response.action}`;
     const replay = handledResponses.get(key);
     if (replay) return replay;

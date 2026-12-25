@@ -20,6 +20,7 @@ struct BankSmsTarget: Codable, Equatable {
 struct BankSmsPreferences: Codable, Equatable {
   var purchaseAccounts: [String: String]? = nil
   var defaultAccountId: String? = nil
+  var withdrawalId: String? = nil
   let expenseId: String?
   let incomeId: String?
   let feeId: String?
@@ -40,6 +41,8 @@ struct BankSmsEnrollment: Codable, Equatable {
   let savedNotificationBody: String?
   var notificationLocale: String?
   var showsDetails: Bool?
+  // Published classification rules as compact JSON. Missing means bundled rules only.
+  var rules: String? = nil
 }
 
 struct BankSmsAccountAdmission: Codable, Equatable {
@@ -111,11 +114,26 @@ struct BankSmsPendingNotice: Codable {
   let command: BankSmsCommand
 }
 
+// What a held payment needs to be saved later. Never the message, shop or card.
+struct BankSmsHeldPayment: Codable, Equatable {
+  let amountMinor: Int64
+  let currency: String
+  let occurredAt: String
+  let phrase: String?
+}
+
+// A bank phrase the owner gave a meaning to: expense, withdrawal or ignore.
+struct BankSmsLearnedWord: Codable, Equatable {
+  static let meanings = ["expense", "withdrawal", "ignore"]
+  let phrase: String
+  let meaning: String
+}
+
 struct BankSmsDelivery: Codable {
   let key: UUID
   let textDigest: String
   let referenceDigest: String?
-  let expires: Date
+  var expires: Date
   let created: Date
   var pending: BankSmsCommand?
   // A missing field in pre-upgrade data means the request may have been sent.
@@ -127,6 +145,22 @@ struct BankSmsDelivery: Codable {
   var stableReferenceDigest: String? = nil
   var bankReferenceDigest: String? = nil
   var original: BankSmsOriginal? = nil
+  var held: BankSmsHeldPayment? = nil
+  // The owner can confirm a held payment long after it arrived.
+  var confirmed: Date? = nil
+
+  var retryStarted: Date { confirmed ?? created }
+
+  // The item keeps its key, so a second confirmation cannot post a second payment.
+  mutating func confirm(_ command: BankSmsCommand, at now: Date, retention: TimeInterval) -> Bool {
+    guard held != nil, reviewReason != nil, reviewReason != "verify", pending == nil else { return false }
+    pending = command
+    reviewReason = nil
+    writeAttempted = false
+    confirmed = now
+    expires = max(expires, now.addingTimeInterval(retention))
+    return true
+  }
 
   @discardableResult mutating func settle(notice: BankSmsPendingNotice?, receipt: BankSmsOriginal?) -> Bool {
     // A negative lookup can race an uncommitted writer. Keep the original key until confirmation or expiry.
@@ -136,6 +170,7 @@ struct BankSmsDelivery: Codable {
     receiptOnly = nil
     needsVerification = nil
     pendingNotice = notice
+    if notice != nil { held = nil }
     if bankReferenceDigest != nil { original = receipt }
     return true
   }
@@ -167,6 +202,15 @@ struct BankSmsSummary: Codable {
   }
 }
 
+// A short check that messages arrive. It ends after one message or ten minutes.
+struct BankSmsTest: Codable, Equatable {
+  static let duration: TimeInterval = 600
+  var until: Date? = nil
+  var received: Date? = nil
+  var digest: String? = nil
+  var outcome: String? = nil
+}
+
 struct BankSmsState: Codable {
   var enrollment: BankSmsEnrollment?
   var owner: String?
@@ -176,6 +220,34 @@ struct BankSmsState: Codable {
   var lastSaved: Date?
   var lastTransactionId: UUID?
   var lastSummary: BankSmsSummary?
+  var learned: [BankSmsLearnedWord]? = nil
+  var test: BankSmsTest? = nil
+
+  func isTesting(at now: Date) -> Bool {
+    guard let until = test?.until else { return false }
+    // A clock moved back must not extend the test.
+    return now < until && until.timeIntervalSince(now) <= BankSmsTest.duration
+  }
+
+  // The first message ends the test.
+  mutating func takeTest(_ digest: String, at now: Date) -> Bool {
+    guard isTesting(at: now) else { return false }
+    test = BankSmsTest(received: now, digest: digest)
+    return true
+  }
+
+  // Two automations can pass the same text. Its second copy is part of the test too.
+  func wasTested(_ digest: String, at now: Date) -> Bool {
+    guard let test, test.digest == digest, let received = test.received else { return false }
+    return (0..<90).contains(now.timeIntervalSince(received))
+  }
+
+  // The latest answer for a phrase wins. The list stays small enough to scan for every message.
+  mutating func learn(_ phrase: String, as meaning: String) {
+    guard BankSmsLearnedWord.meanings.contains(meaning), !phrase.isEmpty, phrase.count <= 48 else { return }
+    let others = (learned ?? []).filter { $0.phrase != phrase }
+    learned = Array((others + [BankSmsLearnedWord(phrase: phrase, meaning: meaning)]).suffix(100))
+  }
 
   // A reference identifies a bank event. Text alone only identifies a burst
   // of deliveries from overlapping automations, not an entire day's purchases.
@@ -186,19 +258,25 @@ struct BankSmsState: Codable {
     }
   }
 
-  mutating func review(_ digest: String, reason: String, at now: Date) {
-    guard !isRepeatedText(digest, at: now) else { return }
-    guard deliveries.count < 4096 else { outcome = "capacity"; return }
-    deliveries.append(BankSmsDelivery(key: UUID(), textDigest: digest, referenceDigest: nil,
-      expires: now.addingTimeInterval(30 * 86400), created: now, pending: nil, reviewReason: reason))
+  // Returns the new item only when the owner has not been told about this text.
+  @discardableResult mutating func review(_ digest: String, reason: String, held: BankSmsHeldPayment? = nil, at now: Date) -> UUID? {
+    guard !isRepeatedText(digest, at: now) else { return nil }
+    guard deliveries.count < 4096 else { outcome = "capacity"; return nil }
+    let known = deliveries.contains { $0.textDigest == digest && $0.reviewReason != nil }
+    let key = UUID()
+    deliveries.append(BankSmsDelivery(key: key, textDigest: digest, referenceDigest: nil,
+      expires: now.addingTimeInterval(30 * 86400), created: now, pending: nil, reviewReason: reason, held: held))
     outcome = "skipped"
+    return known ? nil : key
   }
 
   mutating func expirePending(before cutoff: Date) -> Bool {
     var changed = false
-    for index in deliveries.indices where deliveries[index].created <= cutoff {
+    for index in deliveries.indices where deliveries[index].retryStarted <= cutoff {
       if deliveries[index].pending != nil {
         deliveries[index].reviewReason = deliveries[index].writeAttempted == false ? "expired" : "verify"
+        // A request that may have reached the server must not be offered again.
+        if deliveries[index].reviewReason == "verify" { deliveries[index].held = nil }
         deliveries[index].pending = nil
         outcome = "expired"
         changed = true

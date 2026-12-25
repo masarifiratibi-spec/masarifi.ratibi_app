@@ -72,6 +72,11 @@ describe('notification response controller', () => {
       unlock: jest.fn(),
       waitForRemoteReady
     });
+    await controller.handle({
+      kind: 'bank_sms_review', notificationId: '00000000-0000-4000-8000-000000000141', action: 'view'
+    });
+    expect(navigate).toHaveBeenLastCalledWith('/capture/ios');
+    navigate.mockClear();
     const response = {
       kind: 'app_update' as const,
       notificationId: '00000000-0000-4000-8000-000000000140',

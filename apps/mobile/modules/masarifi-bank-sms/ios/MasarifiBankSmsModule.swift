@@ -1,5 +1,6 @@
 import ExpoModulesCore
 import Foundation
+import UIKit
 
 private struct Setup: Decodable {
   let owner: String
@@ -13,6 +14,7 @@ private struct Setup: Decodable {
   let accounts: [BankSmsTarget]
   let categories: [BankSmsTarget]
   let preferences: BankSmsPreferences?
+  let rules: String?
   let refreshOnly: Bool?
 }
 
@@ -31,6 +33,13 @@ public final class MasarifiBankSmsModule: Module {
       Task { @MainActor in promise.resolve(BankSmsService.shared.revision) }
     }
 
+    AsyncFunction("copyText") { (text: String, promise: Promise) in
+      Task { @MainActor in
+        UIPasteboard.general.string = text
+        promise.resolve()
+      }
+    }
+
     AsyncFunction("enable") { (json: String, promise: Promise) in
       Task { @MainActor in
         do {
@@ -39,7 +48,7 @@ public final class MasarifiBankSmsModule: Module {
             publishableKey: setup.publishableKey, generation: setup.generation, revision: setup.revision, title: setup.title,
             savedNotificationBody: setup.savedNotificationBody, notificationLocale: setup.notificationLocale,
             accounts: setup.accounts, categories: setup.categories, preferences: setup.preferences,
-            refreshOnly: setup.refreshOnly == true)
+            rules: setup.rules, refreshOnly: setup.refreshOnly == true)
           promise.resolve()
         } catch { promise.reject("BANK_SMS_SETUP", "Bank SMS setup is unavailable.") }
       }
@@ -74,6 +83,40 @@ public final class MasarifiBankSmsModule: Module {
           try await BankSmsService.shared.updateLocalItem(owner: owner, session: session, key: key, dismiss: dismiss)
           promise.resolve()
         } catch { promise.reject("BANK_SMS_ITEM", "Could not update this item.") }
+      }
+    }
+
+    AsyncFunction("resolveLocalItem") { (owner: String, session: String, key: String, meaning: String, promise: Promise) in
+      Task { @MainActor in
+        do {
+          try await BankSmsService.shared.resolveLocalItem(owner: owner, session: session, key: key, meaning: meaning)
+          promise.resolve()
+        } catch { promise.reject("BANK_SMS_ITEM", "Could not save this item.") }
+      }
+    }
+
+    AsyncFunction("setTest") { (owner: String, session: String, enabled: Bool, promise: Promise) in
+      Task { @MainActor in
+        do {
+          try BankSmsService.shared.setTest(owner: owner, session: session, enabled: enabled)
+          promise.resolve()
+        } catch { promise.reject("BANK_SMS_TEST", "Could not change the test.") }
+      }
+    }
+
+    AsyncFunction("explain") { (owner: String, session: String, text: String, promise: Promise) in
+      Task { @MainActor in
+        do { promise.resolve(try BankSmsService.shared.explain(owner: owner, session: session, text: text)) }
+        catch { promise.reject("BANK_SMS_EXPLAIN", "Could not read this message.") }
+      }
+    }
+
+    AsyncFunction("forgetWord") { (owner: String, session: String, phrase: String, promise: Promise) in
+      Task { @MainActor in
+        do {
+          try BankSmsService.shared.forgetWord(owner: owner, session: session, phrase: phrase)
+          promise.resolve()
+        } catch { promise.reject("BANK_SMS_WORD", "Could not remove this word.") }
       }
     }
 

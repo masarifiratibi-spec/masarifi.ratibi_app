@@ -168,6 +168,13 @@ const categoryVisuals: Record<string, CategoryVisualDescriptor> = {
     4,
     'coreFinance.category.fees'
   ),
+  'cash-withdrawal': visual(
+    'cash-withdrawal',
+    assets.generic,
+    'accounts',
+    1,
+    'coreFinance.category.cashWithdrawal'
+  ),
   salary: visual(
     'salary',
     assets.salary,

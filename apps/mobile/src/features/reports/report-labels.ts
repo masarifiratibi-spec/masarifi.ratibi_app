@@ -20,6 +20,7 @@ const systemCategoryLabelKeys: Record<string, MessageKey> = {
   travel: 'coreFinance.category.travel',
   charity: 'coreFinance.category.charity',
   fees: 'coreFinance.category.fees',
+  'cash-withdrawal': 'coreFinance.category.cashWithdrawal',
   salary: 'coreFinance.category.salary',
   'other-income': 'coreFinance.category.otherIncome',
   transfers: 'coreFinance.category.transfers',

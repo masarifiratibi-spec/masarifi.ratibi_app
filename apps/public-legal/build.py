@@ -12,7 +12,7 @@ import tarfile
 import io
 
 ROOT = Path(__file__).resolve().parents[2]
-CANONICAL_SOURCE = "5f8af75816060474a249c89ba5d1776de0378a5b"
+CANONICAL_SOURCE = "5a82173efa90798d16f01856dbd065bc3de14625"
 ORIGIN = "https://masarifiratibi.com"
 EMAIL = "masarifi.ratibi@gmail.com"
 MAILTO = "mailto:" + EMAIL + "?subject=Account%20deletion%20request"

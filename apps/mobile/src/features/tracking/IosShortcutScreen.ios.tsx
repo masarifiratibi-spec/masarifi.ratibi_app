@@ -36,7 +36,9 @@ import {
   disableBankSms,
   enableBankSms,
   readBankSmsSetup,
+  forgetBankSmsWord,
   refreshEnabledBankSms,
+  resolveBankSmsItem,
   subscribeBankSmsOutcome,
   subscribeBankSmsVerification
 } from '@/services/platform/bank-sms-setup.ios';
@@ -47,7 +49,10 @@ import type { BankSmsConfiguration } from '@/services/platform/bank-sms-bridge.i
 import { LocalTrackingItems } from './LocalTrackingItems';
 import { BankSmsFilters, type FilterDraft } from './BankSmsFilters.ios';
 import { BankSmsGuide } from './BankSmsGuide.ios';
-import { BankSmsSetupFields } from './BankSmsSetupFields.ios';
+import { BankSmsExplain } from './BankSmsExplain.ios';
+import { BankSmsTestMode } from './BankSmsTestMode.ios';
+import { BankSmsLearnedWords } from './BankSmsLearnedWords.ios';
+import { BankSmsSetupFields, missingPurchaseAccount } from './BankSmsSetupFields.ios';
 
 const steps = [
   {
@@ -119,6 +124,9 @@ function ShortcutSetup() {
   const incompleteEnding = Object.values(configuration?.links ?? {}).some(
     ({ accountEnding }) => Boolean(accountEnding && accountEnding.length !== 4)
   );
+  const needsPurchaseAccount =
+    typeof status === 'object' && missingPurchaseAccount(status, configuration);
+  const incomplete = incompleteEnding || needsPurchaseAccount;
   const lastStep = steps.length - 1;
   const current = steps[step];
   const modern = Number.parseInt(String(Platform.Version), 10) >= 27;
@@ -281,7 +289,7 @@ function ShortcutSetup() {
   }
 
   async function next() {
-    if (!ready || busy || incompleteEnding) return;
+    if (!ready || busy || (step === 0 && incomplete)) return;
     if (step === 1) {
       goTo(lastStep);
       return;
@@ -513,7 +521,9 @@ function ShortcutSetup() {
                       : step === 0 && ready
                       ? incompleteEnding
                         ? 'tracking.bankSms.invalidAccountHint'
-                        : 'tracking.bankSms.readyHint'
+                        : needsPurchaseAccount
+                          ? 'tracking.bankSms.choosePurchaseAccount'
+                          : 'tracking.bankSms.readyHint'
                       : current.description
                   )}
                 </StyledText>
@@ -545,6 +555,17 @@ function ShortcutSetup() {
                     items={status.localItems ?? []}
                     onUpdate={async (item) => {
                       await updateBankSmsItem(item.id, !item.pending);
+                      await refresh();
+                    }}
+                    onChoose={async (item, meaning) => {
+                      await resolveBankSmsItem(item.id, meaning);
+                      await refresh();
+                    }}
+                  />
+                  <BankSmsLearnedWords
+                    words={status.learned ?? []}
+                    onForget={async (phrase) => {
+                      await forgetBankSmsWord(phrase);
                       await refresh();
                     }}
                   />
@@ -694,11 +715,14 @@ function ShortcutSetup() {
               ) : null}
             </View>
           ) : step === 1 ? (
-            <BankSmsFilters
-              accounts={typeof status === 'object' ? status.accounts ?? [] : []}
-              filters={filters}
-              onChange={setFilters}
-            />
+            <>
+              {typeof status === 'object' && enabled && <BankSmsExplain names={status} />}
+              <BankSmsFilters
+                accounts={typeof status === 'object' ? status.accounts ?? [] : []}
+                filters={filters}
+                onChange={setFilters}
+              />
+            </>
           ) : (
             <>
               {confirmed && (
@@ -720,6 +744,7 @@ function ShortcutSetup() {
                   />
                 </View>
               )}
+              {receipt && <BankSmsTestMode setup={receipt} onChanged={refresh} />}
             </>
           )}
           {showGuide && ready && (
@@ -802,7 +827,7 @@ function ShortcutSetup() {
             disabled={
               status !== 'unavailable' &&
               step === 0 &&
-              (!ready || incompleteEnding)
+              (!ready || incomplete)
             }
           />
         )}
