@@ -1,5 +1,6 @@
 import ExpoModulesCore
 import Foundation
+import UIKit
 
 private struct Setup: Decodable {
   let owner: String
@@ -29,6 +30,13 @@ public final class MasarifiBankSmsModule: Module {
 
     AsyncFunction("revision") { (promise: Promise) in
       Task { @MainActor in promise.resolve(BankSmsService.shared.revision) }
+    }
+
+    AsyncFunction("copyText") { (text: String, promise: Promise) in
+      Task { @MainActor in
+        UIPasteboard.general.string = text
+        promise.resolve()
+      }
     }
 
     AsyncFunction("enable") { (json: String, promise: Promise) in

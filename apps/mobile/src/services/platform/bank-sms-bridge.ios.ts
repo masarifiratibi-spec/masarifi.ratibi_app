@@ -56,6 +56,7 @@ type BankSmsStatus = {
 type BankSmsNative = {
   takeForegroundNotice(owner: string, session: string, identifier: string): Promise<string | null>;
   revision(): Promise<number>;
+  copyText?(text: string): Promise<void>;
   addListener(
     event: 'onVerificationChanged' | 'onReceiptSaved' | 'onOutcomeChanged',
     listener: () => void

@@ -83,6 +83,12 @@ export async function updateBankSmsItem(id: string, dismiss: boolean) {
   await current.assertCurrent();
 }
 
+export async function copyBankSmsWord(word: string) {
+  const native = bankSmsNative();
+  if (!native?.copyText) throw Error('bank_sms_unavailable');
+  await native.copyText(word);
+}
+
 export function subscribeBankSmsVerification(listener: () => void) {
   return bankSmsNative()?.addListener('onVerificationChanged', listener);
 }

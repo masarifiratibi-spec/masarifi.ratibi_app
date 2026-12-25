@@ -7,6 +7,8 @@ import { minTouchTarget, radius, spacing } from '@/design-system/tokens';
 import { translate } from '@/localization/i18n';
 import type { BankSmsAccountChoice } from '@/services/platform/bank-sms-bridge.ios';
 import { useTheme } from '@/state/theme-context';
+import { BankCurrencyWords } from './BankCurrencyWords.ios';
+import { currencyOfWord } from './bank-currency-words';
 
 // A worksheet for Shortcuts, never a routing rule or a persisted bank message.
 export type FilterDraft = { sender: string; phrase: string };
@@ -25,10 +27,13 @@ function overlaps(a: FilterDraft, b: FilterDraft) {
   if (!x || !y) return false;
   const sender = a.sender.trim().toLowerCase();
   const other = b.sender.trim().toLowerCase();
-  const currency = (word: string) => word === 'sar' || word === 'egp';
+  const first = currencyOfWord(x);
+  const second = currencyOfWord(y);
+  // A bank writes its currency one way, so two spellings are two separate rules.
+  if (first && first === second && x !== y) return false;
   return (
     (!sender || !other || sender === other) &&
-    (x.includes(y) || y.includes(x) || currency(x) !== currency(y))
+    (x.includes(y) || y.includes(x) || Boolean(first) !== Boolean(second))
   );
 }
 
@@ -87,6 +92,7 @@ export function BankSmsFilters(props: Props) {
     );
   return (
     <View style={styles.group}>
+      <BankCurrencyWords currencies={[...currencies]} />
       {filters.map((row, index) => (
         <SurfaceCard key={index} style={styles.group}>
           <View style={styles.header}>

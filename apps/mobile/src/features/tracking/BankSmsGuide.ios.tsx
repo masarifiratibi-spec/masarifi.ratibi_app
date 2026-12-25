@@ -31,10 +31,10 @@ function instructions(modern: boolean): Section[] {
     { icon: 'history', text: 'tracking.bankSms.testMessage' }
   ];
   if (modern)
-    finish.unshift({
-      icon: 'bolt',
-      text: 'tracking.bankSms.runImmediatelyModern'
-    });
+    finish.unshift(
+      { icon: 'bolt', text: 'tracking.bankSms.runImmediatelyModern' },
+      { icon: 'lock', text: 'tracking.bankSms.runLockedModern' }
+    );
   else start.push({ icon: 'bolt', text: 'tracking.bankSms.runImmediately' });
   return [
     { title: 'tracking.bankSms.triggerTitle', lines: start },
