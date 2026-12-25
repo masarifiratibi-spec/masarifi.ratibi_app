@@ -95,6 +95,22 @@ public final class MasarifiBankSmsModule: Module {
       }
     }
 
+    AsyncFunction("setTest") { (owner: String, session: String, enabled: Bool, promise: Promise) in
+      Task { @MainActor in
+        do {
+          try BankSmsService.shared.setTest(owner: owner, session: session, enabled: enabled)
+          promise.resolve()
+        } catch { promise.reject("BANK_SMS_TEST", "Could not change the test.") }
+      }
+    }
+
+    AsyncFunction("explain") { (owner: String, session: String, text: String, promise: Promise) in
+      Task { @MainActor in
+        do { promise.resolve(try BankSmsService.shared.explain(owner: owner, session: session, text: text)) }
+        catch { promise.reject("BANK_SMS_EXPLAIN", "Could not read this message.") }
+      }
+    }
+
     AsyncFunction("forgetWord") { (owner: String, session: String, phrase: String, promise: Promise) in
       Task { @MainActor in
         do {

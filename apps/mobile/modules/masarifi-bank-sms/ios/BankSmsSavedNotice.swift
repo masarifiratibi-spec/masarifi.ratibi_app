@@ -19,6 +19,23 @@ struct BankSmsSavedNotice {
                 body: arabic ? "لم نسجل هذه العملية بعد. اضغط لتحدد نوعها." : "This payment is not saved yet. Tap to choose what it is.")
   }
 
+  static func test(outcome: String, amountMinor: Int64?, currency: String?, scale: Int?, locale: String, showsDetails: Bool) -> Self {
+    let arabic = locale == "ar"
+    guard showsDetails else {
+      return Self(title: "", body: arabic ? "وصلت رسالة التجربة. افتح مصاريفي لتشوف النتيجة." : "The test message arrived. Open Masarifi to see the result.")
+    }
+    var title = arabic ? "\u{200f}وصلت رسالة التجربة" : "\u{200e}Test message arrived"
+    if let amountMinor, let currency, let scale,
+       let money = formatted(amountMinor, currency: currency, scale: scale, arabic: arabic) { title += " · " + money }
+    let body: String
+    switch outcome {
+    case "saved": body = arabic ? "رسالة زي دي هتتسجّل تلقائيًا. لم نحفظ شيئًا في التجربة." : "A message like this is saved automatically. Nothing was saved during the test."
+    case "held": body = arabic ? "رسالة زي دي هتستنى مراجعتك. لم نحفظ شيئًا في التجربة." : "A message like this waits for your review. Nothing was saved during the test."
+    default: body = arabic ? "رسالة زي دي مش هتتسجّل. افتح مصاريفي لتعرف السبب." : "A message like this is not saved. Open Masarifi to see why."
+    }
+    return Self(title: title, body: body)
+  }
+
   private static func formatted(_ amountMinor: Int64, currency: String, scale: Int, arabic: Bool) -> String? {
     guard amountMinor > 0, amountMinor <= 9_007_199_254_740_991, (0...4).contains(scale),
           currency.range(of: "^[A-Z]{3}$", options: .regularExpression) != nil else { return nil }

@@ -35,4 +35,7 @@ single["accounts"] = [accounts[0]]
 let choice = settle.call(withArguments: [answer, "expense", single])?.toDictionary() as? [String: Any]
 precondition(context.exception == nil && choice?["kind"] as? String == "expense")
 precondition(choice?["accountId"] as? String == "bank" && choice?["amountMinor"] as? Int == 4550 && choice?["categoryId"] as? String == "bills")
+let explain = context.objectForKeyedSubscript("masarifiExplainBankSms")!
+let result = explain.call(withArguments: ["Purchase SAR 45.50 at QA SHOP", 1795082400000, "Asia/Riyadh", single])?.toDictionary() as? [String: Any]
+precondition(context.exception == nil && result?["outcome"] as? String == "saved" && result?["currencyWord"] as? String == "SAR")
 print("JavaScriptCore verified shared repayment identity, source, credit destination and ordinary utility bill.")

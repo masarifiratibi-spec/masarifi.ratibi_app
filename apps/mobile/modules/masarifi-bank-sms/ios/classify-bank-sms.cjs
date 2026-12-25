@@ -94,7 +94,7 @@ const gluedAmount = new RegExp(
   `(?<![\\p{L}\\p{N}])(ب|ب?مبلغ|بقيم[ةه])(?=(?:${moneyWords}|${riyal}|s\\.r\\.?|\u20c1)\\s*[0-9])`, 'giu');
 const beside = word => new RegExp(
   `(?<![\\p{L}])(?:(?<=[0-9]\\s{0,3})(?:${word})|(?:${word})(?=\\s{0,3}[0-9]))(?!\\p{L})`, 'giu');
-const saudiSign = beside('s\\.\\s?r\\.?|رس|\u20c1');
+const saudiSign = beside('s\\.\\s?r\\.?|sr\\.|رس|\u20c1');
 const namedRiyal = beside(`(?:${Object.keys(riyalNames).join('|')})\\s+ri(?:y)?als?`);
 const bareRiyal = beside(`${riyal}(?!\\s*(?:سعود|قطر|عمان|يمن|ايران))`);
 
@@ -102,7 +102,7 @@ const bareRiyal = beside(`${riyal}(?!\\s*(?:سعود|قطر|عمان|يمن|اي
 // owner's currency only when their accounts hold a single riyal currency.
 function readableMoney(text, accounts) {
   const owned = new Set((accounts ?? []).map(account => account.currency).filter(code => riyals.includes(code)));
-  return text.replace(/ریال/gu, 'ريال')
+  return text.replace(/ریال/gu, 'ريال').replace(/(?<!\p{L})جنيها(?!\p{L})/gu, 'جنيه')
     // A digit glued to an Arabic letter would otherwise be cut out of the amount.
     .replace(/(?<=\p{Script=Arabic})(?=[0-9])/gu, ' ')
     .replace(gluedAmount, '$1 ')
@@ -713,4 +713,36 @@ module.exports.settle = function settle(held, meaning, routing) {
       amountMinor: held.amountMinor, currency: held.currency, merchant: null, instruments: [], providerReference: null, reasonCodes: []
     }
   }, meaning), { ...routing, reviewEnabled: true });
+};
+
+const currencyOnly = new RegExp(`^(?:${moneyWords}|${riyal}|s\\.\\s?r\\.?|رس|جنيها|\u20c1)$`, 'iu');
+
+// Shortcuts compares characters, so return the currency exactly as it is printed.
+function printedCurrency(raw) {
+  const text = raw.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '');
+  for (const match of text.matchAll(/([^\s\p{Nd}]*)\s*\p{Nd}[\p{Nd}.,٫٬]*\s*([^\s\p{Nd}]*)/gu)) {
+    for (const token of [match[1], match[2]]) {
+      const bare = token.replace(/^[^\p{L}\p{Sc}]+|[^\p{L}\p{Sc}]+$/gu, '');
+      const word = [token, bare, bare.replace(/^(?:ب?مبلغ|بقيم[ةه]|ب)ـ*/u, '')]
+        .find(value => currencyOnly.test(normalizeFinancialText(value).replace(/ی/gu, 'ي')));
+      if (word) return word;
+    }
+  }
+  return undefined;
+}
+
+// What a message would do, for the owner to read. It never saves anything.
+module.exports.explain = function explain(text, receivedAt, timeZone, routing) {
+  if (typeof text !== 'string' || !text.trim()) return { outcome: 'skipped', why: 'empty' };
+  if (text.length > 2000) return { outcome: 'skipped', why: 'unreadable' };
+  const result = module.exports(text, receivedAt, timeZone, { ...routing, reviewEnabled: true });
+  const message = result ? null : readMessage(text, receivedAt, timeZone, routing);
+  const { amountMinor, currency } = result ?? {};
+  return Object.fromEntries(Object.entries({
+    outcome: !result ? 'skipped' : result.reviewReason ? 'held' : 'saved',
+    why: result ? result.reviewReason : !message ? 'excluded' : message.classification.amountMinor > 0 ? 'ignored' : 'unreadable',
+    kind: result?.kind, amountMinor, currency, accountId: result?.accountId,
+    destinationAccountId: result?.destinationAccountId, categoryId: result?.categoryId,
+    currencyWord: printedCurrency(text)
+  }).filter(([, value]) => value !== undefined && value !== null));
 };

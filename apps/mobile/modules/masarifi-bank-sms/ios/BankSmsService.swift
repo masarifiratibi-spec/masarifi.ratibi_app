@@ -115,6 +115,18 @@ private struct ParsedBankSms: Decodable {
     return try decode(object)
   }
 
+  // A description for the owner. The result is never posted.
+  @MainActor static func explain(_ text: String, at date: Date, routing: [String: Any], epoch: UUID) throws -> [String: Any] {
+    guard let function = try classifier(for: epoch).context.objectForKeyedSubscript("masarifiExplainBankSms"),
+          let value = function.call(withArguments: [
+            text, date.timeIntervalSince1970 * 1000, TimeZone.current.identifier, routing
+          ]), let object = value.toDictionary() as? [String: Any], object["outcome"] is String else {
+      resetParser()
+      throw BankSmsFailure.unavailable
+    }
+    return object
+  }
+
   private static func decode(_ object: [AnyHashable: Any]) throws -> Self {
     let data = try JSONSerialization.data(withJSONObject: object)
     return try JSONDecoder().decode(Self.self, from: data)
@@ -141,6 +153,8 @@ public struct BankSmsChoice: Sendable {
   private(set) var revision = 0
   private var revokedOwners = Set<String>()
   private var clerk: Clerk?
+  // Kept in memory only. The state file records that a test message arrived, not what it said.
+  private var testDetail: (epoch: UUID, result: [String: Any])?
   private var foregroundDetails: [String: (epoch: UUID, expires: Date, notice: BankSmsSavedNotice)] = [:]
 
   func removeOldDetailedNotifications() async {
@@ -297,6 +311,15 @@ public struct BankSmsChoice: Sendable {
       return row
     }
     result["learned"] = (state.learned ?? []).map { ["phrase": $0.phrase, "meaning": $0.meaning] }
+    if let test = state.test {
+      if state.isTesting(at: Date()), let until = test.until {
+        result["test"] = ["until": until.timeIntervalSince1970 * 1000]
+      } else if let received = test.received, let outcome = test.outcome {
+        var row: [String: Any] = ["received": received.timeIntervalSince1970 * 1000, "outcome": outcome]
+        if let testDetail, testDetail.epoch == enrollment.epoch { row["detail"] = testDetail.result }
+        result["test"] = row
+      }
+    }
     if outcome == "saved", let summary = state.lastSummary,
        let notice = formattedNotice(summary, enrollment) {
       result["savedTitle"] = notice.title
@@ -337,7 +360,9 @@ public struct BankSmsChoice: Sendable {
       state.lastTransactionId = nil
       state.lastSummary = nil
       state.learned = nil
+      state.test = nil
     }
+    testDetail = nil
     try store.write(state)
     Task { await removeOldDetailedNotifications() }
   }
@@ -374,6 +399,18 @@ public struct BankSmsChoice: Sendable {
       routing["categoryId"] = categoryId
       routing["incomeCategoryId"] = incomeCategoryId
       routing["accountEnding"] = accountEnding
+      let received = digest(text)
+      if state.wasTested(received, at: now) { return }
+      if state.takeTest(received, at: now) {
+        // Store the end of the test before anything can fail or suspend.
+        let detail = try? ParsedBankSms.explain(text, at: now, routing: routing, epoch: enrollment.epoch)
+        state.test?.outcome = detail?["outcome"] as? String ?? "skipped"
+        try store.write(state)
+        testDetail = detail.map { (epoch: enrollment.epoch, result: $0) }
+        outcomeChanged?()
+        await notifyTest(detail ?? [:], enrollment: enrollment)
+        return
+      }
       _ = state.expirePending(before: now.addingTimeInterval(-replayWindow))
       state.deliveries.removeAll { $0.expires <= now && $0.reviewReason == nil && $0.pending == nil }
       let parsed: ParsedBankSms
@@ -568,6 +605,24 @@ public struct BankSmsChoice: Sendable {
     removeHeldNotice(id)
     outcomeChanged?()
     if meaning != "ignore" { await retry() }
+  }
+
+  func setTest(owner: String, session: String, enabled: Bool) throws {
+    var state = try store.load()
+    guard let enrollment = state.enrollment, enrollment.owner == owner, enrollment.session == session,
+          !revokedOwners.contains(owner) else { throw BankSmsFailure.disabled }
+    state.test = enabled ? BankSmsTest(until: Date().addingTimeInterval(BankSmsTest.duration)) : nil
+    testDetail = nil
+    try store.write(state)
+  }
+
+  // For a message the owner pastes. Nothing is stored, sent or posted.
+  func explain(owner: String, session: String, text: String) throws -> [String: Any] {
+    let state = try store.load()
+    guard let enrollment = state.enrollment, enrollment.owner == owner, enrollment.session == session,
+          !revokedOwners.contains(owner) else { throw BankSmsFailure.disabled }
+    return try ParsedBankSms.explain(text, at: Date(), routing: routing(for: enrollment, learned: state.learned),
+                                     epoch: enrollment.epoch)
   }
 
   func forgetWord(owner: String, session: String, phrase: String) throws {
@@ -846,14 +901,32 @@ public struct BankSmsChoice: Sendable {
           let state = try? admitted(enrollment), let presentation = state.enrollment,
           state.deliveries.contains(where: { $0.key == key && $0.reviewReason != nil }) else { return }
     let language = Locale.preferredLanguages.first?.split(separator: "-").first
-    let notice = BankSmsSavedNotice.held(amountMinor: amountMinor, currency: currency,
+    await present(BankSmsSavedNotice.held(amountMinor: amountMinor, currency: currency,
       scale: presentation.accounts.first { $0.currency == currency }?.minorUnitScale,
-      locale: presentation.notificationLocale ?? String(language ?? "en"), showsDetails: presentation.showsDetails == true)
+      locale: presentation.notificationLocale ?? String(language ?? "en"), showsDetails: presentation.showsDetails == true),
+      key: key, enrollment: enrollment)
+  }
+
+  // Uses the review identifier, so a tap opens the same setup screen.
+  private func notifyTest(_ detail: [String: Any], enrollment: BankSmsEnrollment) async {
+    let settings = await UNUserNotificationCenter.current().notificationSettings()
+    guard [.authorized, .provisional, .ephemeral].contains(settings.authorizationStatus),
+          let presentation = try? admitted(enrollment).enrollment else { return }
+    let language = Locale.preferredLanguages.first?.split(separator: "-").first
+    let currency = detail["currency"] as? String
+    await present(BankSmsSavedNotice.test(outcome: detail["outcome"] as? String ?? "skipped",
+      amountMinor: (detail["amountMinor"] as? NSNumber)?.int64Value, currency: currency,
+      scale: presentation.accounts.first { $0.currency == currency }?.minorUnitScale,
+      locale: presentation.notificationLocale ?? String(language ?? "en"), showsDetails: presentation.showsDetails == true),
+      key: UUID(), enrollment: enrollment)
+  }
+
+  private func present(_ notice: BankSmsSavedNotice, key: UUID, enrollment: BankSmsEnrollment) async {
     let content = UNMutableNotificationContent()
     content.title = notice.title
     content.body = notice.body
     content.sound = .default
-    try? await center.add(UNNotificationRequest(identifier: heldIdentifier(key), content: content, trigger: nil))
+    try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: heldIdentifier(key), content: content, trigger: nil))
     if !notice.title.isEmpty, (try? admitted(enrollment).enrollment?.showsDetails) != true { removeHeldNotice(key) }
   }
 

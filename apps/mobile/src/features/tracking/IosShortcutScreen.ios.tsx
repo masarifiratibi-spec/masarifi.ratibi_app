@@ -49,6 +49,8 @@ import type { BankSmsConfiguration } from '@/services/platform/bank-sms-bridge.i
 import { LocalTrackingItems } from './LocalTrackingItems';
 import { BankSmsFilters, type FilterDraft } from './BankSmsFilters.ios';
 import { BankSmsGuide } from './BankSmsGuide.ios';
+import { BankSmsExplain } from './BankSmsExplain.ios';
+import { BankSmsTestMode } from './BankSmsTestMode.ios';
 import { BankSmsLearnedWords } from './BankSmsLearnedWords.ios';
 import { BankSmsSetupFields, missingPurchaseAccount } from './BankSmsSetupFields.ios';
 
@@ -713,11 +715,14 @@ function ShortcutSetup() {
               ) : null}
             </View>
           ) : step === 1 ? (
-            <BankSmsFilters
-              accounts={typeof status === 'object' ? status.accounts ?? [] : []}
-              filters={filters}
-              onChange={setFilters}
-            />
+            <>
+              {typeof status === 'object' && enabled && <BankSmsExplain names={status} />}
+              <BankSmsFilters
+                accounts={typeof status === 'object' ? status.accounts ?? [] : []}
+                filters={filters}
+                onChange={setFilters}
+              />
+            </>
           ) : (
             <>
               {confirmed && (
@@ -739,6 +744,7 @@ function ShortcutSetup() {
                   />
                 </View>
               )}
+              {receipt && <BankSmsTestMode setup={receipt} onChanged={refresh} />}
             </>
           )}
           {showGuide && ready && (

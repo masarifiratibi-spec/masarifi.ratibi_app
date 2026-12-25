@@ -859,3 +859,28 @@ test('settles a held payment from the kept amount with the current account setti
   assert.equal(settle('expense', [card], { currency: 'AED' }), null);
   for (const meaning of ['transfer', 'income', 'ignore', '']) assert.equal(settle(meaning), null);
 });
+
+test('explains a pasted message and returns the currency exactly as the bank prints it', () => {
+  const context = vm.createContext({});
+  vm.runInContext(bundleBankSmsParser(root), context);
+  const explain = (text, overrides) => ({ ...context.masarifiExplainBankSms(text, Date.parse('2026-12-25T18:10:00Z'), 'Asia/Riyadh', {
+    accounts: [{ id: 'card', type: 'bank', currency: 'SAR', automaticRouting: true }],
+    categories: [{ id: 'other', kind: 'expense' }], preferences: { expenseId: 'other' }, ...overrides
+  }) });
+  for (const [text, word] of [['شراء SAR 6 من QA', 'SAR'], ['شراء بمبلغ 6 ر.س لدى QA', 'ر.س'], ['شراء بـ\u200eSAR 6 من QA', 'SAR'],
+    ['شراء بمبلغ ٦٫٥٠ ريال لدى QA', 'ريال'], ['شراء بمبلغ6 ريال سعودي لدى QA', 'ريال'], ['Purchase of SR.6 at QA', 'SR'], ['شراء ﷼ 6 لدى QA', '﷼'],
+    ['شراء 6ج.م لدى QA', 'ج.م'], ['شراء 6 د.إ. لدى QA', 'د.إ'], ['Purchase 6.50 SAR. at QA', 'SAR'], ['شراء 6 جنيهاً لدى QA', 'جنيهاً']]) {
+    assert.equal(explain(text).currencyWord, word, text);
+  }
+  assert.deepEqual(explain('شراء SAR 6 من QA SHOP'), { outcome: 'saved', kind: 'expense', amountMinor: 600, currency: 'SAR',
+    accountId: 'card', categoryId: 'other', currencyWord: 'SAR' });
+  assert.deepEqual([explain('شراء 6 ج.م لدى QA').outcome, explain('شراء 6 ج.م لدى QA').why], ['held', 'destination']);
+  for (const [text, why] of [['رمز التحقق 123456 لشراء 6 SAR', 'excluded'], ['تم رفض شراء 6 SAR', 'excluded'], ['مرحبا', 'unreadable'],
+    ['معاك 50 SAR سلف؟', 'ignored'], ['', 'empty'], [undefined, 'empty'], ['x'.repeat(2001), 'unreadable']]) {
+    const result = explain(text);
+    assert.deepEqual([result.outcome, result.why, result.accountId], ['skipped', why, undefined], text);
+  }
+  assert.equal(explain('تم خصم 6 SAR بطاقة *1234', { learned: [{ phrase: 'تم خصم', meaning: 'ignore' }] }).why, 'ignored');
+  // A description carries no identity, merchant or message text.
+  assert.doesNotMatch(JSON.stringify(explain('شراء SAR 6 من QA SHOP')), /QA|Identity/);
+});

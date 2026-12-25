@@ -43,7 +43,8 @@ function bundleBankSmsParser(projectRoot) {
     };
     return {
       masarifiClassifyBankSms: isolated(classify),
-      masarifiSettleBankSms: isolated(classify.settle)
+      masarifiSettleBankSms: isolated(classify.settle),
+      masarifiExplainBankSms: isolated(classify.explain)
     };
   })()).masarifiClassifyBankSms;`;
 }

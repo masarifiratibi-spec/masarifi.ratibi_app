@@ -6,6 +6,8 @@ import { resolveTheme } from '@/design-system/theme';
 import { changeLocale, translate } from '@/localization/i18n';
 import {
   copyBankSmsWord,
+  explainBankSms,
+  setBankSmsTest,
   forgetBankSmsWord,
   resolveBankSmsItem,
   updateBankSmsItem,
@@ -39,6 +41,8 @@ jest.mock('@/services/platform/bank-sms-setup.ios', () => ({
   updateBankSmsItem: jest.fn(),
   resolveBankSmsItem: jest.fn(),
   forgetBankSmsWord: jest.fn(),
+  explainBankSms: jest.fn(),
+  setBankSmsTest: jest.fn(),
   completeBankSmsSetup: jest.fn(),
   disableBankSms: jest.fn(),
   enableBankSms: jest.fn(),
@@ -187,6 +191,60 @@ it('hides held amounts with balances and offers no learning without a safe phras
   } finally {
     usePreferenceStore.setState({ hideBalances: false });
   }
+});
+
+it('reads a pasted message on the device and offers its currency word', async () => {
+  readStatus.mockResolvedValue({ enabled:true, accounts:[eligible], pending:0, setupCompleted:false,
+    categories:[{ id:'other', name:'Other', kind:'expense' }] });
+  jest.mocked(explainBankSms).mockResolvedValueOnce({ outcome:'saved', kind:'expense', amountMinor:4550, currency:'SAR',
+    accountId:'bank', categoryId:'other', currencyWord:'ر.س' })
+    .mockResolvedValueOnce({ outcome:'skipped', why:'excluded' }).mockRejectedValueOnce(new Error('unavailable'));
+  renderWithProviders(<IosShortcutScreen />);
+  const next = await screen.findByRole('button', { name: 'Save and continue' });
+  await waitFor(() => expect(next).toBeEnabled());
+  fireEvent.press(next);
+  const input = await screen.findByLabelText('Paste a purchase message');
+  const check = screen.getByRole('button', { name: 'See the result' });
+  expect(check).toBeDisabled();
+  fireEvent.changeText(input, 'شراء 45.50 ر.س لدى QA SHOP');
+  fireEvent.press(check);
+  await screen.findByText(/Saved as an expense/);
+  expect(explainBankSms).toHaveBeenCalledWith('شراء 45.50 ر.س لدى QA SHOP');
+  expect(screen.getByText('QA Bank · Other')).toBeOnTheScreen();
+  expect(screen.getAllByRole('button', { name: 'Copy ر.س' })).toHaveLength(2);
+  // Editing removes the previous answer instead of leaving it beside other text.
+  fireEvent.changeText(input, 'code');
+  expect(screen.queryByText(/Saved as an expense/)).toBeNull();
+  fireEvent.press(check);
+  await screen.findByText(translate('tracking.explain.excluded'));
+  fireEvent.press(check);
+  await screen.findByText(translate('tracking.explain.failed'));
+});
+
+it('tests receiving for one message and shows the native result without claiming a save', async () => {
+  const base = { enabled:true, accounts:[eligible], pending:0, setupCompleted:false };
+  readStatus.mockResolvedValue(base);
+  renderWithProviders(<IosShortcutScreen />);
+  const next = await screen.findByRole('button', { name: 'Save and continue' });
+  await waitFor(() => expect(next).toBeEnabled());
+  fireEvent.press(next);
+  await openGuide();
+  const toggle = () => screen.getByRole('switch', { name: 'Test receiving' });
+  readStatus.mockResolvedValue({ ...base, test: { until: Date.now() + 600_000 } });
+  fireEvent(toggle(), 'valueChange', true);
+  await screen.findByText('Waiting for the first message from Shortcuts.');
+  expect(setBankSmsTest).toHaveBeenCalledWith(true);
+  // Time runs out: the switch follows the native state without another tap.
+  readStatus.mockResolvedValue({ ...base, test: { received: 1, outcome: 'held', detail: { outcome: 'held', why: 'uncertain', amountMinor: 4550, currency: 'SAR' } } });
+  const previousState = AppState.currentState;
+  AppState.currentState = 'active';
+  try { act(() => { jest.mocked(subscribeBankSmsOutcome).mock.lastCall?.[0](); }); }
+  finally { AppState.currentState = previousState; }
+  await screen.findByText('It arrived');
+  expect(toggle().props.value ?? toggle().props.accessibilityState?.checked).toBe(false);
+  expect(screen.getByText(/Waits for your review · 45\.50/)).toBeOnTheScreen();
+  expect(screen.getByText(translate('tracking.test.notSaved'))).toBeOnTheScreen();
+  expect(completeBankSmsSetup).not.toHaveBeenCalled();
 });
 
 async function openGuide() {

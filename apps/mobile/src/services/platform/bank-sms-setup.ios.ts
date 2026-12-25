@@ -93,6 +93,22 @@ export async function resolveBankSmsItem(id: string, meaning: BankSmsMeaning) {
   await current.assertCurrent();
 }
 
+export async function setBankSmsTest(enabled: boolean) {
+  const current = await scope();
+  await current.assertCurrent();
+  await current.native.setTest(current.owner, current.anchor, enabled);
+  await current.assertCurrent();
+}
+
+/** Reads a pasted message on this device. The text is never stored or sent. */
+export async function explainBankSms(text: string) {
+  const current = await scope();
+  await current.assertCurrent();
+  const result = await current.native.explain(current.owner, current.anchor, text);
+  await current.assertCurrent();
+  return result;
+}
+
 export async function forgetBankSmsWord(phrase: string) {
   const current = await scope();
   await current.assertCurrent();

@@ -106,6 +106,22 @@ private final class LedgerProtocol: URLProtocol {
     precondition(requests == 2 && postingsByKey.count == 1)
   }
 
+  // One message or ten minutes, whichever comes first.
+  static func verifyTestMode() throws {
+    let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
+    func after(_ seconds: TimeInterval) -> Date { start.addingTimeInterval(seconds) }
+    var state = BankSmsState()
+    precondition(!state.takeTest("a", at: start) && !state.wasTested("a", at: start))
+    state.test = BankSmsTest(until: after(600))
+    state = try JSONDecoder().decode(BankSmsState.self, from: JSONEncoder().encode(state))
+    precondition(state.isTesting(at: after(599)) && !state.isTesting(at: after(600)) && !state.isTesting(at: after(-1)))
+    var late = state
+    precondition(!late.takeTest("a", at: after(601)) && !late.wasTested("a", at: after(601)))
+    precondition(state.takeTest("a", at: after(30)) && !state.isTesting(at: after(31)))
+    precondition(state.wasTested("a", at: after(40)) && !state.wasTested("b", at: after(40)) && !state.wasTested("a", at: after(120)))
+    precondition(!state.takeTest("b", at: after(40)) && state.deliveries.isEmpty)
+  }
+
   // The owner answers a held payment two days late, twice, and across a relaunch.
   static func verifyHeldPayment(_ command: BankSmsCommand) throws {
     let day: TimeInterval = 86400
@@ -327,6 +343,7 @@ private final class LedgerProtocol: URLProtocol {
     let restoredReviews = try JSONDecoder().decode(BankSmsState.self, from: JSONEncoder().encode(reviews))
     precondition(restoredReviews.deliveries.last?.reviewReason == "amount")
     try verifyHeldPayment(command)
+    try verifyTestMode()
     precondition(!expiry.expirePending(before: .distantPast))
     precondition(expiry.expirePending(before: .distantFuture))
     precondition(expiry.outcome == "expired" && expiry.deliveries.allSatisfy { $0.pending == nil && $0.pendingNotice == nil })

@@ -202,6 +202,15 @@ struct BankSmsSummary: Codable {
   }
 }
 
+// A short check that messages arrive. It ends after one message or ten minutes.
+struct BankSmsTest: Codable, Equatable {
+  static let duration: TimeInterval = 600
+  var until: Date? = nil
+  var received: Date? = nil
+  var digest: String? = nil
+  var outcome: String? = nil
+}
+
 struct BankSmsState: Codable {
   var enrollment: BankSmsEnrollment?
   var owner: String?
@@ -212,6 +221,26 @@ struct BankSmsState: Codable {
   var lastTransactionId: UUID?
   var lastSummary: BankSmsSummary?
   var learned: [BankSmsLearnedWord]? = nil
+  var test: BankSmsTest? = nil
+
+  func isTesting(at now: Date) -> Bool {
+    guard let until = test?.until else { return false }
+    // A clock moved back must not extend the test.
+    return now < until && until.timeIntervalSince(now) <= BankSmsTest.duration
+  }
+
+  // The first message ends the test.
+  mutating func takeTest(_ digest: String, at now: Date) -> Bool {
+    guard isTesting(at: now) else { return false }
+    test = BankSmsTest(received: now, digest: digest)
+    return true
+  }
+
+  // Two automations can pass the same text. Its second copy is part of the test too.
+  func wasTested(_ digest: String, at now: Date) -> Bool {
+    guard let test, test.digest == digest, let received = test.received else { return false }
+    return (0..<90).contains(now.timeIntervalSince(received))
+  }
 
   // The latest answer for a phrase wins. The list stays small enough to scan for every message.
   mutating func learn(_ phrase: String, as meaning: String) {
