@@ -434,7 +434,7 @@ describe('navigation journey', () => {
       screen.getByText(translateDynamic('assistant.hero.heading'))
     ).toBeOnTheScreen();
     expect(screen.getByPlaceholderText(translateDynamic('assistant.ask.placeholder'))).toBeOnTheScreen();
-    expect(screen.queryByTestId('assistant-consent-card')).toBeNull();
+    expect(screen.queryByTestId('assistant-consent-modal')).toBeNull();
     assistant.unmount();
   });
 

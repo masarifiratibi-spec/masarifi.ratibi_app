@@ -1,20 +1,45 @@
 import React from 'react';
-import { Platform, View } from 'react-native';
+import { Platform, Pressable, StyleSheet } from 'react-native';
 import { randomUUID } from 'expo-crypto';
+import { router } from 'expo-router';
 import { useAppShellStore } from '@/state/app-shell';
 import { ActionButton } from '@/design-system/components/ActionButton';
-import { StyledText } from '@/components/StyledText';
+import { minTouchTarget } from '@/design-system/tokens';
 import { translate } from '@/localization/i18n';
-import { AssistantConsentCard } from './components/AssistantConsentCard';
+import { useTheme } from '@/state/theme-context';
+import { AssistantConsentDialog } from './components/AssistantConsentDialog';
+import { LockShieldIcon } from './components/AssistantIcons';
 import {
   useAssistantConsent,
   useSetAssistantConsent
 } from './assistant-queries';
 
-const QuestionAdmission = React.createContext<(() => boolean) | null>(null);
+const QuestionAdmission = React.createContext<{
+  admit: () => boolean;
+  /** Set only while the owner's consent is active. */
+  manage?: () => void;
+} | null>(null);
 
 export function useQuestionAdmission() {
-  return React.useContext(QuestionAdmission) ?? (() => Platform.OS !== 'ios');
+  return React.useContext(QuestionAdmission)?.admit ?? (() => Platform.OS !== 'ios');
+}
+
+/** Opens the active consent from a header, without taking space on the screen. */
+export function AssistantConsentButton() {
+  const { colors } = useTheme();
+  const manage = React.useContext(QuestionAdmission)?.manage;
+  if (!manage) return null;
+  return (
+    <Pressable
+      testID="assistant-manage-consent"
+      accessibilityRole="button"
+      accessibilityLabel={translate('assistant.consent.manage')}
+      onPress={manage}
+      style={styles.button}
+    >
+      <LockShieldIcon size={24} color={colors.content.link} />
+    </Pressable>
+  );
 }
 
 export function AssistantQuestionDisclosure({
@@ -38,14 +63,19 @@ function OwnerDisclosure({
   const change = useSetAssistantConsent();
   const decisionInFlight = React.useRef(false);
   const [submitting, setSubmitting] = React.useState(false);
-  const [show, setShow] = React.useState(false);
+  const [open, setOpen] = React.useState<'ask' | 'manage' | null>(null);
   const [locallyWithdrawn, setLocallyWithdrawn] = React.useState(false);
   const [withdrawalFailed, setWithdrawalFailed] = React.useState(false);
   const pendingWithdrawal = withdrawalFailed || consent.data?.status === 'withdrawal_pending';
   const enabled = consent.data?.status === 'enabled' && !locallyWithdrawn;
+  const busy = submitting || change.isPending;
+  // A saved consent that arrives late answers the question by itself.
+  React.useEffect(() => {
+    if (enabled) setOpen((value) => (value === 'ask' ? null : value));
+  }, [enabled]);
   const admit = () => {
     if (enabled && !consent.isError && !decisionInFlight.current && !change.isPending) return true;
-    setShow(true);
+    setOpen(enabled ? 'manage' : 'ask');
     void consent.refetch?.();
     return false;
   };
@@ -73,53 +103,56 @@ function OwnerDisclosure({
           setSubmitting(false);
           setWithdrawalFailed(false);
           setLocallyWithdrawn(!enabled);
-          setShow(false);
+          setOpen(null);
         },
         onError: () => {
           decisionInFlight.current = false;
           setSubmitting(false);
           setWithdrawalFailed(!enabled);
-          setShow(true);
+          setOpen(enabled ? 'ask' : 'manage');
           void consent.refetch();
         }
       }
     );
   };
+  const dismiss = () => {
+    if (!decisionInFlight.current) setOpen(null);
+  };
   return (
-    <QuestionAdmission.Provider value={admit}>
-      {pendingWithdrawal ? (
+    <QuestionAdmission.Provider
+      value={{ admit, manage: enabled ? () => setOpen('manage') : undefined }}
+    >
+      {pendingWithdrawal && !open ? (
         <ActionButton label="assistant.consent.retryWithdrawal" variant="secondary"
-          disabled={submitting || change.isPending} onPress={() => update(false)} />
-      ) : show ? (
-        <View>
-          <AssistantConsentCard
-            consent={enabled ? consent.data : undefined}
-            onEnableConsent={() => update(true)}
-            onDisableConsent={() => update(false)}
-            onDecline={() => { if (!decisionInFlight.current) setShow(false); }}
-            decisionPending={submitting || change.isPending}
-            loading={!consent.data || consent.isError || submitting || change.isPending}
-          />
-          {change.isError || consent.isError ? (
-            <StyledText accessibilityRole="alert">
-              {translate('assistant.state.error')}
-            </StyledText>
-          ) : null}
-          {consent.isError ? (
-            <ActionButton
-              label="designSystem.action.retry"
-              onPress={() => void consent.refetch()}
-            />
-          ) : null}
-        </View>
-      ) : enabled ? (
-        <ActionButton
-          label="assistant.consent.withdraw"
-          variant="quiet"
-          onPress={() => update(false)}
-        />
+          disabled={busy} onPress={() => update(false)} />
       ) : null}
       {children}
+      {open ? (
+        <AssistantConsentDialog
+          mode={pendingWithdrawal ? 'retryWithdrawal' : open}
+          busy={busy}
+          ready={Boolean(consent.data) && !consent.isError}
+          failed={Boolean(change.isError || consent.isError)}
+          onEnable={() => update(true)}
+          onWithdraw={() => update(false)}
+          onRetry={consent.isError ? () => void consent.refetch() : undefined}
+          // The dialog covers every route, so close it before opening the policy.
+          onPrivacy={() => {
+            dismiss();
+            router.push({ pathname: '/(public)/legal', params: { document: 'privacy' } });
+          }}
+          onDismiss={dismiss}
+        />
+      ) : null}
     </QuestionAdmission.Provider>
   );
 }
+
+const styles = StyleSheet.create({
+  button: {
+    alignItems: 'center',
+    height: minTouchTarget,
+    justifyContent: 'center',
+    width: minTouchTarget
+  }
+});

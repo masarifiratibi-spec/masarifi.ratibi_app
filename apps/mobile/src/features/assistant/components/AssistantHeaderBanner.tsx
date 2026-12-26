@@ -10,6 +10,7 @@ import { radius, spacing } from '@/design-system/tokens';
 import { useTheme } from '@/state/theme-context';
 import type { ThemeColors } from '@/design-system/tokens';
 import type { AssistantAvailability } from '../AssistantFunctionalStatus';
+import { AssistantConsentButton } from '../AssistantQuestionDisclosure';
 
 export function AssistantHeaderBanner({ availability, onBack }: {
   availability?: AssistantAvailability | null;
@@ -74,6 +75,7 @@ export function AssistantHeaderBanner({ availability, onBack }: {
           {translate('assistant.chat.banner.subtitle')}
         </StyledText>
       </View>
+      <AssistantConsentButton />
     </View>
   );
 }

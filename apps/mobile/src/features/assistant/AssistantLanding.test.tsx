@@ -42,7 +42,7 @@ describe('AssistantLanding', () => {
   it('opens directly on the question composer without activation controls', () => {
     renderWithProviders(<AssistantLanding onAskQuestion={jest.fn()} />);
     expect(screen.getByTestId('assistant-ask-input')).toBeOnTheScreen();
-    expect(screen.queryByTestId('assistant-consent-card')).toBeNull();
+    expect(screen.queryByTestId('assistant-consent-modal')).toBeNull();
     expect(screen.queryByText(translate('assistant.consent.withdraw'))).toBeNull();
   });
 
@@ -165,7 +165,7 @@ describe('AssistantLanding', () => {
     expect(screen.getByTestId('assistant-ask-input')).toBeTruthy();
 
     // Personalization Card
-    expect(screen.queryByTestId('assistant-consent-card')).toBeNull();
+    expect(screen.queryByTestId('assistant-consent-modal')).toBeNull();
 
     // Quick Suggestions Header & 4 Cards
     expect(screen.queryByText(translate('assistant.suggestions.header'))).toBeNull();

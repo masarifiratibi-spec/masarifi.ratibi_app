@@ -5,6 +5,7 @@ import {
 import React from 'react';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { FlatList, Platform } from 'react-native';
+import { router } from 'expo-router';
 
 import { renderWithProviders } from '@/test-utils/render';
 import { changeLocale, translateDynamic as t } from '@/localization/i18n';
@@ -236,7 +237,7 @@ test.each(['not_requested', 'disabled'])('opens ready to ask when the legacy set
   mockAssistantQueries.useAssistantConsent.mockReturnValue({ data: { status, version: 2 }, isPending: false });
   mockAssistantQueries.useCreateAssistantConversation.mockReturnValue({ mutate: create });
   renderWithProviders(<AssistantHomeScreen />);
-  expect(screen.queryByTestId('assistant-consent-card')).toBeNull();
+  expect(screen.queryByTestId('assistant-consent-modal')).toBeNull();
   expect(screen.queryByText(t('assistant.consent.withdraw'))).toBeNull();
   fireEvent.changeText(screen.getByTestId('assistant-ask-input'), 'How much did I spend today?');
   await act(async () => { fireEvent.press(screen.getByTestId('assistant-ask-submit-button')); });
@@ -667,22 +668,102 @@ test.each(['first', 'suggestion', 'follow-up'])('requires explicit iPhone consen
     expect(ask).not.toHaveBeenCalled();
     expect(enable).not.toHaveBeenCalled();
     if (entry === 'first') {
-      fireEvent.press(screen.getByRole('button', {name: t('designSystem.action.cancel')}));
+      fireEvent.press(screen.getByRole('button', {name: t('assistant.consent.notNow')}));
       expect(screen.queryByTestId('assistant-consent-enable-button')).toBeNull();
       expect(screen.getByTestId('assistant-ask-input')).toHaveProp('value', 'Private draft');
       expect(enable).not.toHaveBeenCalled();
       await act(async () => { fireEvent.press(screen.getByTestId('assistant-ask-submit-button')); });
     }
     fireEvent.press(screen.getByTestId('assistant-consent-enable-button'));
-    const cancel = screen.getByRole('button', {name: t('designSystem.action.cancel')});
+    const cancel = screen.getByRole('button', {name: t('assistant.consent.notNow')});
     expect(cancel).toBeDisabled();
     fireEvent.press(cancel);
-    expect(screen.getByTestId('assistant-consent-card')).toBeOnTheScreen();
+    expect(screen.getByTestId('assistant-consent-modal')).toBeOnTheScreen();
     act(() => enable.mock.calls[0][1].onSuccess());
-    expect(screen.queryByTestId('assistant-consent-card')).toBeNull();
+    expect(screen.queryByTestId('assistant-consent-modal')).toBeNull();
     expect(enable).toHaveBeenCalledWith(expect.objectContaining({enabled:true,expectedVersion:3, ownerId:'user_test'}), expect.any(Object));
   } finally {
     useAppShellStore.setState({session: previousSession});
     jest.restoreAllMocks();
   }
+});
+
+describe('iPhone assistant consent dialog', () => {
+  const setDecision = jest.fn();
+  const refetch = jest.fn();
+  let previousSession: ReturnType<typeof useAppShellStore.getState>['session'];
+  const consent = (status: string, extra = {}) =>
+    mockAssistantQueries.useAssistantConsent.mockReturnValue({ data: { status, version: 3 }, refetch, ...extra });
+  const ask = async () => {
+    await waitFor(() => expect(screen.getByTestId('suggestion-card-spending')).toBeEnabled());
+    await act(async () => { fireEvent.press(screen.getByTestId('suggestion-card-spending')); });
+  };
+
+  beforeEach(() => {
+    setDecision.mockReset();
+    refetch.mockReset();
+    jest.mocked(router.push).mockClear();
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    mockAssistantQueries.useSetAssistantConsent.mockReturnValue({ mutate: setDecision });
+    jest.spyOn(assistantDraftService, 'load').mockResolvedValue(null);
+    jest.spyOn(assistantDraftService, 'save').mockResolvedValue(undefined);
+    previousSession = useAppShellStore.getState().session;
+    useAppShellStore.setState({ session: { ...previousSession, userId: 'user_test' } as NonNullable<typeof previousSession> });
+  });
+  afterEach(() => {
+    useAppShellStore.setState({ session: previousSession });
+    jest.restoreAllMocks();
+  });
+
+  test('names the recipients one tap away and closes before opening the policy', async () => {
+    consent('not_requested');
+    renderWithProviders(<AssistantHomeScreen />);
+    expect(screen.queryByTestId('assistant-manage-consent')).toBeNull();
+    await ask();
+    expect(screen.getByText(t('assistant.privacy.transactions'))).toBeOnTheScreen();
+    expect(screen.queryByText(/OpenRouter/)).toBeNull();
+    fireEvent.press(screen.getByTestId('assistant-consent-recipients'));
+    for (const name of [/OpenAI/, /Microsoft Azure/, /Google Gemini/, /OpenRouter/])
+      expect(screen.getByText(name)).toBeOnTheScreen();
+    fireEvent.press(screen.getByRole('button', { name: t('privacy.details') }));
+    expect(screen.queryByTestId('assistant-consent-modal')).toBeNull();
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/(public)/legal', params: { document: 'privacy' } });
+    expect(setDecision).not.toHaveBeenCalled();
+  });
+
+  test('turns the assistant off from the header and keeps a failed attempt retryable', async () => {
+    consent('enabled');
+    renderWithProviders(<AssistantHomeScreen />);
+    expect(screen.queryByText(t('assistant.consent.withdraw'))).toBeNull();
+    fireEvent.press(screen.getByTestId('assistant-manage-consent'));
+    expect(screen.getByText(t('assistant.consent.enabled'))).toBeOnTheScreen();
+    expect(screen.queryByTestId('assistant-consent-enable-button')).toBeNull();
+    fireEvent.press(screen.getByTestId('assistant-consent-withdraw-button'));
+    expect(setDecision).toHaveBeenCalledWith(expect.objectContaining({ enabled: false, expectedVersion: 3 }), expect.any(Object));
+    act(() => setDecision.mock.calls[0][1].onError());
+    expect(screen.getByTestId('assistant-consent-modal')).toBeOnTheScreen();
+    fireEvent.press(screen.getByRole('button', { name: t('appShell.navigation.close') }));
+    expect(screen.queryByTestId('assistant-manage-consent')).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: t('assistant.consent.retryWithdrawal') }));
+    expect(setDecision).toHaveBeenCalledTimes(2);
+    act(() => setDecision.mock.calls[1][1].onSuccess());
+    expect(screen.queryByTestId('assistant-consent-modal')).toBeNull();
+    expect(screen.queryByText(t('assistant.consent.retryWithdrawal'))).toBeNull();
+  });
+
+  test('closes by itself when a saved consent arrives late and never offers a decision before it loads', async () => {
+    let load = () => undefined as void;
+    mockAssistantQueries.useAssistantConsent.mockImplementation(() => {
+      const [loaded, setLoaded] = React.useState(false);
+      load = () => setLoaded(true);
+      return { data: loaded ? { status: 'enabled', version: 3 } : undefined, refetch };
+    });
+    renderWithProviders(<AssistantHomeScreen />);
+    await ask();
+    expect(screen.getByTestId('assistant-consent-enable-button')).toBeDisabled();
+    act(() => load());
+    expect(screen.queryByTestId('assistant-consent-modal')).toBeNull();
+    expect(screen.getByTestId('assistant-manage-consent')).toBeOnTheScreen();
+    expect(setDecision).not.toHaveBeenCalled();
+  });
 });
