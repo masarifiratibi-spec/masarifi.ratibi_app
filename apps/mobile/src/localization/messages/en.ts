@@ -3054,12 +3054,17 @@ const en = {
   'notifications.quiet.description': 'Phone notifications wait until quiet hours end. Security alerts always arrive, and everything stays in the notification center.',
   'notifications.quiet.save': 'Save',
   'notifications.quiet.saved': 'Quiet hours saved',
-  'assistant.consent.title': 'Personalized financial assistant',
+  'assistant.consent.title': 'Turn on your financial assistant',
   'assistant.privacy.transactions':
-    'If you agree, Masarifi sends your questions, relevant conversation history and financial context via OpenRouter to an OpenAI model on Microsoft Azure or a Google Gemini model on Google Vertex AI. You can withdraw consent in the assistant.',
+    'To answer you, we send your questions, your chat and the financial data it needs to an outside AI service. You can turn it off anytime.',
+  'assistant.consent.recipientsTitle': 'Who processes my data?',
+  'assistant.consent.recipients':
+    'An OpenAI model on Microsoft Azure, or Google Gemini on Google Vertex AI, through OpenRouter.',
+  'assistant.consent.notNow': 'Not now',
+  'assistant.consent.manage': 'Assistant privacy',
   'assistant.privacy.choice': 'Optional. You can withdraw consent anytime.',
-  'assistant.consent.retryWithdrawal': 'Retry consent withdrawal',
-  'assistant.consent.withdraw': 'Withdraw assistant consent',
+  'assistant.consent.retryWithdrawal': 'Try turning off the assistant again',
+  'assistant.consent.withdraw': 'Turn off assistant',
   'assistant.state.disabled': 'Personalization is disabled.',
   'assistant.state.limit': 'Assistant usage limit reached.',
   'assistant.state.offline':
@@ -3068,8 +3073,8 @@ const en = {
   'assistant.state.error': 'Assistant is temporarily unavailable.',
   'assistant.backendUnavailable':
     'Assistant service is not configured for production.',
-  'assistant.action.enable': 'Agree and enable assistant',
-  'assistant.consent.enabled': 'Smart personalization is active',
+  'assistant.action.enable': 'Agree and turn on',
+  'assistant.consent.enabled': 'Assistant is on',
   'assistant.hero.title': 'AI Assistant',
   'assistant.hero.morningNamed': 'Good morning, {{name}}',
   'assistant.hero.eveningNamed': 'Good evening, {{name}}',

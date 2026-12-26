@@ -17,6 +17,7 @@ import { hasReadableSnapshot } from '@/services/read-snapshot';
 import { usePreferenceStore } from '@/state/preferences';
 import { useTheme } from '@/state/theme-context';
 import { useAssistantConversations } from '../assistant-queries';
+import { AssistantConsentButton } from '../AssistantQuestionDisclosure';
 
 export function AssistantLandingHeader({
   onBack,
@@ -55,6 +56,7 @@ export function AssistantLandingHeader({
         >
           {translate('assistant.hero.title')}
         </StyledText>
+        <AssistantConsentButton />
         <Pressable
           testID="assistant-open-history"
           accessibilityRole="button"
